@@ -770,13 +770,13 @@ const CohortMatrixBody: React.FC<{
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className="mono text-[11px] font-semibold uppercase tracking-wider"
+                  className="mono text-xs font-semibold uppercase tracking-wider"
                   style={META}
                 >
                   Head-to-Head {groupBy === "market" ? "Market" : "Banner"} Scorecard
                 </span>
                 <span
-                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
                   style={{
                     background: "var(--spark-ok-bg)",
                     color: "var(--spark-ok-ink)",
@@ -869,7 +869,7 @@ const CohortMatrixBody: React.FC<{
                       <span>{h2hPair[0].label}</span>
                       {h2hComparison.leader === "A" ? (
                         <span
-                          className="px-1.5 py-0.5 rounded text-[10.5px] font-semibold"
+                          className="px-1.5 py-0.5 rounded text-xs font-semibold"
                           style={{
                             background: "var(--spark-ok-bg)",
                             color: "var(--spark-ok-ink)",
@@ -885,7 +885,7 @@ const CohortMatrixBody: React.FC<{
                       <span>{h2hPair[1].label}</span>
                       {h2hComparison.leader === "B" ? (
                         <span
-                          className="px-1.5 py-0.5 rounded text-[10.5px] font-semibold"
+                          className="px-1.5 py-0.5 rounded text-xs font-semibold"
                           style={{
                             background: "var(--spark-ok-bg)",
                             color: "var(--spark-ok-ink)",
@@ -950,7 +950,7 @@ const CohortMatrixBody: React.FC<{
                       <td className="py-2 px-3 text-right tab-num whitespace-nowrap">
                         {winnerName && metric.deltaLabel ? (
                           <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold"
                             style={{
                               background: "var(--spark-ok-bg)",
                               color: "var(--spark-ok-ink)",
@@ -962,7 +962,7 @@ const CohortMatrixBody: React.FC<{
                           </span>
                         ) : metric.deltaLabel ? (
                           <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium"
+                            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
                             style={{
                               background: "var(--spark-surface-2)",
                               color: "var(--spark-text-meta)",
@@ -1148,7 +1148,7 @@ const CohortMatrixBody: React.FC<{
                             </button>
                             <Link
                               to={`/account-map?state=${encodeURIComponent(marketStateCode)}`}
-                              className="shrink-0 text-[11px] font-medium no-underline hover:underline"
+                              className="shrink-0 text-xs font-medium no-underline hover:underline"
                               style={META}
                               title={`Open ${marketStateCode} on Account Map`}
                             >
@@ -1164,7 +1164,7 @@ const CohortMatrixBody: React.FC<{
                       <span>{r.visits}</span>
                       {r.visits > 0 && r.visits < 3 ? (
                         <span
-                          className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                          className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                           style={{
                             background: "var(--spark-warn-soft, rgba(245,158,11,0.12))",
                             color: "var(--spark-warn-ink, var(--spark-text-meta))",
@@ -1263,7 +1263,7 @@ const CohortMatrixBody: React.FC<{
                           <span>${r.avgShelfPrice.toFixed(2)}</span>
                           {r.priceVariancePct != null &&
                           Math.abs(r.priceVariancePct) >= 1 ? (
-                            <span className="ml-1 text-[11px]" style={META}>
+                            <span className="ml-1 text-xs" style={META}>
                               ({r.priceVariancePct > 0 ? "+" : ""}
                               {r.priceVariancePct}%)
                             </span>
@@ -1326,7 +1326,7 @@ const CohortMatrixBody: React.FC<{
                   }}
                 >
                   Program Benchmark &amp; Totals
-                  <span className="ml-1.5 text-[11px] font-normal" style={META}>
+                  <span className="ml-1.5 text-xs font-normal" style={META}>
                     ({benchmark.cohortCount})
                   </span>
                 </td>
@@ -1363,7 +1363,7 @@ const CohortMatrixBody: React.FC<{
                       <span>${benchmark.avgShelfPrice.toFixed(2)}</span>
                       {benchmark.priceVariancePct != null &&
                       Math.abs(benchmark.priceVariancePct) >= 1 ? (
-                        <span className="ml-1 text-[11px] font-normal" style={META}>
+                        <span className="ml-1 text-xs font-normal" style={META}>
                           ({benchmark.priceVariancePct > 0 ? "+" : ""}
                           {benchmark.priceVariancePct}%)
                         </span>
@@ -1641,7 +1641,7 @@ const RepeatVisitBody: React.FC<{
                             fallbackTitle: w.storeName,
                           })
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium tab-num cursor-pointer transition hover:opacity-85"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium tab-num cursor-pointer transition hover:opacity-85"
                         style={{
                           background: "var(--spark-surface)",
                           border: "1px solid var(--spark-border)",
@@ -1666,7 +1666,7 @@ const RepeatVisitBody: React.FC<{
                       <button
                         type="button"
                         onClick={() => setShowAllWinners((v) => !v)}
-                        className="inline-flex items-center px-2 py-1 text-[11px] font-medium tab-num cursor-pointer bg-transparent border-0 hover:underline"
+                        className="inline-flex items-center px-2 py-1 text-xs font-medium tab-num cursor-pointer bg-transparent border-0 hover:underline"
                         style={META}
                       >
                         {showAllWinners
@@ -1758,12 +1758,12 @@ const RepeatVisitBody: React.FC<{
                             {s.storeName}
                           </button>
                           {s.state ? (
-                            <span className="text-[11px]" style={META}>
+                            <span className="text-xs" style={META}>
                               ({s.state})
                             </span>
                           ) : null}
                           <span
-                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                            className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                             style={{
                               background: "var(--spark-surface-2)",
                               color: "var(--spark-text-secondary)",
@@ -1773,7 +1773,7 @@ const RepeatVisitBody: React.FC<{
                           </span>
                         </div>
                         <div
-                          className="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap"
+                          className="text-xs mt-0.5 flex items-center gap-1.5 flex-wrap"
                           style={META}
                         >
                           {hasConvDrop ? (
@@ -1802,7 +1802,7 @@ const RepeatVisitBody: React.FC<{
                       {s.storeKey ? (
                         <Link
                           to={`/store/${encodeURIComponent(s.storeKey)}`}
-                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold no-underline hover:underline shrink-0"
+                          className="inline-flex items-center gap-0.5 text-xs font-semibold no-underline hover:underline shrink-0"
                           style={{ color: "var(--spark-text-secondary)" }}
                           title={`Open Store Profile for ${s.storeName}`}
                         >
@@ -1818,7 +1818,7 @@ const RepeatVisitBody: React.FC<{
                 <button
                   type="button"
                   onClick={() => setShowAllFatigued((v) => !v)}
-                  className="inline-flex items-center px-1 py-0.5 text-[11px] font-medium tab-num cursor-pointer bg-transparent border-0 hover:underline"
+                  className="inline-flex items-center px-1 py-0.5 text-xs font-medium tab-num cursor-pointer bg-transparent border-0 hover:underline"
                   style={META}
                 >
                   {showAllFatigued
@@ -1885,7 +1885,7 @@ const RepeatVisitBody: React.FC<{
                       data-testid={`repeat-curve-metric-${opt.key}`}
                       aria-pressed={isActive}
                       onClick={() => setCurveMetric(opt.key)}
-                      className="px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                      className="px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap"
                       style={
                         isActive
                           ? {

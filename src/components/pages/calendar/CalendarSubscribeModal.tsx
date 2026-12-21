@@ -106,7 +106,7 @@ export const CalendarSubscribeModal: React.FC<CalendarSubscribeModalProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p
-                className="mono text-[11px] uppercase tracking-[0.16em]"
+                className="mono text-xs uppercase tracking-[0.16em]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 LIVE CALENDAR FEED
@@ -198,7 +198,7 @@ export const CalendarSubscribeModal: React.FC<CalendarSubscribeModalProps> = ({
               <div className="space-y-1.5">
                 <label
                   htmlFor="spark-calendar-ics-url"
-                  className="block mono text-[11px] uppercase tracking-[0.14em]"
+                  className="block mono text-xs uppercase tracking-[0.14em]"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Live .ics feed URL
@@ -210,7 +210,7 @@ export const CalendarSubscribeModal: React.FC<CalendarSubscribeModalProps> = ({
                     readOnly
                     value={feed.icsUrl}
                     onFocus={(e) => e.currentTarget.select()}
-                    className="mono text-[11px] px-3 py-2 rounded-xl flex-1 min-w-0 outline-none"
+                    className="mono text-xs px-3 py-2 rounded-xl flex-1 min-w-0 outline-none"
                     style={{
                       background: "var(--spark-surface-2)",
                       border: "1px solid var(--spark-border)",
@@ -246,7 +246,7 @@ export const CalendarSubscribeModal: React.FC<CalendarSubscribeModalProps> = ({
                 style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
               >
                 <span
-                  className="inline-flex items-center gap-1.5 text-[11px]"
+                  className="inline-flex items-center gap-1.5 text-xs"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   <Rss size={12} strokeWidth={1.9} />

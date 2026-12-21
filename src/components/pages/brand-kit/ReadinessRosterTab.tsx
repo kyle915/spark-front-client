@@ -395,7 +395,7 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
           <table className="w-full text-xs sm:text-sm border-collapse min-w-[680px]">
             <thead>
               <tr
-                className="text-[11px] uppercase tracking-wider"
+                className="text-xs uppercase tracking-wider"
                 style={{
                   color: "var(--spark-text-meta)",
                   borderBottom: "1px solid var(--spark-border)",

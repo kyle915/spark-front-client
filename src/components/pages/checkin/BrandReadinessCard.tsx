@@ -214,7 +214,7 @@ export function BrandReadinessCard({
               : "Credential requested"}
         </span>
         {isRequiredCheckin ? (
-          <span style={{ fontSize: 11.5, color: "#92400e", fontWeight: 600 }}>
+          <span style={{ fontSize: 12.5, color: "#92400e", fontWeight: 600 }}>
             Complete when signal allows
           </span>
         ) : null}

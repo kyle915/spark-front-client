@@ -2042,28 +2042,28 @@ const ApprovalsInner: React.FC<{
           >
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-xs font-medium text-spark-text">
                   J / K
                 </kbd>
                 <span>step</span>
               </span>
               <span className="text-spark-meta" aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-xs font-medium text-spark-text">
                   Space
                 </kbd>
                 <span>quick peek</span>
               </span>
               <span className="text-spark-meta" aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-xs font-medium text-spark-text">
                   A
                 </kbd>
                 <span>approve</span>
               </span>
               <span className="text-spark-meta" aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+                <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-xs font-medium text-spark-text">
                   D
                 </kbd>
                 <span>decline</span>
@@ -2410,7 +2410,7 @@ const ApprovalsInner: React.FC<{
                 }}
               >
                 <kbd
-                  className="mono text-[11px] px-1 py-0.2 rounded"
+                  className="mono text-xs px-1 py-0.2 rounded"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
@@ -2534,7 +2534,7 @@ const ApprovalsInner: React.FC<{
           >
             This goes to <strong>{declining.requester}</strong> in the
             decline email so they can revise and resubmit. Press{" "}
-            <kbd className="mono text-[11px]">1</kbd>–<kbd className="mono text-[11px]">5</kbd>{" "}
+            <kbd className="mono text-xs">1</kbd>–<kbd className="mono text-xs">5</kbd>{" "}
             for a quick reason or type a custom note.
           </p>
           <div className="flex flex-wrap gap-1.5 mt-4" role="group" aria-label="Quick decline reasons">
@@ -2558,7 +2558,7 @@ const ApprovalsInner: React.FC<{
                   }}
                 >
                   <kbd
-                    className="mono text-[11px] px-1 py-0.2 rounded"
+                    className="mono text-xs px-1 py-0.2 rounded"
                     style={{
                       background: "var(--spark-surface)",
                       border: "1px solid var(--spark-border)",
@@ -3082,7 +3082,7 @@ const OpsCleanQueueInner: React.FC = () => {
                     <td className="py-2.5 px-3 font-semibold">
                       {brand.tenantName}
                       <span
-                        className="ml-2 mono text-[10.5px] font-normal tab-num"
+                        className="ml-2 mono text-xs font-normal tab-num"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         ({brand.totalPendingCount} pending)
@@ -3128,7 +3128,7 @@ const OpsCleanQueueInner: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-3 text-right mono tab-num">
                       <span
-                        className="inline-block px-2 py-0.5 rounded-md text-[11px]"
+                        className="inline-block px-2 py-0.5 rounded-md text-xs"
                         style={{
                           color: ageTone.color,
                           background: ageTone.bg,
@@ -3181,7 +3181,7 @@ const OpsCleanQueueInner: React.FC = () => {
                         </a>
                       ) : (
                         <span
-                          className="mono text-[11px]"
+                          className="mono text-xs"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           Needs review only
@@ -3212,7 +3212,7 @@ const OpsCleanQueueInner: React.FC = () => {
                   {totals.needsEyes}
                 </td>
                 <td
-                  className="py-2 px-3 text-right mono tab-num text-[11px]"
+                  className="py-2 px-3 text-right mono tab-num text-xs"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {totals.over24h} ≥24h · {totals.over72h} ≥72h

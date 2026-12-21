@@ -240,7 +240,7 @@ const TriggerBackupAlertButton: React.FC<{
         type="button"
         disabled={busy || hasCascade}
         onClick={() => setConfirmOpen(true)}
-        className="mono text-[11px] uppercase disabled:opacity-50"
+        className="mono text-xs uppercase disabled:opacity-50"
         style={{
           letterSpacing: "0.08em",
           padding: "3px 8px",
@@ -370,14 +370,14 @@ const BARow: React.FC<{
       </div>
 
       <span
-        className="spark-live-ba-status mono text-[11px]"
+        className="spark-live-ba-status mono text-xs"
         style={{ letterSpacing: "0.1em", color: s.fg }}
       >
         {s.label.toUpperCase()}
       </span>
 
       <span
-        className="spark-live-ba-clock mono text-[11px] tab-num"
+        className="spark-live-ba-clock mono text-xs tab-num"
         style={{ color: times ? "var(--spark-text-secondary)" : "var(--spark-text-meta)" }}
       >
         {times || "—"}
@@ -401,7 +401,7 @@ const BARow: React.FC<{
             href={`https://www.google.com/maps?q=${ba.lat},${ba.lng}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="mono text-[11px] whitespace-nowrap"
+            className="mono text-xs whitespace-nowrap"
             style={{ color: "var(--spark-ok-ink)", textDecoration: "underline" }}
             title={`${ba.lat}, ${ba.lng}${
               ba.locationSource ? ` · ${ba.locationSource}` : ""
@@ -414,7 +414,7 @@ const BARow: React.FC<{
           </a>
         ) : (
           <span
-            className="mono text-[11px] whitespace-nowrap"
+            className="mono text-xs whitespace-nowrap"
             style={{ color: "var(--spark-text-meta)" }}
             title="No GPS fix — the BA declined location or the browser never got one"
           >
@@ -476,7 +476,7 @@ const BARow: React.FC<{
                   <MessageSquare size={13} strokeWidth={1.75} aria-hidden="true" />
                   <span>Text</span>
                   <span
-                    className="ml-auto text-[11px] tab-num"
+                    className="ml-auto text-xs tab-num"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {dial.display}
@@ -492,7 +492,7 @@ const BARow: React.FC<{
                   <Phone size={13} strokeWidth={1.75} aria-hidden="true" />
                   <span>Call</span>
                   <span
-                    className="ml-auto text-[11px] tab-num"
+                    className="ml-auto text-xs tab-num"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {dial.display}
@@ -682,7 +682,7 @@ const NoShowCascadeAlertsPanel: React.FC<{
                       </span>
                     )}
                     <span
-                      className="mono text-[11px] uppercase px-2 py-0.5 rounded-md"
+                      className="mono text-xs uppercase px-2 py-0.5 rounded-md"
                       style={{
                         letterSpacing: "0.08em",
                         background: "var(--spark-surface-2)",
@@ -891,7 +891,7 @@ const StuckRecapRecoveryStrip: React.FC<{
               <span style={{ color: "var(--spark-text-secondary)" }}>
                 {row.shiftLabel}
               </span>
-              <span className="mono text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+              <span className="mono text-xs" style={{ color: "var(--spark-text-meta)" }}>
                 {row.brandName} · out {fmtAgo(row.clockOutAt)}
               </span>
             </div>
@@ -1238,7 +1238,7 @@ const Inner: React.FC<{
                     {s.store || s.eventName}
                   </Link>
                   <p
-                    className="mono text-[11px]"
+                    className="mono text-xs"
                     style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
                   >
                     {s.brandName}
@@ -1253,7 +1253,7 @@ const Inner: React.FC<{
                       text={checkinUrl(s.checkinCode)}
                       label="Check-in link"
                       copiedLabel="Copied link"
-                      className="mono text-[11px] uppercase cursor-pointer"
+                      className="mono text-xs uppercase cursor-pointer"
                       style={{
                         letterSpacing: "0.08em",
                         padding: "3px 8px",

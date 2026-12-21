@@ -2537,7 +2537,7 @@ export default function RecapForm({
                 aria-live="polite"
                 style={{
                   color: "#57534e",
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   lineHeight: 1.25,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -2720,7 +2720,7 @@ export default function RecapForm({
             <span
               style={{
                 flexShrink: 0,
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: 700,
                 padding: "2px 8px",
                 borderRadius: 999,
@@ -3041,7 +3041,7 @@ export default function RecapForm({
                   <span
                     style={{
                       flexShrink: 0,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 700,
                       fontVariantNumeric: "tabular-nums",
                       padding: "1px 6px",

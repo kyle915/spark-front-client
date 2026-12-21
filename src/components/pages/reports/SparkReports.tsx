@@ -2446,7 +2446,7 @@ function ProgramReportBodyInner({
               if (norm) setSharedPeriod(norm);
               startTransition(() => setRangeKey(key));
             }}
-            className="px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition border-0"
+            className="px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer transition border-0"
             style={
               active
                 ? {

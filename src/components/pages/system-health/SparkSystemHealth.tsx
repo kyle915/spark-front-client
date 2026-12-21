@@ -929,7 +929,7 @@ const Inner: React.FC = () => {
                       ].map((pill) => (
                         <span
                           key={pill.label}
-                          className="mono text-[11px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full"
+                          className="mono text-xs inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full"
                           style={{
                             letterSpacing: "0.06em",
                             background: pill.ok ? "var(--spark-ok-bg)" : "var(--spark-warn-bg)",
@@ -1003,7 +1003,7 @@ const Inner: React.FC = () => {
                               <td className="px-4 py-3 mono text-xs font-medium">{row.email}</td>
                               <td className="px-4 py-3">
                                 <span
-                                  className="mono text-[11px] uppercase px-2 py-0.5 rounded-full"
+                                  className="mono text-xs uppercase px-2 py-0.5 rounded-full"
                                   style={{
                                     letterSpacing: "0.08em",
                                     background: "var(--spark-danger-bg)",
@@ -1554,7 +1554,7 @@ const Inner: React.FC = () => {
                         {clusters.length > 0 ? (
                           <div className="space-y-1.5">
                             <p
-                              className="mono text-[11px] m-0"
+                              className="mono text-xs m-0"
                               style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
                             >
                               TOP THUMBS-DOWN CLUSTERS

@@ -137,13 +137,13 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
                     </span>
                   ) : null}
                   {sig.eventDate ? (
-                    <span className="mono text-[11px]" style={META}>
+                    <span className="mono text-xs" style={META}>
                       · {sig.eventDate}
                     </span>
                   ) : null}
                   {sig.stockoutRisk ? (
                     <span
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
                       style={{
                         color: "var(--spark-flag-ink)",
                         background: "rgba(239, 90, 42, 0.1)",
@@ -155,7 +155,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
                   ) : null}
                   {sig.reorderOpportunity ? (
                     <span
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
                       style={{
                         color: "var(--spark-text)",
                         background: "rgba(var(--spark-ink-rgb), 0.06)",
@@ -167,7 +167,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
                   ) : null}
                   {sig.managerContact ? (
                     <span
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px]"
+                      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs"
                       style={{
                         color: "var(--spark-text-secondary)",
                         border: "1px solid var(--spark-border)",

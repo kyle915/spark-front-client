@@ -269,7 +269,7 @@ export const RecapUploader: React.FC<Props> = ({
       >
         <span className="block">{busy ? "Uploading…" : label}</span>
         <span
-          className={`recap-upload-meta mono text-[11px] mt-1 block${
+          className={`recap-upload-meta mono text-xs mt-1 block${
             totalCount > 0 && doneCount === totalCount ? " is-complete" : ""
           }`}
         >

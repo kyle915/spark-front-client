@@ -49,7 +49,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
           <h4 className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
             Ask Spark Quality &amp; Cache
           </h4>
-          <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+          <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
             Prompt cache efficiency, reasoning depth, and grounded feedback signals.
           </p>
         </div>
@@ -69,7 +69,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
           }}
         >
           <div
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
             CACHE HIT
@@ -88,7 +88,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
           }}
         >
           <div
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
             AVG REASONING
@@ -107,7 +107,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
           }}
         >
           <div
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
             THUMBS UP / DOWN
@@ -127,7 +127,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
           }}
         >
           <div
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
             UNSUPPORTED
@@ -149,7 +149,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
       {clusters.length > 0 ? (
         <div className="space-y-1.5 pt-1">
           <div
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
           >
             TOP THUMBS-DOWN CLUSTERS
@@ -160,7 +160,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
               return (
                 <span
                   key={`${label}-${idx}`}
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px]"
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs"
                   style={{
                     background: "var(--spark-surface-2)",
                     border: "1px solid var(--spark-border)",
@@ -407,7 +407,7 @@ const AdminAiSpendCard: React.FC = () => {
             <button
               type="button"
               onClick={() => setDiagnostic(null)}
-              className="text-[11px] cursor-pointer"
+              className="text-xs cursor-pointer"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Dismiss
@@ -451,7 +451,7 @@ const AdminAiSpendCard: React.FC = () => {
                     </span>
                   </div>
                   <div
-                    className="mono text-[11px]"
+                    className="mono text-xs"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {p.resolvedModel || p.requestedModel}
@@ -459,7 +459,7 @@ const AdminAiSpendCard: React.FC = () => {
                   </div>
                   {p.keyHint ? (
                     <div
-                      className="mono text-[11px]"
+                      className="mono text-xs"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Key: {p.keyHint}
@@ -467,7 +467,7 @@ const AdminAiSpendCard: React.FC = () => {
                   ) : null}
                   {p.error ? (
                     <div
-                      className="text-[11px]"
+                      className="text-xs"
                       style={{ color: "var(--spark-orange)" }}
                     >
                       {p.error}
@@ -496,7 +496,7 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <span
-                className="mono text-[11px] uppercase font-semibold"
+                className="mono text-xs uppercase font-semibold"
                 style={{ letterSpacing: "0.08em", color: "var(--spark-text-meta)" }}
               >
                 Routing
@@ -532,7 +532,7 @@ const AdminAiSpendCard: React.FC = () => {
                   : "Standby (set ANTHROPIC_API_KEY in Cloud Run)"}
               </span>
               <span
-                className="text-[11px] ml-auto"
+                className="text-xs ml-auto"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Cross-provider failover:{" "}
@@ -551,7 +551,7 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <div
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -571,7 +571,7 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <div
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -604,7 +604,7 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <div
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -630,7 +630,7 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <div
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -653,7 +653,7 @@ const AdminAiSpendCard: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex items-center justify-between text-xs">
               <span style={{ color: "var(--spark-text-secondary)" }}>
                 Rolling 24h daily cap utilization ({capPct}%)
               </span>
@@ -691,7 +691,7 @@ const AdminAiSpendCard: React.FC = () => {
               style={{ borderBottom: "1px solid var(--spark-border)" }}
             >
               <span
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -739,7 +739,7 @@ const AdminAiSpendCard: React.FC = () => {
                     <tr
                       className="text-left mono"
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         letterSpacing: "0.12em",
                         color: "var(--spark-text-meta)",
                         background: "var(--spark-surface-2)",

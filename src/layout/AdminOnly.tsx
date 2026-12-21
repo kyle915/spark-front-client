@@ -22,7 +22,7 @@ export const AdminOnly: React.FC<{ children: ReactNode }> = ({
         style={{ borderColor: "rgba(255,138,76,0.3)" }}
       >
         <p
-          className="mono text-[11px]"
+          className="mono text-xs"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-orange)",

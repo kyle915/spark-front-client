@@ -1378,7 +1378,7 @@ export function ClockedIn({
             gap: 6,
             padding: "5px 12px",
             borderRadius: 999,
-            fontSize: 11.5,
+            fontSize: 12.5,
             fontWeight: 700,
             letterSpacing: "0.1em",
             textTransform: "uppercase",
@@ -1815,7 +1815,7 @@ const h1: CSSProperties = { fontSize: 20, fontWeight: 700, margin: 0, lineHeight
 const muted: CSSProperties = { fontSize: 14, color: "#57534e", margin: 0, lineHeight: 1.45 };
 const hint: CSSProperties = { fontSize: 12.5, color: "#78716c", margin: 0, lineHeight: 1.45 };
 const kicker: CSSProperties = {
-  fontSize: 11,
+  fontSize: 12,
   fontWeight: 700,
   letterSpacing: "0.14em",
   color: "#78716c",

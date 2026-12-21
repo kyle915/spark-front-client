@@ -162,7 +162,7 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className="text-[11px] font-semibold"
+          className="text-xs font-semibold"
           style={{ color: "var(--spark-text)" }}
         >
           Shift hourly rate
@@ -258,7 +258,7 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
             style={{ color: "var(--spark-text)" }}
           />
           <span
-            className="text-[11px] select-none ml-1"
+            className="text-xs select-none ml-1"
             style={{ color: "var(--spark-text-meta)" }}
           >
             /hr
@@ -284,7 +284,7 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
       {errorMsg ? (
         <p
           role="alert"
-          className="text-[11px] m-0 leading-snug"
+          className="text-xs m-0 leading-snug"
           style={{ color: "var(--spark-orange)" }}
         >
           {errorMsg}

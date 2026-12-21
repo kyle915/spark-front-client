@@ -234,7 +234,7 @@ export const PresentModeControl: React.FC<PresentModeControlProps> = ({
                 className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition bg-transparent border-0 text-spark-text hover:bg-spark-surface-2 whitespace-nowrap"
               >
                 <span>Exit</span>
-                <kbd className="mono text-[11px] px-1.5 py-0.5 rounded border border-[var(--spark-border)] opacity-75">
+                <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)] opacity-75">
                   Esc
                 </kbd>
                 <Minimize2 size={12.5} strokeWidth={1.75} aria-hidden="true" />

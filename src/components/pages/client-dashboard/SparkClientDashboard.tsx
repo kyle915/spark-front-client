@@ -1477,24 +1477,7 @@ const ClientInner: React.FC = () => {
                   </section>
                 ) : null}
 
-                {/* 4. Large recent photos */}
-                {tenantId ? (
-                  <div className="empty:hidden">
-                    <ErrorBoundary fallback={null}>
-                      <Suspense fallback={null}>
-                        <ClientFieldProofStrip
-                          tenantId={tenantId}
-                          startDate={horizonWindow.startDate}
-                          endDate={horizonWindow.endDate}
-                          horizon={horizon}
-                          layout="showcase"
-                        />
-                      </Suspense>
-                    </ErrorBoundary>
-                  </div>
-                ) : null}
-
-                {/* 5. Only metrics that apply to this brand, then one chart */}
+                {/* 4. Only metrics that apply to this brand, then one chart */}
                 {tenantId ? (
                   <div id="performance" className="scroll-mt-16">
                     <ProgramPerformanceStage
@@ -1509,6 +1492,23 @@ const ClientInner: React.FC = () => {
                       hideHeaderActions
                       onSummaryChange={setStageSummary}
                     />
+                  </div>
+                ) : null}
+
+                {/* 5. Compact horizontal recent photos carousel */}
+                {tenantId ? (
+                  <div className="empty:hidden">
+                    <ErrorBoundary fallback={null}>
+                      <Suspense fallback={null}>
+                        <ClientFieldProofStrip
+                          tenantId={tenantId}
+                          startDate={horizonWindow.startDate}
+                          endDate={horizonWindow.endDate}
+                          horizon={horizon}
+                          layout="showcase"
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
                   </div>
                 ) : null}
 

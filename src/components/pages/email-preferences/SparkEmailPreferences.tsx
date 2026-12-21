@@ -280,7 +280,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
           </p>
         </div>
         <span
-          className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
+          className="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0"
           style={
             isNationwide
               ? {
@@ -306,7 +306,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span
-                className="mono text-[11px] uppercase tracking-[0.14em] font-semibold"
+                className="mono text-xs uppercase tracking-[0.14em] font-semibold"
                 style={META}
               >
                 US States ({states.length === 0 ? "All" : `${states.length} selected`})
@@ -397,7 +397,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
             style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           >
             <span
-              className="block mono text-[11px] uppercase tracking-[0.14em] font-semibold"
+              className="block mono text-xs uppercase tracking-[0.14em] font-semibold"
               style={META}
             >
               Retailers / Chains (
@@ -456,7 +456,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="text-[11px]" style={META}>
+              <span className="text-xs" style={META}>
                 Quick add:
               </span>
               {SUGGESTED_RETAILERS.filter(
@@ -468,7 +468,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
                   onClick={() =>
                     setRetailers((cur) => normalizeTerritoryChains([...cur, r]))
                   }
-                  className="px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer transition"
+                  className="px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer transition"
                   style={{
                     background: "var(--spark-surface-2)",
                     color: "var(--spark-text-secondary)",
@@ -822,7 +822,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                 </span>
                 {detectedProvider !== "unknown" ? (
                   <span
-                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                    className="px-2 py-0.5 rounded-full text-xs font-semibold"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -889,7 +889,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                     </span>
                     <span className="min-w-0">
                       <span className="block text-xs font-semibold">{ev.label}</span>
-                      <span className="block text-[11px]" style={META}>
+                      <span className="block text-xs" style={META}>
                         {ev.detail}
                       </span>
                     </span>
@@ -970,7 +970,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold">{w.name}</span>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
                         style={{
                           background: "var(--spark-info-bg, var(--spark-surface))",
                           color: "var(--spark-info-ink, var(--spark-text))",
@@ -980,7 +980,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                         {providerLabel}
                       </span>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
                         style={
                           w.isActive
                             ? {
@@ -998,13 +998,13 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                         {w.isActive ? "Active" : "Paused"}
                       </span>
                     </div>
-                    <p className="mono text-[11px] truncate m-0" style={META}>
+                    <p className="mono text-xs truncate m-0" style={META}>
                       {w.urlPreview || w.url}
                     </p>
                   </div>
 
                   <span
-                    className="text-[11px] font-medium shrink-0"
+                    className="text-xs font-medium shrink-0"
                     style={{
                       color:
                         delivery.tone === "warn"
@@ -1024,7 +1024,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                     return (
                       <span
                         key={evKey}
-                        className="px-2 py-0.5 rounded-md text-[11px] font-medium"
+                        className="px-2 py-0.5 rounded-md text-xs font-medium"
                         style={{
                           background: "var(--spark-surface)",
                           border: "1px solid var(--spark-border)",

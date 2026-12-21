@@ -25,9 +25,9 @@ const VARIANT_CLASSES: Record<CopyBrandedCardVariant, string> = {
   default:
     "px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition hover:opacity-85 active:scale-[0.98] cursor-pointer",
   compact:
-    "px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition hover:opacity-85 active:scale-[0.98] cursor-pointer",
+    "px-2 py-1 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1 transition hover:opacity-85 active:scale-[0.98] cursor-pointer",
   overlay:
-    "px-2 py-1 rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition hover:opacity-95 active:scale-[0.98] cursor-pointer",
+    "px-2 py-1 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1 transition hover:opacity-95 active:scale-[0.98] cursor-pointer",
   lightbox:
     "px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition hover:opacity-95 active:scale-[0.98] cursor-pointer",
 };

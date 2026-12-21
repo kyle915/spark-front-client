@@ -137,7 +137,7 @@ export const TrackerFilterPopover: React.FC<{
                       {o.label}
                       {o.count != null && o.count > 0 ? (
                         <span
-                          className="ml-1.5 tab-num text-[11px]"
+                          className="ml-1.5 tab-num text-xs"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           ({o.count})
@@ -154,7 +154,7 @@ export const TrackerFilterPopover: React.FC<{
           </div>
           {footer ? (
             <div
-              className="mt-1.5 pt-1.5 px-1.5 flex items-center justify-between text-[11px]"
+              className="mt-1.5 pt-1.5 px-1.5 flex items-center justify-between text-xs"
               style={{
                 borderTop:
                   "1px solid var(--spark-hairline, var(--spark-border))",

@@ -320,7 +320,7 @@ export const RegionalAlertsCard: React.FC<{
             </h2>
             {subscriptions.length > 0 ? (
               <span
-                className="rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num"
+                className="rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
                 style={{
                   background: "var(--spark-surface-2)",
                   ...BORDER,
@@ -429,7 +429,7 @@ export const RegionalAlertsCard: React.FC<{
                       key={st}
                       type="button"
                       onClick={() => addStateChip(st)}
-                      className="rounded-md px-1.5 py-0.5 text-[10.5px] font-medium cursor-pointer transition hover:opacity-80"
+                      className="rounded-md px-1.5 py-0.5 text-xs font-medium cursor-pointer transition hover:opacity-80"
                       style={{
                         background: "var(--spark-surface)",
                         ...BORDER,
@@ -483,7 +483,7 @@ export const RegionalAlertsCard: React.FC<{
             {alertPriceDrift ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
                 <label className="block space-y-1">
-                  <span className="text-[11px]" style={META}>
+                  <span className="text-xs" style={META}>
                     Target MSRP ($)
                   </span>
                   <input
@@ -496,7 +496,7 @@ export const RegionalAlertsCard: React.FC<{
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[11px]" style={META}>
+                  <span className="text-xs" style={META}>
                     Drift threshold (%)
                   </span>
                   <input
@@ -575,7 +575,7 @@ export const RegionalAlertsCard: React.FC<{
                     if (!fmt) return null;
                     return (
                       <p
-                        className="text-[11px] font-semibold m-0"
+                        className="text-xs font-semibold m-0"
                         style={{ color: "var(--spark-ok-ink)" }}
                       >
                         Native {fmt} formatting enabled automatically.
@@ -636,7 +636,7 @@ export const RegionalAlertsCard: React.FC<{
                       title="Click to pause or resume"
                     />
                   </div>
-                  <p className="text-[11.5px] mt-1" style={META}>
+                  <p className="text-xs mt-1" style={META}>
                     {sub.states.length > 0
                       ? `States: ${sub.states.join(", ")}`
                       : "All states"}{" "}
@@ -652,7 +652,7 @@ export const RegionalAlertsCard: React.FC<{
                     type="button"
                     onClick={() => handleTest(sub)}
                     disabled={testing && testingUuid === sub.uuid}
-                    className="spark-btn-ghost text-[11px] px-2 py-1 rounded-lg inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    className="spark-btn-ghost text-xs px-2 py-1 rounded-lg inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     title="Send a test alert to configured channels"
                   >
                     <Send size={11} />
@@ -681,7 +681,7 @@ export const RegionalAlertsCard: React.FC<{
               </div>
 
               {/* Condition + Channel badges */}
-              <div className="flex flex-wrap gap-1.5 text-[11px]">
+              <div className="flex flex-wrap gap-1.5 text-xs">
                 {sub.alertOos ? (
                   <span
                     className="rounded-md px-2 py-0.5 font-medium"
@@ -742,7 +742,7 @@ export const RegionalAlertsCard: React.FC<{
                   {sub.recentDeliveries.slice(0, 3).map((d) => (
                     <div
                       key={d.uuid}
-                      className="flex items-center justify-between gap-2 text-[11px]"
+                      className="flex items-center justify-between gap-2 text-xs"
                     >
                       <span className="inline-flex items-center gap-1.5 truncate" style={SECONDARY}>
                         <CheckCircle2

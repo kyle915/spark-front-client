@@ -179,7 +179,7 @@ export const AskSparkDateWindowPill: React.FC<{
         aria-haspopup="menu"
         aria-expanded={open}
         title={`Synced reporting window: ${win.longLabel} (${win.startDate} to ${win.endDate}) — click to switch`}
-        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition hover:opacity-85 cursor-pointer"
+        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition hover:opacity-85 cursor-pointer"
         style={{
           background: "var(--spark-surface-2)",
           border: "1px solid var(--spark-border)",
@@ -218,7 +218,7 @@ export const AskSparkDateWindowPill: React.FC<{
                   setPeriod(opt.key);
                   setOpen(false);
                 }}
-                className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition hover:bg-[var(--spark-surface-2)] cursor-pointer border-0"
+                className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-[var(--spark-surface-2)] cursor-pointer border-0"
                 style={{
                   background: active ? "var(--spark-surface-2)" : "transparent",
                   color: active ? "var(--spark-text)" : "var(--spark-text-secondary)",
@@ -226,7 +226,7 @@ export const AskSparkDateWindowPill: React.FC<{
                 }}
               >
                 <span>{opt.longLabel}</span>
-                <span className="inline-flex items-center gap-1 text-[10.5px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                <span className="inline-flex items-center gap-1 text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
                   <span>{opt.shortLabel}</span>
                   {active ? <Check size={11} strokeWidth={2.2} style={{ color: "var(--spark-text)" }} /> : null}
                 </span>
@@ -293,7 +293,7 @@ export const AskSparkChannelPill: React.FC<{
       type="button"
       data-testid="ask-spark-channel-pill"
       onClick={() => resetLens()}
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium max-w-full transition hover:opacity-85 cursor-pointer ${className}`.trim()}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium max-w-full transition hover:opacity-85 cursor-pointer ${className}`.trim()}
       style={{
         background: "var(--spark-surface-2)",
         border: "1px solid var(--spark-border)",
@@ -328,7 +328,7 @@ export const AskSparkTerritoryPill: React.FC<{
   return (
     <span
       data-testid="ask-spark-territory-pill"
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium max-w-full ${className}`.trim()}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium max-w-full ${className}`.trim()}
       style={{
         background: "var(--spark-ok-bg, var(--spark-surface-2))",
         border: "1px solid var(--spark-ok-border, var(--spark-border))",
@@ -396,7 +396,7 @@ export const AskSparkEvidenceBar: React.FC<{
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition hover:opacity-85 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium transition hover:opacity-85 cursor-pointer"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -420,7 +420,7 @@ export const AskSparkEvidenceBar: React.FC<{
         </button>
       ) : (
         <span
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-hairline, var(--spark-border))",

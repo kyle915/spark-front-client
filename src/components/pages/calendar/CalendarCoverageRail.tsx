@@ -58,7 +58,7 @@ export const CoverRequestCard: React.FC<{
           </p>
           {request.brandName ? (
             <p
-              className="text-[11px] m-0 mt-0.5 truncate"
+              className="text-xs m-0 mt-0.5 truncate"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {request.brandName}
@@ -67,7 +67,7 @@ export const CoverRequestCard: React.FC<{
         </button>
         {request.isUrgent ? (
           <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold shrink-0"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold shrink-0"
             style={{
               background: "var(--spark-danger-bg)",
               color: "var(--spark-danger-ink)",
@@ -81,7 +81,7 @@ export const CoverRequestCard: React.FC<{
       </div>
 
       <div
-        className="flex items-center justify-between gap-2 text-[11px] tab-num"
+        className="flex items-center justify-between gap-2 text-xs tab-num"
         style={{ color: "var(--spark-text-secondary)" }}
       >
         <span className="truncate">
@@ -94,7 +94,7 @@ export const CoverRequestCard: React.FC<{
 
       {request.reason ? (
         <p
-          className="text-[11px] m-0 leading-snug"
+          className="text-xs m-0 leading-snug"
           style={{ color: "var(--spark-text-meta)" }}
         >
           {request.reason}
@@ -165,7 +165,7 @@ export const CalendarCoverageRail: React.FC<CalendarCoverageRailProps> = ({
             Coverage
           </h3>
           <p
-            className="text-[11px] m-0 mt-0.5 tab-num"
+            className="text-xs m-0 mt-0.5 tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {activeShiftsNow.length} live · {openCoverRequests.length} open
@@ -197,7 +197,7 @@ export const CalendarCoverageRail: React.FC<CalendarCoverageRailProps> = ({
       >
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <h4
-            className="mono text-[11px] uppercase font-semibold m-0"
+            className="mono text-xs uppercase font-semibold m-0"
             style={{
               letterSpacing: "0.14em",
               color: "var(--spark-text-meta)",
@@ -206,7 +206,7 @@ export const CalendarCoverageRail: React.FC<CalendarCoverageRailProps> = ({
             Live on Shift
           </h4>
           <span
-            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num"
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
             style={
               activeShiftsNow.length > 0
                 ? {
@@ -269,7 +269,7 @@ export const CalendarCoverageRail: React.FC<CalendarCoverageRailProps> = ({
                           {title}
                         </p>
                         <p
-                          className="text-[11px] m-0 mt-0.5 truncate"
+                          className="text-xs m-0 mt-0.5 truncate"
                           style={{ color: "var(--spark-text-secondary)" }}
                         >
                           {shift.brandName ? `${shift.brandName} · ` : ""}
@@ -295,7 +295,7 @@ export const CalendarCoverageRail: React.FC<CalendarCoverageRailProps> = ({
       >
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <h4
-            className="mono text-[11px] uppercase font-semibold m-0"
+            className="mono text-xs uppercase font-semibold m-0"
             style={{
               letterSpacing: "0.14em",
               color: "var(--spark-text-meta)",
@@ -304,7 +304,7 @@ export const CalendarCoverageRail: React.FC<CalendarCoverageRailProps> = ({
             Open &amp; Cover Requests
           </h4>
           <span
-            className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num"
+            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
             style={
               urgentCount > 0
                 ? {
@@ -359,7 +359,7 @@ export const CalendarCoverageRail: React.FC<CalendarCoverageRailProps> = ({
       <section className="px-4 py-3.5" aria-label="Upcoming retail holidays">
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <h4
-            className="mono text-[11px] uppercase font-semibold m-0 inline-flex items-center gap-1.5"
+            className="mono text-xs uppercase font-semibold m-0 inline-flex items-center gap-1.5"
             style={{
               letterSpacing: "0.14em",
               color: "var(--spark-text-meta)",
@@ -386,14 +386,14 @@ export const CalendarCoverageRail: React.FC<CalendarCoverageRailProps> = ({
                     {holiday.name}
                   </p>
                   <p
-                    className="text-[11px] m-0 mt-0.5 tab-num"
+                    className="text-xs m-0 mt-0.5 tab-num"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {holiday.label}
                   </p>
                 </div>
                 <span
-                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num shrink-0"
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num shrink-0"
                   style={
                     isSoon
                       ? {

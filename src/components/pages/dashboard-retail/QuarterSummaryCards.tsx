@@ -42,7 +42,7 @@ export default function QuarterSummaryCards({
             </div>
 
             <span
-              className="text-[11px] font-medium px-2 py-0.5 rounded-md whitespace-nowrap"
+              className="text-xs font-medium px-2 py-0.5 rounded-md whitespace-nowrap"
               style={{
                 background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
                 border: "1px solid var(--spark-hairline, var(--spark-border))",

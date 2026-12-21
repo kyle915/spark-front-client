@@ -343,7 +343,7 @@ const InvoiceRow: React.FC<{
                 {invoice.number}
               </button>
               <span
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold"
                 style={badge.style}
               >
                 {badge.showAlertIcon ? (
@@ -754,7 +754,7 @@ const InvoiceRow: React.FC<{
               <table className="w-full text-xs text-left border-collapse">
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-[11px]"
+                    className="text-xs"
                     style={{
                       color: "var(--spark-text-meta)",
                       borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -863,7 +863,7 @@ const InvoiceRow: React.FC<{
                       !readOnly && status === "sent" ? "followup" : "summary",
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition hover:opacity-85"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
                   style={ghostButton}
                 >
                   <Copy size={12} strokeWidth={1.85} aria-hidden />
@@ -876,7 +876,7 @@ const InvoiceRow: React.FC<{
                 <button
                   type="button"
                   onClick={handleDownloadLineItemsCsv}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition hover:opacity-85"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
                   style={ghostButton}
                 >
                   <Download size={12} strokeWidth={1.85} aria-hidden />
@@ -1306,7 +1306,7 @@ const BillingLedgerBody: React.FC<{
                 <span className="inline-flex items-center gap-1.5">
                   <span>{t.label}</span>
                   {cnt > 0 ? (
-                    <span className="mono text-[11px] opacity-70 tab-num">
+                    <span className="mono text-xs opacity-70 tab-num">
                       {cnt}
                     </span>
                   ) : null}
@@ -1392,7 +1392,7 @@ const BillingLedgerBody: React.FC<{
           >
             <div className="flex items-center gap-1.5 flex-wrap" role="row">
               <span
-                className="text-[11px] font-medium mr-1"
+                className="text-xs font-medium mr-1"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Sort:
@@ -1422,7 +1422,7 @@ const BillingLedgerBody: React.FC<{
                   <button
                     type="button"
                     onClick={() => toggleSort(colKey)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer transition"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium cursor-pointer transition"
                     style={{
                       background:
                         sortKey === colKey
@@ -1441,7 +1441,7 @@ const BillingLedgerBody: React.FC<{
               ))}
             </div>
             <div
-              className="mono text-[11px] tab-num font-medium"
+              className="mono text-xs tab-num font-medium"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               {filteredTotals.count} invoice
@@ -2043,7 +2043,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                 Unbilled Completed Shifts
               </span>
               <span
-                className="mono text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                className="mono text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
                 style={
                   hasUnbilled
                     ? {
@@ -2071,7 +2071,7 @@ const UnbilledRevenueRollupCard: React.FC<{
               ) : null}
             </div>
             <p
-              className="text-[11px] m-0 mt-0.5"
+              className="text-xs m-0 mt-0.5"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {hasUnbilled
@@ -2088,7 +2088,7 @@ const UnbilledRevenueRollupCard: React.FC<{
               data-testid="billing-batch-generate-drafts"
               disabled={Boolean(batchProgress)}
               onClick={() => setBatchConfirmOpen(true)}
-              className="px-3 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+              className="px-3 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 disabled:opacity-50"
               style={primaryButton}
             >
               <FileCheck2 size={12} strokeWidth={1.8} aria-hidden />
@@ -2105,7 +2105,7 @@ const UnbilledRevenueRollupCard: React.FC<{
               type="button"
               data-testid="billing-batch-select-all-ready"
               onClick={selectAllEligible}
-              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition hover:opacity-85"
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
               style={ghostButton}
             >
               Select all ready ({eligibleVisibleRows.length})
@@ -2115,7 +2115,7 @@ const UnbilledRevenueRollupCard: React.FC<{
             <button
               type="button"
               onClick={() => setSelectedTenantIds(new Set())}
-              className="px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition hover:opacity-85 bg-transparent border-0"
+              className="px-2 py-1 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-85 bg-transparent border-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Clear
@@ -2126,7 +2126,7 @@ const UnbilledRevenueRollupCard: React.FC<{
               type="button"
               onClick={() => setMissingRateOnly((v) => !v)}
               aria-pressed={missingRateOnly}
-              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition"
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition"
               style={{
                 background: missingRateOnly
                   ? "var(--spark-orange)"
@@ -2153,7 +2153,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                   ),
                 )
               }
-              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
               style={ghostButton}
             >
               <Download size={11.5} />
@@ -2177,7 +2177,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                   type="button"
                   aria-pressed={active}
                   onClick={() => onChangeWindow(p.key)}
-                  className="mono text-[11px] font-semibold px-2 py-1 rounded-md border-0 cursor-pointer transition"
+                  className="mono text-xs font-semibold px-2 py-1 rounded-md border-0 cursor-pointer transition"
                   style={
                     active
                       ? {
@@ -2216,7 +2216,7 @@ const UnbilledRevenueRollupCard: React.FC<{
               {batchProgress.currentBrand}…
             </span>
             <span
-              className="mono text-[11px] tab-num"
+              className="mono text-xs tab-num"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {Math.round((batchProgress.current / batchProgress.total) * 100)}%
@@ -2300,7 +2300,7 @@ const UnbilledRevenueRollupCard: React.FC<{
               {batchSummary.created.map((item) => (
                 <span
                   key={item.invoiceId}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
@@ -2341,7 +2341,7 @@ const UnbilledRevenueRollupCard: React.FC<{
           ) : null}
 
           {batchSummary.errors.length > 0 ? (
-            <ul className="m-0 pl-4 space-y-1 text-[11px]">
+            <ul className="m-0 pl-4 space-y-1 text-xs">
               {batchSummary.errors.map((errItem) => (
                 <li
                   key={errItem.tenantId}
@@ -2371,7 +2371,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                 borderBottom: "1px solid var(--spark-border)",
               }}
             >
-              <tr className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+              <tr className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                 <th className="w-10 py-2 pl-4 pr-1 text-left">
                   <input
                     ref={selectAllRef}
@@ -2515,7 +2515,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                       {row.unbilledEventsCount}
                     </td>
                     <td
-                      className="py-2.5 px-3 mono text-[11px] tab-num whitespace-nowrap"
+                      className="py-2.5 px-3 mono text-xs tab-num whitespace-nowrap"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {row.earliestDate ? (

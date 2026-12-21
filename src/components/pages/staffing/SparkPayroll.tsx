@@ -176,7 +176,7 @@ const WingspanReconcileModal: React.FC<{
         >
           <div>
             <p
-              className="mono text-[11px] mb-0.5"
+              className="mono text-xs mb-0.5"
               style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
             >
               WINGSPAN AUTO-RECONCILIATION
@@ -270,7 +270,7 @@ const WingspanReconcileModal: React.FC<{
                       style={{ background: "var(--spark-surface)" }}
                     >
                       <p
-                        className="text-[11px] font-medium m-0"
+                        className="text-xs font-medium m-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         {s.label}
@@ -345,7 +345,7 @@ const WingspanReconcileModal: React.FC<{
                             {fmtIsoDate(m.paidAt)}
                           </td>
                           <td
-                            className="px-3 py-2 mono text-[11px]"
+                            className="px-3 py-2 mono text-xs"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {m.paymentId}
@@ -682,7 +682,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
             <p className="tab-num text-xl font-bold mt-1 mb-0">
               {money(sheet.totalEstimatedPay)}
             </p>
-            <p className="mono text-[11px] mt-1 mb-0" style={{ color: "var(--spark-text-meta)" }}>
+            <p className="mono text-xs mt-1 mb-0" style={{ color: "var(--spark-text-meta)" }}>
               {rows.length} BA{rows.length === 1 ? "" : "s"} · {sheet.totalHours}h
             </p>
           </div>
@@ -695,7 +695,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
               {money(totalExtras)}
             </p>
             <p
-              className="mono text-[11px] mt-1 mb-0 truncate"
+              className="mono text-xs mt-1 mb-0 truncate"
               style={{ color: "var(--spark-text-meta)" }}
               title={extrasParts.join(" · ") || "No extras in this pay period"}
             >
@@ -713,7 +713,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
             >
               {money(sheet.totalPayout ?? sheet.totalEstimatedPay)}
             </p>
-            <p className="mono text-[11px] mt-1 mb-0" style={{ color: "var(--spark-text-meta)" }}>
+            <p className="mono text-xs mt-1 mb-0" style={{ color: "var(--spark-text-meta)" }}>
               Base pay + approved extras
             </p>
           </div>
@@ -725,7 +725,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
               </p>
               {sheet.totalHighHoursCheckWarnings > 0 ? (
                 <span
-                  className="mono text-[11px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
+                  className="mono text-xs font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
                   style={{
                     background: "rgba(239, 90, 42, 0.14)",
                     color: "var(--spark-orange)",
@@ -751,7 +751,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                 HIGH warning{sheet.totalHighHoursCheckWarnings === 1 ? "" : "s"}
               </span>
             </p>
-            <p className="mono text-[11px] mt-1 mb-0" style={{ color: "var(--spark-text-meta)" }}>
+            <p className="mono text-xs mt-1 mb-0" style={{ color: "var(--spark-text-meta)" }}>
               {sheet.flaggedRows} row{sheet.flaggedRows === 1 ? "" : "s"} need review
             </p>
           </div>
@@ -1058,7 +1058,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                 <th
                   key={h.label}
                   aria-sort={h.key ? ariaSortFor(h.key) : undefined}
-                  className="mono text-[11px] px-3 py-2 whitespace-nowrap"
+                  className="mono text-xs px-3 py-2 whitespace-nowrap"
                   style={{
                     letterSpacing: "0.12em",
                     color: "var(--spark-text-meta)",
@@ -1155,7 +1155,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                         </button>
                         {hasHigh ? (
                           <span
-                            className="mono text-[11px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1"
+                            className="mono text-xs font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1"
                             style={{
                               background: "rgba(239, 90, 42, 0.16)",
                               color: "var(--spark-orange)",
@@ -1223,7 +1223,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                             {breakdown.map((item) => (
                               <span
                                 key={item}
-                                className="mono text-[11px] whitespace-nowrap"
+                                className="mono text-xs whitespace-nowrap"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 {item}
@@ -1288,7 +1288,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                       )}
                     </td>
                     <td
-                      className="px-3 py-2.5 text-[11px]"
+                      className="px-3 py-2.5 text-xs"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -1298,7 +1298,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                             data-testid="payroll-row-missing-rate-btn"
                             onClick={() => setOpenUuid(r.ambassadorUuid)}
                             title="Expand shifts to set missing hourly rate inline"
-                            className="inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold cursor-pointer transition hover:opacity-90"
+                            className="inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-xs font-semibold cursor-pointer transition hover:opacity-90"
                             style={{
                               border: "1px dashed var(--spark-orange)",
                               color: "var(--spark-orange)",
@@ -1400,7 +1400,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
         </table>
       </div>
 
-      <p className="text-[11px] mt-4" style={{ color: "var(--spark-text-meta)" }}>
+      <p className="text-xs mt-4" style={{ color: "var(--spark-text-meta)" }}>
         Hours run from real check-in to check-out; a <span style={{ color: "var(--spark-gold)" }}>~</span> means a
         shift fell back to its scheduled length (no check-in/out pair). Total payout sums base pay
         (hours × booked rate) plus mileage reimbursement, shift extensions, approved out-of-pocket

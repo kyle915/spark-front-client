@@ -390,7 +390,7 @@ export function sparkExternalHtmlTooltip(
   const titleSpan = document.createElement("span");
   titleSpan.textContent = titleLines.join(" · ") || "";
   titleSpan.style.fontWeight = "600";
-  titleSpan.style.fontSize = "11.5px";
+  titleSpan.style.fontSize = "12px";
   titleSpan.style.color = "var(--spark-text)";
   header.appendChild(titleSpan);
 
@@ -398,7 +398,7 @@ export function sparkExternalHtmlTooltip(
   if (isProvisional) {
     const pill = document.createElement("span");
     pill.textContent = "In progress";
-    pill.style.fontSize = "10px";
+    pill.style.fontSize = "12px";
     pill.style.fontWeight = "600";
     pill.style.padding = "1px 6px";
     pill.style.borderRadius = "999px";
@@ -449,7 +449,7 @@ export function sparkExternalHtmlTooltip(
       const col = document.createElement("div");
       const k = document.createElement("div");
       k.textContent = colTitle;
-      k.style.fontSize = "10px";
+      k.style.fontSize = "12px";
       k.style.color = "var(--spark-text-meta)";
       const v = document.createElement("div");
       v.textContent = val;

@@ -139,7 +139,7 @@ export function TenantLogo({
     return (
       <span
         className={[
-          "w-5 h-5 rounded-[6px] text-[11px] font-semibold flex items-center justify-center shrink-0",
+          "w-5 h-5 rounded-[6px] text-xs font-semibold flex items-center justify-center shrink-0",
           active
             ? "bg-primary/25 text-primary"
             : "bg-base-300 text-base-content/65",

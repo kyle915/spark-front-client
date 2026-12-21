@@ -196,7 +196,7 @@ export const ClientLiveMapView: React.FC<{
                 >
                   <button
                     type="button"
-                    className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold"
+                    className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold"
                     onClick={() =>
                       useStoreSheetStore.getState().openStoreSheet({
                         storeName: selected.store,
@@ -211,7 +211,7 @@ export const ClientLiveMapView: React.FC<{
                     href={mapDirectionsHref(selected.position)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                    className="text-xs font-medium underline underline-offset-2 ml-auto"
                     style={{ color: "var(--spark-text-secondary)" }}
                   >
                     Directions ↗

@@ -130,7 +130,7 @@ export const CaseDropCardView: React.FC<{
         >
           <div className="space-y-1 min-w-0">
             <p
-              className="text-[11px] font-semibold uppercase tracking-[0.14em] m-0"
+              className="text-xs font-semibold uppercase tracking-[0.14em] m-0"
               style={{ color: eyebrowInk }}
             >
               {info.brandName || "Spark"} · Case Drop Delivery
@@ -353,7 +353,7 @@ export const CaseDropCardView: React.FC<{
             <div>
               <label
                 htmlFor="drop-recipient-name"
-                className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1"
+                className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1"
                 style={{ color: "#5c6154" }}
               >
                 Your name (optional)
@@ -377,7 +377,7 @@ export const CaseDropCardView: React.FC<{
             <div>
               <label
                 htmlFor="drop-note"
-                className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1"
+                className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1"
                 style={{ color: "#5c6154" }}
               >
                 Quick note (optional)
@@ -449,7 +449,7 @@ export const CaseDropCardView: React.FC<{
           </button>
 
           <p
-            className="text-[11px] text-center m-0"
+            className="text-xs text-center m-0"
             style={{ color: "#5f6457" }}
           >
             No account or login needed · Powered by Spark

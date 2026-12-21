@@ -911,7 +911,7 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
           {hasPlaybook ? "Store Playbook" : "Store Prep Kit"}
         </span>
         {playbook && playbook.priorVisits > 0 ? (
-          <span style={{ fontSize: 11.5, color: "#57534e", fontWeight: 600 }}>
+          <span style={{ fontSize: 12.5, color: "#57534e", fontWeight: 600 }}>
             From {playbook.priorVisits} prior visit
             {playbook.priorVisits === 1 ? "" : "s"}
           </span>
@@ -2050,7 +2050,7 @@ export default function PublicJobBoard() {
                       background: "#f5f5f4",
                       color: "#44403c",
                       border: "1px solid #d6d3d1",
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                     }}
                   >
                     Referred by {referralCode}
@@ -2480,7 +2480,7 @@ const panel: CSSProperties = {
 };
 const eyebrow: CSSProperties = {
   margin: "0 0 6px",
-  fontSize: 11,
+  fontSize: 12,
   letterSpacing: "0.16em",
   fontWeight: 700,
   color: "#78716c",

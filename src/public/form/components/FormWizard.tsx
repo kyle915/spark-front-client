@@ -47,7 +47,7 @@ export default function FormWizard({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] opacity-55 mb-1 tab-num">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] opacity-55 mb-1 tab-num">
             Step {current + 1} of {total}
           </p>
           <h1 className="editorial-serif text-xl sm:text-2xl font-semibold tracking-tight">

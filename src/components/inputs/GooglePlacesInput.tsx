@@ -334,13 +334,13 @@ export default function GooglePlacesInput({
               }
             >
               <div
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{ letterSpacing: "0.18em" }}
               >
                 + USE “{value}” AS TYPED
               </div>
               <div
-                className="text-[11px] mt-0.5"
+                className="text-xs mt-0.5"
                 style={{ color: light ? "#6b7280" : "rgba(var(--spark-ink-rgb),0.55)" }}
               >
                 Don&apos;t see your account? We&apos;ll save it exactly as you

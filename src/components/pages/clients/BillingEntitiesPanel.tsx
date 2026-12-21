@@ -172,7 +172,7 @@ const BillingEntitiesInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
           >
             BILLING ENTITIES · {entities.length}
@@ -310,7 +310,7 @@ const BillingEntitiesInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                         {entity.name}
                       </p>
                       <p
-                        className="text-[11px] m-0 mt-0.5"
+                        className="text-xs m-0 mt-0.5"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         {entity.stateLabel || "National / All states"}

@@ -191,7 +191,7 @@ function CheckinStoreSuggestions({
                 <span
                   style={{
                     flexShrink: 0,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 700,
                     padding: "2px 7px",
                     borderRadius: 999,
@@ -1216,7 +1216,7 @@ export default function IdentifyStep({
             <span
               style={{
                 flexShrink: 0,
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 700,
                 padding: "2px 7px",
                 borderRadius: 999,
@@ -1396,7 +1396,7 @@ export default function IdentifyStep({
         >
           <p
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               letterSpacing: "0.18em",
               textTransform: "uppercase",

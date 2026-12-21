@@ -315,7 +315,7 @@ export const ExecutiveSnapshotCard: React.FC<{
       >
         <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
           <span
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shrink-0"
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0"
             style={{
               background: enabled
                 ? "var(--spark-ok-bg)"
@@ -611,7 +611,7 @@ export const ExecutiveSnapshotCard: React.FC<{
                   }}
                 >
                   <dt
-                    className="text-[11px] font-medium block leading-snug"
+                    className="text-xs font-medium block leading-snug"
                     style={META}
                   >
                     {kpi.label}
@@ -671,7 +671,7 @@ export const ExecutiveSnapshotCard: React.FC<{
                               {d.storeName}
                             </p>
                             {d.market ? (
-                              <p className="text-[11px]" style={META}>
+                              <p className="text-xs" style={META}>
                                 {d.market}
                               </p>
                             ) : null}
@@ -762,7 +762,7 @@ export const ExecutiveSnapshotCard: React.FC<{
                           {c.market ? (
                             <span style={META}> ({c.market})</span>
                           ) : null}
-                          <p className="text-[11.5px] mt-0.5" style={SECONDARY}>
+                          <p className="text-xs mt-0.5" style={SECONDARY}>
                             {c.detail}
                           </p>
                         </div>
@@ -801,12 +801,12 @@ export const ExecutiveSnapshotCard: React.FC<{
                             {t.title}
                           </span>
                           {t.mentions > 1 ? (
-                            <span className="ml-1.5 text-[11px]" style={META}>
+                            <span className="ml-1.5 text-xs" style={META}>
                               · {t.mentions} mentions
                             </span>
                           ) : null}
                           {t.summary ? (
-                            <p className="text-[11.5px] mt-0.5" style={SECONDARY}>
+                            <p className="text-xs mt-0.5" style={SECONDARY}>
                               {t.summary}
                             </p>
                           ) : null}
@@ -852,10 +852,10 @@ export const ExecutiveSnapshotCard: React.FC<{
                       imgClassName="transition group-hover:scale-[1.02]"
                     />
                     <div className="px-2.5 py-2">
-                      <p className="text-[11.5px] font-semibold truncate" style={TEXT}>
+                      <p className="text-xs font-semibold truncate" style={TEXT}>
                         {p.store}
                       </p>
-                      <p className="text-[10.5px] truncate" style={META}>
+                      <p className="text-xs truncate" style={META}>
                         {[p.state, p.eventDate].filter(Boolean).join(" · ")}
                       </p>
                     </div>

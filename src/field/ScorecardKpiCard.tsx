@@ -48,7 +48,7 @@ export default function ScorecardKpiCard({
       <div>
         <div className="flex items-start justify-between gap-2 mb-3">
           <p
-            className="text-[11px] font-semibold uppercase tracking-[0.11em] leading-snug"
+            className="text-xs font-semibold uppercase tracking-[0.11em] leading-snug"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {kpi.label}
@@ -113,7 +113,7 @@ export default function ScorecardKpiCard({
               />
             </div>
             <p
-              className="mt-1.5 mono text-[11px] font-medium"
+              className="mt-1.5 mono text-xs font-medium"
               style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
             >
               {pct}% OF TARGET
@@ -123,7 +123,7 @@ export default function ScorecardKpiCard({
       </div>
       {kpi.note ? (
         <p
-          className="mt-3 pt-2.5 text-[11px] leading-snug"
+          className="mt-3 pt-2.5 text-xs leading-snug"
           style={{
             color: "var(--spark-text-meta)",
             borderTop: "1px solid var(--spark-hairline)",

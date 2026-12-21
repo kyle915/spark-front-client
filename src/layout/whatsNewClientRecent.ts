@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s102",
+    date: "December 21, 2026",
+    title: "Compact photo carousel and easier-to-read labels",
+    items: [
+      "Photos moved below performance — Recent photos now sit below Program performance in a compact horizontal carousel with previous and next arrows on desktop, so your numbers and chart show right away.",
+      "Easier-to-read text across Spark — Raised small labels, badges, and captions across dashboards, reports, and trackers to a consistent, readable minimum size.",
+      "Faster background loading — Brand lists, request counts, and recap summaries now make fewer repeat lookups behind the scenes so pages settle quicker, especially on larger programs.",
+    ],
+  },
+  {
     id: "2026-12-21s101",
     date: "December 21, 2026",
     title: "Faster client home and steadier request list paging",

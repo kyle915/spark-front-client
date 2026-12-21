@@ -344,19 +344,22 @@ describe("Wave 17 Track B — Tabbed Insights Deep Dive, Shared Period Sync & Da
       expect(css).toContain("backdrop-filter: blur(8px);");
     });
 
-    it("lifts residual 10px labels to 11px in SkuScorecardPage (LeaderPill) and AdminAiSpendCard", () => {
+    it("lifts residual sub-12px labels to 12px in SkuScorecardPage (LeaderPill) and AdminAiSpendCard", () => {
       const skuSrc = readSrc("src/components/pages/reports/SkuScorecardPage.tsx");
       const spendSrc = readSrc("src/components/settings/AdminAiSpendCard.tsx");
 
       expect(skuSrc).not.toContain("text-[10px]");
+      expect(skuSrc).not.toContain("text-[11px]");
       expect(skuSrc).toContain("const LeaderPill");
       const leaderIdx = skuSrc.indexOf("const LeaderPill");
-      expect(skuSrc.slice(leaderIdx, leaderIdx + 260)).toContain("text-[11px]");
+      expect(skuSrc.slice(leaderIdx, leaderIdx + 260)).toContain("text-xs");
 
       expect(spendSrc).not.toContain("text-[10px]");
+      expect(spendSrc).not.toContain("text-[11px]");
       expect(spendSrc).not.toContain("fontSize: 10");
-      expect(spendSrc).toContain("mono text-[11px]");
-      expect(spendSrc).toContain("fontSize: 11");
+      expect(spendSrc).not.toContain("fontSize: 11");
+      expect(spendSrc).toContain("mono text-xs");
+      expect(spendSrc).toContain("fontSize: 12");
     });
 
     it("harmonizes card padding in ShelfVoicePage and adds layout-matched skeletons in SparkReports", () => {

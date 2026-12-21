@@ -175,7 +175,7 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId }) => {
         <div>
           <h3 className="font-bold text-sm">Metro Market Breakdown</h3>
           <p
-            className="mono text-[11px] mt-1"
+            className="mono text-xs mt-1"
             style={{ letterSpacing: "0.08em", color: "var(--spark-text-meta)" }}
           >
             WEEK-BY-WEEK · {metros.length} MARKET{metros.length === 1 ? "" : "S"}
@@ -218,7 +218,7 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId }) => {
           </button>
         ))}
         <span
-          className="mono text-[11px] mx-1"
+          className="mono text-xs mx-1"
           style={{ color: "var(--spark-text-meta)" }}
         >
           OR

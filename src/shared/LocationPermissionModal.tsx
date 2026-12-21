@@ -53,7 +53,7 @@ function AddressBarDiagram({ kind }: { kind: LocationGuideSpec["barDiagramKind"]
             background: "#14160f",
             color: "#ffffff",
             fontWeight: 700,
-            fontSize: 11.5,
+            fontSize: 12.5,
           }}
         >
           iPhone Settings
@@ -91,7 +91,7 @@ function AddressBarDiagram({ kind }: { kind: LocationGuideSpec["barDiagramKind"]
           background: "#ef5a2a",
           color: "#ffffff",
           fontWeight: 700,
-          fontSize: 11.5,
+          fontSize: 12.5,
           boxShadow: "0 0 0 3px rgba(239, 90, 42, 0.28)",
           flexShrink: 0,
         }}
@@ -242,7 +242,7 @@ export function LocationPermissionModal({
                 gap: 6,
                 padding: "3px 9px",
                 borderRadius: 999,
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 700,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",

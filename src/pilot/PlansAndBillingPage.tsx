@@ -655,7 +655,7 @@ const PlansAndBillingBody: React.FC<{
                   ? " (CLIENT_BILLING_LAUNCHED=false)."
                   : "."}{" "}
                 Stripe {readiness.billingMode.toUpperCase()} · webhook{" "}
-                <span className="mono text-[11px]">
+                <span className="mono text-xs">
                   {readiness.webhookEndpointUrl}
                 </span>
               </p>
@@ -680,7 +680,7 @@ const PlansAndBillingBody: React.FC<{
             {readinessFlags.map((flag) => (
               <span
                 key={flag.label}
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold mono"
+                className="px-2.5 py-1 rounded-full text-xs font-semibold mono"
                 style={{
                   background: flag.ok
                     ? "var(--pilot-ok-bg)"
@@ -697,7 +697,7 @@ const PlansAndBillingBody: React.FC<{
               </span>
             ))}
             <span
-              className="px-2.5 py-1 rounded-full text-[11px] font-semibold mono"
+              className="px-2.5 py-1 rounded-full text-xs font-semibold mono"
               style={{
                 background: readiness.testSimulationActive
                   ? "var(--pilot-neutral-bg)"
@@ -947,7 +947,7 @@ const PlansAndBillingBody: React.FC<{
 
         {isUncapped ? (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] mono">
+            <div className="flex items-center justify-between text-xs mono">
               <span
                 className="px-2 py-0.5 rounded-full font-semibold"
                 style={{
@@ -1161,7 +1161,7 @@ const PlansAndBillingBody: React.FC<{
                               storeLabel: cv.storeLabel,
                             })
                           }
-                          className="text-[11px] underline opacity-75 hover:opacity-100 cursor-pointer"
+                          className="text-xs underline opacity-75 hover:opacity-100 cursor-pointer"
                         >
                           Reverse
                         </button>
@@ -1231,7 +1231,7 @@ const PlansAndBillingBody: React.FC<{
                 badge={
                   isCurrent ? (
                     <span
-                      className="px-2 py-0.5 rounded-full text-[11px] font-bold mono"
+                      className="px-2 py-0.5 rounded-full text-xs font-bold mono"
                       style={{
                         background: "var(--pilot-cta-bg)",
                         color: "var(--pilot-cta-fg)",
@@ -1261,7 +1261,7 @@ const PlansAndBillingBody: React.FC<{
                     </a>
                   ) : isHigherTierPlan && planRank(plan.planCode) < currentPlanRank ? (
                     <p
-                      className="text-[11px] text-center py-2 m-0 font-medium"
+                      className="text-xs text-center py-2 m-0 font-medium"
                       style={META}
                     >
                       {isUncapped ? "Included in Managed SOW" : `Included in ${badge.label}`}
@@ -1282,7 +1282,7 @@ const PlansAndBillingBody: React.FC<{
                         : `Switch to ${plan.displayName}`}
                     </button>
                   ) : (
-                    <p className="text-[11px] text-center" style={META}>
+                    <p className="text-xs text-center" style={META}>
                       Ask a Brand Admin to change plan
                     </p>
                   )

@@ -50,7 +50,7 @@ import {
  */
 
 const sectionLabel =
-  "sticky top-0 z-[1] px-2.5 py-1.5 text-[11px] font-medium";
+  "sticky top-0 z-[1] px-2.5 py-1.5 text-xs font-medium";
 
 const sectionLabelStyle: React.CSSProperties = {
   color: "var(--spark-text-meta)",
@@ -299,7 +299,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
               Portfolio Portal
             </span>
             <span
-              className="text-[11px] font-medium"
+              className="text-xs font-medium"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Rollup
@@ -363,7 +363,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
               Portfolio Portal
             </span>
             <span
-              className="text-[11px] font-medium"
+              className="text-xs font-medium"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Rollup
@@ -490,7 +490,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
             <span className="block truncate">{opt.name}</span>
             {subtitle ? (
               <span
-                className="block truncate text-[11px] font-normal"
+                className="block truncate text-xs font-normal"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {subtitle}
@@ -499,7 +499,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           </span>
           {active && (
             <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               <span
@@ -587,7 +587,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           <span className="block text-sm truncate">{current.name}</span>
           {triggerSubtitle ? (
             <span
-              className="block text-[11px] truncate"
+              className="block text-xs truncate"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {triggerSubtitle}
@@ -715,7 +715,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
                   Portfolio Portal
                 </span>
                 <span
-                  className="text-[11px] font-medium"
+                  className="text-xs font-medium"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Multi-brand
@@ -742,7 +742,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
             Portfolio Portal
           </span>
           <span
-            className="text-[11px] font-medium"
+            className="text-xs font-medium"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Rollup

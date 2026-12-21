@@ -2173,7 +2173,7 @@ export default function SparkPeople() {
                   {typeof pendingApprovalsCount === "number" &&
                   pendingApprovalsCount > 0 ? (
                     <span
-                      className="tab-num text-[11px] font-semibold px-1.5 py-0.5 rounded-full"
+                      className="tab-num text-xs font-semibold px-1.5 py-0.5 rounded-full"
                       style={{
                         background: "var(--spark-badge-alert-bg, #c2410c)",
                         color: "var(--spark-badge-alert-ink, #ffffff)",

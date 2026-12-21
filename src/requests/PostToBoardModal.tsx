@@ -132,7 +132,7 @@ export default function PostToBoardModal({
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <p
-            className="mono text-[11px] mb-1"
+            className="mono text-xs mb-1"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -161,7 +161,7 @@ export default function PostToBoardModal({
               }}
             >
               <p
-                className="mono text-[11px] mb-1"
+                className="mono text-xs mb-1"
                 style={{
                   letterSpacing: "0.18em",
                   color: "var(--spark-lime)",
@@ -177,7 +177,7 @@ export default function PostToBoardModal({
             <>
               <label className="block">
                 <span
-                  className="mono text-[11px] block mb-1.5"
+                  className="mono text-xs block mb-1.5"
                   style={{
                     letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
@@ -206,7 +206,7 @@ export default function PostToBoardModal({
 
               <label className="block">
                 <span
-                  className="mono text-[11px] block mb-1.5"
+                  className="mono text-xs block mb-1.5"
                   style={{
                     letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
@@ -234,7 +234,7 @@ export default function PostToBoardModal({
 
               <label className="block">
                 <span
-                  className="mono text-[11px] block mb-1.5"
+                  className="mono text-xs block mb-1.5"
                   style={{
                     letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
@@ -261,7 +261,7 @@ export default function PostToBoardModal({
 
               {error && (
                 <p
-                  className="mono text-[11px]"
+                  className="mono text-xs"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--spark-orange)",

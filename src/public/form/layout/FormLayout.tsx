@@ -114,7 +114,7 @@ export default function SparkFormLayout({
           />
           <span
             aria-hidden="true"
-            className="hidden sm:inline mono text-[11px] ml-3"
+            className="hidden sm:inline mono text-xs ml-3"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta, rgba(20, 22, 15, 0.70))",
@@ -123,7 +123,7 @@ export default function SparkFormLayout({
             /
           </span>
           <span
-            className="hidden sm:inline mono text-[11px] font-semibold ml-2"
+            className="hidden sm:inline mono text-xs font-semibold ml-2"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",

@@ -120,7 +120,7 @@ const Body: React.FC<{ tenantId: string; onDismiss: () => void }> = ({
             onClick={() => setExpanded(true)}
             aria-expanded={false}
             data-testid="setup-checklist-expand-btn"
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium cursor-pointer transition spark-row-hover"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium cursor-pointer transition spark-row-hover"
             style={{
               color: "var(--spark-text-secondary)",
               background: "transparent",
@@ -133,7 +133,7 @@ const Body: React.FC<{ tenantId: string; onDismiss: () => void }> = ({
           <button
             type="button"
             onClick={onDismiss}
-            className="text-[11.5px] font-medium underline underline-offset-4 shrink-0 cursor-pointer bg-transparent border-0 p-0"
+            className="text-xs font-medium underline underline-offset-4 shrink-0 cursor-pointer bg-transparent border-0 p-0"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Hide

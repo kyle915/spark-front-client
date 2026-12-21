@@ -123,7 +123,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
               </span>
               {item.venue ? (
                 <span
-                  className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium shrink-0"
+                  className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium shrink-0"
                   style={{
                     background: "var(--spark-surface)",
                     color: "var(--spark-text-meta)",

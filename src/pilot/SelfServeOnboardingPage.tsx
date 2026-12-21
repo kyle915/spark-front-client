@@ -392,7 +392,7 @@ const UnauthenticatedSignupStep: React.FC<{
             >
               <p className="text-sm font-semibold">{s.name}</p>
               <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>{s.description}</p>
-              <p className="text-[11px] mono font-medium" style={{ color: "var(--pilot-ok-fg)" }}>
+              <p className="text-xs mono font-medium" style={{ color: "var(--pilot-ok-fg)" }}>
                 Template: {s.templateName} · Default SKU: {s.defaultSkuHint}
               </p>
             </div>
@@ -945,7 +945,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
             style={{ borderTop: "1px solid var(--spark-border)" }}
           >
             <label className="md:col-span-2 space-y-1">
-              <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>Store / Venue *</span>
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>Store / Venue *</span>
               <input
                 type="text"
                 required
@@ -957,7 +957,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>City / State</span>
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>City / State</span>
               <div className="flex gap-1.5">
                 <input
                   type="text"
@@ -979,7 +979,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
               </div>
             </label>
             <label className="space-y-1">
-              <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>Visit Date ({st.businessTimezone}) *</span>
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>Visit Date ({st.businessTimezone}) *</span>
               <input
                 type="date"
                 required
@@ -990,7 +990,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>Samples *</span>
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>Samples *</span>
               <input
                 type="number"
                 required
@@ -1004,7 +1004,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>Consumers *</span>
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>Consumers *</span>
               <input
                 type="number"
                 required
@@ -1018,7 +1018,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>Observed Units *</span>
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>Observed Units *</span>
               <input
                 type="number"
                 required
@@ -1043,7 +1043,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
               {submittingField ? "Submitting…" : "Log Field Recap"}
             </button>
             <label className="md:col-span-8 space-y-1">
-              <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>Shift notes (optional)</span>
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>Shift notes (optional)</span>
               <input
                 type="text"
                 value={quickNotes}

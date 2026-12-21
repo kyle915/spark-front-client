@@ -215,7 +215,7 @@ const LocationMap: FC<Props> = ({
               href={mapDirectionsHref(markerPosition)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold no-underline hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold no-underline hover:underline"
               style={{ color: "var(--spark-text)" }}
             >
               <span>Directions</span>

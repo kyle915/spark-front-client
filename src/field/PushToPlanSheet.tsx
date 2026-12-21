@@ -310,7 +310,7 @@ export default function PushToPlanSheet({
                         <span className="flex-1 min-w-0">
                           <span className="text-sm">{m.label}</span>
                           {m.parts.length ? (
-                            <span className="block text-[11px] opacity-55">
+                            <span className="block text-xs opacity-55">
                               {m.parts.map((p) => `${p.label} × ${p.value}`).join(" · ")}
                             </span>
                           ) : null}
@@ -322,7 +322,7 @@ export default function PushToPlanSheet({
                     ))}
                   </div>
                 )}
-                <p className="text-[11px] opacity-50">
+                <p className="text-xs opacity-50">
                   Numbers come straight from the recap and can't be changed here.
                   Plans only total approved recaps.
                 </p>

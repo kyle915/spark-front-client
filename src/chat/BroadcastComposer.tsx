@@ -101,7 +101,7 @@ const RecipientPicker: React.FC<{
         {filteredGroups.length > 0 ? (
           <div>
             <p
-              className="mono text-[11px] px-3 pt-2 pb-1"
+              className="mono text-xs px-3 pt-2 pb-1"
               style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
             >
               GROUPS
@@ -125,7 +125,7 @@ const RecipientPicker: React.FC<{
                     <span>{g.name}</span>
                   </span>
                   <span
-                    className="mono text-[11px]"
+                    className="mono text-xs"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {count} {count === 1 ? "BA" : "BAs"}
@@ -136,7 +136,7 @@ const RecipientPicker: React.FC<{
           </div>
         ) : null}
         <p
-          className="mono text-[11px] px-3 pt-2 pb-1"
+          className="mono text-xs px-3 pt-2 pb-1"
           style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
         >
           AMBASSADORS
@@ -257,7 +257,7 @@ const BroadcastComposer: React.FC<{
         <div className="flex items-center justify-between mb-3">
           <div>
             <p
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
             >
               COMMS · NEW MESSAGE
@@ -283,7 +283,7 @@ const BroadcastComposer: React.FC<{
         ) : (
           <>
             <p
-              className="mono text-[11px] mb-1.5"
+              className="mono text-xs mb-1.5"
               style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
             >
               RECIPIENTS {totalRecipients > 0 ? `· ${totalRecipients} SELECTED` : ""}
@@ -291,7 +291,7 @@ const BroadcastComposer: React.FC<{
             <Suspense
               fallback={
                 <div
-                  className="p-4 mono text-[11px]"
+                  className="p-4 mono text-xs"
                   style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
                 >
                   LOADING RECIPIENTS…

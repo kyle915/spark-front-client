@@ -179,7 +179,7 @@ const AmbassadorSelectInner: React.FC<{
         ))}
       </select>
       {totalCount > options.length ? (
-        <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
           Showing {options.length} of {totalCount} active BAs — type a name above to narrow.
         </p>
       ) : null}
@@ -950,7 +950,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 {t.icon}
                 <span>{t.label}</span>
                 {t.count != null ? (
-                  <span className="mono text-[11px] opacity-80 tab-num">
+                  <span className="mono text-xs opacity-80 tab-num">
                     ({t.count})
                   </span>
                 ) : null}
@@ -1259,7 +1259,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               <table className="w-full text-xs">
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-[11px]"
+                    className="text-xs"
                     style={{
                       color: "var(--spark-text-meta)",
                       borderBottom: "1px solid var(--spark-border)",
@@ -1361,7 +1361,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                             <p className="font-semibold">{item.market}</p>
                             {item.storageAddress ? (
                               <p
-                                className="text-[11px]"
+                                className="text-xs"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 {item.storageAddress}
@@ -1371,7 +1371,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                           <td className="p-3">
                             <p className="font-semibold">{item.skuLabel}</p>
                             <p
-                              className="text-[11px]"
+                              className="text-xs"
                               style={{ color: "var(--spark-text-meta)" }}
                             >
                               {item.unitType === "cases"
@@ -1384,7 +1384,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                             <div>
                               {item.quantityOnHand.toLocaleString()} {item.unitType}
                               <span
-                                className="block text-[11px] font-normal"
+                                className="block text-xs font-normal"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 Min {item.lowStockThreshold}
@@ -1429,7 +1429,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                                     </span>
                                     {item.projectedRunoutDate ? (
                                       <span
-                                        className="text-[11px] tab-num"
+                                        className="text-xs tab-num"
                                         style={{ color: "var(--spark-text-meta)" }}
                                       >
                                         Out ~{item.projectedRunoutDate}
@@ -1659,7 +1659,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                         : "—"}
                     </td>
                     <td
-                      className="p-3 text-[11px] font-normal"
+                      className="p-3 text-xs font-normal"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {stockTotals.lowStockCount > 0
@@ -2141,7 +2141,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             <table className="w-full text-xs">
               <thead className="spark-sticky-thead">
                 <tr
-                  className="text-[11px]"
+                  className="text-xs"
                   style={{
                     color: "var(--spark-text-meta)",
                     borderBottom: "1px solid var(--spark-border)",
@@ -2167,7 +2167,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                     <td className="p-3">
                       <span className="font-semibold">{m.skuLabel}</span>
                       <span
-                        className="block text-[11px]"
+                        className="block text-xs"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         {m.market}
@@ -2196,7 +2196,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                     <td className="p-3">
                       <span>{m.note || m.eventName || "—"}</span>
                       {m.trackingNumber ? (
-                        <span className="ml-2 mono text-[11px]">
+                        <span className="ml-2 mono text-xs">
                           {toSafeExternalHref(m.trackingUrl) ? (
                             <a
                               href={toSafeExternalHref(m.trackingUrl) ?? undefined}
@@ -2213,7 +2213,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                       ) : null}
                       {m.actorName ? (
                         <span
-                          className="block text-[11px]"
+                          className="block text-xs"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           By {m.actorName}

@@ -126,7 +126,7 @@ const Field: React.FC<{
     <div className="mt-1.5">{children}</div>
     {hint ? (
       <span
-        className="block mt-1 text-[11px]"
+        className="block mt-1 text-xs"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {hint}
@@ -168,14 +168,14 @@ const ProductPicker: React.FC<{
       <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
         <span style={labelMini}>Products to sample</span>
         <div className="flex items-center gap-2">
-          <span className="text-[11px]" style={{ color: "var(--spark-lime)" }}>
+          <span className="text-xs" style={{ color: "var(--spark-lime)" }}>
             {selected.length} selected
           </span>
           {selected.length > 0 ? (
             <button
               type="button"
               onClick={() => onChange([])}
-              className="text-[11px] underline"
+              className="text-xs underline"
               style={{ color: "var(--spark-text-meta)" }}
             >
               clear
@@ -258,7 +258,7 @@ const ConfirmationStatusChip: React.FC<{
           };
   return (
     <span
-      className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
+      className="px-2 py-0.5 rounded-md text-xs font-semibold"
       style={tone}
     >
       {status}
@@ -271,7 +271,7 @@ const StageBadge: React.FC<{ stage: string; sentAt: string | null }> = ({
   sentAt,
 }) => (
   <span
-    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px]"
+    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs"
     style={{
       background: sentAt ? "var(--spark-accent-lime-bg)" : "rgba(var(--spark-ink-rgb),0.05)",
       border: `1px solid ${sentAt ? "var(--spark-accent-lime-border)" : "var(--spark-border)"}`,
@@ -354,7 +354,7 @@ const HistoryRow: React.FC<{
           </p>
           {sheetBits.length > 0 ? (
             <p
-              className="text-[11px] mt-0.5"
+              className="text-xs mt-0.5"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {sheetBits.join(" · ")}
@@ -362,7 +362,7 @@ const HistoryRow: React.FC<{
           ) : null}
           {row.products.length > 0 ? (
             <p
-              className="text-[11px] mt-0.5"
+              className="text-xs mt-0.5"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {row.products.length} SKU{row.products.length === 1 ? "" : "s"}
@@ -373,7 +373,7 @@ const HistoryRow: React.FC<{
           <ConfirmationStatusChip status={confirmationChip(row.sends)} />
           {stampRaw ? (
             <span
-              className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
+              className="px-2 py-0.5 rounded-md text-xs font-semibold"
               style={
                 stampIsError
                   ? {
@@ -400,7 +400,7 @@ const HistoryRow: React.FC<{
           ))}
           {cancelled ? (
             <span
-              className="px-2 py-0.5 rounded-md text-[11px]"
+              className="px-2 py-0.5 rounded-md text-xs"
               style={{
                 background: "rgba(239,90,42,0.12)",
                 border: "1px solid rgba(239,90,42,0.4)",
@@ -414,14 +414,14 @@ const HistoryRow: React.FC<{
               type="button"
               disabled={busy}
               onClick={() => onCancel(row.uuid)}
-              className="text-[11px] underline"
+              className="text-xs underline"
               style={{ color: "var(--spark-text-meta)" }}
             >
               stop reminders
             </button>
           ) : (
             <span
-              className="text-[11px]"
+              className="text-xs"
               style={{ color: "var(--spark-text-meta)" }}
             >
               reminders off
@@ -430,7 +430,7 @@ const HistoryRow: React.FC<{
         </div>
       </div>
       {failed.length > 0 ? (
-        <p className="text-[11px] mt-1" style={{ color: "var(--spark-orange)" }}>
+        <p className="text-xs mt-1" style={{ color: "var(--spark-orange)" }}>
           {failed
             .map(
               (f) =>
@@ -442,7 +442,7 @@ const HistoryRow: React.FC<{
         </p>
       ) : null}
       {stampRaw.toLowerCase().includes("error") ? (
-        <p className="text-[11px] mt-1" style={{ color: "var(--spark-orange)" }}>
+        <p className="text-xs mt-1" style={{ color: "var(--spark-orange)" }}>
           Sheet stamp Error — check Confirmation Error on the workbook row.
         </p>
       ) : null}

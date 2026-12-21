@@ -835,7 +835,7 @@ export function InsightsBody({
       <p className="text-xs tab-num min-w-0 whitespace-normal inline-flex items-center gap-1.5 flex-wrap text-spark-meta m-0">
         <span>{formatFriendlyDateRange(startDate, endDate)}</span>
         {selectedState ? (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-[var(--spark-ok-bg)] text-[var(--spark-ok-ink)] border border-[var(--spark-ok-border)]">
+          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-[var(--spark-ok-bg)] text-[var(--spark-ok-ink)] border border-[var(--spark-ok-border)]">
             <span>{selectedState}</span>
             <button
               type="button"

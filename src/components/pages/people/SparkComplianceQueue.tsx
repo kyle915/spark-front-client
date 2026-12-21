@@ -250,7 +250,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
               <span className={statusChip}>{doc.verificationStatus}</span>
               {positionLabel ? (
                 <span
-                  className="mono text-[11px] tab-num"
+                  className="mono text-xs tab-num"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {positionLabel}
@@ -432,7 +432,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
                   ) : null}
                   {ai.warnings.length > 0 ? (
                     <ul
-                      className="m-0 pl-4 space-y-0.5 text-[11px]"
+                      className="m-0 pl-4 space-y-0.5 text-xs"
                       style={{ color: "var(--spark-orange)" }}
                     >
                       {ai.warnings.map((w, idx) => (
@@ -539,7 +539,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
                           key={preset}
                           type="button"
                           onClick={() => setRejectNote(preset)}
-                          className="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition"
+                          className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition"
                           style={{
                             background: active
                               ? "color-mix(in srgb, var(--spark-orange) 16%, transparent)"
@@ -602,7 +602,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
         {/* Desktop keyboard shortcut legend */}
         <div
           data-testid="compliance-preview-shortcuts"
-          className="hidden md:flex flex-wrap items-center justify-between gap-2 pt-3 mt-4 text-[11px]"
+          className="hidden md:flex flex-wrap items-center justify-between gap-2 pt-3 mt-4 text-xs"
           style={{
             borderTop: "1px solid var(--spark-border)",
             color: "var(--spark-text-meta)",
@@ -611,7 +611,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-xs font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -625,7 +625,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1">
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-xs font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -639,7 +639,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1">
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-xs font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -653,7 +653,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1">
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-xs font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -664,7 +664,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
               </kbd>
               <span>or</span>
               <kbd
-                className="mono px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                className="mono px-1.5 py-0.5 rounded text-xs font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -1284,7 +1284,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                 </p>
                 {kpi.sublabel ? (
                   <p
-                    className="text-[11px] m-0 mt-0.5 truncate"
+                    className="text-xs m-0 mt-0.5 truncate"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {kpi.sublabel}
@@ -1650,7 +1650,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                             </div>
                             {ai.summary ? (
                               <p
-                                className="m-0 text-[11px]"
+                                className="m-0 text-xs"
                                 style={{ color: "var(--spark-text-secondary)" }}
                               >
                                 {ai.summary}
@@ -1658,7 +1658,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                             ) : null}
                             {ai.warnings.length > 0 ? (
                               <ul
-                                className="m-0 pl-4 space-y-0.5 text-[11px]"
+                                className="m-0 pl-4 space-y-0.5 text-xs"
                                 style={{ color: "var(--spark-orange)" }}
                               >
                                 {ai.warnings.map((w, idx) => (
@@ -1779,7 +1779,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                             key={preset}
                             type="button"
                             onClick={() => setRejectReason(preset)}
-                            className="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition"
+                            className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition"
                             style={{
                               background:
                                 rejectReason.trim() === preset

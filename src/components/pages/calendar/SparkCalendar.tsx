@@ -237,7 +237,7 @@ const OpsStateBadge: React.FC<{ state: ShiftOpsState }> = ({ state }) => {
   if (state === "live") {
     return (
       <span
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full mono text-[11.5px] leading-none font-semibold shrink-0"
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full mono text-xs leading-none font-semibold shrink-0"
         style={{
           background: "var(--spark-ok-bg, rgba(var(--spark-accent-rgb), 0.14))",
           color: "var(--spark-ok-ink)",
@@ -251,7 +251,7 @@ const OpsStateBadge: React.FC<{ state: ShiftOpsState }> = ({ state }) => {
   if (state === "unstaffed") {
     return (
       <span
-        className="inline-flex items-center px-1.5 py-0.5 rounded-full mono text-[11.5px] leading-none font-semibold shrink-0"
+        className="inline-flex items-center px-1.5 py-0.5 rounded-full mono text-xs leading-none font-semibold shrink-0"
         style={{
           background: "rgba(239, 90, 42, 0.14)",
           color: "var(--spark-orange)",
@@ -264,7 +264,7 @@ const OpsStateBadge: React.FC<{ state: ShiftOpsState }> = ({ state }) => {
   if (state === "recap_filed") {
     return (
       <span
-        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full mono text-[11.5px] leading-none font-semibold shrink-0"
+        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full mono text-xs leading-none font-semibold shrink-0"
         style={{
           background: "rgba(var(--spark-ink-rgb), 0.06)",
           color: "var(--spark-ok-ink, var(--spark-text-secondary))",
@@ -399,7 +399,7 @@ const SlotShiftsPopover: React.FC<{
             {state.title}
           </p>
           <p
-            className="text-[11px] mono m-0 mt-0.5 tab-num"
+            className="text-xs mono m-0 mt-0.5 tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {state.subtitle}
@@ -440,7 +440,7 @@ const SlotShiftsPopover: React.FC<{
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex items-center justify-between gap-2 min-w-0">
                   <span
-                    className="mono text-[11px] tab-num shrink-0"
+                    className="mono text-xs tab-num shrink-0"
                     style={{ color }}
                   >
                     {s.startLabel}–{s.endLabel}
@@ -455,7 +455,7 @@ const SlotShiftsPopover: React.FC<{
                 </p>
                 {s.market ? (
                   <p
-                    className="text-[11px] m-0 truncate"
+                    className="text-xs m-0 truncate"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {s.market}
@@ -553,7 +553,7 @@ const CalendarAgendaView: React.FC<{
                     </h2>
                     {isToday ? (
                       <span
-                        className="mono text-[11px] px-1.5 py-0.5 rounded-full font-semibold"
+                        className="mono text-xs px-1.5 py-0.5 rounded-full font-semibold"
                         style={{
                           background: "var(--spark-ok-bg, rgba(var(--spark-accent-rgb), 0.14))",
                           color: "var(--spark-ok-ink)",
@@ -563,7 +563,7 @@ const CalendarAgendaView: React.FC<{
                       </span>
                     ) : null}
                     <span
-                      className="mono text-[11px] tab-num"
+                      className="mono text-xs tab-num"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {dayShifts.length} {dayShifts.length === 1 ? "shift" : "shifts"}
@@ -778,7 +778,7 @@ const TimeGrid: React.FC<{
                   }}
                 >
                   <span
-                    className="mono text-[11px] whitespace-nowrap"
+                    className="mono text-xs whitespace-nowrap"
                     style={{
                       letterSpacing: "0.02em",
                       color: "var(--spark-text-meta)",
@@ -978,7 +978,7 @@ const TimeGrid: React.FC<{
                         >
                           <div className="flex items-center justify-between gap-1 min-w-0">
                             <span
-                              className="mono text-[11px]"
+                              className="mono text-xs"
                               style={{
                                 letterSpacing: "0.02em",
                                 lineHeight: 1.25,
@@ -1014,7 +1014,7 @@ const TimeGrid: React.FC<{
                           </span>
                           {showMarket && (
                             <span
-                              className="text-[11px]"
+                              className="text-xs"
                               style={{
                                 lineHeight: 1.25,
                                 color: "var(--spark-text-meta)",
@@ -1092,12 +1092,12 @@ const TimeGrid: React.FC<{
                               {compactMode ? (
                                 <div className="flex items-center gap-1 min-w-0">
                                   <span
-                                    className="mono text-[11px] shrink-0"
+                                    className="mono text-xs shrink-0"
                                     style={{ color }}
                                   >
                                     {s.startLabel}
                                   </span>
-                                  <span className="text-[11px] font-semibold truncate min-w-0 flex-1">
+                                  <span className="text-xs font-semibold truncate min-w-0 flex-1">
                                     {s.title}
                                   </span>
                                 </div>
@@ -1105,7 +1105,7 @@ const TimeGrid: React.FC<{
                                 <div className="flex flex-col gap-0.5 min-w-0">
                                   <div className="flex items-center justify-between gap-1 min-w-0">
                                     <span
-                                      className="mono text-[11px] truncate"
+                                      className="mono text-xs truncate"
                                       style={{ color, lineHeight: 1.15 }}
                                     >
                                       {s.startLabel}–{s.endLabel}
@@ -1132,7 +1132,7 @@ const TimeGrid: React.FC<{
                                     ) : null}
                                   </div>
                                   <span
-                                    className="text-[11.5px] font-semibold truncate min-w-0"
+                                    className="text-xs font-semibold truncate min-w-0"
                                     style={{ lineHeight: 1.2 }}
                                   >
                                     {s.title}
@@ -1167,7 +1167,7 @@ const TimeGrid: React.FC<{
                                 },
                               });
                             }}
-                            className="w-full min-w-0 rounded-md px-2 py-0.5 text-center mono text-[11px] font-semibold cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)]"
+                            className="w-full min-w-0 rounded-md px-2 py-0.5 text-center mono text-xs font-semibold cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)]"
                             style={{
                               background: "var(--spark-surface)",
                               color: "var(--spark-text-secondary)",
@@ -1364,7 +1364,7 @@ const MonthGrid: React.FC<{
                           <span className="spark-live-clock-dot shrink-0" aria-hidden />
                         ) : null}
                         <span
-                          className="mono text-[11.5px] shrink-0"
+                          className="mono text-xs shrink-0"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {s.startLabel}
@@ -1410,7 +1410,7 @@ const MonthGrid: React.FC<{
                             },
                           });
                         }}
-                        className="mono text-[11px] font-semibold hover:underline px-1 cursor-pointer"
+                        className="mono text-xs font-semibold hover:underline px-1 cursor-pointer"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
                         +{hiddenCount} more
@@ -2393,7 +2393,7 @@ export default function SparkCalendar() {
           <kbd
             aria-hidden="true"
             title="Press / to focus search"
-            className="hidden sm:inline-flex items-center justify-center h-6 min-w-[22px] px-1.5 rounded-md mono text-[11px] font-medium shrink-0 select-none"
+            className="hidden sm:inline-flex items-center justify-center h-6 min-w-[22px] px-1.5 rounded-md mono text-xs font-medium shrink-0 select-none"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-border)",

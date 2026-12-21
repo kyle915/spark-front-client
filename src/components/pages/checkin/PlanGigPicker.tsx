@@ -122,7 +122,7 @@ export default function PlanGigPicker({
                     <span
                       data-testid={`plan-gig-distance-${gig.id}`}
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 700,
                         padding: "1px 7px",
                         borderRadius: 999,

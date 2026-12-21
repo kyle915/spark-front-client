@@ -335,7 +335,7 @@ const Inner: React.FC = () => {
               <tr
                 className="text-left mono"
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   letterSpacing: "0.14em",
                   color: "var(--spark-text-meta)",
                 }}
@@ -412,7 +412,7 @@ const Inner: React.FC = () => {
                                 approveRequestRow(r);
                               }}
                               title="Approve this request"
-                              className="mono text-[11px] px-2 py-1 rounded-full"
+                              className="mono text-xs px-2 py-1 rounded-full"
                               style={{
                                 letterSpacing: "0.1em",
                                 border: "1px solid var(--spark-lime)",
@@ -450,7 +450,7 @@ export default function SparkRecentSubmissions() {
       <div className="space-y-6 max-w-7xl">
         <div>
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",

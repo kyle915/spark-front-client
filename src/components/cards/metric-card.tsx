@@ -183,7 +183,7 @@ export function MetricCard({
           </div>
           {note ? (
             <p
-              className="text-[11px] mt-1.5 leading-snug"
+              className="text-xs mt-1.5 leading-snug"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {note}

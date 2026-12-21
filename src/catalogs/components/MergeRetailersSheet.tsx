@@ -241,7 +241,7 @@ export function MergeRetailersSheet({
                   Merged “{lastResult.sourceName}” into “{lastResult.targetName}”
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-3 mono text-[11px] tab-num">
+              <div className="flex flex-wrap items-center gap-3 mono text-xs tab-num">
                 <span>{lastResult.movedEvents} events moved</span>
                 <span>{lastResult.movedRequests} requests moved</span>
                 <span>{lastResult.movedRecaps} recaps moved</span>
@@ -288,7 +288,7 @@ export function MergeRetailersSheet({
                   </p>
                   {sourceRetailer.address || sourceRetailer.stateLabel ? (
                     <p
-                      className="text-[11px] truncate m-0"
+                      className="text-xs truncate m-0"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {[sourceRetailer.address, sourceRetailer.stateLabel]
@@ -300,7 +300,7 @@ export function MergeRetailersSheet({
                 <button
                   type="button"
                   onClick={() => setSourceRetailer(null)}
-                  className="text-[11px] font-semibold underline cursor-pointer bg-transparent border-0 shrink-0"
+                  className="text-xs font-semibold underline cursor-pointer bg-transparent border-0 shrink-0"
                   style={{ color: "var(--spark-orange)" }}
                 >
                   Change
@@ -347,7 +347,7 @@ export function MergeRetailersSheet({
                       </span>
                       {r.address || r.stateLabel ? (
                         <span
-                          className="text-[11px] block truncate"
+                          className="text-xs block truncate"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {[r.address, r.stateLabel].filter(Boolean).join(" · ")}
@@ -399,7 +399,7 @@ export function MergeRetailersSheet({
                   </p>
                   {targetRetailer.address || targetRetailer.stateLabel ? (
                     <p
-                      className="text-[11px] truncate m-0"
+                      className="text-xs truncate m-0"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {[targetRetailer.address, targetRetailer.stateLabel]
@@ -411,7 +411,7 @@ export function MergeRetailersSheet({
                 <button
                   type="button"
                   onClick={() => setTargetRetailer(null)}
-                  className="text-[11px] font-semibold underline cursor-pointer bg-transparent border-0 shrink-0"
+                  className="text-xs font-semibold underline cursor-pointer bg-transparent border-0 shrink-0"
                   style={{ color: "var(--spark-lime)" }}
                 >
                   Change
@@ -453,7 +453,7 @@ export function MergeRetailersSheet({
                       </span>
                       {r.address || r.stateLabel ? (
                         <span
-                          className="text-[11px] block truncate"
+                          className="text-xs block truncate"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {[r.address, r.stateLabel].filter(Boolean).join(" · ")}
@@ -475,7 +475,7 @@ export function MergeRetailersSheet({
               }}
             >
               <p
-                className="mono text-[11px] uppercase m-0"
+                className="mono text-xs uppercase m-0"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
@@ -493,7 +493,7 @@ export function MergeRetailersSheet({
                 </span>
               </div>
               <p
-                className="m-0 text-[11.5px]"
+                className="m-0 text-xs"
                 style={{ color: "var(--spark-text-secondary)" }}
               >
                 Every event, request, and recap linked to “{sourceRetailer.name}”

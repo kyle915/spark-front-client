@@ -880,7 +880,7 @@ export const PortfolioBodyView: React.FC<{
               >
                 Portfolio Key Takeaways
               </h2>
-              <span className="text-[11px] tab-num" style={META}>
+              <span className="text-xs tab-num" style={META}>
                 {p.startDate} → {p.endDate} · {p.brands.length}{" "}
                 {p.brands.length === 1 ? "brand" : "brands"}
               </span>
@@ -895,7 +895,7 @@ export const PortfolioBodyView: React.FC<{
                   border: "1px solid var(--spark-hairline, var(--spark-border))",
                 }}
               >
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--spark-ok-ink)" }}>
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-ok-ink)" }}>
                   <Award size={13} aria-hidden="true" />
                   <span>Top converting brand</span>
                 </div>
@@ -934,7 +934,7 @@ export const PortfolioBodyView: React.FC<{
                   border: "1px solid var(--spark-hairline, var(--spark-border))",
                 }}
               >
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide" style={META}>
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide" style={META}>
                   <TrendingUp size={13} aria-hidden="true" />
                   <span>Top volume brand</span>
                 </div>
@@ -985,7 +985,7 @@ export const PortfolioBodyView: React.FC<{
                   className="flex items-center justify-between gap-2"
                 >
                   <span
-                    className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide"
+                    className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide"
                     style={{
                       color:
                         attentionCount > 0
@@ -1006,7 +1006,7 @@ export const PortfolioBodyView: React.FC<{
                           cur === "attention" ? "all" : "attention",
                         )
                       }
-                      className="text-[11px] font-semibold underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
+                      className="text-xs font-semibold underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
                       style={{ color: "var(--spark-warn-ink)" }}
                     >
                       {triage === "attention" ? "Show all" : "Filter table"}
@@ -1117,7 +1117,7 @@ export const PortfolioBodyView: React.FC<{
                 />
                 {comparison.ranked.length > COMPARISON_VISIBLE_LIMIT ? (
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-[11px] tab-num" style={META}>
+                    <span className="text-xs tab-num" style={META}>
                       {showAllComparison
                         ? `Showing all ${comparison.ranked.length} brands`
                         : `Showing top ${COMPARISON_VISIBLE_LIMIT} of ${comparison.ranked.length} brands`}
@@ -1325,7 +1325,7 @@ export const PortfolioBodyView: React.FC<{
                           </button>
                           {reasons.length > 0 ? (
                             <p
-                              className="text-[11px] font-medium m-0 mt-0.5"
+                              className="text-xs font-medium m-0 mt-0.5"
                               style={{ color: "var(--spark-warn-ink)" }}
                             >
                               {reasons.join(" · ")}
@@ -1333,7 +1333,7 @@ export const PortfolioBodyView: React.FC<{
                           ) : null}
                         </div>
                         <span
-                          className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num whitespace-nowrap"
+                          className="shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold tab-num whitespace-nowrap"
                           style={pacingBadge.style}
                         >
                           {pacingBadge.label}
@@ -1349,7 +1349,7 @@ export const PortfolioBodyView: React.FC<{
                               "1px solid var(--spark-hairline, var(--spark-border))",
                           }}
                         >
-                          <span className="block text-[10.5px]" style={META}>
+                          <span className="block text-xs" style={META}>
                             Sampled
                           </span>
                           <span className="font-semibold tab-num" style={TEXT}>
@@ -1364,7 +1364,7 @@ export const PortfolioBodyView: React.FC<{
                               "1px solid var(--spark-hairline, var(--spark-border))",
                           }}
                         >
-                          <span className="block text-[10.5px]" style={META}>
+                          <span className="block text-xs" style={META}>
                             Units sold
                           </span>
                           <span className="font-semibold tab-num" style={TEXT}>
@@ -1379,7 +1379,7 @@ export const PortfolioBodyView: React.FC<{
                               "1px solid var(--spark-hairline, var(--spark-border))",
                           }}
                         >
-                          <span className="block text-[10.5px]" style={META}>
+                          <span className="block text-xs" style={META}>
                             Conv %
                           </span>
                           <span
@@ -1612,7 +1612,7 @@ export const PortfolioBodyView: React.FC<{
                               </button>
                               {reasons.length > 0 ? (
                                 <span
-                                  className="block text-[10.5px] font-medium truncate mt-0.5"
+                                  className="block text-xs font-medium truncate mt-0.5"
                                   style={{ color: "var(--spark-warn-ink)" }}
                                 >
                                   {reasons[0]}
@@ -1709,7 +1709,7 @@ export const PortfolioBodyView: React.FC<{
                               {hasBudget ? (
                                 <>
                                   <span
-                                    className="text-[11px]"
+                                    className="text-xs"
                                     style={{
                                       color:
                                         pacingNum > OVER_BUDGET_THRESHOLD
@@ -1743,7 +1743,7 @@ export const PortfolioBodyView: React.FC<{
                                   </span>
                                 </>
                               ) : (
-                                <span className="text-[11px]" style={META}>
+                                <span className="text-xs" style={META}>
                                   No cap set
                                 </span>
                               )}
@@ -1866,7 +1866,7 @@ export const PortfolioBodyView: React.FC<{
                       >
                         Portfolio Totals
                         <span
-                          className="ml-1.5 text-[11px] font-normal"
+                          className="ml-1.5 text-xs font-normal"
                           style={META}
                         >
                           ({visibleBrands.length})
@@ -1890,7 +1890,7 @@ export const PortfolioBodyView: React.FC<{
                         {money(footerTotals.spend)}
                         {footerTotals.pacingPct != null ? (
                           <span
-                            className="ml-1 text-[11px] font-normal"
+                            className="ml-1 text-xs font-normal"
                             style={META}
                           >
                             ({footerTotals.pacingPct}%)
@@ -1913,7 +1913,7 @@ export const PortfolioBodyView: React.FC<{
               </table>
             </div>
 
-            <p className="px-5 py-3 text-[11px] m-0" style={META}>
+            <p className="px-5 py-3 text-xs m-0" style={META}>
               {p.caveat}
             </p>
           </section>

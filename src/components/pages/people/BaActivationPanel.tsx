@@ -153,7 +153,7 @@ const BaActivationPanel: React.FC = () => {
                 <tr
                   className="text-left mono"
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     letterSpacing: "0.14em",
                     color: "var(--spark-text-meta)",
                   }}

@@ -426,7 +426,7 @@ const ChatConversation: React.FC<{
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
           >
             {thread.kind === "job" ? "JOB THREAD" : "DIRECT MESSAGE"}
@@ -489,7 +489,7 @@ const ChatConversation: React.FC<{
                   />
                   <div className="mt-1.5 flex items-center justify-between gap-3">
                     <p
-                      className="mono text-[11px]"
+                      className="mono text-xs"
                       style={{
                         letterSpacing: "0.12em",
                         color: mine ? "rgba(var(--spark-bg-rgb),0.55)" : "rgba(var(--spark-ink-rgb),0.45)",
@@ -503,7 +503,7 @@ const ChatConversation: React.FC<{
                         type="button"
                         onClick={() => setTeachMessageUuid(String(m.uuid))}
                         title="Distill this answer into Spark Help Knowledge (Admin only)"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold opacity-75 hover:opacity-100 transition cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold opacity-75 hover:opacity-100 transition cursor-pointer"
                         style={{
                           background: "transparent",
                           border: "none",
@@ -588,7 +588,7 @@ const ChatConversation: React.FC<{
                   const meta = confidenceBadgeMeta(aiDraftMeta.confidence);
                   return (
                     <span
-                      className="px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                      className="px-1.5 py-0.5 rounded text-xs font-semibold"
                       style={{
                         background: meta.bg,
                         color: meta.color,
@@ -601,12 +601,12 @@ const ChatConversation: React.FC<{
                 })()}
               </div>
               {aiDraftMeta.sources.length > 0 ? (
-                <p className="text-[11px] truncate" style={{ color: "var(--spark-text-meta)" }}>
+                <p className="text-xs truncate" style={{ color: "var(--spark-text-meta)" }}>
                   Sources: {aiDraftMeta.sources.join(" · ")}
                 </p>
               ) : null}
               {aiDraftMeta.missingInfo ? (
-                <p className="text-[11px]" style={{ color: "var(--spark-flag-ink, #a8340f)" }}>
+                <p className="text-xs" style={{ color: "var(--spark-flag-ink, #a8340f)" }}>
                   Missing SOP noted (logged to Knowledge Gaps): {aiDraftMeta.missingInfo}
                 </p>
               ) : null}

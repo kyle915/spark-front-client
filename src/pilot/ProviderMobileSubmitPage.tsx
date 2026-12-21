@@ -635,7 +635,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
           </p>
           <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
             <span
-              className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+              className="px-2 py-0.5 rounded-full text-xs font-semibold"
               style={
                 isOnline
                   ? { background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)" }
@@ -910,7 +910,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                   {receipts.map((r) => (
                     <span
                       key={r.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] bg-spark-surface-2 text-spark-text border border-spark-border"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-spark-surface-2 text-spark-text border border-spark-border"
                     >
                       <span className="truncate max-w-[160px]">{r.file.name}</span>
                       <button

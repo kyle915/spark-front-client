@@ -68,7 +68,7 @@ export function AiInsightCard({ insight, compact = false }: Props) {
             <Icon size={15} strokeWidth={1.8} />
           </span>
           <span
-            className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap"
+            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap"
             style={priorityMeta.pill}
           >
             {priorityMeta.label}

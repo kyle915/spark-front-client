@@ -41,7 +41,7 @@ const ViewerInner: React.FC<{ uuid: string }> = ({ uuid }) => {
     <div className="max-w-3xl space-y-6">
       <button
         onClick={() => navigate("/academy")}
-        className="mono text-[11px] transition"
+        className="mono text-xs transition"
         style={{
           letterSpacing: "0.14em",
           color: "var(--spark-text-meta)",
@@ -52,7 +52,7 @@ const ViewerInner: React.FC<{ uuid: string }> = ({ uuid }) => {
 
       <div>
         <span
-          className="mono text-[11px]"
+          className="mono text-xs"
           style={{
             letterSpacing: "0.18em",
             color,

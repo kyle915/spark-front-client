@@ -1146,7 +1146,7 @@ export const StoreProfileContent: React.FC<{
                 {lowSampleBenchmarks ? (
                   <span
                     data-testid="store-benchmark-low-sample"
-                    className="text-[11px] px-2 py-0.5 rounded-md bg-spark-surface-2 text-spark-meta border border-spark-border"
+                    className="text-xs px-2 py-0.5 rounded-md bg-spark-surface-2 text-spark-meta border border-spark-border"
                     title="Benchmarks are muted until at least 3 approved recaps exist at this door"
                   >
                     n={totals.approvedRecaps}
@@ -1275,7 +1275,7 @@ export const StoreProfileContent: React.FC<{
           <span className="text-xs font-semibold text-spark-text">
             Before / After shelf progression
           </span>
-          <span className="text-[11px] tab-num text-spark-meta">
+          <span className="text-xs tab-num text-spark-meta">
             {store.shelfBeforeAfter.beforeDate} →{" "}
             {store.shelfBeforeAfter.afterDate}
           </span>
@@ -1392,7 +1392,7 @@ export const StoreProfileContent: React.FC<{
                   </span>
                 )}
                 {captionText ? (
-                  <span className="block px-2 py-1 text-[11px] truncate text-spark-meta">
+                  <span className="block px-2 py-1 text-xs truncate text-spark-meta">
                     {captionText}
                   </span>
                 ) : null}
@@ -1830,7 +1830,7 @@ export const StoreProfileContent: React.FC<{
                         <div className="text-[12.5px] flex flex-wrap items-center gap-2 shrink-0 text-spark-meta">
                           {shelfPillText ? (
                             <span
-                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num ${
+                              className={`text-xs font-semibold px-2 py-0.5 rounded-full tab-num ${
                                 isOosOrMissing
                                   ? ""
                                   : "bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border"
@@ -1848,7 +1848,7 @@ export const StoreProfileContent: React.FC<{
                               {shelfPillText}
                             </span>
                           ) : hasShelfSignal ? (
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-spark-border text-spark-secondary bg-spark-surface-2">
+                            <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-spark-border text-spark-secondary bg-spark-surface-2">
                               Shelf signal
                             </span>
                           ) : null}
@@ -1856,7 +1856,7 @@ export const StoreProfileContent: React.FC<{
                             <button
                               type="button"
                               onClick={() => setLightboxIndex(photoInfo.firstIndex)}
-                              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer transition hover:opacity-80 border border-spark-border text-spark-secondary bg-transparent"
+                              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full cursor-pointer transition hover:opacity-80 border border-spark-border text-spark-secondary bg-transparent"
                               title="Inspect photos from this visit"
                             >
                               <Camera size={11} aria-hidden="true" />
@@ -1911,7 +1911,7 @@ export const StoreProfileContent: React.FC<{
                             <button
                               type="button"
                               onClick={() => setLightboxIndex(visitPhotos[4].index)}
-                              className="h-11 px-2.5 rounded-lg text-[11px] font-semibold tab-num cursor-pointer transition hover:opacity-80 border border-spark-border bg-spark-surface-2 text-spark-secondary"
+                              className="h-11 px-2.5 rounded-lg text-xs font-semibold tab-num cursor-pointer transition hover:opacity-80 border border-spark-border bg-spark-surface-2 text-spark-secondary"
                             >
                               +{visitPhotos.length - 4} more
                             </button>
@@ -1923,12 +1923,12 @@ export const StoreProfileContent: React.FC<{
                         <blockquote className="m-0 pl-2.5 py-0.5 text-xs leading-relaxed border-l-2 border-spark-border text-spark-secondary">
                           <span>“{firstQuote.text}”</span>
                           {COMMENT_KIND[firstQuote.kind] ? (
-                            <span className="ml-1.5 text-[11px] text-spark-meta">
+                            <span className="ml-1.5 text-xs text-spark-meta">
                               · {COMMENT_KIND[firstQuote.kind]}
                             </span>
                           ) : null}
                           {visitComments.length > 1 ? (
-                            <span className="ml-1.5 text-[11px] tab-num text-spark-meta">
+                            <span className="ml-1.5 text-xs tab-num text-spark-meta">
                               (+{visitComments.length - 1} more)
                             </span>
                           ) : null}
@@ -1978,7 +1978,7 @@ export const StoreProfileContent: React.FC<{
                   >
                     <div className="flex items-baseline justify-between gap-4">
                       <div className="flex items-baseline gap-2 min-w-0">
-                        <span className="text-[11px] font-semibold mono tab-num shrink-0 text-spark-meta">
+                        <span className="text-xs font-semibold mono tab-num shrink-0 text-spark-meta">
                           #{i + 1}
                         </span>
                         <span className="font-medium truncate text-spark-text">

@@ -293,7 +293,7 @@ export const ShelfOosRadarCard: React.FC<{
                     text={noteText}
                     label="Copy restock note"
                     copiedLabel="Copied note"
-                    className="px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer"
+                    className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
                     style={{
                       background: "var(--spark-lime)",
                       color: "var(--spark-on-accent)",
@@ -311,7 +311,7 @@ export const ShelfOosRadarCard: React.FC<{
                     return visitHref ? (
                       <Link
                         to={visitHref}
-                        className="px-2.5 py-1 rounded-md text-[11px] font-semibold no-underline transition hover:opacity-85"
+                        className="px-2.5 py-1 rounded-md text-xs font-semibold no-underline transition hover:opacity-85"
                         style={{
                           border: "1px solid var(--spark-border)",
                           background: "var(--spark-surface)",
@@ -325,7 +325,7 @@ export const ShelfOosRadarCard: React.FC<{
                   {item.latestRecapUuid ? (
                     <Link
                       to={`/recap/view-custom/${item.latestRecapUuid}`}
-                      className="text-[11px] font-medium underline"
+                      className="text-xs font-medium underline"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Open recap

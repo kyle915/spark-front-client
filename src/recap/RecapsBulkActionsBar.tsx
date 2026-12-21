@@ -336,7 +336,7 @@ export default function RecapsBulkActionsBar({
           </span>
       {selectedIds.size > CAMPAIGN_REPORT_MAX && (
         <span
-          className="text-[11px]"
+          className="text-xs"
           style={{ color: "var(--spark-orange)" }}
         >
           · Max {CAMPAIGN_REPORT_MAX} per export

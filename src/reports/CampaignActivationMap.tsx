@@ -270,7 +270,7 @@ const CampaignActivationMap: React.FC<{
                 {hasWorkspaceSession ? (
                   <button
                     type="button"
-                    className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold"
+                    className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold"
                     onClick={() =>
                       useStoreSheetStore.getState().openStoreSheet({
                         storeName:
@@ -292,7 +292,7 @@ const CampaignActivationMap: React.FC<{
                   href={mapDirectionsHref(selectedPoint.pos)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                  className="text-xs font-medium underline underline-offset-2 ml-auto"
                   style={{ color: C.muted }}
                 >
                   Directions ↗

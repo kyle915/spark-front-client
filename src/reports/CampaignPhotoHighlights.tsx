@@ -34,7 +34,7 @@ const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   <p
     className="mono"
     style={{
-      fontSize: 10.5,
+      fontSize: 12.5,
       fontWeight: 600,
       letterSpacing: "0.14em",
       textTransform: "uppercase",
@@ -257,7 +257,7 @@ const CampaignPhotoHighlights: React.FC<{
                       className="truncate shrink-0"
                       style={{
                         padding: "0.45rem 0.65rem",
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         color: C.muted,
                         borderTop: `1px solid ${C.border}`,
                       }}

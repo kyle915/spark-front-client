@@ -687,7 +687,7 @@ const LifecycleStepper: React.FC<{ steps: RequestLifecycleStep[] }> = ({
             ) : null}
             <span
               aria-hidden="true"
-              className="relative z-10 w-[22px] h-[22px] rounded-full grid place-items-center shrink-0 text-[11px] font-semibold tab-num"
+              className="relative z-10 w-[22px] h-[22px] rounded-full grid place-items-center shrink-0 text-xs font-semibold tab-num"
               style={
                 isDone
                   ? {
@@ -738,7 +738,7 @@ const LifecycleStepper: React.FC<{ steps: RequestLifecycleStep[] }> = ({
               </p>
               {step.detail ? (
                 <p
-                  className="text-[11px] m-0 mt-0.5 leading-tight truncate"
+                  className="text-xs m-0 mt-0.5 leading-tight truncate"
                   style={{
                     color: isHalted
                       ? "var(--spark-orange)"
@@ -2886,7 +2886,7 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
                 </span>
                 {fileCount > 0 ? (
                   <span
-                    className="absolute bottom-2 left-2 text-[11px] font-medium tab-num"
+                    className="absolute bottom-2 left-2 text-xs font-medium tab-num"
                     style={{
                       padding: "2px 7px",
                       borderRadius: 999,

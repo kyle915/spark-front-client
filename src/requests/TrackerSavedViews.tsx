@@ -123,14 +123,14 @@ const Inner: React.FC<Props> = ({ snapshot, onApply }) => {
         >
           <div className="px-1.5 pb-1.5 flex items-center justify-between">
             <span
-              className="text-[11px] font-semibold uppercase tracking-wider"
+              className="text-xs font-semibold uppercase tracking-wider"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Saved views
             </span>
             {views.length > 0 ? (
               <span
-                className="text-[11px] tab-num"
+                className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {views.length}

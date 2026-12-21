@@ -48,7 +48,7 @@ export default function RecapsKeyboardHelpModal({
             <div key={key} className="spark-inset-row justify-between">
               <span className="text-sm">{label}</span>
               <span
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.08em",
                   color: "var(--spark-text-secondary)",

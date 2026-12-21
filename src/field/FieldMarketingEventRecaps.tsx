@@ -172,7 +172,7 @@ export default function FieldMarketingEventRecaps({
           </p>
         </div>
         {data ? (
-          <p className="mono text-[11px] font-medium" style={{ color: "var(--spark-text-meta)" }}>
+          <p className="mono text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
             {rows.length} recap{rows.length === 1 ? "" : "s"} · {onPlan} on a
             plan
           </p>
@@ -265,7 +265,7 @@ export default function FieldMarketingEventRecaps({
           <table className="table table-sm w-full border-collapse">
             <thead>
               <tr
-                className="text-left text-[11px] font-semibold uppercase tracking-[0.08em]"
+                className="text-left text-xs font-semibold uppercase tracking-[0.08em]"
                 style={{
                   background: "var(--spark-surface-2)",
                   borderBottom: "1px solid var(--spark-border)",
@@ -333,7 +333,7 @@ export default function FieldMarketingEventRecaps({
                       </p>
                       {row.cityState || row.place ? (
                         <p
-                          className="text-[11px] leading-snug mt-0.5"
+                          className="text-xs leading-snug mt-0.5"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {row.cityState || row.place}
@@ -384,7 +384,7 @@ export default function FieldMarketingEventRecaps({
                       </span>
                       {row.sampleFormat ? (
                         <p
-                          className="text-[11px] whitespace-nowrap"
+                          className="text-xs whitespace-nowrap"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {row.sampleFormat}
@@ -392,7 +392,7 @@ export default function FieldMarketingEventRecaps({
                       ) : null}
                       {row.pours != null ? (
                         <p
-                          className="text-[11px] font-medium whitespace-nowrap"
+                          className="text-xs font-medium whitespace-nowrap"
                           style={{ color: "var(--spark-text-secondary)" }}
                         >
                           + {row.pours.toLocaleString()} 4oz pours

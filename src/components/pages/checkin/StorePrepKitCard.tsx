@@ -120,7 +120,7 @@ function StorePlaybookCheatSheet({
         {playbook && playbook.priorVisits > 0 ? (
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 600,
               color: "#57534e",
               background: "#f5f5f4",

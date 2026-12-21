@@ -61,7 +61,7 @@ export default function FieldMarketingCalendar({ month, events, onMonth }: Props
         </button>
       </div>
       <div
-        className="grid grid-cols-7 gap-1.5 text-[11px] font-semibold uppercase tracking-wider mb-1.5"
+        className="grid grid-cols-7 gap-1.5 text-xs font-semibold uppercase tracking-wider mb-1.5"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) => (
@@ -98,7 +98,7 @@ export default function FieldMarketingCalendar({ month, events, onMonth }: Props
                       return (
                         <li
                           key={row.id}
-                          className="text-[11px] leading-snug rounded-md px-1.5 py-1"
+                          className="text-xs leading-snug rounded-md px-1.5 py-1"
                           style={
                             booked
                               ? {
@@ -116,7 +116,7 @@ export default function FieldMarketingCalendar({ month, events, onMonth }: Props
                         >
                           <span className="block truncate font-medium">{row.name}</span>
                           <span
-                            className="block truncate text-[11px]"
+                            className="block truncate text-xs"
                             style={{
                               color: booked
                                 ? "var(--spark-ok-ink)"

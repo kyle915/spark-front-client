@@ -1843,7 +1843,7 @@ const PlanScheduleSection: React.FC<{
                         r.eventAssetsNeeded ||
                         r.additionalTeamDetails ? (
                           <span
-                            className="block text-[11px] mt-1 leading-snug line-clamp-2"
+                            className="block text-xs mt-1 leading-snug line-clamp-2"
                             style={{ color: "var(--plan-muted)" }}
                           >
                             {[
@@ -1865,7 +1865,7 @@ const PlanScheduleSection: React.FC<{
                               href={toSafeExternalHref(r.carrierTrackingUrl) ?? undefined}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium mono px-2 py-0.5 rounded-md no-underline hover:underline"
+                              className="inline-flex items-center gap-1 mt-1 text-xs font-medium mono px-2 py-0.5 rounded-md no-underline hover:underline"
                               style={{
                                 background: "var(--spark-info-bg)",
                                 color: "var(--spark-info-ink)",
@@ -1878,7 +1878,7 @@ const PlanScheduleSection: React.FC<{
                             </a>
                           ) : (
                             <span
-                              className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium mono px-2 py-0.5 rounded-md"
+                              className="inline-flex items-center gap-1 mt-1 text-xs font-medium mono px-2 py-0.5 rounded-md"
                               style={{
                                 background: "var(--spark-info-bg)",
                                 color: "var(--spark-info-ink)",
@@ -1892,7 +1892,7 @@ const PlanScheduleSection: React.FC<{
                         {r.caseDropDeliveryProof ? (
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <span
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md"
+                              className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md"
                               style={{
                                 background: "var(--spark-ok-bg)",
                                 color: "var(--spark-ok-ink)",
@@ -1909,7 +1909,7 @@ const PlanScheduleSection: React.FC<{
                                 href={toSafeHref(r.caseDropDeliveryProof.photoUrl) ?? undefined}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-medium underline underline-offset-2"
+                                className="inline-flex items-center gap-1 text-xs font-medium underline underline-offset-2"
                                 style={{ color: "var(--spark-text-secondary)" }}
                               >
                                 <ImageIcon size={11} aria-hidden="true" />
@@ -1921,7 +1921,7 @@ const PlanScheduleSection: React.FC<{
                       </td>
                       <td className="px-2 py-3 align-top">
                         <span
-                          className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
+                          className="inline-block text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
                           style={{
                             background: chMeta.badgeBg,
                             color: chMeta.badgeText,
@@ -1940,7 +1940,7 @@ const PlanScheduleSection: React.FC<{
                               return (
                                 <div className="space-y-0.5">
                                   <span
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                                    className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
                                     style={{
                                       background: "rgba(0, 121, 92, 0.1)",
                                       color: "var(--spark-ok-ink, #00795c)",
@@ -1951,7 +1951,7 @@ const PlanScheduleSection: React.FC<{
                                   </span>
                                   {r.event ? (
                                     <span
-                                      className="block text-[11px] tab-num"
+                                      className="block text-xs tab-num"
                                       style={{ color: "var(--plan-faint)" }}
                                     >
                                       {assigned}/{reqBas} filled
@@ -1963,7 +1963,7 @@ const PlanScheduleSection: React.FC<{
                             if (reqBas === 0) {
                               return (
                                 <span
-                                  className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full"
+                                  className="inline-block text-xs font-medium px-2 py-0.5 rounded-full"
                                   style={{
                                     background: "rgba(var(--spark-ink-rgb), 0.06)",
                                     color: "var(--plan-faint)",
@@ -1975,7 +1975,7 @@ const PlanScheduleSection: React.FC<{
                             }
                             return (
                               <span
-                                className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full"
+                                className="inline-block text-xs font-medium px-2 py-0.5 rounded-full"
                                 style={{
                                   background: isDrop
                                     ? "rgba(var(--spark-ink-rgb), 0.06)"
@@ -1998,7 +1998,7 @@ const PlanScheduleSection: React.FC<{
                       ) : null}
                       <td className="px-2 py-3 align-top">
                         <span
-                          className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
+                          className="inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
                           style={{
                             background: statusBadge.bg,
                             color: statusBadge.color,
@@ -2036,7 +2036,7 @@ const PlanScheduleSection: React.FC<{
                                   trackingDraft,
                                 )
                               }
-                              className="plans-chip plans-chip-on text-[11px]"
+                              className="plans-chip plans-chip-on text-xs"
                               style={{ padding: "0.25rem 0.65rem" }}
                             >
                               {busy ? "…" : "Save"}
@@ -2049,7 +2049,7 @@ const PlanScheduleSection: React.FC<{
                                 setTrackingDraft("");
                                 setTrackingOnlyEdit(false);
                               }}
-                              className="plans-chip text-[11px]"
+                              className="plans-chip text-xs"
                               style={{ padding: "0.25rem 0.55rem" }}
                             >
                               Cancel
@@ -2068,7 +2068,7 @@ const PlanScheduleSection: React.FC<{
                                     `Approved ${venue}.`,
                                   )
                                 }
-                                className="plans-chip text-[11px]"
+                                className="plans-chip text-xs"
                                 style={{
                                   padding: "0.22rem 0.6rem",
                                   color: "var(--spark-ok-ink, #00795c)",
@@ -2087,7 +2087,7 @@ const PlanScheduleSection: React.FC<{
                                   setTrackingDraft(tracking ?? "");
                                   setTrackingOnlyEdit(false);
                                 }}
-                                className="plans-chip text-[11px]"
+                                className="plans-chip text-xs"
                                 style={{ padding: "0.22rem 0.6rem" }}
                               >
                                 <Truck size={11} />
@@ -2104,7 +2104,7 @@ const PlanScheduleSection: React.FC<{
                                     `Marked ${venue} delivered.`,
                                   )
                                 }
-                                className="plans-chip text-[11px]"
+                                className="plans-chip text-xs"
                                 style={{
                                   padding: "0.22rem 0.6rem",
                                   color: "var(--spark-ok-ink, #00795c)",
@@ -2119,7 +2119,7 @@ const PlanScheduleSection: React.FC<{
                                 type="button"
                                 disabled={busy}
                                 onClick={() => openStaffingEditor(r)}
-                                className="plans-chip text-[11px]"
+                                className="plans-chip text-xs"
                                 style={{ padding: "0.22rem 0.6rem" }}
                                 title="Edit Brand Ambassador headcount, load-in time, gear, and team brief"
                               >
@@ -2129,7 +2129,7 @@ const PlanScheduleSection: React.FC<{
                             ) : (
                               <Link
                                 to={`/request/view/${r.uuid}`}
-                                className="plans-chip text-[11px] no-underline"
+                                className="plans-chip text-xs no-underline"
                                 style={{ padding: "0.22rem 0.6rem" }}
                               >
                                 Open
@@ -2150,7 +2150,7 @@ const PlanScheduleSection: React.FC<{
                                     cur === r.id ? null : r.id,
                                   )
                                 }
-                                className="plans-chip text-[11px] cursor-pointer"
+                                className="plans-chip text-xs cursor-pointer"
                                 style={{ padding: "0.22rem 0.45rem" }}
                               >
                                 <MoreHorizontal size={13} aria-hidden="true" />
@@ -2405,7 +2405,7 @@ const PlanScheduleSection: React.FC<{
               }}
             >
               <span
-                className="block text-[11px] font-semibold uppercase tracking-[0.06em]"
+                className="block text-xs font-semibold uppercase tracking-[0.06em]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Ignite Brand Ambassadors (BAs)
@@ -2444,7 +2444,7 @@ const PlanScheduleSection: React.FC<{
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="block text-sm">
                 <span
-                  className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                  className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Date
@@ -2463,7 +2463,7 @@ const PlanScheduleSection: React.FC<{
                 <>
                   <label className="block text-sm">
                     <span
-                      className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Shift start
@@ -2477,7 +2477,7 @@ const PlanScheduleSection: React.FC<{
                   </label>
                   <label className="block text-sm">
                     <span
-                      className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Shift end
@@ -2498,7 +2498,7 @@ const PlanScheduleSection: React.FC<{
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block text-sm">
                     <span
-                      className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Brand Ambassadors needed
@@ -2515,7 +2515,7 @@ const PlanScheduleSection: React.FC<{
                   </label>
                   <label className="block text-sm">
                     <span
-                      className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Load-in / arrival
@@ -2531,7 +2531,7 @@ const PlanScheduleSection: React.FC<{
 
                 <label className="block text-sm">
                   <span
-                    className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                    className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Gear &amp; event assets needed
@@ -2546,7 +2546,7 @@ const PlanScheduleSection: React.FC<{
 
                 <label className="block text-sm">
                   <span
-                    className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                    className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     BA role, dress code &amp; team details
@@ -2563,7 +2563,7 @@ const PlanScheduleSection: React.FC<{
 
             <label className="block text-sm">
               <span
-                className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 On-site POC
@@ -3376,7 +3376,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                       aria-checked={active}
                       disabled={updatingStage}
                       onClick={() => handleQuickStageChange(s)}
-                      className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full transition cursor-pointer"
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full transition cursor-pointer"
                       style={{
                         background: active ? meta.bg : "transparent",
                         color: active ? meta.color : "var(--spark-text-meta)",
@@ -3389,7 +3389,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
               </div>
             ) : (
               <span
-                className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
                 style={{ background: stageMeta.bg, color: stageMeta.color }}
               >
                 {stageMeta.label}
@@ -3401,7 +3401,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
               return (
                 <span
                   key={ch}
-                  className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                  className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
                   style={{ background: meta.badgeBg, color: meta.badgeText }}
                 >
                   {meta.label}
@@ -3467,7 +3467,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 </span>
                 {planStaffing.needsBas ? (
                   <span
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full tab-num"
+                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full tab-num"
                     style={{
                       background: "rgba(0, 121, 92, 0.12)",
                       color: "var(--spark-ok-ink, #00795c)",
@@ -3479,7 +3479,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                   </span>
                 ) : (
                   <span
-                    className="inline-flex items-center text-[11px] font-medium px-2.5 py-0.5 rounded-full"
+                    className="inline-flex items-center text-xs font-medium px-2.5 py-0.5 rounded-full"
                     style={{
                       background: "rgba(var(--spark-ink-rgb), 0.06)",
                       color: "var(--plan-muted)",
@@ -3537,7 +3537,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 {planStaffing.attireAndRequirements ? (
                   <div>
                     <span
-                      className="block text-[11px] font-medium"
+                      className="block text-xs font-medium"
                       style={{ color: "var(--plan-faint)" }}
                     >
                       Dress code &amp; requirements
@@ -3550,7 +3550,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 {planStaffing.assetsAndGear ? (
                   <div>
                     <span
-                      className="block text-[11px] font-medium"
+                      className="block text-xs font-medium"
                       style={{ color: "var(--plan-faint)" }}
                     >
                       Gear &amp; event assets
@@ -3563,7 +3563,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 {planStaffing.staffingScope ? (
                   <div>
                     <span
-                      className="block text-[11px] font-medium"
+                      className="block text-xs font-medium"
                       style={{ color: "var(--plan-faint)" }}
                     >
                       BA role &amp; scope

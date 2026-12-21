@@ -126,14 +126,14 @@ const SecondaryRow: React.FC<{
         ) : null}
       </div>
       <p
-        className="tab-num text-[11px] m-0 mt-1"
+        className="tab-num text-xs m-0 mt-1"
         style={{ color: "var(--spark-text-meta)" }}
       >
         prior {fmt(previous)}
       </p>
       {note ? (
         <p
-          className="text-[11px] m-0 mt-1 leading-snug"
+          className="text-xs m-0 mt-1 leading-snug"
           style={{ color: "var(--spark-text-meta)" }}
         >
           {note}

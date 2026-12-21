@@ -388,7 +388,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   </p>
                 ) : null}
                 <p
-                  className="mono text-[11px] mt-2"
+                  className="mono text-xs mt-2"
                   style={{
                     letterSpacing: "0.12em",
                     color: "var(--spark-text-meta)",
@@ -450,7 +450,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           <div className="space-y-3">
             <label className="block">
               <span
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
@@ -474,7 +474,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             </label>
             <label className="block">
               <span
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
@@ -496,7 +496,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             </label>
             <label className="block">
               <span
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",

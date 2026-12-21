@@ -559,7 +559,7 @@ export const RequestQuickPeekSheet: React.FC<{
         ) : null}
         {!canApproveNow && !canDeclineNow ? (
           <span
-            className="text-[11px] mono"
+            className="text-xs mono"
             style={{ color: "var(--spark-text-meta)" }}
           >
             j / k step · Enter full view · Esc close
@@ -1026,7 +1026,7 @@ export const RequestQuickPeekSheet: React.FC<{
                               </span>
                               {!isClient && ba.rating != null && ba.rating > 0 ? (
                                 <span
-                                  className="block text-[11px] tab-num"
+                                  className="block text-xs tab-num"
                                   style={{ color: "var(--spark-text-meta)" }}
                                 >
                                   ★ {ba.rating.toFixed(1)}
@@ -1121,7 +1121,7 @@ export const RequestQuickPeekSheet: React.FC<{
               <dd className="min-w-0 m-0 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="text-[11px] font-medium inline-flex items-center gap-1"
+                    className="text-xs font-medium inline-flex items-center gap-1"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     <FileText size={12} strokeWidth={1.75} aria-hidden="true" />
@@ -1177,7 +1177,7 @@ export const RequestQuickPeekSheet: React.FC<{
                             {rc.name}
                           </span>
                           <span
-                            className="block text-[11px] tab-num mt-0.5"
+                            className="block text-xs tab-num mt-0.5"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {[
@@ -1271,7 +1271,7 @@ export const RequestQuickPeekSheet: React.FC<{
 
         {canApproveNow || canDeclineNow ? (
           <div
-            className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] mono"
+            className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mono"
             style={{
               color: "var(--spark-text-meta)",
             }}

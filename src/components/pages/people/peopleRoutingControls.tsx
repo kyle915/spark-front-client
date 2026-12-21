@@ -112,7 +112,7 @@ export const PeopleTabsSwitcher: React.FC<PeopleTabsSwitcherProps> = ({
               <span>{t.label}</span>
               {t.badge ? (
                 <span
-                  className="tab-num text-[11px] font-medium px-1.5 py-0.5 rounded-md"
+                  className="tab-num text-xs font-medium px-1.5 py-0.5 rounded-md"
                   style={{
                     background: "var(--spark-surface-2)",
                     color: isActive
@@ -197,7 +197,7 @@ export const DefaultRmmSelector: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
-            className="mono text-[11px] uppercase px-2 py-1 rounded-md shrink-0"
+            className="mono text-xs uppercase px-2 py-1 rounded-md shrink-0"
             style={{
               letterSpacing: "0.14em",
               background: selectedPerson

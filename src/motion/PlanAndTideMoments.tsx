@@ -27,7 +27,7 @@ export const TideProgress: React.FC<{
   return (
     <div className="space-y-1.5">
       {showPercentBadge ? (
-        <div className="flex items-center justify-between text-[11px] mono">
+        <div className="flex items-center justify-between text-xs mono">
           <span
             className="px-2 py-0.5 rounded-full font-semibold"
             style={{ background: tone.badgeBg, color: tone.badgeFg }}

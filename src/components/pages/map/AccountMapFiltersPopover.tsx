@@ -110,7 +110,7 @@ function FilterableSelectField({
   return (
     <div className="space-y-1">
       <span
-        className="block text-[11px] font-medium"
+        className="block text-xs font-medium"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {label}
@@ -436,7 +436,7 @@ export default function AccountMapFiltersPopover({
         />
         {roster && roster.rosterTotal > 0 ? (
           <p
-            className="text-[11.5px] m-0"
+            className="text-xs m-0"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Account roster: {roster.rosterTotal.toLocaleString("en-US")}{" "}

@@ -79,7 +79,7 @@ function EventCard({
         </p>
       )}
       {c.address ? (
-        <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
           {c.address}
         </p>
       ) : null}
@@ -89,7 +89,7 @@ function EventCard({
       >
         <button
           type="button"
-          className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold"
+          className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold"
           onClick={() => onOpenEvent(pin.uuid)}
         >
           Open event
@@ -97,7 +97,7 @@ function EventCard({
         {storeTitle ? (
           <button
             type="button"
-            className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-medium"
+            className="spark-btn-ghost !px-2 !py-1 !text-xs font-medium"
             onClick={() =>
               useStoreSheetStore.getState().openStoreSheet({
                 storeName: storeTitle,
@@ -114,7 +114,7 @@ function EventCard({
             href={c.directionsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+            className="text-xs font-medium underline underline-offset-2 ml-auto"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             Directions ↗
@@ -299,7 +299,7 @@ export default function TodayMapView({
           ) : ba ? (
             <div className="space-y-1.5">
               <p className="m-0">Checked in at {ba.eventName}</p>
-              <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+              <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
                 {locationAgeWords(ba.ageMin)}
               </p>
               <div
@@ -308,7 +308,7 @@ export default function TodayMapView({
               >
                 <button
                   type="button"
-                  className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold"
+                  className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold"
                   onClick={() => onOpenEvent(ba.eventUuid)}
                 >
                   Open event
@@ -317,7 +317,7 @@ export default function TodayMapView({
                   href={mapDirectionsHref(ba.position)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                  className="text-xs font-medium underline underline-offset-2 ml-auto"
                   style={{ color: "var(--spark-text-secondary)" }}
                 >
                   Directions ↗

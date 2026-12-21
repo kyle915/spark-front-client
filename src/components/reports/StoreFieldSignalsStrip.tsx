@@ -231,7 +231,7 @@ const StoreSignalActionControls: React.FC<SignalActionControlsProps> = ({
   if (recordedAction) {
     return (
       <span
-        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold"
+        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold"
         style={okBadgeStyle}
       >
         <Check size={11.5} strokeWidth={2.2} />
@@ -249,7 +249,7 @@ const StoreSignalActionControls: React.FC<SignalActionControlsProps> = ({
         data-testid="signal-action-restock-btn"
         disabled={inFlight || resolvingAction !== null}
         onClick={() => void runSignalAction("restock")}
-        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer hover:opacity-85 disabled:opacity-50"
+        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition cursor-pointer hover:opacity-85 disabled:opacity-50"
         style={btnStyle}
       >
         <PackageCheck size={11.5} strokeWidth={1.9} />
@@ -263,7 +263,7 @@ const StoreSignalActionControls: React.FC<SignalActionControlsProps> = ({
           data-testid="signal-action-hold-btn"
           disabled={inFlight || resolvingAction !== null}
           onClick={() => void runSignalAction("hold")}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer hover:opacity-85 disabled:opacity-50"
+          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition cursor-pointer hover:opacity-85 disabled:opacity-50"
           style={btnStyle}
         >
           <PauseCircle size={11.5} strokeWidth={1.9} />
@@ -390,7 +390,7 @@ export const StoreFieldSignalsStrip: React.FC<{
         >
           Field intelligence captured at this door
         </h2>
-        <span className="text-[11px] tab-num" style={{ color: meta }}>
+        <span className="text-xs tab-num" style={{ color: meta }}>
           Extracted from approved field recaps
         </span>
       </div>
@@ -444,14 +444,14 @@ export const StoreFieldSignalsStrip: React.FC<{
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold"
                     style={pillStyle}
                   >
                     {card.icon}
                     <span>{card.badge}</span>
                   </span>
                   {card.date ? (
-                    <span className="text-[11px] tab-num" style={{ color: meta }}>
+                    <span className="text-xs tab-num" style={{ color: meta }}>
                       {card.date}
                     </span>
                   ) : null}
@@ -475,7 +475,7 @@ export const StoreFieldSignalsStrip: React.FC<{
                     type="button"
                     data-testid="signal-copy-restock-brief-btn"
                     onClick={() => void handleCopyBrief(card.key, restockBriefText)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer hover:opacity-85"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition cursor-pointer hover:opacity-85"
                     style={{
                       background: lightTheme ? "#f4f5ef" : "var(--spark-surface-2)",
                       color: ink,

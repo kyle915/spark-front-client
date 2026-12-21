@@ -782,7 +782,7 @@ const MarkdownTableCard: React.FC<{
         }}
       >
         <span
-          className="text-[11px] font-medium tab-num"
+          className="text-xs font-medium tab-num"
           style={{ color: "var(--spark-text-meta)" }}
         >
           {rows.length} {rows.length === 1 ? "row" : "rows"}
@@ -791,7 +791,7 @@ const MarkdownTableCard: React.FC<{
           <button
             type="button"
             onClick={() => void handleCopyTsv()}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium cursor-pointer transition hover:opacity-80"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium cursor-pointer transition hover:opacity-80"
             style={{
               background: "var(--spark-surface)",
               color: "var(--spark-text-secondary)",
@@ -813,7 +813,7 @@ const MarkdownTableCard: React.FC<{
           <button
             type="button"
             onClick={handleDownloadCsv}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium cursor-pointer transition hover:opacity-80"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium cursor-pointer transition hover:opacity-80"
             style={{
               background: "var(--spark-surface)",
               color: "var(--spark-text-secondary)",
@@ -837,7 +837,7 @@ const MarkdownTableCard: React.FC<{
               {headers.map((h, idx) => (
                 <th
                   key={`${idx}-${h}`}
-                  className={`px-2.5 py-2 text-[11px] font-semibold whitespace-nowrap ${
+                  className={`px-2.5 py-2 text-xs font-semibold whitespace-nowrap ${
                     numericCols[idx]
                       ? "text-right"
                       : alignments[idx] === "center"

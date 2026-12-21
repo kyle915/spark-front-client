@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s102o",
+    date: "December 21, 2026",
+    title: "Faster large-account loading across requests, recaps, and workspaces",
+    staffOnly: true,
+    items: [
+      "Request list and sidebar counts — Combined redundant auth and tenant lookups, folded shift and timezone loading into fewer queries, and removed heavy grouping on missing-recap counts while keeping the exact same totals and privacy rules.",
+      "Brand lists, workspace switching, and recaps — Eliminated per-row partner and shared-activation lookups, narrowed workspace loading to only needed columns, and switched unfiltered recap totals to faster index-backed counts.",
+      "Lower overhead on large pages — Reused already-loaded request and event details in memory for market, open-shift, and recap-count fields, cutting hundreds of extra thread hops per 50-row page with zero database migrations.",
+    ],
+  },
+  {
     id: "2026-12-21s100o",
     date: "December 21, 2026",
     title: "Unified Admin Work Queue, Cleaner Recap Review & Streamlined Navigation",
@@ -175,6 +186,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s102",
+  "2026-12-21s102o",
   "2026-12-21s101",
   "2026-12-21s100o",
   "2026-12-21s99",

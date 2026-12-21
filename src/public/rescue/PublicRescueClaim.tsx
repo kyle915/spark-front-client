@@ -64,7 +64,7 @@ export const RescueClaimCardView: React.FC<{
             }}
           >
             <p
-              className="text-[11px] font-semibold uppercase tracking-[0.14em] m-0 inline-flex items-center gap-1.5"
+              className="text-xs font-semibold uppercase tracking-[0.14em] m-0 inline-flex items-center gap-1.5"
               style={{ color: "#c2410c" }}
             >
               <Zap size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -177,7 +177,7 @@ export const RescueClaimCardView: React.FC<{
                 >
                   {claiming ? "Booking your shift…" : "Claim This Shift"}
                 </button>
-                <p className="text-[11px] text-center m-0" style={{ color: "#57534e" }}>
+                <p className="text-xs text-center m-0" style={{ color: "#57534e" }}>
                   First ambassador to tap claims the shift immediately. You&apos;ll get your check-in link right away.
                 </p>
               </div>

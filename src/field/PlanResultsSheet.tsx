@@ -95,7 +95,7 @@ export default function PlanResultsSheet({
             style={{ border: "1px solid var(--spark-border)" }}
           >
             <div
-              className="grid grid-cols-[1fr_80px_90px] gap-2 px-3 py-2 text-[11px] uppercase tracking-wider opacity-55"
+              className="grid grid-cols-[1fr_80px_90px] gap-2 px-3 py-2 text-xs uppercase tracking-wider opacity-55"
               style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.07)" }}
             >
               <span>Metric</span>
@@ -138,18 +138,18 @@ export default function PlanResultsSheet({
                           }}
                         />
                       </div>
-                      <span className="text-[11px] tabular-nums opacity-60">
+                      <span className="text-xs tabular-nums opacity-60">
                         {pct}% of plan
                       </span>
                     </div>
                   ) : null}
                   {row.parts.length ? (
-                    <p className="mt-1 text-[11px] opacity-55">
+                    <p className="mt-1 text-xs opacity-55">
                       {row.parts.map((p) => `${p.label} × ${p.value}`).join(" · ")}
                     </p>
                   ) : null}
                   {row.note ? (
-                    <p className="mt-0.5 text-[11px] opacity-45">{row.note}</p>
+                    <p className="mt-0.5 text-xs opacity-45">{row.note}</p>
                   ) : null}
                 </div>
               );
@@ -180,7 +180,7 @@ export default function PlanResultsSheet({
                     ) : null}
                   </div>
                   {recap.metrics.length ? (
-                    <p className="mt-1.5 text-[11px] opacity-55">
+                    <p className="mt-1.5 text-xs opacity-55">
                       {recap.metrics.map((m) => `${m.label}: ${m.text}`).join(" · ")}
                     </p>
                   ) : null}
@@ -204,7 +204,7 @@ export default function PlanResultsSheet({
           />
         ) : null}
 
-        <p className="text-[11px] opacity-45 pb-2">
+        <p className="text-xs opacity-45 pb-2">
           Actuals add up approved recaps only, using the metrics ops picked for
           each one. Consumers sampled, people engaged, samples handed out, emails
           and cases are separate counts.

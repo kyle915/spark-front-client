@@ -286,7 +286,7 @@ export default function LiveShiftCounterCard({
             <span
               style={{
                 color: "#44403c",
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 700,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
@@ -296,7 +296,7 @@ export default function LiveShiftCounterCard({
             </span>
             <span
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 600,
                 padding: "2px 8px",
                 borderRadius: 999,
@@ -313,7 +313,7 @@ export default function LiveShiftCounterCard({
                 aria-pressed={wakeLock.enabled}
                 onClick={wakeLock.toggle}
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 700,
                   padding: "2px 8px",
                   borderRadius: 999,
@@ -808,7 +808,7 @@ export default function LiveShiftCounterCard({
                       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>
                         “{q.text}”
                         {stamped ? (
-                          <span style={{ color: "#78716c", fontSize: 11, marginLeft: 6 }}>
+                          <span style={{ color: "#78716c", fontSize: 12, marginLeft: 6 }}>
                             {stamped}
                           </span>
                         ) : null}

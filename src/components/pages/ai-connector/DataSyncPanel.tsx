@@ -417,7 +417,7 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   <p className="m-0 mt-0.5" style={META}>
                     {ds.description}
                   </p>
-                  <p className="mono text-[11px] truncate mt-1 m-0" style={META} title={fullUrl}>
+                  <p className="mono text-xs truncate mt-1 m-0" style={META} title={fullUrl}>
                     {fullUrl}
                   </p>
                 </div>

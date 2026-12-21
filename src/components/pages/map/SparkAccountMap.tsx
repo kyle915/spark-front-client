@@ -2954,7 +2954,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 {filtered.length > WAVE_BATCH_CAP ? (
                   <p
                     data-testid="account-map-wave-cap-notice"
-                    className="text-[11px] m-0 leading-snug tab-num"
+                    className="text-xs m-0 leading-snug tab-num"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {listStores.length > WAVE_BATCH_CAP

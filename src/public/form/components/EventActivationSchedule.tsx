@@ -50,7 +50,7 @@ export default function EventActivationSchedule({
         >
           <div className="flex items-center justify-between gap-2">
             <span
-              className="mono text-[11px] font-semibold"
+              className="mono text-xs font-semibold"
               style={{
                 letterSpacing: "0.14em",
                 color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
@@ -62,7 +62,7 @@ export default function EventActivationSchedule({
               <button
                 type="button"
                 onClick={() => onChange(slots.filter((_, i) => i !== index))}
-                className="mono text-[11px] font-semibold inline-flex items-center min-h-[44px] px-2 -mr-2 cursor-pointer"
+                className="mono text-xs font-semibold inline-flex items-center min-h-[44px] px-2 -mr-2 cursor-pointer"
                 style={{
                   letterSpacing: "0.14em",
                   color: "var(--spark-flag-ink, #a8340f)",
@@ -141,7 +141,7 @@ export default function EventActivationSchedule({
         onClick={() =>
           onChange([...slots, blankVisitSlot(slots[slots.length - 1])])
         }
-        className="mono text-[11px] font-semibold inline-flex items-center min-h-[44px] px-2 -ml-2 cursor-pointer"
+        className="mono text-xs font-semibold inline-flex items-center min-h-[44px] px-2 -ml-2 cursor-pointer"
         style={{ letterSpacing: "0.14em", color: "var(--spark-text, #14160f)" }}
       >
         + Add another date

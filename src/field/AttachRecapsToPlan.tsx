@@ -65,7 +65,7 @@ export default function AttachRecapsToPlan({
   return (
     <section className="space-y-2">
       <p className="label-mini">Attach a recap to this plan</p>
-      <p className="text-[11px] opacity-55">
+      <p className="text-xs opacity-55">
         Recaps filed on this plan's event, or the same tactic within a week.
         Attaching uses the tactic's default metrics — open the recap and use
         Push to plan to change them. Sends no email.
@@ -89,14 +89,14 @@ export default function AttachRecapsToPlan({
               <p className="text-xs opacity-60">
                 {[row.date, row.baName, recapStatusLabel(row.status)].filter(Boolean).join(" · ")}
               </p>
-              <p className="mt-1 text-[11px] opacity-55">{row.reasons.join(" · ")}</p>
+              <p className="mt-1 text-xs opacity-55">{row.reasons.join(" · ")}</p>
               {counted.length ? (
-                <p className="mt-1 text-[11px] opacity-55">
+                <p className="mt-1 text-xs opacity-55">
                   {counted.map((m) => `${m.label}: ${m.text}`).join(" · ")}
                 </p>
               ) : null}
               {row.currentPlanName ? (
-                <p className="mt-1 text-[11px]" style={{ color: "var(--spark-orange)" }}>
+                <p className="mt-1 text-xs" style={{ color: "var(--spark-orange)" }}>
                   Counts toward “{row.currentPlanName}” now
                 </p>
               ) : null}

@@ -307,7 +307,7 @@ export default function FormDatePicker<T extends FieldValues>({
                       month_grid: "mt-1 w-full border-collapse",
                       weekdays: "grid grid-cols-7 mb-1",
                       weekday:
-                        "py-1 text-center text-[11px] font-medium text-[var(--spark-text-meta)]",
+                        "py-1 text-center text-xs font-medium text-[var(--spark-text-meta)]",
                       weeks: "space-y-0.5",
                       week: "grid grid-cols-7",
                       day: "p-0 text-center",

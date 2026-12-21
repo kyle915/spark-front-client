@@ -525,8 +525,9 @@ describe("Wave 15 Track F1 — Item #4A: TenantPicker Keyboard Nav & Pure Spark 
       expect(pickerSrc, `TenantPicker should drop ${legacy}`).not.toContain(legacy);
     }
 
-    // Sentence-case 11px headers & Spark tokens
-    expect(pickerSrc).toContain("text-[11px]");
+    // Sentence-case 12px headers & Spark tokens
+    expect(pickerSrc).not.toContain("text-[11px]");
+    expect(pickerSrc).toContain("text-xs");
     expect(pickerSrc).toContain("Favorites");
     expect(pickerSrc).toContain("Recent");
     expect(pickerSrc).toContain("Workspaces");

@@ -89,7 +89,7 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <p
-            className="mono text-[11px] mb-1"
+            className="mono text-xs mb-1"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -141,7 +141,7 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
             />
             {submitAttempted && !emailValid && (
               <p
-                className="text-[11px] mt-1.5"
+                className="text-xs mt-1.5"
                 style={{ color: "var(--spark-orange, #ef5a2a)" }}
               >
                 Enter a valid email address.

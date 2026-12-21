@@ -13,7 +13,7 @@ const DashboardHeader = ({ quarterLabel, title }: DashboardHeaderProps) => {
       <div className="flex items-end justify-between flex-wrap gap-3">
         <div>
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",

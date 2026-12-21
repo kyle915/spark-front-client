@@ -152,7 +152,7 @@ const EventsMapLayer = ({
                 <p className="m-0 text-xs">{selected.address}</p>
               ) : null}
               {selected.startTime || selected.endTime ? (
-                <p className="m-0 text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                <p className="m-0 text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
                   {selected.startTime} – {selected.endTime}
                 </p>
               ) : null}
@@ -160,7 +160,7 @@ const EventsMapLayer = ({
                 href={mapDirectionsHref(selected.position)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold no-underline hover:underline pt-0.5"
+                className="inline-flex items-center gap-1 text-xs font-semibold no-underline hover:underline pt-0.5"
                 style={{ color: "var(--spark-text)" }}
               >
                 <span>Directions</span>

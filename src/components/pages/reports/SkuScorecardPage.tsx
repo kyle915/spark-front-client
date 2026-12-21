@@ -129,7 +129,7 @@ const ScorecardSkeleton: React.FC = () => (
 
 const LeaderPill: React.FC = () => (
   <span
-    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] sm:text-xs font-semibold shrink-0"
+    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-semibold shrink-0"
     style={{
       background: "var(--spark-ok-bg)",
       color: "var(--spark-ok-ink)",
@@ -1180,7 +1180,7 @@ export const SkuScorecardTable: React.FC<{
                           {lowSample ? (
                             <span
                               data-testid="sku-low-sample-badge"
-                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                              className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                               style={{
                                 background: "var(--spark-surface-2)",
                                 color: "var(--spark-text-meta)",
@@ -1242,7 +1242,7 @@ export const SkuScorecardTable: React.FC<{
                       }}
                     >
                       <p
-                        className="text-[11px] m-0"
+                        className="text-xs m-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         Units / Demo
@@ -1266,7 +1266,7 @@ export const SkuScorecardTable: React.FC<{
                       }}
                     >
                       <p
-                        className="text-[11px] m-0"
+                        className="text-xs m-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         Conversion %
@@ -1285,7 +1285,7 @@ export const SkuScorecardTable: React.FC<{
                         </span>
                         {item.conversionDeltaPp != null ? (
                           <span
-                            className="text-[11px] font-medium"
+                            className="text-xs font-medium"
                             style={{
                               color:
                                 item.conversionDeltaPp > 0.2
@@ -1311,7 +1311,7 @@ export const SkuScorecardTable: React.FC<{
                       }}
                     >
                       <p
-                        className="text-[11px] m-0"
+                        className="text-xs m-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         Units Sold
@@ -1325,7 +1325,7 @@ export const SkuScorecardTable: React.FC<{
                         </span>
                         {item.unitsDeltaPct != null ? (
                           <span
-                            className="text-[11px] font-medium"
+                            className="text-xs font-medium"
                             style={{
                               color:
                                 item.unitsDeltaPct > 0.5
@@ -1351,7 +1351,7 @@ export const SkuScorecardTable: React.FC<{
                       }}
                     >
                       <p
-                        className="text-[11px] m-0"
+                        className="text-xs m-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         Samples

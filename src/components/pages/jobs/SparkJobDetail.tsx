@@ -1941,7 +1941,7 @@ const PostJobModal: React.FC<{
           </div>
           {attempted && !valid && (
             <p
-              className="text-[11px]"
+              className="text-xs"
               style={{ color: "var(--spark-orange, #ef5a2a)" }}
             >
               Enter hours and an hourly rate greater than 0.
@@ -1965,7 +1965,7 @@ const PostJobModal: React.FC<{
                 Open to all BAs now
               </span>
               <span
-                className="text-[11px]"
+                className="text-xs"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Off = favorites get first look before it opens up.
@@ -2244,7 +2244,7 @@ const EditJobModal: React.FC<{
 
           {attempted && !valid && (
             <p
-              className="text-[11px]"
+              className="text-xs"
               style={{ color: "var(--spark-orange, #ef5a2a)" }}
             >
               {!nameValid || !addressValid

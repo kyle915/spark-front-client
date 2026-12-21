@@ -119,7 +119,7 @@ export function RecapTemplateStudio({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p
-                className="text-[11px] font-medium m-0"
+                className="text-xs font-medium m-0"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {eventTypeName ? `${eventTypeName} · Recap form` : "Shift recap form"}
@@ -264,7 +264,7 @@ export function RecapTemplateStudio({
                                 ) : null}
                               </div>
                               <p
-                                className="text-[11px] m-0"
+                                className="text-xs m-0"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 {kind === "multiselect"
@@ -290,7 +290,7 @@ export function RecapTemplateStudio({
                                 Tap to upload photos from library or camera
                               </p>
                               <p
-                                className="text-[11px] m-0"
+                                className="text-xs m-0"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 Multiple photos supported
@@ -351,7 +351,7 @@ export function RecapTemplateStudio({
                           </p>
                           {productSales ? (
                             <p
-                              className="text-[11px] m-0"
+                              className="text-xs m-0"
                               style={{ color: "var(--spark-text-meta)" }}
                             >
                               Units sold: 0
@@ -406,7 +406,7 @@ export function RecapTemplateStudio({
                         }}
                       >
                         <p
-                          className="text-[11px] font-medium m-0"
+                          className="text-xs font-medium m-0"
                           style={{ color: "var(--spark-text-secondary)" }}
                         >
                           {metric}

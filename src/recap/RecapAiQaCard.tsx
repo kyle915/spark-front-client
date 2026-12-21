@@ -268,7 +268,7 @@ const RecapAiQaView: React.FC<{
                   borderColor: "var(--spark-hairline, var(--spark-border))",
                 }}
               >
-                <p className="m-0 mono text-[11px] font-semibold" style={{ color: "var(--spark-text-meta)" }}>
+                <p className="m-0 mono text-xs font-semibold" style={{ color: "var(--spark-text-meta)" }}>
                   VISUAL QA ACROSS PHOTOS
                 </p>
                 <ul className="m-0 pl-4 space-y-0.5" style={{ color: "var(--spark-text-secondary)" }}>
@@ -294,7 +294,7 @@ const RecapAiQaView: React.FC<{
               <button
                 type="button"
                 onClick={() => void handleCopyFollowUp()}
-                className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                className="spark-btn-ghost !py-1 !px-2 !text-xs inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 {copied ? <Check size={11} /> : <Copy size={11} />}
                 <span>{copied ? "Copied" : "Copy follow-up"}</span>

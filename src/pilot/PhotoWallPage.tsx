@@ -775,7 +775,7 @@ const PhotoWallBody: React.FC<{
                 Share Curated Album
               </span>
               <span
-                className="mono text-[11px] px-2 py-0.5 rounded-full tab-num"
+                className="mono text-xs px-2 py-0.5 rounded-full tab-num"
                 style={{
                   background: "var(--spark-surface-2)",
                   color: "var(--spark-text-meta)",
@@ -827,7 +827,7 @@ const PhotoWallBody: React.FC<{
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="text-[11px] tab-num" style={META}>
+            <span className="text-xs tab-num" style={META}>
               {albumNote.length}/500 chars
             </span>
             <div className="flex items-center gap-2">
@@ -864,7 +864,7 @@ const PhotoWallBody: React.FC<{
         >
           <div className="flex items-center gap-2 flex-wrap">
             <span
-              className="mono text-[11px] font-semibold px-2.5 py-1 rounded-full tab-num"
+              className="mono text-xs font-semibold px-2.5 py-1 rounded-full tab-num"
               style={{
                 background:
                   selectedPhotos.length > 0
@@ -1077,8 +1077,8 @@ const PhotoWallBody: React.FC<{
                         }
                         className={
                           photo.isPinned
-                            ? "spark-btn-primary !px-2.5 !py-1 !rounded-full !text-[11px] font-semibold opacity-100"
-                            : "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer disabled:opacity-60 active:scale-[0.97] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100"
+                            ? "spark-btn-primary !px-2.5 !py-1 !rounded-full !text-xs font-semibold opacity-100"
+                            : "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer disabled:opacity-60 active:scale-[0.97] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100"
                         }
                         style={
                           photo.isPinned
@@ -1120,7 +1120,7 @@ const PhotoWallBody: React.FC<{
                     <div className="pt-1 mt-auto">
                       <Link
                         to={`/recap/view-custom/${photo.recapUuid}`}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium no-underline hover:underline"
+                        className="inline-flex items-center gap-1 text-xs font-medium no-underline hover:underline"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
                         <span>Open recap</span>
@@ -1586,7 +1586,7 @@ export const PhotoWallPage: React.FC = () => {
             <Pin size={12.5} strokeWidth={2} aria-hidden />
             <span>Pinned only</span>
             {summary.loaded ? (
-              <span className="mono text-[10.5px] opacity-80 tab-num">
+              <span className="mono text-xs opacity-80 tab-num">
                 ({summary.pinnedCount})
               </span>
             ) : null}

@@ -255,7 +255,7 @@ const SavedViewsInner: React.FC<{
 
       {views.length === 0 && !editorOpen ? (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-[11px] font-medium mr-1" style={META}>
+          <span className="text-xs font-medium mr-1" style={META}>
             1-click templates:
           </span>
           {[
@@ -288,7 +288,7 @@ const SavedViewsInner: React.FC<{
               key={preset.label}
               type="button"
               onClick={() => openDigestPreset(preset)}
-              className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition hover:opacity-90"
+              className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-90"
               style={{
                 background: "var(--spark-surface-2)",
                 color: "var(--spark-text)",
@@ -332,7 +332,7 @@ const SavedViewsInner: React.FC<{
                   <span>{v.name}</span>
                   {v.scheduleEnabled ? (
                     <span
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] font-medium"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium"
                       style={{
                         background: isSelected
                           ? "rgba(255,255,255,0.18)"
@@ -427,7 +427,7 @@ const SavedViewsInner: React.FC<{
                 <strong className="block text-xs">
                   Schedule automated email digest
                 </strong>
-                <span className="text-[11px]" style={META}>
+                <span className="text-xs" style={META}>
                   Email this filtered slice &amp; CSV to distributors/brokers
                 </span>
               </span>
@@ -510,7 +510,7 @@ const SavedViewsInner: React.FC<{
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="text-[11px]" style={META}>
+            <span className="text-xs" style={META}>
               Captures your active date window &amp; filters right now.
             </span>
             <div className="flex items-center gap-2">

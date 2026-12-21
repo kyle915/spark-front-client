@@ -100,7 +100,7 @@ const Tile: React.FC<{
         : "spark-kpi-lockup rounded-xl border border-spark-hairline px-3.5 py-2.5 min-w-0"
     }
   >
-    <p className="spark-kpi-label text-[11px]">{eyebrow}</p>
+    <p className="spark-kpi-label text-xs">{eyebrow}</p>
     <p className="spark-kpi-label mt-0.5 text-spark-secondary">{label}</p>
     <div className="flex items-baseline gap-2 mt-1 flex-wrap">
       <p
@@ -229,7 +229,7 @@ const DriverLedgerRowContent: React.FC<{
   <>
     <span className="flex items-center gap-2 min-w-0">
       <span
-        className="text-[11px] font-medium uppercase tracking-wider shrink-0"
+        className="text-xs font-medium uppercase tracking-wider shrink-0"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {driverDimensionTag(driver.dimension)}
@@ -402,7 +402,7 @@ export const WhatChangedDriversCard: React.FC<{
         </p>
         {hasConvPts ? (
           <span
-            className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num"
+            className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
             style={
               convPts < 0
                 ? {
@@ -831,7 +831,7 @@ const PulseCard: React.FC<{
               return (
                 <span
                   key={b.key}
-                  className="display text-[11px] px-2 py-0.5 rounded-md inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="display text-xs px-2 py-0.5 rounded-md inline-flex items-center gap-1.5 whitespace-nowrap"
                   style={{
                     color,
                     background: "rgba(var(--spark-ink-rgb),0.04)",
@@ -955,7 +955,7 @@ const PulseCard: React.FC<{
             </p>
             {sold > 0 && (
               <p
-                className="text-[11px]"
+                className="text-xs"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Products purchased (Retail + On-Prem aggregate): {fmt(sold)}

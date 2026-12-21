@@ -84,7 +84,7 @@ const InsightTile: React.FC<{
       style={{ borderTop: `2px solid ${accent}` }}
     >
       <p
-        className="mono text-[11px]"
+        className="mono text-xs"
         style={{
           letterSpacing: "0.18em",
           color: "var(--spark-text-meta)",
@@ -147,7 +147,7 @@ const TenantInsightsPanel: React.FC<{
         </h2>
         {updated && (
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
           >
             {insights.scopeLabel

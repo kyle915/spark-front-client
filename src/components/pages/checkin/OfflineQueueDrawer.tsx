@@ -143,7 +143,7 @@ export default function OfflineQueueDrawer({
                     <strong style={{ fontSize: 13 }}>{item.title}</strong>
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 700,
                         padding: "2px 7px",
                         borderRadius: 999,
@@ -158,7 +158,7 @@ export default function OfflineQueueDrawer({
                     {item.detail}
                   </p>
                   {item.error ? (
-                    <p style={{ margin: "4px 0 0", fontSize: 11.5, color: "#b91c1c" }}>
+                    <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#b91c1c" }}>
                       {item.error}
                     </p>
                   ) : null}

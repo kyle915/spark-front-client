@@ -426,7 +426,7 @@ export default function IndependentContractorAgreementPage() {
               className="spark-card overflow-hidden"
             >
               <div className="border-b border-[var(--spark-border)] px-5 py-4">
-                <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)] mb-1.5">
+                <p className="mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)] mb-1.5">
                   Spark by Ignite
                 </p>
                 <h2 className="editorial-serif text-lg font-medium leading-tight text-[var(--spark-text)]">
@@ -545,7 +545,7 @@ export default function IndependentContractorAgreementPage() {
               </nav>
 
               <div className="max-w-3xl">
-                <p className="mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--spark-text-meta)] mb-3">
+                <p className="mono text-xs font-semibold uppercase tracking-[0.2em] text-[var(--spark-text-meta)] mb-3">
                   Legal Document View
                 </p>
                 <h1 className="editorial-serif text-3xl font-medium tracking-tight leading-tight text-[var(--spark-text)] sm:text-4xl">
@@ -2352,7 +2352,7 @@ export default function IndependentContractorAgreementPage() {
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {/* Company */}
                 <div className="spark-card p-4">
-                  <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
+                  <p className="mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Company
                   </p>
                   <p className="mt-2 font-semibold leading-snug text-[var(--spark-text)]">
@@ -2364,7 +2364,7 @@ export default function IndependentContractorAgreementPage() {
 
                 {/* Email */}
                 <div className="spark-card p-4">
-                  <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
+                  <p className="mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Email
                   </p>
                   <a
@@ -2377,7 +2377,7 @@ export default function IndependentContractorAgreementPage() {
 
                 {/* Phone */}
                 <div className="spark-card p-4">
-                  <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
+                  <p className="mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Phone
                   </p>
                   <a
@@ -2390,7 +2390,7 @@ export default function IndependentContractorAgreementPage() {
 
                 {/* Website */}
                 <div className="spark-card p-4">
-                  <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
+                  <p className="mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Website
                   </p>
                   <a

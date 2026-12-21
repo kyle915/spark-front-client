@@ -746,7 +746,7 @@ function photoStatusChip(
     padding: opts.iconOnly ? 0 : "0 7px",
     maxWidth: "calc(100% - 12px)",
     borderRadius: 999,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 800,
     letterSpacing: "0.01em",
     lineHeight: 1,
@@ -1015,7 +1015,7 @@ function renderPhotoThumbnails({
                     data-testid="photo-tile-reason"
                     style={{
                       margin: 0,
-                      fontSize: 11,
+                      fontSize: 12,
                       lineHeight: 1.3,
                       fontWeight: 600,
                       color: isOfflineQueued ? "#92400e" : "#991b1b",
@@ -1093,7 +1093,7 @@ function renderPhotoThumbnails({
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#1c1917", lineHeight: 1.25 }}>
                   {tf(lang, "Move photo to another group")}
                 </p>
-                <p style={{ margin: "2px 0 0", fontSize: 11.5, color: "#57534e", lineHeight: 1.25 }}>
+                <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "#57534e", lineHeight: 1.25 }}>
                   {tf(lang, "Switches right away — no re-upload needed.")}
                 </p>
               </div>
@@ -1159,7 +1159,7 @@ function renderPhotoThumbnails({
                   </span>
                   <span
                     style={{
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: 700,
                       color: isCurrent ? "#166534" : "#57534e",
                       whiteSpace: "nowrap",

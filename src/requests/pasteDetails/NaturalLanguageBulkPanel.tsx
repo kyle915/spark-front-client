@@ -469,7 +469,7 @@ export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> =
                       className="spark-input rounded-md px-1.5 py-1 text-xs tab-num w-[6.25rem]"
                       placeholder="End"
                     />
-                    <span className="mono whitespace-nowrap text-[11px]" style={META}>
+                    <span className="mono whitespace-nowrap text-xs" style={META}>
                       {tz.timezoneCode}
                     </span>
                   </div>

@@ -45,7 +45,7 @@ export function RecapEditHistorySheet({
           >
             <header className="flex items-baseline justify-between gap-3 flex-wrap">
               <span className="font-semibold">{batch.editedByName}</span>
-              <span className="mono text-[11px]" style={muted}>
+              <span className="mono text-xs" style={muted}>
                 {formatEditedAt(batch.editedAt)}
               </span>
             </header>
@@ -70,7 +70,7 @@ export function RecapEditHistorySheet({
                       </span>
                     </div>
                     {original !== undefined && original !== change.oldValue ? (
-                      <div className="text-[11px]" style={muted}>
+                      <div className="text-xs" style={muted}>
                         Originally submitted: {original ?? "—"}
                       </div>
                     ) : null}

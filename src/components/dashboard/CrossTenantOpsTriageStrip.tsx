@@ -468,7 +468,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                 </span>
                 {isCurrent && (
                   <span
-                    className="hidden sm:inline-flex text-[11px] font-medium px-1.5 py-0.5 rounded shrink-0"
+                    className="hidden sm:inline-flex text-xs font-medium px-1.5 py-0.5 rounded shrink-0"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -480,7 +480,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                 {rowAge ? (
                   <span
                     data-testid="ops-triage-oldest-age"
-                    className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded tab-num shrink-0"
+                    className="hidden sm:inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded tab-num shrink-0"
                     style={
                       rowAge.overdue
                         ? {
@@ -509,7 +509,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                   <button
                     type="button"
                     onClick={() => jumpBrandQueue(brand, "/approvals")}
-                    className={`px-2 py-1 rounded-md text-[11px] tab-num cursor-pointer transition hover:opacity-85 ${
+                    className={`px-2 py-1 rounded-md text-xs tab-num cursor-pointer transition hover:opacity-85 ${
                       brand.overdueApprovals72h > 0 ? "font-semibold" : "font-medium"
                     }`}
                     style={
@@ -543,7 +543,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                     onClick={() =>
                       jumpBrandQueue(brand, "/recaps/list?status=needs_review")
                     }
-                    className={`px-2 py-1 rounded-md text-[11px] tab-num cursor-pointer transition hover:opacity-85 ${
+                    className={`px-2 py-1 rounded-md text-xs tab-num cursor-pointer transition hover:opacity-85 ${
                       brand.overdueRecaps24h > 0 ? "font-semibold" : "font-medium"
                     }`}
                     style={
@@ -572,7 +572,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                   <button
                     type="button"
                     onClick={() => jumpBrandQueue(brand, "/walkups")}
-                    className="px-2 py-1 rounded-md text-[11px] font-medium tab-num cursor-pointer transition hover:opacity-85"
+                    className="px-2 py-1 rounded-md text-xs font-medium tab-num cursor-pointer transition hover:opacity-85"
                     style={{
                       background: "var(--spark-surface-2)",
                       border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -589,7 +589,7 @@ export const CrossTenantOpsTriageStrip: React.FC<{
                   <button
                     type="button"
                     onClick={() => jumpBrandQueue(brand, "/receipts")}
-                    className="px-2 py-1 rounded-md text-[11px] font-medium tab-num cursor-pointer transition hover:opacity-85"
+                    className="px-2 py-1 rounded-md text-xs font-medium tab-num cursor-pointer transition hover:opacity-85"
                     style={{
                       background: "var(--spark-surface-2)",
                       border: "1px solid var(--spark-hairline, var(--spark-border))",

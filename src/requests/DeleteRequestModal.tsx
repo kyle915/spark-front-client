@@ -87,7 +87,7 @@ export default function DeleteRequestModal({
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <p
-            className="mono text-[11px] mb-1"
+            className="mono text-xs mb-1"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-orange)",
@@ -115,7 +115,7 @@ export default function DeleteRequestModal({
           {error && (
             <CodeShakeBox trigger={error}>
               <p
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.14em",
                   color: "var(--spark-orange)",

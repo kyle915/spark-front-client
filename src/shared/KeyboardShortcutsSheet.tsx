@@ -54,7 +54,7 @@ export function KeyboardShortcutsSheet({
           >
             <span style={{ color: "var(--spark-text-secondary)" }}>{desc}</span>
             <kbd
-              className="mono-code px-2 py-0.5 rounded-md text-[11px] shrink-0"
+              className="mono-code px-2 py-0.5 rounded-md text-xs shrink-0"
               style={{
                 letterSpacing: "0.04em",
                 background: "rgba(var(--spark-ink-rgb),0.05)",

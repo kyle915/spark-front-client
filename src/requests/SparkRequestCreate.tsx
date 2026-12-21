@@ -591,7 +591,7 @@ const DoorAndStockContextCard: React.FC<{
                 </span>
                 {matchedSignal.eventDate ? (
                   <span
-                    className="tab-num shrink-0 text-[10.5px]"
+                    className="tab-num shrink-0 text-xs"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {matchedSignal.eventDate.slice(0, 10)}
@@ -693,7 +693,7 @@ const DoorAndStockContextCard: React.FC<{
                 })}
                 {lowStockItems.length > 3 ? (
                   <p
-                    className="text-[11px] tab-num"
+                    className="text-xs tab-num"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     +{lowStockItems.length - 3} more low-stock{" "}
@@ -896,14 +896,14 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
             >
               <div className="px-2 pb-1.5 flex items-center justify-between">
                 <span
-                  className="text-[11px] font-semibold uppercase tracking-wider"
+                  className="text-xs font-semibold uppercase tracking-wider"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Saved templates
                 </span>
                 {tenantTemplates.length > 0 ? (
                   <span
-                    className="text-[11px] tab-num"
+                    className="text-xs tab-num"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {tenantTemplates.length}
@@ -945,7 +945,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
                           </span>
                           {summary ? (
                             <span
-                              className="block text-[11px] truncate tab-num mt-0.5"
+                              className="block text-xs truncate tab-num mt-0.5"
                               style={{ color: "var(--spark-text-meta)" }}
                             >
                               {summary}
@@ -2675,7 +2675,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             >
               Paste list
               {pasteQueue ? (
-                <span className="mono ml-1 text-[11px] opacity-75">
+                <span className="mono ml-1 text-xs opacity-75">
                   {pasteQueue.index + 1}/{pasteQueue.drafts.length}
                 </span>
               ) : null}
@@ -2921,7 +2921,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 }}
               >
                 <div
-                  className="px-3 py-1.5 flex items-center justify-between gap-2 text-[10.5px] font-medium"
+                  className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-medium"
                   style={{
                     background: "var(--spark-surface-2)",
                     borderBottom: "1px solid var(--spark-border)",
@@ -2990,7 +2990,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                         </div>
                         <div className="shrink-0 text-right">
                           <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num"
+                            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
                             style={{
                               background: "var(--spark-surface-2)",
                               border: "1px solid var(--spark-border)",
@@ -3000,7 +3000,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                             {pillText}
                           </span>
                           <p
-                            className="text-[10.5px] m-0 mt-1 tab-num"
+                            className="text-xs m-0 mt-1 tab-num"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {subMeta}
@@ -3088,7 +3088,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                           key={p.label}
                           type="button"
                           onClick={() => setDate(p.iso)}
-                          className="mono text-[11px] px-2.5 py-1.5 rounded-lg transition"
+                          className="mono text-xs px-2.5 py-1.5 rounded-lg transition"
                           style={{
                             letterSpacing: "0.14em",
                             background: selected
@@ -3613,7 +3613,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               }}
             >
               <p
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.18em",
                   color: "var(--spark-lime)",
@@ -3650,7 +3650,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 </div>
               ))}
               <p
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.14em",
                   color: "var(--spark-text-meta)",
@@ -3783,7 +3783,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                     setSelectedProducts(new Set());
                     setPrefilledSkuCount(0);
                   }}
-                  className="mono text-[11px] transition cursor-pointer"
+                  className="mono text-xs transition cursor-pointer"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--spark-text-meta)",
@@ -3852,7 +3852,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                       ) : (
                         <div className="absolute inset-0 grid place-items-center px-2">
                           <span
-                            className="mono text-[11px] text-center"
+                            className="mono text-xs text-center"
                             style={{
                               letterSpacing: "0.12em",
                               color: "var(--spark-text-meta)",

@@ -352,7 +352,7 @@ export const EfficiencyTable: React.FC<{
           type="button"
           aria-pressed={showRateColors}
           onClick={() => setShowRateColors((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[7px] text-[11px] font-medium cursor-pointer transition"
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[7px] text-xs font-medium cursor-pointer transition"
           style={
             showRateColors
               ? {
@@ -868,7 +868,7 @@ export const DayTimeHeatmap: React.FC<{
             <h4 className="label-mini m-0">Day × time-of-day heatmap</h4>
             {bestSlotLabel ? (
               <span
-                className="px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+                className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
                 style={{
                   background: "var(--spark-ok-bg)",
                   color: "var(--spark-ok-ink)",
@@ -948,7 +948,7 @@ export const DayTimeHeatmap: React.FC<{
                 key={key}
                 type="button"
                 onClick={() => setMetric(key)}
-                className="px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer"
+                className="px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer"
                 style={
                   effectiveMetric === key
                     ? { background: "var(--spark-lime)", color: "var(--spark-on-accent)" }
@@ -1037,7 +1037,7 @@ export const DayTimeHeatmap: React.FC<{
                         >
                           <div className="font-semibold text-[12px] leading-tight">{display}</div>
                           <div
-                            className="text-[11px] mt-0.5"
+                            className="text-xs mt-0.5"
                             style={{
                               color: isLowSample
                                 ? "var(--spark-text-meta)"
@@ -1114,19 +1114,19 @@ export const DayTimeHeatmap: React.FC<{
 
           <dl className="m-0 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tab-num">
             <div>
-              <dt className="text-[11px] font-medium" style={meta}>Sampled</dt>
+              <dt className="text-xs font-medium" style={meta}>Sampled</dt>
               <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
                 {selectedCell.sampled.toLocaleString("en-US")}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium" style={meta}>Units sold</dt>
+              <dt className="text-xs font-medium" style={meta}>Units sold</dt>
               <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
                 {selectedCell.sold.toLocaleString("en-US")}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium" style={meta}>Conversion %</dt>
+              <dt className="text-xs font-medium" style={meta}>Conversion %</dt>
               <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
                 {selectedCell.conversionPct != null
                   ? `${selectedCell.conversionPct.toFixed(1)}%`
@@ -1134,19 +1134,19 @@ export const DayTimeHeatmap: React.FC<{
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium" style={meta}>Samples / hr</dt>
+              <dt className="text-xs font-medium" style={meta}>Samples / hr</dt>
               <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
                 {selectedSph != null ? selectedSph.toFixed(1) : "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium" style={meta}>Units / hr</dt>
+              <dt className="text-xs font-medium" style={meta}>Units / hr</dt>
               <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
                 {selectedUph != null ? selectedUph.toFixed(1) : "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium" style={meta}>Events</dt>
+              <dt className="text-xs font-medium" style={meta}>Events</dt>
               <dd className="m-0 mt-0.5 text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
                 {selectedCell.recaps.toLocaleString("en-US")}
               </dd>

@@ -218,7 +218,7 @@ export function ThemeVariableRow({
       >
         <span>Default:</span>
         <code
-          className="mono px-2 py-0.5 rounded-md text-[11px]"
+          className="mono px-2 py-0.5 rounded-md text-xs"
           style={{
             background: "var(--spark-surface-2)",
             color: "var(--spark-text-secondary)",

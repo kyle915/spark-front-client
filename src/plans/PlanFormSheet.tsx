@@ -76,7 +76,7 @@ const CHANNEL_ICONS: Record<PlanChannelKey, React.ReactNode> = {
 };
 
 const LABEL_CLS =
-  "block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5";
+  "block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5";
 const META_STYLE = { color: "var(--spark-text-meta)" } as const;
 
 export interface PlanFormSheetProps {
@@ -733,7 +733,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span
-                className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                className="text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
                 style={META_STYLE}
               >
                 <CalendarRange size={12} strokeWidth={1.65} aria-hidden="true" />
@@ -743,7 +743,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
                 <button
                   type="button"
                   onClick={resetTemplatePreset}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium hover:underline cursor-pointer"
                   style={{
                     background: "transparent",
                     border: "none",
@@ -811,7 +811,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             <span className={LABEL_CLS.replace("mb-1.5", "")} style={META_STYLE}>
               Activation channels
             </span>
-            <span className="text-[11px]" style={META_STYLE}>
+            <span className="text-xs" style={META_STYLE}>
               Select one or combine multiple
             </span>
           </div>
@@ -881,7 +881,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span
-                className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                className="text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
                 style={META_STYLE}
               >
                 <Users size={12} strokeWidth={2} aria-hidden="true" />
@@ -1107,7 +1107,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className="text-[11px] font-medium inline-flex items-center gap-1 mr-1"
+                className="text-xs font-medium inline-flex items-center gap-1 mr-1"
                 style={META_STYLE}
               >
                 <Calendar size={11} aria-hidden="true" />
@@ -1125,7 +1125,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
                       setStartDate(preset.startDate);
                       setEndDate(preset.endDate);
                     }}
-                    className={`plans-chip text-[11px] ${active ? "plans-chip-on" : ""}`}
+                    className={`plans-chip text-xs ${active ? "plans-chip-on" : ""}`}
                     style={{ padding: "0.22rem 0.6rem" }}
                   >
                     {preset.label}
@@ -1274,7 +1274,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             {stateSuggestions.length > 0 ? (
               <div className="mt-2">
                 <p
-                  className="text-[11px] mb-1.5 flex items-center gap-1"
+                  className="text-xs mb-1.5 flex items-center gap-1"
                   style={META_STYLE}
                 >
                   <MapPin size={11} aria-hidden="true" />
@@ -1291,7 +1291,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
                         type="button"
                         aria-pressed={active}
                         onClick={() => toggleStateSuggestion(st)}
-                        className={`plans-chip text-[11px] ${active ? "plans-chip-on" : ""}`}
+                        className={`plans-chip text-xs ${active ? "plans-chip-on" : ""}`}
                         style={{ padding: "0.24rem 0.65rem" }}
                       >
                         {active ? "✓ " : "+ "}
@@ -1318,7 +1318,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             {retailerSuggestions.length > 0 ? (
               <div className="mt-2">
                 <p
-                  className="text-[11px] mb-1.5 flex items-center gap-1"
+                  className="text-xs mb-1.5 flex items-center gap-1"
                   style={META_STYLE}
                 >
                   <MapPin size={11} aria-hidden="true" />
@@ -1335,7 +1335,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
                         type="button"
                         aria-pressed={active}
                         onClick={() => toggleRetailerSuggestion(retailer)}
-                        className={`plans-chip text-[11px] ${active ? "plans-chip-on" : ""}`}
+                        className={`plans-chip text-xs ${active ? "plans-chip-on" : ""}`}
                         style={{ padding: "0.24rem 0.65rem" }}
                       >
                         {active ? "✓ " : "+ "}

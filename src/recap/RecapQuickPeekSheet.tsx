@@ -819,7 +819,7 @@ export function RecapQuickPeekSheet({
                     <span
                       key={sig.code}
                       data-testid="quick-peek-merch-signal-pill"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
                       style={{
                         background: "var(--spark-warn-bg, rgba(217, 119, 6, 0.12))",
                         border: "1px solid var(--spark-warn-border, rgba(217, 119, 6, 0.34))",
@@ -856,12 +856,12 @@ export function RecapQuickPeekSheet({
             >
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className="mono text-[11px] font-semibold uppercase"
+                  className="mono text-xs font-semibold uppercase"
                   style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
                 >
                   Quick fixes
                 </span>
-                <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                   Fix inline, then Shift+A
                 </span>
               </div>
@@ -881,7 +881,7 @@ export function RecapQuickPeekSheet({
                     <span>1-click Store Quick-Map</span>
                   </div>
                   {typedStoreHint ? (
-                    <p className="m-0 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                    <p className="m-0 text-xs" style={{ color: "var(--spark-text-meta)" }}>
                       Typed: {typedStoreHint}
                     </p>
                   ) : null}
@@ -899,7 +899,7 @@ export function RecapQuickPeekSheet({
                             data-testid="quick-peek-store-quick-map-btn"
                             disabled={mappingStore}
                             onClick={() => handleQuickMapStore(s.uuid, s.name)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50"
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50"
                             style={{
                               background: "var(--spark-lime)",
                               color: "var(--spark-on-accent)",
@@ -933,7 +933,7 @@ export function RecapQuickPeekSheet({
                     />
                   </div>
                   {searchingStores ? (
-                    <p className="m-0 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                    <p className="m-0 text-xs" style={{ color: "var(--spark-text-meta)" }}>
                       Searching retailers…
                     </p>
                   ) : storeSearchHits.length > 0 ? (
@@ -964,7 +964,7 @@ export function RecapQuickPeekSheet({
                             ) : null}
                           </span>
                           <span
-                            className="shrink-0 font-semibold text-[11px]"
+                            className="shrink-0 font-semibold text-xs"
                             style={{ color: "var(--spark-ok-ink)" }}
                           >
                             Map
@@ -997,7 +997,7 @@ export function RecapQuickPeekSheet({
                         <span>Shelf override</span>
                         {activeShelf.correction ? (
                           <span
-                            className="text-[11px] font-medium"
+                            className="text-xs font-medium"
                             style={{ color: "var(--spark-ok-ink)" }}
                           >
                             · Corrected
@@ -1005,7 +1005,7 @@ export function RecapQuickPeekSheet({
                         ) : null}
                       </div>
                       {shelfPhotos.length > 1 ? (
-                        <div className="flex items-center gap-1 text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                        <div className="flex items-center gap-1 text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
                           <button
                             type="button"
                             onClick={() =>
@@ -1034,7 +1034,7 @@ export function RecapQuickPeekSheet({
                         </div>
                       ) : null}
                     </div>
-                    <p className="m-0 text-[11px]" style={{ color: "var(--spark-text-secondary)" }}>
+                    <p className="m-0 text-xs" style={{ color: "var(--spark-text-secondary)" }}>
                       {eff
                         ? `On shelf: ${answerWord(eff.productOnShelf)} · Price tag: ${answerWord(eff.priceTagVisible)} · OOS gap: ${answerWord(eff.outOfStockGap)}`
                         : `${activeShelf.bucketName || "Shelf photo"} · Not read yet`}
@@ -1045,7 +1045,7 @@ export function RecapQuickPeekSheet({
                         data-testid="quick-peek-shelf-confirm-on-shelf-btn"
                         disabled={busyThis || correctingShelf}
                         onClick={() => handleQuickShelfOverride(activeShelf, "on_shelf_tag")}
-                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition disabled:opacity-50"
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition disabled:opacity-50"
                         style={{
                           background: "var(--spark-ok-bg)",
                           border: "1px solid var(--spark-ok-border)",
@@ -1059,7 +1059,7 @@ export function RecapQuickPeekSheet({
                         data-testid="quick-peek-shelf-confirm-oos-btn"
                         disabled={busyThis || correctingShelf}
                         onClick={() => handleQuickShelfOverride(activeShelf, "oos_gap")}
-                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition disabled:opacity-50"
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition disabled:opacity-50"
                         style={{
                           background: "var(--spark-warn-bg, rgba(217, 119, 6, 0.12))",
                           border: "1px solid var(--spark-warn-border, rgba(217, 119, 6, 0.34))",
@@ -1145,7 +1145,7 @@ export function RecapQuickPeekSheet({
                 />
                 {activePhoto?.category ? (
                   <span
-                    className="absolute left-2.5 bottom-2.5 px-2 py-0.5 rounded-md text-[11px] font-medium"
+                    className="absolute left-2.5 bottom-2.5 px-2 py-0.5 rounded-md text-xs font-medium"
                     style={{
                       background: "rgba(15, 19, 16, 0.72)",
                       color: "#f6f6f2",
@@ -1157,7 +1157,7 @@ export function RecapQuickPeekSheet({
                 ) : null}
                 {totalPhotoDisplay > 1 ? (
                   <span
-                    className="absolute right-2.5 top-2.5 px-2 py-0.5 rounded-md text-[11px] font-semibold tab-num"
+                    className="absolute right-2.5 top-2.5 px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                     style={{
                       background: "rgba(15, 19, 16, 0.72)",
                       color: "#f6f6f2",
@@ -1253,7 +1253,7 @@ export function RecapQuickPeekSheet({
                 </div>
               ) : loadingPhotos && recap.fileCount > 1 ? (
                 <p
-                  className="text-[11px] mono"
+                  className="text-xs mono"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Loading {recap.fileCount} photos…
@@ -1511,7 +1511,7 @@ export function RecapQuickPeekSheet({
                     )}
                     <span>{copiedShare ? "Link copied" : "Copy share link"}</span>
                   </span>
-                  <kbd className="mono text-[11px] opacity-60">S</kbd>
+                  <kbd className="mono text-xs opacity-60">S</kbd>
                 </button>
               ) : null}
               {recap.shareToken && onOpenShareModal ? (
@@ -1546,7 +1546,7 @@ export function RecapQuickPeekSheet({
                     <FileDown size={13} strokeWidth={1.75} aria-hidden="true" />
                     <span>{downloadingPdf ? "Building PDF…" : "Download PDF"}</span>
                   </span>
-                  <kbd className="mono text-[11px] opacity-60">P</kbd>
+                  <kbd className="mono text-xs opacity-60">P</kbd>
                 </button>
               ) : null}
               {photos.length > 0 ? (
@@ -1706,7 +1706,7 @@ export function RecapQuickPeekSheet({
                 className="spark-btn-primary !py-2 !px-3.5 !text-xs whitespace-nowrap shrink-0 disabled:opacity-50"
               >
                 <span>{approving ? "Approving…" : "Approve"}</span>
-                <kbd className="mono text-[11px] opacity-75 px-1 py-0.5 rounded bg-black/15">
+                <kbd className="mono text-xs opacity-75 px-1 py-0.5 rounded bg-black/15">
                   A
                 </kbd>
               </button>
@@ -1724,7 +1724,7 @@ export function RecapQuickPeekSheet({
                   }}
                 >
                   <span>Approve &amp; next</span>
-                  <kbd className="mono text-[11px] opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
+                  <kbd className="mono text-xs opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
                     ⇧A
                   </kbd>
                 </button>
@@ -1758,7 +1758,7 @@ export function RecapQuickPeekSheet({
                   }}
                 >
                   <span>Send back / Retake</span>
-                  <kbd className="mono text-[11px] opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
+                  <kbd className="mono text-xs opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
                     D
                   </kbd>
                 </button>
@@ -1776,11 +1776,11 @@ export function RecapQuickPeekSheet({
                 <Link2 size={13} strokeWidth={1.85} aria-hidden="true" />
               )}
               <span>{copiedShare ? "Link copied" : "Copy link"}</span>
-              <kbd className="mono text-[11px] opacity-65">S</kbd>
+              <kbd className="mono text-xs opacity-65">S</kbd>
             </button>
           ) : (
             <span
-              className="text-[11px] mono"
+              className="text-xs mono"
               style={{ color: "var(--spark-text-meta)" }}
             >
               j / k step · P pdf · Enter full recap
@@ -1809,7 +1809,7 @@ export function RecapQuickPeekSheet({
           }
         >
           <span>Open full recap ↗</span>
-          <kbd className="mono text-[11px] opacity-70">↵</kbd>
+          <kbd className="mono text-xs opacity-70">↵</kbd>
         </a>
       </div>
     </div>

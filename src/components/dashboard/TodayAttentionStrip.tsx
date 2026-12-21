@@ -369,7 +369,7 @@ const StripBody: React.FC = () => {
                   onFocus={() => setFocusIndex(index)}
                 >
                   <span
-                    className="text-[11px] uppercase tracking-wide px-1 py-0.5 rounded font-semibold shrink-0"
+                    className="text-xs uppercase tracking-wide px-1 py-0.5 rounded font-semibold shrink-0"
                     style={sevTone(row.severity)}
                     title={sev}
                   >

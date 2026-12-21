@@ -485,9 +485,9 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(idxTopBar).toBeGreaterThan(0);
       expect(idxSummary).toBeGreaterThan(idxTopBar);
       expect(idxDecision).toBeGreaterThan(idxSummary);
-      expect(idxProof).toBeGreaterThan(idxDecision);
-      expect(idxStage).toBeGreaterThan(idxProof);
-      expect(idxWeekAhead).toBeGreaterThan(idxStage);
+      expect(idxStage).toBeGreaterThan(idxDecision);
+      expect(idxProof).toBeGreaterThan(idxStage);
+      expect(idxWeekAhead).toBeGreaterThan(idxProof);
       expect(overviewBlock).not.toContain("ClientRecommendedActionsWorkbench");
       expect(overviewBlock).not.toContain("BrandOnboardingProgressCard");
       expect(overviewBlock).not.toContain("WeeklySummaryCard");

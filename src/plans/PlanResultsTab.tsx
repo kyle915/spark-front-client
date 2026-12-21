@@ -822,7 +822,7 @@ export const PlanResultsTab: React.FC<{
                 }}
               >
                 <span
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full"
                   style={{
                     background: "var(--spark-ok-bg, rgba(0, 121, 92, 0.1))",
                     color: "var(--spark-ok-ink, #00795c)",
@@ -833,7 +833,7 @@ export const PlanResultsTab: React.FC<{
                 </span>
                 {aiBrief.generatedAt ? (
                   <span
-                    className="text-[11px] tab-num"
+                    className="text-xs tab-num"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Generated{" "}
@@ -908,7 +908,7 @@ export const PlanResultsTab: React.FC<{
                   }}
                 >
                   <span
-                    className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                    className="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full"
                     style={{
                       background:
                         meta?.badgeBg ?? "rgba(var(--spark-ink-rgb),0.08)",
@@ -1054,7 +1054,7 @@ export const PlanResultsTab: React.FC<{
               >
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-[11px] uppercase tracking-wider"
+                    className="text-xs uppercase tracking-wider"
                     style={{
                       color: "var(--plan-faint)",
                       borderBottom: "1px solid var(--spark-border)",
@@ -1310,7 +1310,7 @@ export const PlanResultsTab: React.FC<{
               >
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-[11px] uppercase tracking-wider"
+                    className="text-xs uppercase tracking-wider"
                     style={{
                       color: "var(--plan-faint)",
                       borderBottom: "1px solid var(--spark-border)",
@@ -1530,7 +1530,7 @@ export const PlanResultsTab: React.FC<{
                         </td>
                         <td className="py-2.5 pr-2">
                           <span
-                            className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
+                            className="text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
                             style={{
                               background:
                                 chMeta?.badgeBg ??
@@ -1634,7 +1634,7 @@ export const PlanResultsTab: React.FC<{
               >
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-[11px] uppercase tracking-wider"
+                    className="text-xs uppercase tracking-wider"
                     style={{
                       color: "var(--plan-faint)",
                       borderBottom: "1px solid var(--spark-border)",
@@ -1738,7 +1738,7 @@ export const PlanResultsTab: React.FC<{
                   />
                   {p.venue ? (
                     <span
-                      className="absolute inset-x-0 bottom-0 px-2 py-1 text-[11px] font-medium truncate"
+                      className="absolute inset-x-0 bottom-0 px-2 py-1 text-xs font-medium truncate"
                       style={{
                         background:
                           "linear-gradient(180deg, transparent, rgba(0,0,0,0.72))",
@@ -1753,7 +1753,7 @@ export const PlanResultsTab: React.FC<{
                   <Link
                     to={`/recap/view-custom/${p.recapUuid}`}
                     state={recapReturnState}
-                    className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[11px] font-semibold no-underline opacity-90 hover:opacity-100 transition"
+                    className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-xs font-semibold no-underline opacity-90 hover:opacity-100 transition"
                     style={{
                       background: "rgba(10, 13, 9, 0.72)",
                       color: "#f2f3ee",

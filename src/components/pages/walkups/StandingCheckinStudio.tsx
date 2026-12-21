@@ -112,7 +112,7 @@ const fieldStyle: CSSProperties = {
 const labelMeta: CSSProperties = {
   letterSpacing: "0.14em",
   color: "var(--spark-text-meta)",
-  fontSize: 10,
+  fontSize: 12,
   marginBottom: 6,
 };
 
@@ -305,7 +305,7 @@ function StudioEditor({
               <p className="mono text-xs" style={{ color: "var(--spark-text-secondary)" }}>
                 {code}
               </p>
-              <p className="text-[11px] mt-1" style={{ color: "var(--spark-text-meta)" }}>
+              <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
                 Immutable · do not remint
               </p>
             </div>
@@ -419,7 +419,7 @@ function StudioEditor({
                   {checked ? (
                     <button
                       type="button"
-                      className="text-[11px] mono"
+                      className="text-xs mono"
                       style={{
                         color:
                           defaultProgramId === p.id
@@ -438,7 +438,7 @@ function StudioEditor({
             })}
           </ul>
         )}
-        <p className="text-[11px] mt-2" style={{ color: "var(--spark-text-meta)" }}>
+        <p className="text-xs mt-2" style={{ color: "var(--spark-text-meta)" }}>
           First / default program pins the recap form when the BA does not pick.
           Two or more programs show a picker on the link.
         </p>
@@ -460,7 +460,7 @@ function StudioEditor({
                 key={value}
                 type="button"
                 onClick={() => setBucketMode(value)}
-                className="px-3 py-1.5 rounded-xl text-[11px] font-semibold"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold"
                 style={{
                   background:
                     bucketMode === value ? "var(--spark-selected-bg)" : "transparent",
@@ -569,7 +569,7 @@ function StudioEditor({
                 </button>
               </div>
               <label
-                className="flex items-center gap-2 text-[11px] cursor-pointer"
+                className="flex items-center gap-2 text-xs cursor-pointer"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 <input
@@ -606,7 +606,7 @@ function StudioEditor({
         >
           {busy ? "Saving…" : "Save standing check-in"}
         </button>
-        <p className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+        <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
           Saving never remints or rotates the live code.
         </p>
       </div>

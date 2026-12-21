@@ -79,7 +79,7 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
         role="img"
         aria-label={alt}
       >
-        <span className="text-[11px] font-medium leading-tight">
+        <span className="text-xs font-medium leading-tight">
           {unavailableLabel}
         </span>
         <span
@@ -97,7 +97,7 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
               retry();
             }
           }}
-          className="px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer transition hover:opacity-85"
+          className="px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-85"
           style={{
             border: darkSurface
               ? "1px solid rgba(255,255,255,0.28)"
@@ -133,7 +133,7 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
           style={{ position: "absolute" }}
         >
           <span
-            className="text-[11px] font-medium"
+            className="text-xs font-medium"
             style={{ color: metaColor, opacity: 0.7 }}
           >
             Loading photo…
@@ -156,7 +156,7 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
         />
       ) : resolving ? (
         <div
-          className="absolute inset-0 flex items-center justify-center text-[11px] mono"
+          className="absolute inset-0 flex items-center justify-center text-xs mono"
           style={{ color: metaColor, letterSpacing: "0.08em" }}
         >
           LOADING…

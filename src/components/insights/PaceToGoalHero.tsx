@@ -485,7 +485,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             {metrics.target > 0 ? (
               <span
                 data-testid="goal-pace-status-badge"
-                className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num"
+                className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
                 style={statusMeta.badgeStyle}
               >
                 {statusMeta.label}
@@ -496,7 +496,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             effectiveGapPts != null &&
             effectiveGapPts !== 0 ? (
               <span
-                className="text-[11px] font-medium tab-num"
+                className="text-xs font-medium tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {effectiveGapPts > 0 ? `+${effectiveGapPts}` : effectiveGapPts} pts vs pace
@@ -545,7 +545,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
       <div className="mt-2 mb-4">
         <div className="relative h-5 mb-1.5">
           <div
-            className="absolute top-0 text-[11px] font-medium tab-num whitespace-nowrap"
+            className="absolute top-0 text-xs font-medium tab-num whitespace-nowrap"
             style={{
               left: `${effectiveExpectedPct}%`,
               transform: `translateX(${markerAlign})`,
@@ -602,7 +602,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
         </div>
 
         <div
-          className="flex items-center justify-between text-[11px] tab-num mt-1"
+          className="flex items-center justify-between text-xs tab-num mt-1"
           style={{ color: "var(--spark-text-meta)" }}
         >
           <span>0</span>
@@ -637,7 +637,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
               {hasProjectedPill ? (
                 <span
                   data-testid="goal-projected-pill"
-                  className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tab-num whitespace-nowrap"
+                  className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium tab-num whitespace-nowrap"
                   style={{
                     background: "var(--spark-surface-2)",
                     border:
@@ -651,7 +651,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
               {hasMonthlyNeedPill ? (
                 <span
                   data-testid="goal-monthly-rate-pill"
-                  className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tab-num whitespace-nowrap"
+                  className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium tab-num whitespace-nowrap"
                   style={{
                     background: "var(--spark-surface-2)",
                     border:
@@ -704,7 +704,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
               {col.value}
             </p>
             <p
-              className="text-[11px] tab-num mt-0.5 m-0 truncate"
+              className="text-xs tab-num mt-0.5 m-0 truncate"
               style={{ color: "var(--spark-text-meta)" }}
               title={col.hint}
             >

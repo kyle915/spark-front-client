@@ -159,7 +159,7 @@ export const CloseSalesAssistCard: React.FC<{
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <p
-            className="mono text-[11px] inline-flex items-center gap-1.5"
+            className="mono text-xs inline-flex items-center gap-1.5"
             style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
           >
             <Briefcase size={11} /> CLOSE CRM &amp; RENEWAL ASSIST
@@ -324,7 +324,7 @@ export const CloseSalesAssistCard: React.FC<{
       {brandDrafts.length > 0 ? (
         <div className="space-y-2.5">
           <p
-            className="mono text-[11px] inline-flex items-center gap-1.5"
+            className="mono text-xs inline-flex items-center gap-1.5"
             style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
           >
             <Briefcase size={11} strokeWidth={1.65} /> RECENT AI RENEWAL &amp; QBR DRAFTS ({brandDrafts.length})
@@ -360,7 +360,7 @@ export const CloseSalesAssistCard: React.FC<{
                             "Email draft",
                           )
                         }
-                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        className="spark-btn-ghost !py-1 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedId === `${d.id}:email` ? (
                           <Check size={11} />
@@ -376,7 +376,7 @@ export const CloseSalesAssistCard: React.FC<{
                         onClick={() =>
                           void copyText(`${d.id}:note`, d.noteText, "CRM note")
                         }
-                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        className="spark-btn-ghost !py-1 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedId === `${d.id}:note` ? (
                           <Check size={11} />
@@ -476,7 +476,7 @@ export const SalesAssistOverviewPanel: React.FC<{
                   <span className="font-bold text-sm truncate">{link.tenantName}</span>
                   <span className="chip chip-sm chip-lime">Linked</span>
                 </div>
-                <p className="mono text-[11px] m-0 truncate" style={{ color: "var(--spark-text-meta)" }}>
+                <p className="mono text-xs m-0 truncate" style={{ color: "var(--spark-text-meta)" }}>
                   {link.closeLeadId}
                 </p>
                 <div className="flex items-center justify-between text-xs pt-1" style={{ color: "var(--spark-text-secondary)" }}>
@@ -527,7 +527,7 @@ export const SalesAssistOverviewPanel: React.FC<{
                             "Email draft",
                           )
                         }
-                        className="spark-btn-ghost !py-1 !px-2.5 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedId === `${d.id}:email` ? <Check size={11} /> : <Mail size={11} />}
                         Copy email
@@ -537,7 +537,7 @@ export const SalesAssistOverviewPanel: React.FC<{
                       <button
                         type="button"
                         onClick={() => void copyDraft(`${d.id}:note`, d.noteText, "CRM note")}
-                        className="spark-btn-ghost !py-1 !px-2.5 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedId === `${d.id}:note` ? <Check size={11} /> : <Copy size={11} />}
                         Copy note

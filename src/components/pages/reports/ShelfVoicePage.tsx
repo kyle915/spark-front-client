@@ -1323,7 +1323,7 @@ const ShelfVoiceBody: React.FC<{
                           {statusBadge.label}
                         </span>
                         {row.latestDate ? (
-                          <span className="text-[11px] tab-num" style={META}>
+                          <span className="text-xs tab-num" style={META}>
                             {row.latestDate}
                           </span>
                         ) : null}
@@ -1339,7 +1339,7 @@ const ShelfVoiceBody: React.FC<{
                             "1px solid var(--spark-hairline, var(--spark-border))",
                         }}
                       >
-                        <p className="text-[11px] m-0" style={META}>
+                        <p className="text-xs m-0" style={META}>
                           OSA %
                         </p>
                         <div className="mt-0.5 flex items-center gap-1 flex-wrap">
@@ -1361,7 +1361,7 @@ const ShelfVoiceBody: React.FC<{
                           )}
                           {isLowSample ? (
                             <span
-                              className="text-[11px]"
+                              className="text-xs"
                               style={META}
                               title="Small sample (fewer than 3 audited visits)"
                             >
@@ -1379,7 +1379,7 @@ const ShelfVoiceBody: React.FC<{
                             "1px solid var(--spark-hairline, var(--spark-border))",
                         }}
                       >
-                        <p className="text-[11px] m-0" style={META}>
+                        <p className="text-xs m-0" style={META}>
                           Facings
                         </p>
                         <p className="font-semibold m-0 mt-0.5" style={TEXT}>
@@ -1389,7 +1389,7 @@ const ShelfVoiceBody: React.FC<{
                               {row.avgFacings != null &&
                               row.avgFacings !== row.latestFacings ? (
                                 <span
-                                  className="font-normal text-[11px]"
+                                  className="font-normal text-xs"
                                   style={META}
                                 >
                                   {" "}
@@ -1411,7 +1411,7 @@ const ShelfVoiceBody: React.FC<{
                             "1px solid var(--spark-hairline, var(--spark-border))",
                         }}
                       >
-                        <p className="text-[11px] m-0" style={META}>
+                        <p className="text-xs m-0" style={META}>
                           Shelf price
                         </p>
                         <div className="mt-0.5 flex items-center gap-1 flex-wrap">
@@ -1420,7 +1420,7 @@ const ShelfVoiceBody: React.FC<{
                           </span>
                           {drift ? (
                             <span
-                              className="px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                              className="px-1.5 py-0.5 rounded text-xs font-semibold"
                               style={drift.isDrift ? WARN_PILL : OK_PILL}
                             >
                               {drift.deltaPct > 0 ? "+" : ""}

@@ -961,7 +961,7 @@ const WaveScheduleSheetBody: React.FC<{
               <button
                 type="button"
                 onClick={() => void handleCopyRestockNote()}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer"
                 style={{
                   background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
@@ -976,7 +976,7 @@ const WaveScheduleSheetBody: React.FC<{
               <button
                 type="button"
                 onClick={excludeLowStockDoors}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer"
                 style={{
                   background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
@@ -988,7 +988,7 @@ const WaveScheduleSheetBody: React.FC<{
               <button
                 type="button"
                 onClick={() => setRestockConfirmed(true)}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer"
                 style={{
                   background: "var(--spark-text)",
                   color: "var(--spark-surface)",
@@ -1039,7 +1039,7 @@ const WaveScheduleSheetBody: React.FC<{
             </div>
             {stockAndBudgetGuardrail.estimatedWaveUnitsNeeded > 0 ? (
               <span
-                className="text-[11px] font-medium tab-num"
+                className="text-xs font-medium tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Wave est. ~
@@ -1358,7 +1358,7 @@ const WaveScheduleSheetBody: React.FC<{
           />
           {overnight ? (
             <p
-              className="text-[11px] mt-1 font-semibold"
+              className="text-xs mt-1 font-semibold"
               style={{ color: "var(--spark-ok-ink)" }}
             >
               Overnight shift (ends next calendar day)
@@ -1557,7 +1557,7 @@ const WaveScheduleSheetBody: React.FC<{
                         : row.address}
                     </p>
                   </div>
-                  <div className="text-right shrink-0 mono text-[11px]">
+                  <div className="text-right shrink-0 mono text-xs">
                     <div style={{ color: "var(--spark-text)" }}>
                       {row.weekdayLabel} {row.date}
                     </div>

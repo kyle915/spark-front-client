@@ -141,7 +141,7 @@ code, kbd, samp, pre, .mono-code {
 /* Quiet masthead eyebrow — refined tracking instead of wide-spaced mono caps. */
 .label-mini {
   font-family: var(--font-body, inherit);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--spark-text-meta);
@@ -1073,7 +1073,7 @@ thead .spark-table-sticky-actions {
 /* iOS Settings-style grouped inset — Recaps compact + Jump groups */
 .spark-inset-label {
   font-family: inherit; /* captions use the UI typeface; mono is for numbers and code */
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--spark-text-meta);
@@ -1754,7 +1754,7 @@ a.spark-upcoming-row:focus-visible {
 }
 .spark-idx {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
   color: var(--spark-text-meta);
@@ -2943,7 +2943,7 @@ body { background: var(--spark-bg); }
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: rgba(242, 243, 238, 0.72);
   font-family: "JetBrains Mono", monospace;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3582,12 +3582,15 @@ main:not(.recap-doc-body)::-webkit-scrollbar-thumb,
   display: none;
 }
 
-/* Readability floor: the 8–10px mono caption sizes used across the app
-   render at 11px minimum. Layout classes are untouched; only the glyph size moves. */
+/* Readability floor: keep legacy 8–11.5px arbitrary sizes at 12px minimum. */
 .text-\[8px\],
 .text-\[9px\],
-.text-\[10px\] {
-  font-size: 11px;
+.text-\[9\.5px\],
+.text-\[10px\],
+.text-\[10\.5px\],
+.text-\[11px\],
+.text-\[11\.5px\] {
+  font-size: 12px;
 }
 
 /* Lists: a quiet row highlight so the eye can follow a row across wide
@@ -4038,13 +4041,13 @@ main table th {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 999px;
   background: var(--spark-lime);
   color: var(--spark-on-accent);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
 }

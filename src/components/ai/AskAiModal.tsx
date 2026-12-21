@@ -543,7 +543,7 @@ function CopyReplyButton({ text }: { text: string }) {
       label="Copy"
       copiedLabel="Copied"
       title="Copy answer"
-      className="text-[11px]"
+      className="text-xs"
       style={{ ...META, background: "transparent", border: "none", padding: 0 }}
       iconSize={11}
     />
@@ -579,7 +579,7 @@ function CopySlackReplyButton({ text }: { text: string }) {
       data-testid="ask-spark-copy-slack-btn"
       onClick={() => void handleCopy()}
       title="Copy Slack-formatted answer with clickable Spark links"
-      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      className="inline-flex items-center gap-1 text-xs transition hover:opacity-80 cursor-pointer"
       style={{ ...META, background: "transparent", border: "none", padding: 0 }}
     >
       {copied ? (
@@ -629,7 +629,7 @@ function CopyBulletsReplyButton({
       data-testid="ask-spark-copy-bullets-btn"
       onClick={() => void handleCopy()}
       title="Copy clean plain-text executive slide bullets"
-      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      className="inline-flex items-center gap-1 text-xs transition hover:opacity-80 cursor-pointer"
       style={{ ...META, background: "transparent", border: "none", padding: 0 }}
     >
       {copied ? (
@@ -672,7 +672,7 @@ function ExportCsvReplyButton({
       data-testid="ask-spark-export-csv-btn"
       onClick={handleExport}
       title="Download table data as formula-safe CSV"
-      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      className="inline-flex items-center gap-1 text-xs transition hover:opacity-80 cursor-pointer"
       style={{ ...META, background: "transparent", border: "none", padding: 0 }}
     >
       {exported ? (
@@ -722,7 +722,7 @@ function CopyThreadButton({
       onClick={() => void handleCopy()}
       disabled={disabled || !transcript.trim()}
       title="Copy full Q&A thread transcript"
-      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
       style={{
         background: "transparent",
         color: "var(--spark-text-meta)",
@@ -777,7 +777,7 @@ function SourceChips({
                 key={`${s.tool}:${s.link}`}
                 to={s.link}
                 onClick={onNavigate}
-                className="inline-flex items-center gap-1 max-w-full rounded-md px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
+                className="inline-flex items-center gap-1 max-w-full rounded-md px-2 py-0.5 text-xs no-underline transition hover:opacity-80"
                 style={chipStyle}
                 title={`Open ${s.linkLabel || s.label}`}
               >
@@ -791,7 +791,7 @@ function SourceChips({
                 key={l.url}
                 to={l.url}
                 onClick={onNavigate}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs no-underline transition hover:opacity-80"
                 style={chipStyle}
                 title={`Open ${l.label}`}
               >
@@ -801,7 +801,7 @@ function SourceChips({
             ))}
           </div>
         ) : (
-          <p className="text-[11.5px] leading-snug" style={META}>
+          <p className="text-xs leading-snug" style={META}>
             {fallbackBlurb}
           </p>
         )}
@@ -818,7 +818,7 @@ function SourceChips({
               Draft wave ready
               {waveAction.detail ? ` · ${waveAction.detail}` : ""}
             </p>
-            <p className="text-[11.5px] mt-0.5 leading-snug" style={META}>
+            <p className="text-xs mt-0.5 leading-snug" style={META}>
               Pre-loads stores, dates, and hours in Wave Planner — nothing books until you confirm.
             </p>
           </div>
@@ -1785,7 +1785,7 @@ export const AskAiModal: React.FC<{
                 onClick={() => setThreadsOpen((v) => !v)}
                 aria-haspopup="menu"
                 aria-expanded={threadsOpen}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-85 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-85 cursor-pointer"
                 style={{
                   background: "var(--spark-surface-2)",
                   color: "var(--spark-text-secondary)",
@@ -1834,10 +1834,10 @@ export const AskAiModal: React.FC<{
                           }}
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="text-[11.5px] truncate m-0" style={TEXT}>
+                            <p className="text-xs truncate m-0" style={TEXT}>
                               {s.title || "Conversation"}
                             </p>
-                            <p className="text-[10.5px] m-0 mt-0.5 tab-num" style={META}>
+                            <p className="text-xs m-0 mt-0.5 tab-num" style={META}>
                               {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
                               {ts ? ` · ${ts}` : ""}
                             </p>
@@ -1877,7 +1877,7 @@ export const AskAiModal: React.FC<{
               ) : null}
             </>
           ) : (
-            <span className="text-[11px]" style={META}>
+            <span className="text-xs" style={META}>
               {dataTurns.length} {dataTurns.length === 1 ? "message" : "messages"}
             </span>
           )}
@@ -1898,7 +1898,7 @@ export const AskAiModal: React.FC<{
                 setThreadsOpen(false);
               }}
               disabled={isBusy}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
               style={{
                 background: "transparent",
                 color: "var(--spark-text-meta)",
@@ -1914,7 +1914,7 @@ export const AskAiModal: React.FC<{
           <div className="flex items-center gap-1.5 shrink-0">
             <CopyThreadButton transcript={threadTranscript} disabled={isBusy} />
             {confirmClear ? (
-              <span className="inline-flex items-center gap-1.5 text-[11px]" style={META}>
+              <span className="inline-flex items-center gap-1.5 text-xs" style={META}>
                 <button
                   type="button"
                   data-testid="ask-ai-confirm-clear-btn"
@@ -1943,7 +1943,7 @@ export const AskAiModal: React.FC<{
                       });
                     }
                   }}
-                  className="rounded-md px-2 py-0.5 text-[11px] font-semibold cursor-pointer disabled:opacity-45"
+                  className="rounded-md px-2 py-0.5 text-xs font-semibold cursor-pointer disabled:opacity-45"
                   style={{
                     background: "rgba(210,72,27,0.12)",
                     color: "var(--spark-flag-ink, #a8340f)",
@@ -1956,7 +1956,7 @@ export const AskAiModal: React.FC<{
                   type="button"
                   data-testid="ask-ai-cancel-clear-btn"
                   onClick={() => setConfirmClear(false)}
-                  className="text-[11px] underline cursor-pointer"
+                  className="text-xs underline cursor-pointer"
                   style={{ ...META, background: "transparent", border: "none", padding: 0 }}
                 >
                   Keep
@@ -1968,7 +1968,7 @@ export const AskAiModal: React.FC<{
                 data-testid="ask-ai-clear-btn"
                 onClick={() => setConfirmClear(true)}
                 disabled={isBusy}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                 style={{
                   background: "transparent",
                   color: "var(--spark-text-meta)",
@@ -2149,7 +2149,7 @@ export const AskAiModal: React.FC<{
                             />
                           ) : null}
                           <div
-                            className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                            className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs"
                             style={{
                               ...META,
                               borderTop:
@@ -2197,7 +2197,7 @@ export const AskAiModal: React.FC<{
                                     data-testid="ask-ai-retry-turn-btn"
                                     disabled={isBusy}
                                     onClick={() => void ask(dt.question)}
-                                    className="inline-flex items-center gap-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                                     style={{
                                       color: "var(--spark-text)",
                                       background: "transparent",
@@ -2213,7 +2213,7 @@ export const AskAiModal: React.FC<{
                                     data-testid="ask-ai-edit-prompt-btn"
                                     disabled={isBusy}
                                     onClick={() => editPrompt(dt.question)}
-                                    className="inline-flex items-center gap-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                                     style={{
                                       ...META,
                                       background: "transparent",
@@ -2243,7 +2243,7 @@ export const AskAiModal: React.FC<{
                               data-testid="ask-ai-retry-turn-btn"
                               disabled={isBusy}
                               onClick={() => void ask(dt.question)}
-                              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
                               style={chipStyle}
                             >
                               <RotateCcw size={11} strokeWidth={2} aria-hidden="true" />
@@ -2254,7 +2254,7 @@ export const AskAiModal: React.FC<{
                               data-testid="ask-ai-edit-prompt-btn"
                               disabled={isBusy}
                               onClick={() => editPrompt(dt.question)}
-                              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
                               style={{
                                 background: "transparent",
                                 color: "var(--spark-text-secondary)",
@@ -2279,7 +2279,7 @@ export const AskAiModal: React.FC<{
                           key={prompt}
                           type="button"
                           onClick={() => void ask(prompt)}
-                          className="group inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium text-left transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
+                          className="group inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-left transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
                           style={chipStyle}
                         >
                           <CornerDownRight
@@ -2340,7 +2340,7 @@ export const AskAiModal: React.FC<{
       {/* Notice / retry banner */}
       {notice ? (
         <div
-          className="px-4 pb-1.5 flex items-center justify-between gap-2 text-[11.5px]"
+          className="px-4 pb-1.5 flex items-center justify-between gap-2 text-xs"
           style={META}
           role="status"
         >
@@ -2456,7 +2456,7 @@ export const AskAiModal: React.FC<{
               type="button"
               data-testid="ask-spark-stop-btn"
               onClick={stopStreaming}
-              className="h-8 px-2.5 shrink-0 rounded-md inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
+              className="h-8 px-2.5 shrink-0 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
               style={{
                 background: "var(--spark-surface)",
                 color: "var(--spark-text)",
@@ -2482,7 +2482,7 @@ export const AskAiModal: React.FC<{
           )}
         </div>
 
-        <div className="mt-1.5 px-0.5 flex items-center justify-between text-[10.5px]" style={META}>
+        <div className="mt-1.5 px-0.5 flex items-center justify-between text-xs" style={META}>
           <span>Grounded in Spark program data</span>
           <span className="hidden md:inline">⌘J to toggle · Esc to close</span>
         </div>

@@ -352,7 +352,7 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
           type="button"
           data-testid="quick-peek-toggle-fix-btn"
           onClick={() => setExpanded((v) => !v)}
-          className="text-[11px] font-semibold underline cursor-pointer bg-transparent border-0 p-0"
+          className="text-xs font-semibold underline cursor-pointer bg-transparent border-0 p-0"
           style={{ color: "var(--spark-text-secondary)" }}
         >
           {expanded ? "Hide" : "Quick edit"}
@@ -380,7 +380,7 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
-                    className="text-[11px] font-semibold"
+                    className="text-xs font-semibold"
                     style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
                   >
                     Outside template product list
@@ -390,7 +390,7 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
                     data-testid="quick-peek-remove-unlisted-btn"
                     disabled={saving}
                     onClick={handleRemoveUnlisted}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     style={{
                       background: "var(--spark-orange)",
                       color: "#ffffff",
@@ -409,7 +409,7 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
                   {unlistedCleanup.unlistedLabels.map((lbl) => (
                     <span
                       key={lbl}
-                      className="px-2 py-0.5 rounded-full text-[11px]"
+                      className="px-2 py-0.5 rounded-full text-xs"
                       style={{
                         border: "1px solid rgba(239, 90, 42, 0.32)",
                         background: "rgba(239, 90, 42, 0.08)",
@@ -429,7 +429,7 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
               className="space-y-2"
             >
               <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1 text-[11px]">
+                <label className="space-y-1 text-xs">
                   <span
                     className="block truncate"
                     style={{ color: "var(--spark-text-meta)" }}
@@ -453,7 +453,7 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
                   />
                 </label>
                 {countFields.slice(0, 5).map((f) => (
-                  <label key={f.id} className="space-y-1 text-[11px]">
+                  <label key={f.id} className="space-y-1 text-xs">
                     <span
                       className="block truncate"
                       title={f.name ?? undefined}

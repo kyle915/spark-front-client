@@ -316,7 +316,7 @@ const DecksList: React.FC<
                 key={preset.key}
                 type="button"
                 onClick={() => applyPreset(preset.key)}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer"
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer"
                 style={
                   active
                     ? PRIMARY_BTN_STYLE
@@ -495,13 +495,13 @@ const DecksList: React.FC<
               />
             ))}
             {effectivePins.length > 8 ? (
-              <span className="text-[11px] tab-num shrink-0 px-1" style={META}>
+              <span className="text-xs tab-num shrink-0 px-1" style={META}>
                 +{effectivePins.length - 8} more
               </span>
             ) : null}
           </div>
         ) : (
-          <p className="text-[11px]" style={META}>
+          <p className="text-xs" style={META}>
             No photos pinned yet. Pin shelf and demo shots on the Photo Wall to
             include visual proof slides automatically.
           </p>
@@ -511,7 +511,7 @@ const DecksList: React.FC<
       {/* Included slide outline + controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]" style={META}>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs" style={META}>
             <span>
               Auto-includes: Cover · KPIs & Banners · US Footprint Map · 2–4w
               POS Halo · Shelf OSA · Top Doors · Shopper Voice ·{" "}
@@ -577,7 +577,7 @@ const DecksList: React.FC<
                   ? "Building .pptx…"
                   : "Download .pptx"}
               </button>
-              <span className="mono text-[11px] break-all opacity-80">
+              <span className="mono text-xs break-all opacity-80">
                 {lastDeck.url}
               </span>
             </div>

@@ -79,7 +79,7 @@ type BulkDateMode = "same_date" | "spread_weekly";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const LABEL =
-  "block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5";
+  "block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5";
 
 const CHANNEL_ICON: Record<PlanChannelKey, React.ReactNode> = {
   retail: <Store size={13} strokeWidth={2} />,
@@ -851,7 +851,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
-                className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                className="text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
                 style={{
                   color: needsBas
                     ? "var(--spark-ok-ink, #00795c)"
@@ -885,7 +885,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                       );
                     }
                   }}
-                  className={`plans-chip text-[11px] ${needsBas ? "plans-chip-on" : ""}`}
+                  className={`plans-chip text-xs ${needsBas ? "plans-chip-on" : ""}`}
                   style={{ padding: "0.22rem 0.65rem" }}
                 >
                   {isSeeding ? "Staffed with Ignite BAs" : "Requires Ignite BAs"}
@@ -898,7 +898,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                     staffingTouchedRef.current = true;
                     setNeedsBas(false);
                   }}
-                  className={`plans-chip text-[11px] ${!needsBas ? "plans-chip-on" : ""}`}
+                  className={`plans-chip text-xs ${!needsBas ? "plans-chip-on" : ""}`}
                   style={{ padding: "0.22rem 0.65rem" }}
                 >
                   {isSeeding
@@ -935,7 +935,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="text-[11px] font-semibold uppercase tracking-[0.06em] flex items-center gap-1.5"
+                    className="text-xs font-semibold uppercase tracking-[0.06em] flex items-center gap-1.5"
                     style={META}
                   >
                     <Search size={12} />
@@ -943,7 +943,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                   </span>
                   {pickedCoords ? (
                     <span
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                      className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"
                       style={{
                         background: "rgba(0, 121, 92, 0.12)",
                         color: "var(--spark-ok-ink, #00795c)",
@@ -1190,7 +1190,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                 }}
               >
                 <span
-                  className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                  className="text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
                   style={META}
                 >
                   <Users size={12} strokeWidth={2} aria-hidden="true" />
@@ -1572,7 +1572,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                         </div>
                         {assignedDate ? (
                           <span
-                            className="mono text-[11px] shrink-0 px-2 py-0.5 rounded-md"
+                            className="mono text-xs shrink-0 px-2 py-0.5 rounded-md"
                             style={{
                               background: "var(--spark-surface-2)",
                               color: "var(--spark-text)",
@@ -1604,7 +1604,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
               >
                 <ClipboardList size={14} />
                 Paste from Sheets, Excel, or CSV:{" "}
-                <code className="mono text-[11px]">
+                <code className="mono text-xs">
                   Venue, Address, City, State, Date, Cases, POC
                 </code>
               </span>
@@ -1615,7 +1615,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                     samplePasteForChannel(channel, bulkDate || todayIso()),
                   )
                 }
-                className="plans-chip text-[11px]"
+                className="plans-chip text-xs"
                 style={{ padding: "0.25rem 0.65rem" }}
               >
                 Load sample
@@ -1769,7 +1769,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                           {r.onsitePoc ? ` · ${r.onsitePoc}` : ""}
                         </p>
                       </div>
-                      <div className="shrink-0 text-right mono text-[11px]">
+                      <div className="shrink-0 text-right mono text-xs">
                         <div>{r.date}</div>
                         {r.casesToDrop ? (
                           <div style={META}>{r.casesToDrop} cs</div>

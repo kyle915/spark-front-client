@@ -215,7 +215,7 @@ function KpiCard({
       </p>
       <p className="tab-num text-2xl font-bold leading-none">{value}</p>
       {sub ? (
-        <p className="text-[11px] mt-1.5 font-medium" style={{ color: subColor }}>
+        <p className="text-xs mt-1.5 font-medium" style={{ color: subColor }}>
           {sub}
         </p>
       ) : null}
@@ -254,7 +254,7 @@ function AccessManager({ tenantId }: { tenantId: string }) {
 
   return (
     <div className="spark-card p-5 print:hidden">
-      <p className="mono text-[11px] mb-1" style={{ letterSpacing: "0.18em", ...META }}>
+      <p className="mono text-xs mb-1" style={{ letterSpacing: "0.18em", ...META }}>
         WHO CAN ACCESS PORTFOLIO PORTAL
       </p>
       <p className="text-[12px] mb-3" style={META}>
@@ -631,7 +631,7 @@ export function BrandComparePanel({
       <div className="spark-card p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-0.5">
-            <p className="mono text-[11px] uppercase tracking-[0.16em]" style={META}>
+            <p className="mono text-xs uppercase tracking-[0.16em]" style={META}>
               EXECUTIVE PORTFOLIO PORTAL
               {portfolio?.startDate && portfolio?.endDate
                 ? ` · ${portfolio.startDate} TO ${portfolio.endDate}`
@@ -863,7 +863,7 @@ export function BrandComparePanel({
 
               <div className="spark-card p-4 sm:p-5">
                 <p
-                  className="mono text-[11px] mb-3"
+                  className="mono text-xs mb-3"
                   style={{ letterSpacing: "0.18em", ...META }}
                 >
                   {portfolio.groupName.toUpperCase()} · SIDE-BY-SIDE BRAND PERFORMANCE &amp; PIPELINE
@@ -894,7 +894,7 @@ export function BrandComparePanel({
                             <p className="text-sm font-semibold truncate m-0">
                               {b.name}
                             </p>
-                            <p className="text-[11px] tab-num m-0" style={META}>
+                            <p className="text-xs tab-num m-0" style={META}>
                               {fmt(b.recaps)} recaps ({fmt(b.retailRecaps)}{" "}
                               retail · {fmt(b.otherRecaps)} event)
                               {b.recapsSharePct > 0
@@ -904,7 +904,7 @@ export function BrandComparePanel({
                           </div>
                           {b.overdueCents > 0 ? (
                             <span
-                              className="shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num whitespace-nowrap"
+                              className="shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold tab-num whitespace-nowrap"
                               style={{
                                 background:
                                   "var(--spark-danger-bg, rgba(239, 90, 42, 0.14))",
@@ -927,14 +927,14 @@ export function BrandComparePanel({
                               border: "1px solid var(--spark-border)",
                             }}
                           >
-                            <span className="block text-[10.5px]" style={META}>
+                            <span className="block text-xs" style={META}>
                               Sampled
                             </span>
                             <span className="font-semibold tab-num">
                               {fmt(b.consumersSampled)}
                             </span>
                             <span
-                              className="block text-[11px] tab-num"
+                              className="block text-xs tab-num"
                               style={META}
                             >
                               {b.sampledPerDemo == null
@@ -949,14 +949,14 @@ export function BrandComparePanel({
                               border: "1px solid var(--spark-border)",
                             }}
                           >
-                            <span className="block text-[10.5px]" style={META}>
+                            <span className="block text-xs" style={META}>
                               Units sold
                             </span>
                             <span className="font-semibold tab-num">
                               {fmt(b.unitsSold)}
                             </span>
                             <span
-                              className="block text-[11px] tab-num font-medium"
+                              className="block text-xs tab-num font-medium"
                               style={
                                 beatsUnitBaseline
                                   ? { color: "var(--spark-ok-ink)" }
@@ -975,7 +975,7 @@ export function BrandComparePanel({
                               border: "1px solid var(--spark-border)",
                             }}
                           >
-                            <span className="block text-[10.5px]" style={META}>
+                            <span className="block text-xs" style={META}>
                               Conversion
                             </span>
                             <span className="font-semibold tab-num">
@@ -984,7 +984,7 @@ export function BrandComparePanel({
                                 : `${b.conversionPct.toFixed(1)}%`}
                             </span>
                             <span
-                              className="block text-[11px] tab-num"
+                              className="block text-xs tab-num"
                               style={META}
                             >
                               {b.unitsSharePct > 0
@@ -995,7 +995,7 @@ export function BrandComparePanel({
                         </div>
 
                         <div
-                          className="flex items-center justify-between gap-2 text-[11px] tab-num pt-0.5 flex-wrap"
+                          className="flex items-center justify-between gap-2 text-xs tab-num pt-0.5 flex-wrap"
                           style={SECONDARY}
                         >
                           <span>
@@ -1147,7 +1147,7 @@ export function BrandComparePanel({
                             <div className="font-semibold">{b.name}</div>
                             {b.recapsSharePct > 0 ? (
                               <div
-                                className="text-[11px] tab-num"
+                                className="text-xs tab-num"
                                 style={META}
                               >
                                 {b.recapsSharePct.toFixed(0)}% of demos
@@ -1156,7 +1156,7 @@ export function BrandComparePanel({
                           </td>
                           <td className="py-2.5 pr-3 text-right tab-num whitespace-nowrap">
                             {fmt(b.recaps)}
-                            <div className="text-[11px]" style={META}>
+                            <div className="text-xs" style={META}>
                               {fmt(b.retailRecaps)} retail · {fmt(b.otherRecaps)}{" "}
                               event
                             </div>
@@ -1184,7 +1184,7 @@ export function BrandComparePanel({
                                     }}
                                   />
                                 </div>
-                                <span className="text-[10.5px]" style={META}>
+                                <span className="text-xs" style={META}>
                                   {b.sampledSharePct.toFixed(0)}%
                                 </span>
                               </div>
@@ -1218,7 +1218,7 @@ export function BrandComparePanel({
                                     }}
                                   />
                                 </div>
-                                <span className="text-[10.5px]" style={META}>
+                                <span className="text-xs" style={META}>
                                   {b.unitsSharePct.toFixed(0)}%
                                 </span>
                               </div>
@@ -1256,7 +1256,7 @@ export function BrandComparePanel({
                             <div>{formatUsdFromCents(b.outstandingCents)}</div>
                             {b.overdueCents > 0 ? (
                               <div
-                                className="text-[11px] font-semibold"
+                                className="text-xs font-semibold"
                                 style={{
                                   color:
                                     "var(--spark-danger-ink, var(--spark-orange))",
@@ -1407,7 +1407,7 @@ export function BrandComparePanel({
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <span
-                                className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold mb-1"
+                                className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold mb-1"
                                 style={{
                                   background: "var(--spark-surface-2)",
                                   border: "1px solid var(--spark-border)",
@@ -1421,7 +1421,7 @@ export function BrandComparePanel({
                               </p>
                             </div>
                             <span
-                              className="mono text-[11px] uppercase px-2 py-0.5 rounded-md shrink-0"
+                              className="mono text-xs uppercase px-2 py-0.5 rounded-md shrink-0"
                               style={{
                                 background: "var(--spark-surface-2)",
                                 color: "var(--spark-text-secondary)",
@@ -1550,12 +1550,12 @@ export function BrandComparePanel({
                           >
                             <td className="py-2.5 pr-3">
                               <div className="font-semibold">{st.storeName}</div>
-                              <div className="text-[11px]" style={META}>
+                              <div className="text-xs" style={META}>
                                 {[st.city, st.state].filter(Boolean).join(", ") || st.address}
                               </div>
                               {st.latitude != null && st.longitude != null ? (
                                 <span
-                                  className="mono text-[11px] inline-flex items-center gap-1 mt-0.5"
+                                  className="mono text-xs inline-flex items-center gap-1 mt-0.5"
                                   style={META}
                                 >
                                   <MapPin size={10} />
@@ -1568,7 +1568,7 @@ export function BrandComparePanel({
                                 {st.brandNames.map((bn) => (
                                   <span
                                     key={bn}
-                                    className="px-2 py-0.5 rounded-full text-[11px] font-medium"
+                                    className="px-2 py-0.5 rounded-full text-xs font-medium"
                                     style={{
                                       background: "var(--spark-surface-2)",
                                       border: "1px solid var(--spark-border)",
@@ -1663,7 +1663,7 @@ export function BrandComparePanel({
                           className="w-full h-full"
                         />
                         <span
-                          className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                          className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-semibold"
                           style={{
                             background: "rgba(10, 11, 13, 0.78)",
                             color: "#ffffff",
@@ -1676,11 +1676,11 @@ export function BrandComparePanel({
                         <p className="text-xs font-semibold truncate m-0">
                           {photo.storeName || "Field activation"}
                         </p>
-                        <p className="text-[11px] tab-num m-0" style={META}>
+                        <p className="text-xs tab-num m-0" style={META}>
                           {photo.eventDate}
                         </p>
                         {photo.caption ? (
-                          <p className="text-[11px] line-clamp-1 m-0" style={SECONDARY}>
+                          <p className="text-xs line-clamp-1 m-0" style={SECONDARY}>
                             {photo.caption}
                           </p>
                         ) : null}
@@ -1722,7 +1722,7 @@ export function BrandComparePanel({
 
               <div className="spark-card p-5 overflow-x-auto">
                 <p
-                  className="mono text-[11px] mb-3"
+                  className="mono text-xs mb-3"
                   style={{ letterSpacing: "0.18em", ...META }}
                 >
                   PER-BRAND BILLING &amp; ACTIVITY SUMMARY
@@ -1810,7 +1810,7 @@ export function BrandComparePanel({
                             </td>
                             <td className="py-2.5 text-right">
                               <span
-                                className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                className="px-2 py-0.5 rounded-full text-xs font-semibold"
                                 style={statusPill.style}
                               >
                                 {statusPill.label}
@@ -1862,7 +1862,7 @@ export function BrandComparePanel({
                       >
                         <ChevronLeft size={15} strokeWidth={1.75} />
                       </button>
-                      <span className="mono text-[11px] px-1 tab-num" style={META}>
+                      <span className="mono text-xs px-1 tab-num" style={META}>
                         {(lightboxIndex ?? 0) + 1} / {filteredPhotos.length}
                       </span>
                       <button

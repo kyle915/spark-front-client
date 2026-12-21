@@ -1419,7 +1419,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                   {createdDeck.title}
                 </p>
                 <p
-                  className="text-[11px] tab-num mt-0.5"
+                  className="text-xs tab-num mt-0.5"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {[
@@ -1615,7 +1615,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     key={String(val)}
                     type="button"
                     onClick={() => applyQuickWindow(val)}
-                    className="pill-btn !py-0.5 !px-2 !text-[11px]"
+                    className="pill-btn !py-0.5 !px-2 !text-xs"
                   >
                     {lbl}
                   </button>
@@ -1709,7 +1709,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                   data-testid="bpp-draft-ai-pitch-note-btn"
                   disabled={!tenantId || draftingAiNote}
                   onClick={() => void handleDraftAiPitchNote()}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-xs font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline disabled:opacity-50"
                   style={{ color: "var(--spark-text)" }}
                   title="Draft a grounded retailer pitch summary and proof bullets from verified recaps"
                 >
@@ -1731,7 +1731,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                           : summaryLine,
                       );
                     }}
-                    className="text-[11px] font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                    className="text-xs font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline"
                     style={{ color: "var(--spark-ok-ink)" }}
                   >
                     + Insert lift proof highlights
@@ -1744,7 +1744,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 {proofSignalBadges.map((badge) => (
                   <span
                     key={badge}
-                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+                    className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -1886,14 +1886,14 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                                 />
                                 <div className="min-w-0">
                                   <p
-                                    className="text-[11px] font-semibold m-0"
+                                    className="text-xs font-semibold m-0"
                                     style={{ color: "var(--spark-ok-ink)" }}
                                   >
                                     Studio concept ready
                                   </p>
                                   {studioShelfConcept.format ? (
                                     <p
-                                      className="text-[10.5px] truncate m-0"
+                                      className="text-xs truncate m-0"
                                       style={{ color: "var(--spark-text-meta)" }}
                                     >
                                       {studioShelfConcept.format}
@@ -1907,7 +1907,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                                   onOpenChange(false);
                                   navigate("/brand-kit");
                                 }}
-                                className="text-[11px] font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline shrink-0"
+                                className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline shrink-0"
                                 style={{ color: "var(--spark-text-secondary)" }}
                               >
                                 Brand Kit →
@@ -1923,7 +1923,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                               }}
                             >
                               <span
-                                className="text-[11px]"
+                                className="text-xs"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
                                 No 16:9 shelf concept generated yet.
@@ -1934,7 +1934,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                                   onOpenChange(false);
                                   navigate("/brand-kit");
                                 }}
-                                className="text-[11px] font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline shrink-0"
+                                className="text-xs font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline shrink-0"
                                 style={{ color: "var(--spark-text)" }}
                               >
                                 Generate 16:9 concept in Brand Kit → Visual Studio
@@ -1950,7 +1950,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                               setSlideNotes((prev) => ({ ...prev, [id]: e.target.value }))
                             }
                             placeholder={`Optional buyer callout note for ${meta.label}…`}
-                            className="spark-input w-full px-2 py-1 text-[11px]"
+                            className="spark-input w-full px-2 py-1 text-xs"
                             style={{ borderRadius: 6 }}
                           />
                         ) : null}
@@ -2133,7 +2133,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 </p>
               </div>
               <span
-                className="text-[11px]"
+                className="text-xs"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 1-click expansion wave pre-scoped by retailer
@@ -2158,13 +2158,13 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                          className="px-2 py-0.5 rounded-full text-xs font-semibold"
                           style={statusStyle}
                         >
                           {buyerInquiryStatusLabel(statusVal)}
                         </span>
                         <span
-                          className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                          className="px-2 py-0.5 rounded-full text-xs font-semibold"
                           style={{
                             background: "var(--spark-ok-bg)",
                             color: "var(--spark-ok-ink)",
@@ -2179,7 +2179,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                         </span>
                         {inq.storesCount ? (
                           <span
-                            className="text-[11px] tab-num"
+                            className="text-xs tab-num"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             ({inq.storesCount} doors)
@@ -2195,7 +2195,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                         </p>
                       ) : null}
                       <p
-                        className="text-[11px] m-0 truncate"
+                        className="text-xs m-0 truncate"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         {[inq.buyerEmail, inq.deckTitle]
@@ -2215,7 +2215,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                             inq.statusNote,
                           )
                         }
-                        className="rounded-lg px-2 py-1 text-[11px] font-medium cursor-pointer disabled:opacity-60"
+                        className="rounded-lg px-2 py-1 text-xs font-medium cursor-pointer disabled:opacity-60"
                         style={{
                           background: "var(--spark-surface-2)",
                           border: "1px solid var(--spark-border)",
@@ -2234,7 +2234,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                           onOpenChange(false);
                           navigate(waveUrl);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer shrink-0 transition hover:opacity-90"
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer shrink-0 transition hover:opacity-90"
                         style={{
                           background: "var(--spark-text)",
                           color: "var(--spark-surface)",
@@ -2261,14 +2261,14 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
             <div>
               <p className="label-mini m-0">Recent buyer readouts</p>
               <p
-                className="text-[11px] m-0 mt-0.5"
+                className="text-xs m-0 mt-0.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Live open tracking — you receive an inbox alert when a buyer opens your readout link.
               </p>
             </div>
             {loadingBootstrap ? (
-              <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                 Syncing…
               </span>
             ) : null}
@@ -2299,7 +2299,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-xs font-semibold truncate m-0">{d.title}</p>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num"
+                        className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
                         style={
                           openStatus.opened
                             ? {
@@ -2318,7 +2318,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       </span>
                       {(d.inquiryCount ?? 0) > 0 ? (
                         <span
-                          className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num"
+                          className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
                           style={{
                             background: "var(--spark-ok-bg)",
                             color: "var(--spark-ok-ink)",
@@ -2331,7 +2331,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       ) : null}
                     </div>
                     <p
-                      className="text-[11px] tab-num truncate m-0"
+                      className="text-xs tab-num truncate m-0"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {[
@@ -2347,7 +2347,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleCopyUrl(d.token)}
-                      className="spark-btn-ghost !py-1 !px-2 !text-[11px]"
+                      className="spark-btn-ghost !py-1 !px-2 !text-xs"
                       title="Copy buyer readout link"
                     >
                       {copiedToken === d.token ? "Copied" : "Copy"}
@@ -2356,7 +2356,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       href={pitchPublicUrl(d.token)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="spark-btn-ghost !py-1 !px-2 !text-[11px]"
+                      className="spark-btn-ghost !py-1 !px-2 !text-xs"
                       title="Open live buyer pitch deck"
                     >
                       Open ↗
@@ -2365,7 +2365,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       href={buyerProofReadoutUrl(d.token, { print: true })}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="spark-btn-ghost !py-1 !px-2 !text-[11px]"
+                      className="spark-btn-ghost !py-1 !px-2 !text-xs"
                       title="Print / Save PDF"
                     >
                       PDF
@@ -2374,7 +2374,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       type="button"
                       disabled={exportingPptxToken === d.token}
                       onClick={() => void handleExportPptx(d.token, d.hasPasscode)}
-                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] cursor-pointer"
+                      className="spark-btn-ghost !py-1 !px-2 !text-xs cursor-pointer"
                       title="Download PowerPoint (.pptx)"
                     >
                       {exportingPptxToken === d.token ? "…" : "PPTX"}
@@ -2383,7 +2383,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       type="button"
                       disabled={revokingUuid === d.uuid}
                       onClick={() => void handleRevoke(d.uuid)}
-                      className="spark-btn-ghost !py-1 !px-2 !text-[11px]"
+                      className="spark-btn-ghost !py-1 !px-2 !text-xs"
                       style={{ color: "var(--spark-orange)" }}
                       title="Revoke public share link"
                       aria-label={`Revoke ${d.title}`}

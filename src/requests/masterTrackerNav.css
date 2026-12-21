@@ -10,7 +10,7 @@
   border-bottom: 1px solid var(--spark-hairline, var(--spark-border));
   background: rgba(var(--spark-ink-rgb), 0.02);
   color: var(--spark-text-meta);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .spark-tracker-kbd-hints {
@@ -37,7 +37,7 @@
   background: var(--spark-surface-2, var(--spark-surface));
   color: var(--spark-text, var(--spark-text-secondary));
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.25;
   box-shadow: 0 1px 0 rgba(var(--spark-ink-rgb), 0.14);
 }
@@ -61,7 +61,7 @@ tr.spark-row-focused > td:first-child {
   border: 1px solid var(--spark-border);
   background: var(--spark-surface);
   color: var(--spark-text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
   cursor: pointer;
@@ -160,7 +160,7 @@ tr.spark-row-focused > td:first-child {
   border: 1px solid var(--spark-border);
   background: transparent;
   color: var(--spark-text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
   cursor: pointer;
@@ -209,7 +209,7 @@ tr.spark-row-focused > td:first-child {
   border: 1px solid var(--spark-border);
   background: var(--spark-surface-2, transparent);
   color: var(--spark-text);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;

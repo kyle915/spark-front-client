@@ -161,7 +161,7 @@ export function ThemeLivePreview({
             </h2>
           </div>
           <span
-            className="text-[11px] font-medium px-2 py-0.5 rounded-md shrink-0"
+            className="text-xs font-medium px-2 py-0.5 rounded-md shrink-0"
             style={{
               background: "var(--spark-surface-2)",
               color: "var(--spark-text-secondary)",
@@ -174,7 +174,7 @@ export function ThemeLivePreview({
 
         <div className="flex flex-wrap items-center gap-1.5">
           <span
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
             style={contrast.ctaEval.passes ? okPillStyle : warnPillStyle}
             title="WCAG 2.1 contrast of --color-primary-content on --color-primary"
           >
@@ -194,7 +194,7 @@ export function ThemeLivePreview({
           </span>
 
           <span
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
             style={contrast.paperEval.passes ? okPillStyle : warnPillStyle}
             title="WCAG 2.1 contrast of --color-primary on white paper (#FFFFFF)"
           >
@@ -258,7 +258,7 @@ export function ThemeLivePreview({
               {metrics.sampled}
             </p>
             <p
-              className="text-[11px] m-0"
+              className="text-xs m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {metrics.sampledMeta}
@@ -282,7 +282,7 @@ export function ThemeLivePreview({
               {metrics.conversion}
             </p>
             <p
-              className="text-[11px] m-0"
+              className="text-xs m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {metrics.conversionMeta}
@@ -363,7 +363,7 @@ export function ThemeLivePreview({
               </div>
 
               <span
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold shrink-0"
                 style={{
                   background: "rgba(63, 92, 18, 0.11)",
                   color: "#2B4C08",
@@ -386,14 +386,14 @@ export function ThemeLivePreview({
                   Whole Foods · Austin Lamar
                 </p>
                 <p
-                  className="text-[11px] m-0 mt-0.5"
+                  className="text-xs m-0 mt-0.5"
                   style={{ color: "#52554A" }}
                 >
                   Retail sampling recap · 142 sampled
                 </p>
               </div>
               <span
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-semibold shrink-0"
                 style={{
                   background: primaryRaw,
                   color: contrast.leaveBehindCtaInk,

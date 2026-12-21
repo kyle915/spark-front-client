@@ -115,7 +115,7 @@ export const TrackerQuickEditPopover: React.FC<TrackerQuickEditPopoverProps> = (
       <div className="flex items-start justify-between gap-2 mb-3">
         <div className="min-w-0">
           <p
-            className="mono text-[11px] tracking-[0.14em]"
+            className="mono text-xs tracking-[0.14em]"
             style={{ color: "var(--spark-text-meta)" }}
           >
             QUICK EDIT
@@ -146,7 +146,7 @@ export const TrackerQuickEditPopover: React.FC<TrackerQuickEditPopoverProps> = (
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-2.5">
         <label className="flex flex-col gap-1">
           <span
-            className="text-[11px] font-medium"
+            className="text-xs font-medium"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             Date
@@ -166,7 +166,7 @@ export const TrackerQuickEditPopover: React.FC<TrackerQuickEditPopoverProps> = (
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1">
             <span
-              className="text-[11px] font-medium"
+              className="text-xs font-medium"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               Start time
@@ -183,7 +183,7 @@ export const TrackerQuickEditPopover: React.FC<TrackerQuickEditPopoverProps> = (
           </label>
           <label className="flex flex-col gap-1">
             <span
-              className="text-[11px] font-medium"
+              className="text-xs font-medium"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               End time
@@ -202,7 +202,7 @@ export const TrackerQuickEditPopover: React.FC<TrackerQuickEditPopoverProps> = (
 
         <label className="flex flex-col gap-1">
           <span
-            className="text-[11px] font-medium"
+            className="text-xs font-medium"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             Status
@@ -226,7 +226,7 @@ export const TrackerQuickEditPopover: React.FC<TrackerQuickEditPopoverProps> = (
         {status === "declined" ? (
           <label className="flex flex-col gap-1">
             <span
-              className="text-[11px] font-medium"
+              className="text-xs font-medium"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               Decline reason (optional)

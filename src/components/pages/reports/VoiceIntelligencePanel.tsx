@@ -143,7 +143,7 @@ const SentimentStripInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             {s.positivePct}% positive
           </span>
           {s.sampleSize > 0 ? (
-            <span className="text-[11px] tab-num" style={META}>
+            <span className="text-xs tab-num" style={META}>
               across {s.sampleSize.toLocaleString()} field comments
             </span>
           ) : null}
@@ -286,7 +286,7 @@ const VoiceIntelligenceInner: React.FC<{
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p
-            className="mono text-[11px] uppercase mb-1"
+            className="mono text-xs uppercase mb-1"
             style={{ letterSpacing: "0.14em", ...META }}
           >
             Voice of the shopper · {vi.recapsAnalyzed} analyzed recaps
@@ -358,7 +358,7 @@ const VoiceIntelligenceInner: React.FC<{
                   />
                 ) : null}
               </div>
-              <div className="flex flex-wrap gap-4 text-[11px] tab-num" style={META}>
+              <div className="flex flex-wrap gap-4 text-xs tab-num" style={META}>
                 <span>Likely: {intent.likely} ({likelyShare}%)</span>
                 <span>Mixed: {intent.mixed} ({mixedShare}%)</span>
                 <span>Unlikely: {intent.unlikely} ({unlikelyShare}%)</span>
@@ -402,7 +402,7 @@ const VoiceIntelligenceInner: React.FC<{
                           {obj.count} ({obj.sharePct}%)
                         </span>
                       </div>
-                      <div className="flex flex-wrap gap-1.5 text-[11px]" style={META}>
+                      <div className="flex flex-wrap gap-1.5 text-xs" style={META}>
                         {obj.topRetailers.length > 0 ? (
                           <span>Chains: {obj.topRetailers.slice(0, 3).join(", ")}</span>
                         ) : null}
@@ -414,7 +414,7 @@ const VoiceIntelligenceInner: React.FC<{
                         ) : null}
                       </div>
                       {!compact && obj.sampleQuotes[0] ? (
-                        <p className="text-[11px] italic m-0" style={META}>
+                        <p className="text-xs italic m-0" style={META}>
                           &ldquo;{obj.sampleQuotes[0]}&rdquo;
                         </p>
                       ) : null}
@@ -458,7 +458,7 @@ const VoiceIntelligenceInner: React.FC<{
                           {comp.count} mention{comp.count === 1 ? "" : "s"} ({comp.sharePct}%)
                         </span>
                       </div>
-                      <div className="flex flex-wrap gap-1.5 text-[11px]" style={META}>
+                      <div className="flex flex-wrap gap-1.5 text-xs" style={META}>
                         {comp.topRetailers.length > 0 ? (
                           <span>Chains: {comp.topRetailers.slice(0, 3).join(", ")}</span>
                         ) : null}
@@ -656,7 +656,7 @@ const VoiceIntelligenceInner: React.FC<{
                               {isLowSample && row.likelyPct != null ? (
                                 <span
                                   data-testid="voice-low-sample-badge"
-                                  className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                                   style={{
                                     background: "var(--spark-surface-2)",
                                     color: "var(--spark-text-meta)",
@@ -696,7 +696,7 @@ const VoiceIntelligenceInner: React.FC<{
                   <MessageSquareQuote size={14} style={{ color: "var(--spark-lime)" }} />
                   <span>Repeating Shopper Quote Clusters</span>
                 </div>
-                <span className="text-[11px]" style={META}>
+                <span className="text-xs" style={META}>
                   Grouped semantically across stores &amp; markets
                 </span>
               </div>
@@ -722,7 +722,7 @@ const VoiceIntelligenceInner: React.FC<{
                       &ldquo;{cl.representativeQuote}&rdquo;
                     </p>
                     {(cl.topRetailers.length > 0 || cl.topMarkets.length > 0) ? (
-                      <p className="m-0 text-[11px]" style={META}>
+                      <p className="m-0 text-xs" style={META}>
                         {[...cl.topRetailers.slice(0, 2), ...cl.topMarkets.slice(0, 3)].join(" · ")}
                       </p>
                     ) : null}
@@ -752,7 +752,7 @@ const VoiceIntelligenceInner: React.FC<{
                     <p className="m-0 leading-relaxed" style={TEXT}>
                       &ldquo;{q.quote}&rdquo;
                     </p>
-                    <p className="m-0 text-[11px]" style={META}>
+                    <p className="m-0 text-xs" style={META}>
                       {[q.retailer, q.stateCode, q.eventDate, q.skus[0]].filter(Boolean).join(" · ")}
                     </p>
                   </blockquote>

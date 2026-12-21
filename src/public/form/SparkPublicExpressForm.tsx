@@ -1339,7 +1339,7 @@ function ExpressFormBody() {
         {/* Header */}
         <div className="py-2">
           <p
-            className="mono text-[11px] font-semibold"
+            className="mono text-xs font-semibold"
             style={{
               letterSpacing: "0.2em",
               color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
@@ -1439,7 +1439,7 @@ function ExpressFormBody() {
                       key={step.target}
                       type="button"
                       onClick={() => focusExpressTarget(step.target)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition"
                       style={{
                         background: step.done
                           ? "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))"
@@ -1462,7 +1462,7 @@ function ExpressFormBody() {
                   ))}
                 </div>
                 <span
-                  className="mono text-[11px] font-semibold tab-num whitespace-nowrap shrink-0"
+                  className="mono text-xs font-semibold tab-num whitespace-nowrap shrink-0"
                   style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))" }}
                 >
                   {doneCount}/4
@@ -1592,7 +1592,7 @@ function ExpressFormBody() {
                   </div>
                 )}
                 <p
-                  className="mono text-[11px] mt-1"
+                  className="mono text-xs mt-1"
                   style={{
                     letterSpacing: "0.14em",
                     color: retailerId
@@ -1726,7 +1726,7 @@ function ExpressFormBody() {
                       key={p.label}
                       type="button"
                       onClick={() => handlePrimaryDateChange(iso)}
-                      className="mono text-[11px] font-semibold px-3 py-2 min-h-[44px] rounded-lg transition cursor-pointer"
+                      className="mono text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg transition cursor-pointer"
                       style={{
                         letterSpacing: "0.14em",
                         background: selected
@@ -1764,7 +1764,7 @@ function ExpressFormBody() {
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span
-                  className="mono text-[11px] font-semibold"
+                  className="mono text-xs font-semibold"
                   style={{
                     letterSpacing: "0.16em",
                     color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
@@ -2079,7 +2079,7 @@ function ExpressFormBody() {
               <button type="button" onClick={() => setBaCount(Math.max(1, baCount - 1))} className="min-h-[44px] min-w-[44px] rounded-lg text-lg font-medium cursor-pointer" style={{ background: "var(--spark-surface-2, #f1f1ec)", border: "1px solid var(--spark-border, #dcddd5)", color: "var(--spark-text, #14160f)" }}>−</button>
               <span className="display text-2xl font-bold tab-num" style={{ minWidth: 40, textAlign: "center", color: "var(--spark-text, #14160f)" }}>{baCount}</span>
               <button type="button" onClick={() => setBaCount(Math.min(20, baCount + 1))} className="min-h-[44px] min-w-[44px] rounded-lg text-lg font-medium cursor-pointer" style={{ background: "var(--spark-surface-2, #f1f1ec)", border: "1px solid var(--spark-border, #dcddd5)", color: "var(--spark-text, #14160f)" }}>+</button>
-              <span className="mono text-[11px]" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))" }}>BAs</span>
+              <span className="mono text-xs" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))" }}>BAs</span>
             </div>
           </Field>
           )}
@@ -2092,7 +2092,7 @@ function ExpressFormBody() {
               <button
                 type="button"
                 onClick={() => setSelectedProductTypeId(null)}
-                className="mono text-[11px] font-semibold px-3 py-2 min-h-[44px] rounded-md transition cursor-pointer"
+                className="mono text-xs font-semibold px-3 py-2 min-h-[44px] rounded-md transition cursor-pointer"
                 style={{
                   letterSpacing: "0.16em",
                   background: selectedProductTypeId === null ? "var(--spark-lime, #14160f)" : "var(--spark-surface-2, #f1f1ec)",
@@ -2107,7 +2107,7 @@ function ExpressFormBody() {
                   key={pt.id}
                   type="button"
                   onClick={() => setSelectedProductTypeId(pt.id)}
-                  className="mono text-[11px] font-semibold px-3 py-2 min-h-[44px] rounded-md transition cursor-pointer"
+                  className="mono text-xs font-semibold px-3 py-2 min-h-[44px] rounded-md transition cursor-pointer"
                   style={{
                     letterSpacing: "0.16em",
                     background: selectedProductTypeId === pt.id ? "var(--spark-lime, #14160f)" : "var(--spark-surface-2, #f1f1ec)",
@@ -2156,7 +2156,7 @@ function ExpressFormBody() {
                     {selected ? (
                       <span
                         aria-hidden
-                        className="absolute top-2 right-2 z-10 w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-bold"
+                        className="absolute top-2 right-2 z-10 w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold"
                         style={{
                           background: "var(--spark-lime, #14160f)",
                           color: "var(--spark-on-accent, #ffffff)",
@@ -2174,14 +2174,14 @@ function ExpressFormBody() {
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="text-[11px] font-medium" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.52))" }}>No image</span>
+                        <span className="text-xs font-medium" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.52))" }}>No image</span>
                       </div>
                     )}
                   </div>
                   <div className="p-2.5">
                     <p className="text-xs font-semibold leading-tight line-clamp-2" style={{ color: "var(--spark-text, #14160f)" }}>{p.name}</p>
                     {p.productType?.name ? (
-                      <p className="text-[11.5px] font-medium mt-1" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
+                      <p className="text-xs font-medium mt-1" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
                         {p.productType.name}
                       </p>
                     ) : null}
@@ -2394,7 +2394,7 @@ function ExpressFormBody() {
                       <div className="text-sm font-semibold">{d.name}</div>
                       {d.location?.state?.name && (
                         <div
-                          className="mono text-[11px] mt-0.5"
+                          className="mono text-xs mt-0.5"
                           style={{
                             letterSpacing: "0.12em",
                             color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))",
@@ -2411,7 +2411,7 @@ function ExpressFormBody() {
                 distributorMatches.length === 0 &&
                 !distributorId && (
                   <p
-                    className="mono text-[11px] mt-1"
+                    className="mono text-xs mt-1"
                     style={{
                       letterSpacing: "0.14em",
                       color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))",
@@ -2500,7 +2500,7 @@ function ExpressFormBody() {
                   </span>
                   {filledOptionalCount > 0 ? (
                     <span
-                      className="text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                      className="text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
                       style={{
                         background: "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
                         color: "var(--spark-ok-ink, #2b4c08)",
@@ -2607,7 +2607,7 @@ function ExpressFormBody() {
               </span>
             </p>
             <div
-              className="mono text-[11px] font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tab-num"
+              className="mono text-xs font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tab-num"
               style={{
                 letterSpacing: "0.14em",
                 color: "var(--spark-text-meta, rgba(20, 22, 15, 0.66))",
@@ -2667,7 +2667,7 @@ function ExpressFormBody() {
       >
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           <p
-            className="mono text-[11px] font-semibold min-w-0 leading-snug"
+            className="mono text-xs font-semibold min-w-0 leading-snug"
             style={{
               letterSpacing: "0.12em",
               color: "var(--spark-text-meta, rgba(20, 22, 15, 0.64))",
@@ -2676,7 +2676,7 @@ function ExpressFormBody() {
             LIVE ACTIVATION SUMMARY
           </p>
           <span
-            className="text-[11px] font-semibold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0"
+            className="text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0"
             style={{
               background: canSubmit
                 ? "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))"
@@ -2698,7 +2698,7 @@ function ExpressFormBody() {
             className="pb-3 space-y-1"
             style={{ borderBottom: "1px solid var(--spark-hairline, rgba(20, 22, 15, 0.09))" }}
           >
-            <p className="text-[11px]" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
+            <p className="text-xs" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
               Venue & address
             </p>
             <p className="font-semibold text-sm" style={{ color: "var(--spark-text, #14160f)" }}>
@@ -2709,7 +2709,7 @@ function ExpressFormBody() {
             </p>
             {address.trim() ? (
               <p
-                className="text-[11px] font-medium pt-0.5"
+                className="text-xs font-medium pt-0.5"
                 style={{
                   color: addressComplete
                     ? "var(--spark-ok-ink, #2b4c08)"
@@ -2727,7 +2727,7 @@ function ExpressFormBody() {
             className="pb-3 space-y-1"
             style={{ borderBottom: "1px solid var(--spark-hairline, rgba(20, 22, 15, 0.09))" }}
           >
-            <p className="text-[11px]" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
+            <p className="text-xs" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
               Schedule & timezone
             </p>
             <p className="font-semibold tab-num" style={{ color: "var(--spark-text, #14160f)" }}>
@@ -2744,7 +2744,7 @@ function ExpressFormBody() {
                 {startTime} – {endTime}
               </p>
             ) : null}
-            <p className="text-[11px]" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))" }}>
+            <p className="text-xs" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))" }}>
               {selectedTimezoneName || "Timezone auto-detects from address"}
             </p>
           </div>
@@ -2753,7 +2753,7 @@ function ExpressFormBody() {
             className="pb-3 space-y-1"
             style={{ borderBottom: "1px solid var(--spark-hairline, rgba(20, 22, 15, 0.09))" }}
           >
-            <p className="text-[11px]" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
+            <p className="text-xs" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
               Format & staffing
             </p>
             <p className="font-semibold" style={{ color: "var(--spark-text, #14160f)" }}>
@@ -2771,7 +2771,7 @@ function ExpressFormBody() {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <p className="text-[11px]" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
+              <p className="text-xs" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
                 Selected SKUs
               </p>
               <span className="tab-num font-semibold" style={{ color: "var(--spark-text, #14160f)" }}>
@@ -2783,7 +2783,7 @@ function ExpressFormBody() {
                 {selectedProductLabels.slice(0, 6).map((name, idx) => (
                   <span
                     key={`${name}-${idx}`}
-                    className="px-2 py-0.5 rounded-md text-[11px] font-medium truncate max-w-full"
+                    className="px-2 py-0.5 rounded-md text-xs font-medium truncate max-w-full"
                     style={{
                       background: "var(--spark-surface-2, #f1f1ec)",
                       border: "1px solid var(--spark-border, #dcddd5)",
@@ -2794,7 +2794,7 @@ function ExpressFormBody() {
                   </span>
                 ))}
                 {selectedProductLabels.length > 6 ? (
-                  <span className="text-[11px] tab-num" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))" }}>
+                  <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))" }}>
                     +{selectedProductLabels.length - 6} more
                   </span>
                 ) : null}
@@ -2839,7 +2839,7 @@ function ExpressFormBody() {
                 }}
               />
               <span
-                className="mono text-[11px] font-semibold"
+                className="mono text-xs font-semibold"
                 style={{
                   letterSpacing: "0.2em",
                   color: "var(--spark-ok-ink, #2b4c08)",
@@ -2911,7 +2911,7 @@ function ExpressFormBody() {
                 }}
               >
                 <p
-                  className="mono text-[11px] font-semibold"
+                  className="mono text-xs font-semibold"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
@@ -2947,7 +2947,7 @@ function ExpressFormBody() {
 
               {!confirmation.approved && (
                 <p
-                  className="mono text-[11px] mt-4 text-center"
+                  className="mono text-xs mt-4 text-center"
                   style={{
                     letterSpacing: "0.16em",
                     color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))",

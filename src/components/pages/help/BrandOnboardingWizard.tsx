@@ -270,7 +270,7 @@ export const BrandOnboardingWizard: React.FC = () => {
             style={{ width: 112, height: 84 }}
           />
           <div className="space-y-1 min-w-0">
-            <p className="mono text-[11px] uppercase tracking-[0.16em]" style={META}>
+            <p className="mono text-xs uppercase tracking-[0.16em]" style={META}>
               LIVE WORKSPACE ONBOARDING ·{" "}
               {snapshot?.tenantName?.toUpperCase() || "BRAND SETUP"}
             </p>
@@ -384,7 +384,7 @@ export const BrandOnboardingWizard: React.FC = () => {
                     className="flex items-start gap-2.5 text-left min-w-0 flex-1 cursor-pointer bg-transparent border-0 p-0"
                   >
                     <span
-                      className="mt-0.5 w-6 h-6 rounded-full shrink-0 flex items-center justify-center mono text-[11px] font-bold"
+                      className="mt-0.5 w-6 h-6 rounded-full shrink-0 flex items-center justify-center mono text-xs font-bold"
                       style={
                         step.done
                           ? {
@@ -412,7 +412,7 @@ export const BrandOnboardingWizard: React.FC = () => {
                   </button>
 
                   <span
-                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
+                    className="px-2 py-0.5 rounded-full text-xs font-semibold shrink-0"
                     style={
                       step.done
                         ? OK_PILL
@@ -536,7 +536,7 @@ export const BrandOnboardingWizard: React.FC = () => {
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span
-                          className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold shrink-0"
+                          className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold shrink-0"
                           style={{
                             background: pickerHex,
                             color: accentContrast.buttonInk,
@@ -545,7 +545,7 @@ export const BrandOnboardingWizard: React.FC = () => {
                           Recap button
                         </span>
                         <span
-                          className="inline-flex items-center gap-1.5 text-[11px] font-medium truncate"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium truncate"
                           style={{ color: "#52554A" }}
                         >
                           <span
@@ -558,7 +558,7 @@ export const BrandOnboardingWizard: React.FC = () => {
                       </div>
 
                       <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num shrink-0"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold tab-num shrink-0"
                         style={
                           accentContrast.paperEval.passes
                             ? {

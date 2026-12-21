@@ -228,7 +228,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div>
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -361,7 +361,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
                 <div className="space-y-1.5">
                   {activePoint.source ? (
                     <p
-                      className="m-0 text-[11px] uppercase tracking-[0.08em] mono"
+                      className="m-0 text-xs uppercase tracking-[0.08em] mono"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {activePoint.source.replace(/_/g, " ")}
@@ -375,7 +375,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
                       <>
                         <button
                           type="button"
-                          className="spark-btn-ghost !px-2 !py-0.5 !text-[11px]"
+                          className="spark-btn-ghost !px-2 !py-0.5 !text-xs"
                           disabled={openIdx <= 0}
                           onClick={() => setOpenIdx(Math.max(0, openIdx - 1))}
                         >
@@ -383,7 +383,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
                         </button>
                         <button
                           type="button"
-                          className="spark-btn-ghost !px-2 !py-0.5 !text-[11px]"
+                          className="spark-btn-ghost !px-2 !py-0.5 !text-xs"
                           disabled={openIdx >= points.length - 1}
                           onClick={() =>
                             setOpenIdx(Math.min(points.length - 1, openIdx + 1))
@@ -400,7 +400,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
                       })}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                      className="text-xs font-medium underline underline-offset-2 ml-auto"
                       style={{ color: "var(--spark-text-secondary)" }}
                     >
                       Open in Maps ↗

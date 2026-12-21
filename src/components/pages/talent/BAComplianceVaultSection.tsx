@@ -14,7 +14,7 @@ import type { ComplianceDocumentsMutationsDeleteAdminMutation as DeleteAdminType
 
 const labelMini: React.CSSProperties = {
   fontFamily: "var(--font-mono, monospace)",
-  fontSize: 9,
+  fontSize: 12,
   letterSpacing: "0.16em",
   color: "var(--spark-text-meta)",
   textTransform: "uppercase",

@@ -270,7 +270,7 @@ export function PublicShareHeader({
         <div className="flex items-center gap-2.5 flex-wrap">
           {status ? (
             <span
-              className="px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider"
+              className="px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider"
               style={{
                 background: "#ffffff",
                 color: MUTED,

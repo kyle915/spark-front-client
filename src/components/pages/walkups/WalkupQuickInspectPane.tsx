@@ -113,7 +113,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
           <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
             {row.isApproved ? (
               <span
-                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-full"
                 style={{
                   color: "var(--spark-ok-ink)",
                   background: "rgba(var(--spark-accent-rgb),0.1)",
@@ -124,7 +124,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
               </span>
             ) : (
               <span
-                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-full"
                 style={{
                   color: "var(--spark-flag-ink)",
                   background: "rgba(239,90,42,0.08)",
@@ -136,7 +136,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
             )}
             {row.isNewAccount ? (
               <span
-                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-full"
                 style={{
                   color: "var(--spark-text-secondary)",
                   background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -148,7 +148,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
             ) : null}
             {row.hasRecap && !row.clockInAt ? (
               <span
-                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-full"
                 style={{
                   color: "var(--spark-warn-ink)",
                   background: "var(--spark-warn-bg)",
@@ -159,7 +159,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
               </span>
             ) : row.clockInAt && !row.clockOutAt ? (
               <span
-                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-full"
                 style={{
                   color: "var(--spark-warn-ink)",
                   background: "var(--spark-warn-bg)",
@@ -397,7 +397,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
             >
               <Check size={13} strokeWidth={2.2} aria-hidden />
               <span>Confirm &amp; Next</span>
-              <kbd className="mono text-[11px] opacity-75 px-1 rounded border border-current">
+              <kbd className="mono text-xs opacity-75 px-1 rounded border border-current">
                 C
               </kbd>
             </button>
@@ -417,13 +417,13 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
           >
             <X size={13} strokeWidth={2} aria-hidden />
             <span>Reject</span>
-            <kbd className="mono text-[11px] opacity-70 px-1 rounded border border-current">
+            <kbd className="mono text-xs opacity-70 px-1 rounded border border-current">
               R
             </kbd>
           </button>
         </div>
         <p
-          className="mono text-[11px] text-center m-0"
+          className="mono text-xs text-center m-0"
           style={{ color: "var(--spark-text-meta)" }}
         >
           Shortcuts: j / k step · c confirm · r reject · esc close

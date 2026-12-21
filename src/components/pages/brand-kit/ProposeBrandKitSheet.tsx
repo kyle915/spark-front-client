@@ -684,7 +684,7 @@ export const ProposeBrandKitSheet: React.FC<{
                         URL or uploaded file
                       </label>
                       <label
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md cursor-pointer"
                         style={FIELD_STYLE}
                       >
                         <Upload size={11} />

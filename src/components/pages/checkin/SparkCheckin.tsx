@@ -1134,7 +1134,7 @@ export default function SparkCheckin() {
                   {hasPrepStockRisk ? (
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 700,
                         padding: "2px 8px",
                         borderRadius: 999,
@@ -1426,7 +1426,7 @@ export function ShiftElapsedBadge({
             gap: 6,
             padding: "5px 12px",
             borderRadius: 999,
-            fontSize: 11.5,
+            fontSize: 12.5,
             fontWeight: 700,
             letterSpacing: "0.1em",
             textTransform: "uppercase",
@@ -2553,7 +2553,7 @@ function CheckedInFlow({
         minHeight: 36,
         padding: "4px 11px",
         borderRadius: 999,
-        fontSize: 11.5,
+        fontSize: 12.5,
         fontWeight: 600,
         letterSpacing: "0.01em",
         background: dockedSyncToneStyle[syncPill.tone].bg,

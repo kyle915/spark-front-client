@@ -33,8 +33,8 @@ export function RecapReviewFlagBadges({
           key={badge.code}
           className={`mono font-bold whitespace-nowrap ${
             compact
-              ? "text-[11px] px-2 py-0.5 rounded-full"
-              : "text-[11px] px-2.5 py-0.5 rounded-full"
+              ? "text-xs px-2 py-0.5 rounded-full"
+              : "text-xs px-2.5 py-0.5 rounded-full"
           }`}
           style={{
             letterSpacing: "0.04em",

@@ -297,7 +297,7 @@ function BookingReadinessBadge({ row }: { row: FmEvent }) {
   return (
     <span
       data-testid="field-plan-readiness-badge"
-      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium"
+      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium"
       style={{
         color: "var(--spark-warn-badge-ink)",
         background: "var(--spark-warn-bg)",
@@ -1039,7 +1039,7 @@ export default function FieldMarketing() {
         </Link>
       ) : row.requestCancelled ? (
         <span
-          className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold"
+          className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold"
           style={{
             color: "var(--spark-danger-ink, var(--spark-flag-ink))",
             background: "var(--spark-danger-bg, rgba(210, 72, 27, 0.14))",
@@ -1095,7 +1095,7 @@ export default function FieldMarketing() {
         ) : (
           <button
             type="button"
-            className="inline-flex items-center mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full cursor-pointer transition-opacity hover:opacity-85"
+            className="inline-flex items-center mono text-xs font-semibold px-2.5 py-0.5 rounded-full cursor-pointer transition-opacity hover:opacity-85"
             style={{
               letterSpacing: "0.02em",
               color: DANGER_INK,
@@ -1724,7 +1724,7 @@ export default function FieldMarketing() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
-                <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.08em] bg-spark-surface-2 border-b border-spark-border text-spark-meta">
+                <tr className="text-left text-xs font-semibold uppercase tracking-[0.08em] bg-spark-surface-2 border-b border-spark-border text-spark-meta">
                   <th className="px-3.5 py-2.5 w-10">
                     <input
                       type="checkbox"
@@ -1919,7 +1919,7 @@ export default function FieldMarketing() {
                         </span>
                         {row.supportTimes ? (
                           <span
-                            className="block mt-0.5 text-[11px]"
+                            className="block mt-0.5 text-xs"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {row.supportTimes}
@@ -1948,7 +1948,7 @@ export default function FieldMarketing() {
                         </span>
                         {row.setupDay ? (
                           <span
-                            className="block mt-0.5 text-[11px] font-medium"
+                            className="block mt-0.5 text-xs font-medium"
                             style={{ color: DANGER_INK }}
                           >
                             Setup / load-in · not an event day
@@ -1956,7 +1956,7 @@ export default function FieldMarketing() {
                         ) : null}
                         {row.supportLabel ? (
                           <span
-                            className="block mt-0.5 text-[11px] truncate"
+                            className="block mt-0.5 text-xs truncate"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {row.supportOther
@@ -1966,7 +1966,7 @@ export default function FieldMarketing() {
                         ) : null}
                         {row.samplingLabel ? (
                           <span
-                            className="block mt-0.5 text-[11px]"
+                            className="block mt-0.5 text-xs"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
                             {row.samplingLabel}
@@ -1974,7 +1974,7 @@ export default function FieldMarketing() {
                         ) : null}
                         {row.skuNames?.length ? (
                           <span
-                            className="block mt-0.5 text-[11px] truncate"
+                            className="block mt-0.5 text-xs truncate"
                             style={{ color: "var(--spark-text-meta)" }}
                             title={row.skuNames.join(", ")}
                           >
@@ -1995,7 +1995,7 @@ export default function FieldMarketing() {
                         </div>
                         {row.address ? (
                           <span
-                            className="block mt-0.5 text-[11px] truncate"
+                            className="block mt-0.5 text-xs truncate"
                             style={{ color: "var(--spark-text-meta)" }}
                             title={row.address}
                           >
@@ -2003,7 +2003,7 @@ export default function FieldMarketing() {
                           </span>
                         ) : !isDraft && booksWithIgnite(row) ? (
                           <span
-                            className="block mt-0.5 text-[11px] font-medium"
+                            className="block mt-0.5 text-xs font-medium"
                             style={{ color: DANGER_INK }}
                           >
                             Needs address
@@ -2020,7 +2020,7 @@ export default function FieldMarketing() {
                           <span style={{ color: "var(--spark-faint)" }}>—</span>
                         ) : row.setupDay ? (
                           <span
-                            className="inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                            className="inline-block px-1.5 py-0.5 rounded text-xs font-semibold"
                             style={{
                               color: "var(--spark-warn-badge-ink)",
                               background: "var(--spark-warn-badge-bg)",
@@ -2257,13 +2257,13 @@ export default function FieldMarketing() {
                     </td>
                     <td className="px-3 py-2.5 hidden 2xl:table-cell" />
                     <td
-                      className="px-3 py-2.5 text-[11px] font-normal whitespace-nowrap"
+                      className="px-3 py-2.5 text-xs font-normal whitespace-nowrap"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {filteredTotals.bookedCount} booked · {filteredTotals.draftCount} draft
                     </td>
                     <td
-                      className="px-3 py-2.5 text-[11px] font-normal whitespace-nowrap"
+                      className="px-3 py-2.5 text-xs font-normal whitespace-nowrap"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {filteredTotals.setupCount > 0
@@ -2305,7 +2305,7 @@ export default function FieldMarketing() {
                         : "—"}
                     </td>
                     <td
-                      className="px-3 py-2.5 text-[11px] font-normal whitespace-nowrap tab-num"
+                      className="px-3 py-2.5 text-xs font-normal whitespace-nowrap tab-num"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {filteredTotals.resultsCounted > 0
@@ -2396,7 +2396,7 @@ export default function FieldMarketing() {
                         <span>· {row.activityLabel}</span>
                         {row.setupDay ? (
                           <span
-                            className="inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                            className="inline-block px-1.5 py-0.5 rounded text-xs font-semibold"
                             style={{
                               color: "var(--spark-warn-badge-ink)",
                               background: "var(--spark-warn-badge-bg)",
@@ -2439,7 +2439,7 @@ export default function FieldMarketing() {
                   {/* Planned/logged metric grid */}
                   <div className="grid grid-cols-4 gap-1.5 rounded-lg p-2 bg-spark-surface-2 border border-spark-hairline tabular-nums">
                     <div>
-                      <span className="block text-[11px] uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-xs uppercase tracking-[0.06em] text-spark-meta">
                         Cans
                       </span>
                       <span
@@ -2455,7 +2455,7 @@ export default function FieldMarketing() {
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[11px] uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-xs uppercase tracking-[0.06em] text-spark-meta">
                         Pours
                       </span>
                       <span
@@ -2471,7 +2471,7 @@ export default function FieldMarketing() {
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[11px] uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-xs uppercase tracking-[0.06em] text-spark-meta">
                         Cases
                       </span>
                       <span
@@ -2487,7 +2487,7 @@ export default function FieldMarketing() {
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[11px] uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-xs uppercase tracking-[0.06em] text-spark-meta">
                         Emails
                       </span>
                       <span
@@ -2631,7 +2631,7 @@ export default function FieldMarketing() {
                   <table className="w-full border-collapse text-sm">
                     <thead>
                       <tr
-                        className="text-left text-[11px] font-semibold uppercase tracking-[0.08em]"
+                        className="text-left text-xs font-semibold uppercase tracking-[0.08em]"
                         style={{
                           background: "var(--spark-surface-2)",
                           borderTop: "1px solid var(--spark-hairline)",
@@ -2685,7 +2685,7 @@ export default function FieldMarketing() {
                               {row.name}
                             </span>
                             <span
-                              className="block text-[11px]"
+                              className="block text-xs"
                               style={{ color: "var(--spark-text-meta)" }}
                             >
                               {row.activityLabel}

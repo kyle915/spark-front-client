@@ -127,7 +127,7 @@ const Inner: React.FC<{
           >
             <div className="flex items-center justify-between mb-2">
               <p
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{
                   letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
@@ -167,14 +167,14 @@ const Inner: React.FC<{
                 <span className="text-sm flex-1 min-w-0 truncate">
                   {e.name}
                   <span
-                    className="mono text-[11px] ml-2"
+                    className="mono text-xs ml-2"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {[e.date, e.address].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span
-                  className="mono text-[11px] shrink-0 inline-flex items-center gap-1.5"
+                  className="mono text-xs shrink-0 inline-flex items-center gap-1.5"
                   style={{
                     color:
                       e.recapsFiled > 0

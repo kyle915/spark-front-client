@@ -390,7 +390,7 @@ const WorkspacePreviewAndMarketsPanel: React.FC<Props> = ({
                   {rowErr ? (
                     <p
                       role="alert"
-                      className="text-[11px] m-0 font-medium"
+                      className="text-xs m-0 font-medium"
                       style={{ color: "var(--spark-flag-ink, #a8340f)" }}
                     >
                       {rowErr}

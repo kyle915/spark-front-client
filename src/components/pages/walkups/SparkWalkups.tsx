@@ -517,7 +517,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 {kpi.value}
               </p>
               <p
-                className="text-[11px] m-0 mt-0.5 truncate"
+                className="text-xs m-0 mt-0.5 truncate"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {kpi.sublabel}
@@ -638,7 +638,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   <span>Tools</span>
                   {hasActiveFilters ? (
                     <span
-                      className="tab-num text-[11px] font-semibold px-1.5 rounded-full"
+                      className="tab-num text-xs font-semibold px-1.5 rounded-full"
                       style={{
                         background: "var(--spark-surface-2)",
                         color: "var(--spark-text-meta)",
@@ -821,7 +821,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   <span>{label}</span>
                   {val === "missing_hours" ? (
                     <span
-                      className="tab-num text-[11px] font-semibold px-1.5 rounded-full"
+                      className="tab-num text-xs font-semibold px-1.5 rounded-full"
                       style={{
                         background: active
                           ? "rgba(0,0,0,0.16)"
@@ -965,7 +965,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 </span>
                 {r.isNewAccount && (
                   <span
-                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-full"
                     style={{
                       color: "var(--spark-text-secondary)",
                       background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -977,7 +977,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 )}
                 {r.isApproved ? (
                   <span
-                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-full"
                     style={{
                       color: "var(--spark-ok-ink)",
                       background: "rgba(var(--spark-accent-rgb),0.1)",
@@ -988,7 +988,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   </span>
                 ) : (
                   <span
-                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-full"
                     style={{
                       color: "var(--spark-flag-ink)",
                       background: "rgba(239,90,42,0.08)",
@@ -1000,7 +1000,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 )}
                 {r.hasRecap && !r.clockInAt ? (
                   <span
-                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-full"
                     style={{
                       color: "var(--spark-warn-ink)",
                       background: "var(--spark-warn-bg)",
@@ -1011,7 +1011,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   </span>
                 ) : r.clockInAt && !r.clockOutAt ? (
                   <span
-                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-full"
                     style={{
                       color: "var(--spark-warn-ink)",
                       background: "var(--spark-warn-bg)",

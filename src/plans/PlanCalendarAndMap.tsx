@@ -287,13 +287,13 @@ export const PlanCalendarView: React.FC<PlanCalendarViewProps> = ({
                       >
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <span
-                            className="text-[11px] font-medium"
+                            className="text-xs font-medium"
                             style={{ color: "var(--plan-faint)" }}
                           >
                             {formatShortDay(rowDateIso(r))}
                           </span>
                           <span
-                            className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full"
+                            className="text-xs font-semibold px-1.5 py-0.5 rounded-full"
                             style={{
                               background: chMeta.badgeBg,
                               color: chMeta.badgeText,
@@ -600,7 +600,7 @@ export const PlanCoverageMapView: React.FC<PlanCoverageMapViewProps> = ({
                 <div className="space-y-1.5">
                   {selectedPlotted.row.address ? (
                     <p
-                      className="m-0 text-[11px]"
+                      className="m-0 text-xs"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {selectedPlotted.row.address}
@@ -622,7 +622,7 @@ export const PlanCoverageMapView: React.FC<PlanCoverageMapViewProps> = ({
                     {onSelectRow ? (
                       <button
                         type="button"
-                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold"
+                        className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold"
                         onClick={() => onSelectRow(selectedPlotted.row)}
                       >
                         Inspect stop
@@ -630,7 +630,7 @@ export const PlanCoverageMapView: React.FC<PlanCoverageMapViewProps> = ({
                     ) : null}
                     <button
                       type="button"
-                      className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-medium"
+                      className="spark-btn-ghost !px-2 !py-1 !text-xs font-medium"
                       onClick={() =>
                         useStoreSheetStore.getState().openStoreSheet({
                           requestId: selectedPlotted.row.id,
@@ -647,7 +647,7 @@ export const PlanCoverageMapView: React.FC<PlanCoverageMapViewProps> = ({
                       href={mapDirectionsHref(selectedPlotted.position)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                      className="text-xs font-medium underline underline-offset-2 ml-auto"
                       style={{ color: "var(--spark-text-secondary)" }}
                     >
                       Directions ↗

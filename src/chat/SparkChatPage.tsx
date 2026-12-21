@@ -122,7 +122,7 @@ const ThreadList: React.FC<{
   if (threads.length === 0) {
     return (
       <div className="p-6 text-center" style={{ color: "var(--spark-text-meta)" }}>
-        <p className="mono text-[11px] mb-2" style={{ letterSpacing: "0.18em" }}>
+        <p className="mono text-xs mb-2" style={{ letterSpacing: "0.18em" }}>
           CHAT · EMPTY
         </p>
         <p className="text-sm">No threads yet. BAs will appear here as they message in.</p>
@@ -148,7 +148,7 @@ const ThreadList: React.FC<{
             color: "var(--spark-text)",
           }}
         />
-        <div className="flex items-center gap-1.5 text-[11px]">
+        <div className="flex items-center gap-1.5 text-xs">
           <button
             type="button"
             onClick={() => setUnreadOnly(false)}
@@ -217,7 +217,7 @@ const ThreadList: React.FC<{
                     {t.ambassadorName ?? "Ambassador"}
                   </p>
                   <span
-                    className="mono text-[11px]"
+                    className="mono text-xs"
                     style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
                   >
                     {fmtRelative(t.lastMessageAt)}
@@ -239,7 +239,7 @@ const ThreadList: React.FC<{
             </button>
             {t.unreadForAdmin > 0 ? (
               <span
-                className="mono text-[11px] rounded-full px-2 py-0.5 shrink-0"
+                className="mono text-xs rounded-full px-2 py-0.5 shrink-0"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
@@ -460,7 +460,7 @@ const SparkChatPage: React.FC = () => {
             ) : (
               <div className="p-10 text-center" style={{ color: "var(--spark-text-meta)" }}>
                 <p
-                  className="mono text-[11px] mb-2"
+                  className="mono text-xs mb-2"
                   style={{ letterSpacing: "0.18em" }}
                 >
                   SELECT A THREAD

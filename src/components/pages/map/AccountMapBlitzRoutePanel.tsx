@@ -85,7 +85,7 @@ export default function AccountMapBlitzRoutePanel({
                 style={{
                   width: 18,
                   height: 18,
-                  fontSize: 10,
+                  fontSize: 12,
                   background: "var(--spark-text)",
                   color: "var(--spark-surface)",
                 }}

@@ -744,7 +744,7 @@ const Inner: React.FC<{
             type="button"
             data-testid="staffing-copy-open-brief-btn"
             onClick={() => void handleCopyOpenBrief()}
-            className="mono text-[11px] rounded-full inline-flex items-center gap-1.5 cursor-pointer"
+            className="mono text-xs rounded-full inline-flex items-center gap-1.5 cursor-pointer"
             style={{
               letterSpacing: "0.08em",
               padding: "4px 12px",
@@ -764,7 +764,7 @@ const Inner: React.FC<{
           <button
             hidden={view === "person"}
             onClick={() => (bulkBarVisible ? exitBulk() : setBulkMode(true))}
-            className="mono text-[11px] rounded-full cursor-pointer"
+            className="mono text-xs rounded-full cursor-pointer"
             style={{
               letterSpacing: "0.1em",
               padding: "4px 12px",
@@ -1102,7 +1102,7 @@ const Inner: React.FC<{
                   })}
                 </h2>
                 <span
-                  className="text-[11px] mono tab-num"
+                  className="text-xs mono tab-num"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {dayShifts.length} shift{dayShifts.length === 1 ? "" : "s"}
@@ -1158,7 +1158,7 @@ const Inner: React.FC<{
                           {display.title}
                         </p>
                         <p
-                          className="text-[11px] m-0 truncate"
+                          className="text-xs m-0 truncate"
                           style={{ color: "var(--spark-text-meta)" }}
                           title={display.subtitle ?? s.brandName}
                         >
@@ -1168,7 +1168,7 @@ const Inner: React.FC<{
                       <div className="flex items-center gap-1.5 flex-wrap sm:max-w-[260px]">
                         {hasShiftOverlap ? (
                           <span
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded mono text-[11px] font-semibold"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded mono text-xs font-semibold"
                             style={{
                               background: "var(--spark-badge-alert-bg)",
                               color: "var(--spark-badge-alert-ink)",
@@ -1180,7 +1180,7 @@ const Inner: React.FC<{
                         ) : null}
                         {hasShiftTightGap ? (
                           <span
-                            className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[11px] font-semibold"
+                            className="inline-flex items-center px-1.5 py-0.5 rounded mono text-xs font-semibold"
                             style={{
                               background: "var(--spark-warn-bg)",
                               color: "var(--spark-warn-badge-ink)",
@@ -1234,7 +1234,7 @@ const Inner: React.FC<{
                           onClick={() =>
                             bulkMode ? toggleSelect(s.eventId) : openAssign(s)
                           }
-                          className="mono text-[11px] rounded-lg px-2.5 py-1.5 cursor-pointer"
+                          className="mono text-xs rounded-lg px-2.5 py-1.5 cursor-pointer"
                           style={{
                             color: bulkMode
                               ? isSel
@@ -1272,7 +1272,7 @@ const Inner: React.FC<{
                             type="button"
                             onClick={() => runRebook(s.eventId)}
                             disabled={isRebooking}
-                            className="mono text-[11px] rounded-lg px-2.5 py-1.5 cursor-pointer"
+                            className="mono text-xs rounded-lg px-2.5 py-1.5 cursor-pointer"
                             style={{
                               color: "var(--spark-text-secondary)",
                               background: "transparent",
@@ -1333,14 +1333,14 @@ const Inner: React.FC<{
                       </p>
                       {row.subtitle ? (
                         <p
-                          className="text-[11px] m-0 truncate"
+                          className="text-xs m-0 truncate"
                           style={{ color: "var(--spark-text-meta)" }}
                           title={row.subtitle}
                         >
                           {row.subtitle}
                         </p>
                       ) : null}
-                      <p className="text-[11px] m-0 truncate text-spark-meta">
+                      <p className="text-xs m-0 truncate text-spark-meta">
                         {row.brand}
                       </p>
                     </div>
@@ -1425,7 +1425,7 @@ const Inner: React.FC<{
                                   {hasShiftOverlap ? (
                                     <span
                                       title={shiftConflictMessages.join(" · ")}
-                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold"
                                       style={{
                                         background: "var(--spark-badge-alert-bg)",
                                         color: "var(--spark-badge-alert-ink)",
@@ -1438,7 +1438,7 @@ const Inner: React.FC<{
                                   {hasShiftTightGap ? (
                                     <span
                                       title={shiftConflictMessages.join(" · ")}
-                                      className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold"
                                       style={{
                                         background: "var(--spark-warn-bg)",
                                         color: "var(--spark-warn-badge-ink)",
@@ -1451,7 +1451,7 @@ const Inner: React.FC<{
                                   {shiftOvertimeBas.length > 0 ? (
                                     <span
                                       title={`40h+ OT this week: ${shiftOvertimeBas.join(", ")}`}
-                                      className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold tab-num"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold tab-num"
                                       style={{
                                         background: "var(--spark-warn-bg)",
                                         color: "var(--spark-warn-badge-ink)",
@@ -1688,7 +1688,7 @@ const Inner: React.FC<{
                     </p>
                     {row.subtitle ? (
                       <p
-                        className="text-[11px] leading-tight truncate m-0 mt-0.5"
+                        className="text-xs leading-tight truncate m-0 mt-0.5"
                         style={{ color: "var(--spark-text-meta)" }}
                         title={row.subtitle}
                       >
@@ -1696,7 +1696,7 @@ const Inner: React.FC<{
                       </p>
                     ) : null}
                     <p
-                      className="mono text-[11px] leading-tight truncate m-0 mt-0.5"
+                      className="mono text-xs leading-tight truncate m-0 mt-0.5"
                       style={{
                         letterSpacing: "0.06em",
                         color: "var(--spark-text-meta)",
@@ -1766,7 +1766,7 @@ const Inner: React.FC<{
                             <div className="flex items-center justify-between gap-1 mb-1">
                               {s.startTime ? (
                                 <p
-                                  className="mono text-[11px] m-0 truncate"
+                                  className="mono text-xs m-0 truncate"
                                   style={{ color: "var(--spark-text-meta)" }}
                                 >
                                   {shiftTime(s.startLocal ?? s.startTime)}
@@ -1791,7 +1791,7 @@ const Inner: React.FC<{
                                   <span
                                     data-testid="staffing-shift-conflict-badge"
                                     title={shiftConflictMessages.join(" · ")}
-                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-[11px] font-semibold"
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded mono text-xs font-semibold"
                                     style={{
                                       background: "var(--spark-badge-alert-bg)",
                                       color: "var(--spark-badge-alert-ink)",
@@ -1805,7 +1805,7 @@ const Inner: React.FC<{
                                   <span
                                     data-testid="staffing-shift-tight-gap-badge"
                                     title={shiftConflictMessages.join(" · ")}
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[11px] font-semibold"
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-xs font-semibold"
                                     style={{
                                       background: "var(--spark-warn-bg)",
                                       color: "var(--spark-warn-badge-ink)",
@@ -1819,7 +1819,7 @@ const Inner: React.FC<{
                                   <span
                                     data-testid="staffing-shift-ot-badge"
                                     title={`40h+ OT this week: ${shiftOvertimeBas.join(", ")}`}
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-[11px] font-semibold tab-num"
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded mono text-xs font-semibold tab-num"
                                     style={{
                                       background: "var(--spark-warn-bg)",
                                       color: "var(--spark-warn-badge-ink)",
@@ -1876,7 +1876,7 @@ const Inner: React.FC<{
                                   <span
                                     key={a.ambassadorUuid}
                                     title={`${a.name} (pending)${certTitle}`}
-                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold max-w-full"
+                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold max-w-full"
                                     style={{
                                       background: "rgba(255,196,0,0.2)",
                                       color: "var(--spark-gold)",
@@ -1917,7 +1917,7 @@ const Inner: React.FC<{
                                   ? toggleSelect(s.eventId)
                                   : openAssign(s)
                               }
-                              className={`mono text-[11px] w-full rounded cursor-pointer transition-opacity ${
+                              className={`mono text-xs w-full rounded cursor-pointer transition-opacity ${
                                 !bulkMode && s.isStaffed
                                   ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                                   : ""
@@ -1961,7 +1961,7 @@ const Inner: React.FC<{
                                 type="button"
                                 onClick={() => runRebook(s.eventId)}
                                 disabled={isRebooking}
-                                className={`mono text-[11px] w-full rounded mt-1 cursor-pointer transition-opacity ${
+                                className={`mono text-xs w-full rounded mt-1 cursor-pointer transition-opacity ${
                                   s.isStaffed
                                     ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                                     : ""

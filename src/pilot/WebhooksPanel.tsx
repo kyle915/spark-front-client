@@ -506,7 +506,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                 const badge = webhookFormatBadgeLabel(detectWebhookWireFormat(url));
                 if (!badge) return null;
                 return (
-                  <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold" style={{ color: "var(--spark-ok-ink)" }}>
+                  <span className="inline-flex items-center gap-1 mt-1 text-xs font-semibold" style={{ color: "var(--spark-ok-ink)" }}>
                     Auto-detected: {badge} — Spark formats rich native cards automatically.
                   </span>
                 );
@@ -549,8 +549,8 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                       style={{ accentColor: "var(--spark-lime)" }}
                     />
                     <span className="min-w-0">
-                      <code className="block text-[11px] font-bold">{ev.event}</code>
-                      <span className="block text-[11px] mt-0.5" style={META}>
+                      <code className="block text-xs font-bold">{ev.event}</code>
+                      <span className="block text-xs mt-0.5" style={META}>
                         {ev.description}
                       </span>
                     </span>
@@ -618,7 +618,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                         <span className="chip chip-sm chip-sky">{wireBadge}</span>
                       ) : null}
                       <span
-                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
                         style={
                           ep.isActive
                             ? {
@@ -648,17 +648,17 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                         </span>
                       ) : null}
                       {ep.lastStatusCode != null ? (
-                        <span className="mono text-[11px] tab-num" style={META}>
+                        <span className="mono text-xs tab-num" style={META}>
                           Last HTTP {ep.lastStatusCode}
                         </span>
                       ) : null}
                       {ep.lastDeliveryAt ? (
-                        <span className="mono text-[11px] tab-num" style={META}>
+                        <span className="mono text-xs tab-num" style={META}>
                           · {ep.lastDeliveryAt.slice(0, 16).replace("T", " ")} UTC
                         </span>
                       ) : null}
                     </div>
-                    <code className="block text-[11px] truncate" style={META}>
+                    <code className="block text-xs truncate" style={META}>
                       {ep.url}
                     </code>
                     {ep.description ? (
@@ -670,13 +670,13 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                       {ep.events.map((ev) => (
                         <span
                           key={ev}
-                          className="mono px-2 py-0.5 rounded-md text-[10.5px] font-medium"
+                          className="mono px-2 py-0.5 rounded-md text-xs font-medium"
                           style={{ background: "var(--spark-surface-2)", ...BORDER }}
                         >
                           {ev}
                         </span>
                       ))}
-                      <span className="mono text-[11px] ml-1" style={META}>
+                      <span className="mono text-xs ml-1" style={META}>
                         Secret: {ep.signingSecretPreview}
                       </span>
                     </div>
@@ -839,10 +839,10 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                       style={{ color: "var(--spark-flag-ink)" }}
                                     />
                                   )}
-                                  <code className="text-[11px] font-semibold">
+                                  <code className="text-xs font-semibold">
                                     {d.eventType}
                                   </code>
-                                  <span className="mono text-[11px] tab-num" style={META}>
+                                  <span className="mono text-xs tab-num" style={META}>
                                     {d.httpStatus != null
                                       ? `HTTP ${d.httpStatus}`
                                       : "Network error"}
@@ -850,7 +850,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                   </span>
                                   {d.errorMessage ? (
                                     <span
-                                      className="text-[11px] truncate max-w-xs"
+                                      className="text-xs truncate max-w-xs"
                                       style={{ color: "var(--spark-flag-ink)" }}
                                     >
                                       {d.errorMessage}
@@ -858,7 +858,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                   ) : null}
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
-                                  <span className="mono text-[11px] tab-num" style={META}>
+                                  <span className="mono text-xs tab-num" style={META}>
                                     {d.createdAt.slice(0, 19).replace("T", " ")} UTC
                                   </span>
                                   <button
@@ -866,7 +866,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                     onClick={() =>
                                       setInspectedDeliveryUuid(isInspecting ? null : d.uuid)
                                     }
-                                    className="px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                    className="px-2 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                                     style={FIELD}
                                   >
                                     <Code2 size={11} />
@@ -877,7 +877,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                       type="button"
                                       disabled={replaying}
                                       onClick={() => handleReplay(d.uuid, d.eventType)}
-                                      className="px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                      className="px-2 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                                       style={FIELD}
                                       title="Re-send this exact signed webhook delivery"
                                     >
@@ -890,14 +890,14 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
 
                               {isInspecting && (
                                 <div
-                                  className="rounded-lg p-3 space-y-2 text-[11px]"
+                                  className="rounded-lg p-3 space-y-2 text-xs"
                                   style={{
                                     background: "var(--spark-surface)",
                                     ...BORDER,
                                   }}
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="mono text-[11px]" style={META}>
+                                    <span className="mono text-xs" style={META}>
                                       Delivery ID: {d.eventId}
                                     </span>
                                     {d.payloadJson ? (
@@ -908,7 +908,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                             formatJsonPretty(d.payloadJson),
                                           )
                                         }
-                                        className="px-2 py-0.5 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                        className="px-2 py-0.5 rounded text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                                         style={FIELD}
                                       >
                                         <Copy size={10} />
@@ -920,7 +920,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                     <div>
                                       <p className="label-mini mb-1">RESPONSE EXCERPT</p>
                                       <pre
-                                        className="mono text-[11px] whitespace-pre-wrap break-all rounded p-2 max-h-32 overflow-y-auto m-0"
+                                        className="mono text-xs whitespace-pre-wrap break-all rounded p-2 max-h-32 overflow-y-auto m-0"
                                         style={{
                                           background: "var(--spark-surface-2)",
                                           ...BORDER,
@@ -934,7 +934,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                     <div>
                                       <p className="label-mini mb-1">SIGNED PAYLOAD</p>
                                       <pre
-                                        className="mono text-[11px] whitespace-pre-wrap break-all rounded p-2 max-h-48 overflow-y-auto m-0"
+                                        className="mono text-xs whitespace-pre-wrap break-all rounded p-2 max-h-48 overflow-y-auto m-0"
                                         style={{
                                           background: "var(--spark-surface-2)",
                                           ...BORDER,
@@ -944,7 +944,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                       </pre>
                                     </div>
                                   ) : (
-                                    <p className="text-[11px] m-0" style={META}>
+                                    <p className="text-xs m-0" style={META}>
                                       No stored payload snapshot for this historical delivery.
                                     </p>
                                   )}

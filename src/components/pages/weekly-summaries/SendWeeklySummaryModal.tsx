@@ -97,7 +97,7 @@ export default function SendWeeklySummaryModal({
     <div className="space-y-5">
       <div>
         <p
-          className="mono text-[11px] mb-2"
+          className="mono text-xs mb-2"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-lime)",
@@ -122,7 +122,7 @@ export default function SendWeeklySummaryModal({
                 outline: "none",
               }}
             />
-            <p className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+            <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
               Prefills this brand's recap recipients and client users. Edit
               before sending.
             </p>
@@ -223,7 +223,7 @@ export default function SendWeeklySummaryModal({
         style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.08)" }}
       >
         <p
-          className="mono text-[11px] mb-1"
+          className="mono text-xs mb-1"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-text-meta)",

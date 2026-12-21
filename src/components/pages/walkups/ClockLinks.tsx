@@ -72,7 +72,7 @@ const duration = (minutes: number | null | undefined): string =>
 
 function Kicker({ children }: { children: ReactNode }) {
   return (
-    <p className="mono text-[11px] mb-1" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+    <p className="mono text-xs mb-1" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
       {children}
     </p>
   );
@@ -98,7 +98,7 @@ function CopySyncEmailChip({ email }: { email: string }) {
       type="button"
       onClick={() => void handleCopy()}
       title={email}
-      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium mono cursor-pointer transition hover:opacity-85 max-w-full"
+      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium mono cursor-pointer transition hover:opacity-85 max-w-full"
       style={{
         background: "var(--spark-surface-2)",
         color: "var(--spark-text-secondary)",
@@ -119,7 +119,7 @@ function Pill({ tone, children }: { tone: "lime" | "orange" | "muted"; children:
   }[tone];
   return (
     <span
-      className="mono text-[11px]"
+      className="mono text-xs"
       style={{
         letterSpacing: "0.14em",
         color: colors[0],
@@ -197,7 +197,7 @@ function CreateClockLink({ serviceAccountEmail, onCreated }: { serviceAccountEma
         one GPS fix and lands in a Google Sheet.
       </p>
       <div className="grid gap-3 md:grid-cols-2">
-        <label className="flex flex-col gap-1 text-[11px]" style={{ color: muted }}>
+        <label className="flex flex-col gap-1 text-xs" style={{ color: muted }}>
           NAME
           <input
             style={fieldStyle}
@@ -207,7 +207,7 @@ function CreateClockLink({ serviceAccountEmail, onCreated }: { serviceAccountEma
             onChange={(e) => setLabel(e.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1 text-[11px]" style={{ color: muted }}>
+        <label className="flex flex-col gap-1 text-xs" style={{ color: muted }}>
           CLIENT (OPTIONAL — BRANDS THE PAGE)
           <select style={fieldStyle} value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
             <option value="">No client · Spark branding</option>
@@ -240,11 +240,11 @@ function CreateClockLink({ serviceAccountEmail, onCreated }: { serviceAccountEma
       </div>
       {mode === "create" ? (
         <div className="mt-3 space-y-1.5">
-          <label className="flex flex-col gap-1 text-[11px]" style={{ color: muted }}>
+          <label className="flex flex-col gap-1 text-xs" style={{ color: muted }}>
             Share the new sheet with (editor, comma-separated)
             <input style={fieldStyle} value={shareWith} onChange={(e) => setShareWith(e.target.value)} />
           </label>
-          <p className="text-[11px] m-0" style={{ color: muted }}>
+          <p className="text-xs m-0" style={{ color: muted }}>
             If your Google Workspace restricts automated sheet creation, switch to connecting your own blank sheet instead.
           </p>
         </div>
@@ -254,7 +254,7 @@ function CreateClockLink({ serviceAccountEmail, onCreated }: { serviceAccountEma
             <span>Create a blank Google Sheet, share it as Editor with the Spark sync account, then paste its link below.</span>
             {serviceAccountEmail ? <CopySyncEmailChip email={serviceAccountEmail} /> : null}
           </div>
-          <label className="flex flex-col gap-1 text-[11px]" style={{ color: muted }}>
+          <label className="flex flex-col gap-1 text-xs" style={{ color: muted }}>
             Google Sheet link
             <input
               style={fieldStyle}
@@ -316,7 +316,7 @@ function SessionsTable({ linkId, refreshKey, onChanged }: { linkId: string; refr
     <div className="overflow-x-auto mt-3">
       <table className="w-full text-[12px]" style={{ borderCollapse: "collapse", minWidth: 900 }}>
         <thead>
-          <tr className="mono text-[11px]" style={{ color: "var(--spark-text-meta)", letterSpacing: "0.08em" }}>
+          <tr className="mono text-xs" style={{ color: "var(--spark-text-meta)", letterSpacing: "0.08em" }}>
             {["NAME", "MARKET · ADDRESS", "IN", "OUT", "HRS", "GPS IN", "GPS OUT", "SHEET", ""].map((h) => (
               <th key={h} className="text-left font-normal py-2 pr-3">
                 {h}
@@ -358,7 +358,7 @@ function SessionsTable({ linkId, refreshKey, onChanged }: { linkId: string; refr
               <td className="py-2 align-top text-right whitespace-nowrap">
                 <button
                   type="button"
-                  className="text-[11px] underline"
+                  className="text-xs underline"
                   style={{ color: muted }}
                   onClick={() => setPending(s)}
                 >
@@ -445,10 +445,10 @@ function LinkCard({ link, serviceAccountEmail, bump, refreshKey }: { link: Link;
             {link.isActive ? <Pill tone="lime">ACTIVE</Pill> : <Pill tone="orange">OFF</Pill>}
             {link.openCount > 0 ? <Pill tone="lime">{link.openCount} CHECKED IN</Pill> : null}
           </div>
-          <p className="mono text-[11px] mt-1 break-all" style={{ color: "var(--spark-text-secondary)" }}>
+          <p className="mono text-xs mt-1 break-all" style={{ color: "var(--spark-text-secondary)" }}>
             {link.url}
           </p>
-          <p className="mono text-[11px] mt-1" style={{ color: "var(--spark-text-meta)" }}>
+          <p className="mono text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
             {`${link.sessionCount} ${link.sessionCount === 1 ? "punch" : "punches"} · last ${fmt(link.lastClockAt)}`}
           </p>
         </div>

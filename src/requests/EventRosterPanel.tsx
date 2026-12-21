@@ -67,7 +67,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
       >
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -130,7 +130,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
             ) : null}
           </div>
           <span
-            className="mono text-[11px] ml-2"
+            className="mono text-xs ml-2"
             style={{
               letterSpacing: "0.16em",
               color,
@@ -148,7 +148,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
         {tone === "lime" && baId && (
           <div className="mt-2 flex items-center gap-2">
             <span
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{
                 letterSpacing: "0.14em",
                 color: "var(--spark-text-meta)",
@@ -172,7 +172,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
     <div className="spark-card p-5">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <p
-          className="mono text-[11px]"
+          className="mono text-xs"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-text-meta)",
@@ -182,7 +182,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
         </p>
         <div className="flex items-center gap-2">
           <span
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{
               letterSpacing: "0.16em",
               color: "var(--spark-lime)",
@@ -192,7 +192,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
           </span>
           {confirmedCount > 0 && (
             <span
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{
                 letterSpacing: "0.16em",
                 color: "var(--spark-lime)",
@@ -203,7 +203,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
           )}
           {pending.length > 0 && (
             <span
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{
                 letterSpacing: "0.16em",
                 color: "var(--spark-gold)",

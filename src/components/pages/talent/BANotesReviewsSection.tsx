@@ -18,7 +18,7 @@ import type { TalentPoolsAndNotesMutationsDeleteReviewMutation as DeleteReviewTy
 
 const labelMini: React.CSSProperties = {
   fontFamily: "var(--font-mono, monospace)",
-  fontSize: 9,
+  fontSize: 12,
   letterSpacing: "0.16em",
   color: "var(--spark-text-meta)",
   textTransform: "uppercase",
@@ -199,7 +199,7 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
               >
                 <div className="min-w-0">
                   <p className="m-0 whitespace-pre-wrap">{n.note}</p>
-                  <p className="m-0 mt-1 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                  <p className="m-0 mt-1 text-xs" style={{ color: "var(--spark-text-meta)" }}>
                     {new Date(n.createdAt).toLocaleDateString()}
                   </p>
                 </div>
@@ -280,7 +280,7 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
                     <span className="font-bold" style={{ color: "var(--spark-lime)" }}>
                       {r.score ? `★ ${r.score}/5` : "Review"}
                     </span>
-                    <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                    <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                       {new Date(r.createdAt).toLocaleDateString()}
                     </span>
                   </div>

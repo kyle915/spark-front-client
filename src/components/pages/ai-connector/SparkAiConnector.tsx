@@ -233,7 +233,7 @@ function Connections() {
                           <span className="font-semibold text-sm">
                             {formatToolDisplayName(row.tool)}
                           </span>
-                          <span className="mono text-[11px]" style={meta}>
+                          <span className="mono text-xs" style={meta}>
                             {row.tool}
                           </span>
                         </div>
@@ -268,7 +268,7 @@ function Connections() {
                     >
                       {row.errorsLast30Days.toLocaleString()}
                       {row.errorsLast30Days > 0 ? (
-                        <span className="ml-1 text-[11px]">
+                        <span className="ml-1 text-xs">
                           ({row.errorRatePct}%)
                         </span>
                       ) : null}

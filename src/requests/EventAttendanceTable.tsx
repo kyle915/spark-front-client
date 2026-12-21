@@ -52,7 +52,7 @@ const Cell: React.FC<{
           target="_blank"
           rel="noopener noreferrer"
           className="ml-1.5"
-          style={{ color: "var(--spark-sky, #5fb8ef)", fontSize: 10 }}
+          style={{ color: "var(--spark-sky, #5fb8ef)", fontSize: 12 }}
           title="View check-in/out location"
         >
           ⌖ map
@@ -78,7 +78,7 @@ const Inner: React.FC<{ eventUuid: string; refreshKey: number; bump: () => void 
   return (
     <div className="spark-card p-5">
       <p
-        className="mono text-[11px] mb-3"
+        className="mono text-xs mb-3"
         style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
       >
         ATTENDANCE · CLOCK LOG

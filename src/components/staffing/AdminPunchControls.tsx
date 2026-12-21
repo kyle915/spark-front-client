@@ -140,7 +140,7 @@ type Props = {
 };
 
 const btnStyle: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 12,
   letterSpacing: "0.08em",
   textTransform: "uppercase",
   padding: "3px 8px",
@@ -338,7 +338,7 @@ const AdminPunchControls: React.FC<Props> = ({
         }}
       >
         <span
-          className="mono text-[11px]"
+          className="mono text-xs"
           style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
         >
           {title.toUpperCase()}

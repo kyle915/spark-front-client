@@ -197,7 +197,7 @@ const SuggestionsInner: React.FC<{
     <div style={{ borderBottom: "1px solid var(--spark-border)" }}>
       <div className="flex items-center justify-between px-5 pt-4 pb-2">
         <p
-          className="mono text-[11px]"
+          className="mono text-xs"
           style={{
             letterSpacing: "0.18em",
             color: "var(--spark-lime)",
@@ -206,7 +206,7 @@ const SuggestionsInner: React.FC<{
           ✦ {useLegacy ? "SUGGESTED FOR THIS GIG" : "SMART MATCHES"}
         </p>
         <span
-          className="mono text-[11px]"
+          className="mono text-xs"
           style={{
             letterSpacing: "0.16em",
             color: "var(--spark-text-meta)",
@@ -238,7 +238,7 @@ const SuggestionsSection: React.FC<{
   <Suspense
     fallback={
       <div
-        className="px-5 py-4 mono text-[11px]"
+        className="px-5 py-4 mono text-xs"
         style={{
           letterSpacing: "0.18em",
           color: "var(--spark-text-meta)",
@@ -779,7 +779,7 @@ const Inner: React.FC<{
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <p
-            className="mono text-[11px] mb-1"
+            className="mono text-xs mb-1"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -818,7 +818,7 @@ const Inner: React.FC<{
                 >
                   <span className="block text-sm font-semibold">{opt.label}</span>
                   <span
-                    className="block mono text-[11px] mt-0.5"
+                    className="block mono text-xs mt-0.5"
                     style={{
                       letterSpacing: "0.1em",
                       color: active
@@ -945,7 +945,7 @@ const Inner: React.FC<{
                   </p>
                   <div className="flex items-center gap-2 flex-wrap mt-0.5">
                     <span
-                      className="mono text-[11px] truncate"
+                      className="mono text-xs truncate"
                       style={{
                         letterSpacing: "0.14em",
                         color: "var(--spark-text-meta)",
@@ -956,7 +956,7 @@ const Inner: React.FC<{
                     </span>
                     {rowConflict.kind === "double_booked" && !row.alreadyInvited && (
                       <span
-                        className="mono text-[11px] font-semibold shrink-0"
+                        className="mono text-xs font-semibold shrink-0"
                         style={{
                           letterSpacing: "0.06em",
                           color: "var(--spark-danger-ink)",
@@ -975,7 +975,7 @@ const Inner: React.FC<{
                     )}
                     {rowConflict.kind === "tight_travel" && !row.alreadyInvited && (
                       <span
-                        className="mono text-[11px] font-semibold shrink-0 tab-num"
+                        className="mono text-xs font-semibold shrink-0 tab-num"
                         style={{
                           letterSpacing: "0.06em",
                           color: "var(--spark-warn-badge-ink)",
@@ -995,7 +995,7 @@ const Inner: React.FC<{
                     {row.localityScore === 2 &&
                       rowConflict.kind === "none" && (
                         <span
-                          className="mono text-[11px] shrink-0"
+                          className="mono text-xs shrink-0"
                           style={{
                             letterSpacing: "0.16em",
                             color: "var(--spark-ok-ink)",
@@ -1028,7 +1028,7 @@ const Inner: React.FC<{
                 </div>
                 {row.alreadyInvited && (
                   <span
-                    className="mono text-[11px]"
+                    className="mono text-xs"
                     style={{
                       letterSpacing: "0.18em",
                       color: "var(--spark-lime)",
@@ -1040,7 +1040,7 @@ const Inner: React.FC<{
                 )}
                 {busy && !row.alreadyInvited && (
                   <span
-                    className="mono text-[11px]"
+                    className="mono text-xs"
                     style={{
                       letterSpacing: "0.18em",
                       color: "var(--spark-text-meta)",
@@ -1081,7 +1081,7 @@ const Inner: React.FC<{
           {/* Left side: live count of what'll get sent. Hidden when
               nothing's ticked so the empty modal doesn't shout at you. */}
           <span
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{
               letterSpacing: "0.18em",
               color:

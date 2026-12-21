@@ -1037,7 +1037,7 @@ const TenantProductsGridInner = ({
               {missingImageCount > 0 ? (
                 <Link
                   to="/brand-kit?tab=studio"
-                  className="text-[11px] font-semibold inline-flex items-center gap-0.5 hover:underline shrink-0"
+                  className="text-xs font-semibold inline-flex items-center gap-0.5 hover:underline shrink-0"
                   style={{ color: "var(--spark-link)" }}
                 >
                   Visual Studio
@@ -1169,31 +1169,31 @@ const TenantProductsGridInner = ({
                   }}
                 >
                   <th
-                    className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wider"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     SKU
                   </th>
                   <th
-                    className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wider"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Category
                   </th>
                   <th
-                    className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wider"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Packshot
                   </th>
                   <th
-                    className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wider"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Status
                   </th>
                   <th
-                    className="py-2.5 px-4 text-right text-[11px] font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-right text-xs font-semibold uppercase tracking-wider"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Actions
@@ -1406,7 +1406,7 @@ const TenantProductsGridInner = ({
                   </div>
                   {archived ? (
                     <span
-                      className="absolute top-2.5 right-2.5 px-2 py-0.5 text-[11px] font-semibold inline-flex items-center gap-1"
+                      className="absolute top-2.5 right-2.5 px-2 py-0.5 text-xs font-semibold inline-flex items-center gap-1"
                       style={{
                         borderRadius: "6px",
                         background: "var(--spark-surface)",
@@ -1429,7 +1429,7 @@ const TenantProductsGridInner = ({
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span
-                      className="px-2 py-0.5 text-[11px] font-medium max-w-full truncate"
+                      className="px-2 py-0.5 text-xs font-medium max-w-full truncate"
                       style={{
                         borderRadius: "6px",
                         background: "var(--spark-surface-2)",

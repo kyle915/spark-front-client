@@ -98,7 +98,7 @@ const RatingCell: React.FC<{
         {avgRating.toFixed(1)}
       </span>
       <span
-        className="mono tab-num text-[11px]"
+        className="mono tab-num text-xs"
         style={{ color: "var(--spark-text-meta)" }}
       >
         ({ratingsCount})
@@ -130,7 +130,7 @@ const VsBannerAvgPill: React.FC<{
       data-testid="ba-vs-banner-pill"
       data-direction={isPositive ? "up" : isNegative ? "down" : "flat"}
       title={BANNER_BENCHMARK_TOOLTIP}
-      className="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num whitespace-nowrap"
+      className="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num whitespace-nowrap"
       style={
         isPositive
           ? {
@@ -174,7 +174,7 @@ const ReliabilityPill: React.FC<{
   return (
     <span
       data-testid="ba-reliability-pill"
-      className="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num whitespace-nowrap"
+      className="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num whitespace-nowrap"
       style={
         high
           ? {
@@ -260,7 +260,7 @@ export const TenantBaLeaderboardView: React.FC<{
       scope="col"
       aria-sort={ariaSortFor(key)}
       title={tooltip}
-      className="text-right text-[11px] font-medium py-2.5 px-2.5 whitespace-nowrap"
+      className="text-right text-xs font-medium py-2.5 px-2.5 whitespace-nowrap"
       style={{ color: "var(--spark-text-meta)" }}
     >
       <button
@@ -300,7 +300,7 @@ export const TenantBaLeaderboardView: React.FC<{
         </div>
         {items.length > 0 && (
           <p
-            className="mono text-[11px] m-0"
+            className="mono text-xs m-0"
             style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
           >
             BA LEADERBOARD
@@ -335,14 +335,14 @@ export const TenantBaLeaderboardView: React.FC<{
                 >
                   <th
                     scope="col"
-                    className="text-right text-[11px] font-medium py-2.5 pr-2 w-7"
+                    className="text-right text-xs font-medium py-2.5 pr-2 w-7"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     #
                   </th>
                   <th
                     scope="col"
-                    className="text-left text-[11px] font-medium py-2.5 pr-3 whitespace-nowrap"
+                    className="text-left text-xs font-medium py-2.5 pr-3 whitespace-nowrap"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Ambassador
@@ -409,7 +409,7 @@ export const TenantBaLeaderboardView: React.FC<{
                           {entry.name}
                         </p>
                         <p
-                          className="mono text-[11px] m-0 mt-0.5 truncate"
+                          className="mono text-xs m-0 mt-0.5 truncate"
                           style={{ color: "var(--spark-text-meta)", letterSpacing: "0.02em" }}
                         >
                           <span className="tab-num">{entry.shiftsWorked}</span>
@@ -476,7 +476,7 @@ export const TenantBaLeaderboardView: React.FC<{
               <button
                 type="button"
                 onClick={() => setShowAll((v) => !v)}
-                className="mono text-[11px] bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                className="mono text-xs bg-transparent border-0 p-0 cursor-pointer hover:underline"
                 style={{ letterSpacing: "0.06em", color: "var(--spark-text-meta)" }}
               >
                 {showAll ? "Show top 10" : `+${overflow} more`}

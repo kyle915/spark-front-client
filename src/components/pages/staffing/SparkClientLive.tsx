@@ -296,7 +296,7 @@ export default function SparkClientLive() {
               gap: 7,
               padding: "5px 11px",
               borderRadius: 999,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 600,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
@@ -542,7 +542,7 @@ export default function SparkClientLive() {
                               }}
                             />
                             {ba.name}
-                            <span style={{ opacity: 0.78, fontSize: 11 }}>· {STATUS_LABEL[ba.status] ?? ba.status}</span>
+                            <span style={{ opacity: 0.78, fontSize: 12 }}>· {STATUS_LABEL[ba.status] ?? ba.status}</span>
                           </span>
                         );
                       })}
@@ -557,7 +557,7 @@ export default function SparkClientLive() {
         <p
           className="mono"
           style={{
-            fontSize: 11,
+            fontSize: 12,
             letterSpacing: "0.08em",
             textTransform: "uppercase",
             color: "#7a7f70",

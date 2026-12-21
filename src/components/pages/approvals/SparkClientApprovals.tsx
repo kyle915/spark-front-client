@@ -212,28 +212,28 @@ const ApprovalsKeyboardTriageFooter: React.FC<{
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="inline-flex items-center gap-1.5">
-          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-xs font-medium text-spark-text">
             J / K
           </kbd>
           <span>step</span>
         </span>
         <span className="text-spark-meta" aria-hidden="true">·</span>
         <span className="inline-flex items-center gap-1.5">
-          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-xs font-medium text-spark-text">
             Space
           </kbd>
           <span>quick peek</span>
         </span>
         <span className="text-spark-meta" aria-hidden="true">·</span>
         <span className="inline-flex items-center gap-1.5">
-          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-xs font-medium text-spark-text">
             A
           </kbd>
           <span>approve</span>
         </span>
         <span className="text-spark-meta" aria-hidden="true">·</span>
         <span className="inline-flex items-center gap-1.5">
-          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-[11px] font-medium text-spark-text">
+          <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-xs font-medium text-spark-text">
             {mode === "recaps" ? "F / D" : "D"}
           </kbd>
           <span>{mode === "recaps" ? "request changes" : "decline"}</span>

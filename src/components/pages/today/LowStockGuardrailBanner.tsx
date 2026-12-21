@@ -191,7 +191,7 @@ export const LowStockGuardrailBanner: React.FC<{
                     ) : null}
                     {item.distributorName ? (
                       <span
-                        className="text-[11px] truncate"
+                        className="text-xs truncate"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         · {item.distributorName}
@@ -199,7 +199,7 @@ export const LowStockGuardrailBanner: React.FC<{
                     ) : null}
                     {hasMultipleBrands && item.brandName ? (
                       <span
-                        className="text-[11px] truncate"
+                        className="text-xs truncate"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         · {item.brandName}
@@ -229,7 +229,7 @@ export const LowStockGuardrailBanner: React.FC<{
                   {/* Column 3: Structured Shelf Signal */}
                   <div className="min-w-0 flex items-center gap-2 flex-wrap text-xs">
                     <span
-                      className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium shrink-0"
+                      className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium shrink-0"
                       style={
                         signal.tone === "urgent"
                           ? {
@@ -275,7 +275,7 @@ export const LowStockGuardrailBanner: React.FC<{
                           buildSingleShiftBrokerNote(item),
                         )
                       }
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium cursor-pointer shrink-0 transition hover:opacity-85"
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium cursor-pointer shrink-0 transition hover:opacity-85"
                       style={{
                         background: "transparent",
                         border:

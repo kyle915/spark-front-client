@@ -29,7 +29,7 @@ export const ActiveFilterStrip: React.FC<{
       }}
     >
       <span
-        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold tab-num mr-0.5"
+        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold tab-num mr-0.5"
         style={{
           color: "var(--spark-text-secondary)",
           background: "var(--spark-surface-2)",

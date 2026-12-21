@@ -402,7 +402,7 @@ const SkuBreakdownCard: React.FC<{
           <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
             <thead className="spark-sticky-thead">
               <tr
-                className="text-[11px] uppercase tracking-wider"
+                className="text-xs uppercase tracking-wider"
                 style={{
                   color: "var(--spark-text-meta)",
                   borderBottom: "1px solid var(--spark-border)",
@@ -852,7 +852,7 @@ const ReportBody: React.FC<{
               testId: `field-sampling-preset-${p.key}`,
             }))}
           />
-          <span className="mono text-[11px] mx-1" style={dimmer}>
+          <span className="mono text-xs mx-1" style={dimmer}>
             OR
           </span>
           <input
@@ -1171,7 +1171,7 @@ const ReportBody: React.FC<{
                         ) : null}
                       </div>
                       <span
-                        className="mono text-[11px] tab-num whitespace-nowrap shrink-0"
+                        className="mono text-xs tab-num whitespace-nowrap shrink-0"
                         style={dim}
                       >
                         {shortDate(loc.date)}
@@ -1192,7 +1192,7 @@ const ReportBody: React.FC<{
               <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-[11px] uppercase tracking-wider"
+                    className="text-xs uppercase tracking-wider"
                     style={{
                       borderBottom: "1px solid var(--spark-border)",
                       color: "var(--spark-text-meta)",
@@ -1324,12 +1324,12 @@ const ReportBody: React.FC<{
         <div className="flex items-baseline justify-between mb-1">
           <h3 className="font-bold text-sm">Coming Up — Next 7 Days</h3>
           {report.upcoming.total > report.upcoming.items.length && (
-            <span className="mono text-[11px] tab-num" style={dimmer}>
+            <span className="mono text-xs tab-num" style={dimmer}>
               +{report.upcoming.total - report.upcoming.items.length} MORE
             </span>
           )}
         </div>
-        <p className="mono text-[11px] mb-3 tab-num" style={dimmer}>
+        <p className="mono text-xs mb-3 tab-num" style={dimmer}>
           {report.upcoming.total} SHIFT{report.upcoming.total === 1 ? "" : "S"}{" "}
           SCHEDULED
         </p>
@@ -1363,7 +1363,7 @@ const ReportBody: React.FC<{
                   )}
                 </div>
                 <span
-                  className="mono text-[11px] tab-num"
+                  className="mono text-xs tab-num"
                   style={{ color: "var(--spark-ok-ink)" }}
                 >
                   {fmtDateTime(shift.startTime)}
@@ -1379,7 +1379,7 @@ const ReportBody: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
           <div>
             <h3 className="font-bold text-sm">Field Call-Outs</h3>
-            <p className="mono text-[11px] mt-1 tab-num" style={dimmer}>
+            <p className="mono text-xs mt-1 tab-num" style={dimmer}>
               {normalizedSearch
                 ? `${visibleCallouts.length} OF ${scopedCallouts.length} NOTES MATCHING`
                 : `${scopedCallouts.length} NOTE${scopedCallouts.length === 1 ? "" : "S"} IN WINDOW`}
@@ -1417,7 +1417,7 @@ const ReportBody: React.FC<{
             }}
           >
             <p
-              className="mono text-[11px] mb-2"
+              className="mono text-xs mb-2"
               style={{
                 color: "var(--spark-ok-ink)",
                 letterSpacing: "0.08em",
@@ -1460,7 +1460,7 @@ const ReportBody: React.FC<{
                   borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)",
                 }}
               >
-                <p className="mono text-[11px] mb-1" style={dimmer}>
+                <p className="mono text-xs mb-1" style={dimmer}>
                   {[c.market, c.corridor].filter(Boolean).join(" · ") ||
                     "FIELD NOTE"}
                   {c.date ? ` · ${shortDate(c.date).toUpperCase()}` : ""}

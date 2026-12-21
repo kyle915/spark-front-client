@@ -474,7 +474,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               </select>
               {dupeForEventType && (
                 <p
-                  className="mono text-[11px] mt-1.5"
+                  className="mono text-xs mt-1.5"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--spark-orange, #ef5a2a)",
@@ -559,7 +559,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           {/* Sections + new section */}
           <div className="spark-card p-5">
             <p
-              className="mono text-[11px] mb-2"
+              className="mono text-xs mb-2"
               style={{
                 letterSpacing: "0.18em",
                 color: "var(--spark-text-meta)",
@@ -588,7 +588,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 sections.map((s) => (
                   <span
                     key={s.id}
-                    className="mono text-[11px] px-2.5 py-1 rounded-full"
+                    className="mono text-xs px-2.5 py-1 rounded-full"
                     style={{
                       letterSpacing: "0.12em",
                       color: "var(--spark-ok-ink, var(--spark-lime))",
@@ -632,7 +632,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             <div className="flex items-center justify-between gap-3 mb-3">
               <div>
                 <p
-                  className="mono text-[11px]"
+                  className="mono text-xs"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-text-meta)",
@@ -678,7 +678,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                             type="button"
                             onClick={() => moveField(idx, -1)}
                             disabled={idx === 0}
-                            className="text-[11px] leading-none disabled:opacity-25 cursor-pointer"
+                            className="text-xs leading-none disabled:opacity-25 cursor-pointer"
                             style={{
                               color: "var(--spark-text-secondary)",
                               padding: "1px 2px",
@@ -692,7 +692,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                             type="button"
                             onClick={() => moveField(idx, 1)}
                             disabled={idx === fields.length - 1}
-                            className="text-[11px] leading-none disabled:opacity-25 cursor-pointer"
+                            className="text-xs leading-none disabled:opacity-25 cursor-pointer"
                             style={{
                               color: "var(--spark-text-secondary)",
                               padding: "1px 2px",
@@ -704,7 +704,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                           </button>
                         </div>
                         <span
-                          className="mono text-[11px] tab-num min-w-5 text-center"
+                          className="mono text-xs tab-num min-w-5 text-center"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {String(idx + 1).padStart(2, "0")}
@@ -790,7 +790,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                           className="spark-input w-full rounded-lg px-3 py-2 text-xs min-h-[64px] resize-y"
                         />
                         <p
-                          className="text-[11px] mt-1 m-0"
+                          className="text-xs mt-1 m-0"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           One choice per line — BAs pick from these when filling

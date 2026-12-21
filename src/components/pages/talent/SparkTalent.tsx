@@ -664,7 +664,7 @@ const TalentInner: React.FC = () => {
                     <span>{tab.label}</span>
                     {tab.count !== null ? (
                       <span
-                        className="tab-num inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold leading-none"
+                        className="tab-num inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold leading-none"
                         style={{
                           background: isActive
                             ? "rgba(var(--spark-ink-rgb), 0.12)"
@@ -1009,7 +1009,7 @@ const TalentInner: React.FC = () => {
                               <h4 className="font-bold truncate">{b.name}</h4>
                               {b.isWalkup ? (
                                 <span
-                                  className="inline-flex items-center rounded px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.06em] shrink-0"
+                                  className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.06em] shrink-0"
                                   style={{
                                     background: "var(--spark-info-bg)",
                                     color: "var(--spark-info-ink)",
@@ -1023,7 +1023,7 @@ const TalentInner: React.FC = () => {
                             </div>
                             {!b.isActive && (
                               <span
-                                className="mono text-[11px] shrink-0"
+                                className="mono text-xs shrink-0"
                                 style={{
                                   letterSpacing: "0.16em",
                                   color: "var(--spark-text-meta)",
@@ -1043,7 +1043,7 @@ const TalentInner: React.FC = () => {
                               </p>
                               {tz ? (
                                 <span
-                                  className="mono-code inline-flex items-center rounded px-1 py-0.5 text-[9.5px] font-semibold uppercase shrink-0"
+                                  className="mono-code inline-flex items-center rounded px-1 py-0.5 text-xs font-semibold uppercase shrink-0"
                                   style={{
                                     background: "var(--spark-surface-2)",
                                     color: "var(--spark-text-secondary)",
@@ -1078,7 +1078,7 @@ const TalentInner: React.FC = () => {
                       </div>
                       {b.college && (
                         <p
-                          className="text-[11px] mt-3 truncate"
+                          className="text-xs mt-3 truncate"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {b.college}

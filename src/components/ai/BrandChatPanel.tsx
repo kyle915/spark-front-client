@@ -197,7 +197,7 @@ function CopyReplyButton({ text }: { text: string }) {
       label="Copy"
       copiedLabel="Copied"
       title="Copy answer"
-      className="text-[11px]"
+      className="text-xs"
       style={{ ...META, background: "transparent", border: "none", padding: 0 }}
       iconSize={11}
     />
@@ -233,7 +233,7 @@ function CopySlackReplyButton({ text }: { text: string }) {
       data-testid="ask-spark-copy-slack-btn"
       onClick={() => void handleCopy()}
       title="Copy Slack-formatted answer with clickable Spark links"
-      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      className="inline-flex items-center gap-1 text-xs transition hover:opacity-80 cursor-pointer"
       style={{ ...META, background: "transparent", border: "none", padding: 0 }}
     >
       {copied ? (
@@ -283,7 +283,7 @@ function CopyBulletsReplyButton({
       data-testid="ask-spark-copy-bullets-btn"
       onClick={() => void handleCopy()}
       title="Copy clean plain-text executive slide bullets"
-      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      className="inline-flex items-center gap-1 text-xs transition hover:opacity-80 cursor-pointer"
       style={{ ...META, background: "transparent", border: "none", padding: 0 }}
     >
       {copied ? (
@@ -326,7 +326,7 @@ function ExportCsvReplyButton({
       data-testid="ask-spark-export-csv-btn"
       onClick={handleExport}
       title="Download table data as formula-safe CSV"
-      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      className="inline-flex items-center gap-1 text-xs transition hover:opacity-80 cursor-pointer"
       style={{ ...META, background: "transparent", border: "none", padding: 0 }}
     >
       {exported ? (
@@ -376,7 +376,7 @@ function CopyThreadButton({
       onClick={() => void handleCopy()}
       disabled={disabled || !transcript.trim()}
       title="Copy full Q&A thread transcript"
-      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
       style={{
         background: "transparent",
         color: "var(--spark-text-meta)",
@@ -422,7 +422,7 @@ function SourceChips({
                 key={s.tool}
                 to={s.link}
                 onClick={onNavigate}
-                className="inline-flex items-center gap-1 max-w-full rounded-md px-2.5 py-1 text-[11.5px] leading-snug no-underline transition hover:opacity-80"
+                className="inline-flex items-center gap-1 max-w-full rounded-md px-2.5 py-1 text-xs leading-snug no-underline transition hover:opacity-80"
                 style={chip}
                 title={`Open ${s.linkLabel}`}
               >
@@ -436,7 +436,7 @@ function SourceChips({
                 key={l.url}
                 to={l.url}
                 onClick={onNavigate}
-                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] no-underline transition hover:opacity-80"
+                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs no-underline transition hover:opacity-80"
                 style={chip}
                 title={`Open ${l.label}`}
               >
@@ -458,7 +458,7 @@ function SourceChips({
             <p className="text-xs font-semibold" style={TEXT}>
               Draft wave ready{waveAction.detail ? ` · ${waveAction.detail}` : ""}
             </p>
-            <p className="text-[11.5px] mt-0.5 leading-snug" style={META}>
+            <p className="text-xs mt-0.5 leading-snug" style={META}>
               Pre-loads stores, dates, and hours in Wave Planner — nothing books until you confirm.
             </p>
           </div>
@@ -678,14 +678,14 @@ function TurnView({
               <span />
             )}
             {!canFlagUnhelpful ? null : flagged ? (
-              <span className="text-[11px]" style={META}>
+              <span className="text-xs" style={META}>
                 Flagged for your Ignite team — thanks!
               </span>
             ) : (
               <button
                 type="button"
                 onClick={() => onFlagUnhelpful(String(turn.id))}
-                className="text-[11px] underline underline-offset-2 transition hover:opacity-80 cursor-pointer"
+                className="text-xs underline underline-offset-2 transition hover:opacity-80 cursor-pointer"
                 style={{ ...META, background: "transparent", border: "none", padding: 0 }}
               >
                 Not helpful?
@@ -1228,7 +1228,7 @@ export default function BrandChatPanel({
                 aria-haspopup="menu"
                 aria-expanded={threadsOpen}
                 aria-busy={switchingThread || undefined}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                 style={{
                   background: "var(--spark-surface-2)",
                   color: "var(--spark-text-secondary)",
@@ -1289,12 +1289,12 @@ export default function BrandChatPanel({
                         >
                           <div className="min-w-0 flex-1">
                             <p
-                              className="text-[11.5px] font-medium truncate m-0"
+                              className="text-xs font-medium truncate m-0"
                               style={TEXT}
                             >
                               {s.title || "Untitled chat"}
                             </p>
-                            <p className="text-[10.5px] m-0 mt-0.5 tab-num" style={META}>
+                            <p className="text-xs m-0 mt-0.5 tab-num" style={META}>
                               {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
                               {ts ? ` · ${ts}` : ""}
                             </p>
@@ -1335,7 +1335,7 @@ export default function BrandChatPanel({
             </div>
           ) : null}
           {turns.length > 0 ? (
-            <span className="text-[11px] truncate" style={META}>
+            <span className="text-xs truncate" style={META}>
               {turns.length} {turns.length === 1 ? "message" : "messages"}
             </span>
           ) : null}
@@ -1351,7 +1351,7 @@ export default function BrandChatPanel({
                 type="button"
                 onClick={newChat}
                 disabled={Boolean(pending)}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
                 style={{
                   background: "transparent",
                   color: "var(--spark-text-meta)",
@@ -1365,11 +1365,11 @@ export default function BrandChatPanel({
             </>
           ) : null}
           {confirmClear ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px]" style={META}>
+            <span className="inline-flex items-center gap-1.5 text-xs" style={META}>
               <button
                 type="button"
                 onClick={clearAll}
-                className="rounded-md px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
+                className="rounded-md px-2 py-0.5 text-xs font-semibold cursor-pointer"
                 style={{
                   background: "rgba(210,72,27,0.12)",
                   color: "var(--spark-flag-ink, #a8340f)",
@@ -1381,7 +1381,7 @@ export default function BrandChatPanel({
               <button
                 type="button"
                 onClick={() => setConfirmClear(false)}
-                className="text-[11px] underline cursor-pointer"
+                className="text-xs underline cursor-pointer"
                 style={{ ...META, background: "transparent", border: "none", padding: 0 }}
               >
                 Keep
@@ -1544,7 +1544,7 @@ export default function BrandChatPanel({
                               key={prompt}
                               type="button"
                               onClick={() => ask(prompt)}
-                              className="group inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium text-left transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
+                              className="group inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-left transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
                               style={chip}
                             >
                               <CornerDownRight
@@ -1606,7 +1606,7 @@ export default function BrandChatPanel({
       {left === 0 && view ? (
         <div
           role="status"
-          className="mx-3.5 mb-2 flex items-start gap-2 rounded-lg px-3 py-2 text-[11.5px] leading-snug"
+          className="mx-3.5 mb-2 flex items-start gap-2 rounded-lg px-3 py-2 text-xs leading-snug"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
@@ -1628,7 +1628,7 @@ export default function BrandChatPanel({
       {/* Notice banner */}
       {notice ? (
         <div
-          className="px-4 pb-1.5 flex items-center justify-between gap-2 text-[11.5px]"
+          className="px-4 pb-1.5 flex items-center justify-between gap-2 text-xs"
           style={META}
           role="status"
         >
@@ -1698,7 +1698,7 @@ export default function BrandChatPanel({
               type="button"
               data-testid="ask-spark-stop-btn"
               onClick={stopStreaming}
-              className="h-8 px-2.5 shrink-0 rounded-md inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
+              className="h-8 px-2.5 shrink-0 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
               style={{
                 background: "var(--spark-surface)",
                 color: "var(--spark-text)",
@@ -1724,7 +1724,7 @@ export default function BrandChatPanel({
           )}
         </div>
 
-        <div className="mt-1.5 px-0.5 flex items-center justify-between text-[10.5px]" style={META}>
+        <div className="mt-1.5 px-0.5 flex items-center justify-between text-xs" style={META}>
           <span>Read-only · Approved program data</span>
           {left != null && view?.questionsPerHour ? (
             <span className="tab-num">

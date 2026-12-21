@@ -52,7 +52,7 @@ export function BuyerNextStepCard({
   defaultCompany,
   accentHex = "#14160f",
   eyebrow = "Next step for retail buyers",
-  eyebrowClassName = "text-[11px] font-semibold uppercase tracking-[0.08em] m-0",
+  eyebrowClassName = "text-xs font-semibold uppercase tracking-[0.08em] m-0",
   heading,
   description,
   radiogroupAriaLabel = "Request type",
@@ -429,7 +429,7 @@ export function BuyerNextStepCard({
                   <span>{copiedSummary ? "Summary copied" : "Copy inquiry summary"}</span>
                 </button>
               ) : (
-                <span className="text-[11px]" style={{ color: muted }}>
+                <span className="text-xs" style={{ color: muted }}>
                   {footerHint ?? `Sent directly to the ${brandName} team — no account needed.`}
                 </span>
               )}

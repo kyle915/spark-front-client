@@ -482,14 +482,14 @@ const Grid: React.FC<{
                 </p>
                 {dateLabel ? (
                   <span
-                    className="shrink-0 text-[11px] tab-num whitespace-nowrap"
+                    className="shrink-0 text-xs tab-num whitespace-nowrap"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {dateLabel}
                   </span>
                 ) : null}
               </div>
-              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-[11px] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-xs opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                 <span
                   className="truncate px-1.5 py-0.5 rounded"
                   style={{
@@ -856,14 +856,14 @@ const TerritoryPhotoGrid: React.FC<{
                 </p>
                 {dateLabel ? (
                   <span
-                    className="shrink-0 text-[11px] tab-num whitespace-nowrap"
+                    className="shrink-0 text-xs tab-num whitespace-nowrap"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {dateLabel}
                   </span>
                 ) : null}
               </div>
-              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-[11px] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-xs opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                 <span
                   className="truncate px-1.5 py-0.5 rounded"
                   style={{
@@ -1842,7 +1842,7 @@ const SparkPhotoGallery: React.FC = () => {
                           type="button"
                           aria-pressed={collageAspect === "landscape"}
                           onClick={() => setCollageAspect("landscape")}
-                          className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                          className="px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer"
                           style={
                             collageAspect === "landscape"
                               ? {
@@ -1858,7 +1858,7 @@ const SparkPhotoGallery: React.FC = () => {
                           type="button"
                           aria-pressed={collageAspect === "square"}
                           onClick={() => setCollageAspect("square")}
-                          className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                          className="px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer"
                           style={
                             collageAspect === "square"
                               ? {
@@ -2077,7 +2077,7 @@ const SparkPhotoGallery: React.FC = () => {
                       Share Curated Album
                     </span>
                     <span
-                      className="mono text-[11px] px-1.5 py-0.5 rounded-full tab-num"
+                      className="mono text-xs px-1.5 py-0.5 rounded-full tab-num"
                       style={{
                         background: "var(--spark-surface-2)",
                         color: "var(--spark-text-meta)",
@@ -2136,7 +2136,7 @@ const SparkPhotoGallery: React.FC = () => {
                   </label>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <span className="text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                  <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
                     {albumNote.length}/500 chars
                   </span>
                   <div className="flex items-center gap-2">
@@ -2205,7 +2205,7 @@ const SparkPhotoGallery: React.FC = () => {
                   </button>
                   <span
                     aria-hidden
-                    className="absolute bottom-0.5 left-0.5 px-1 rounded text-[11px] leading-tight mono font-semibold"
+                    className="absolute bottom-0.5 left-0.5 px-1 rounded text-xs leading-tight mono font-semibold"
                     style={{
                       background: "rgba(10, 11, 13, 0.76)",
                       color: idx === 0 && includeCover ? "#f2f3ee" : "#ffffff",

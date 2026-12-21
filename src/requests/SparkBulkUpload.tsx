@@ -756,7 +756,7 @@ const Inner: React.FC = () => {
                     {desc}
                   </td>
                   <td
-                    className="px-3 py-2 mono text-[11px]"
+                    className="px-3 py-2 mono text-xs"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {example}

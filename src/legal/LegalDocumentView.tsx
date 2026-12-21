@@ -87,7 +87,7 @@ function Block({ block }: { block: LegalBlock }) {
           >
             {row.map((cell, c) => (
               <div key={c}>
-                <dt className="mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--spark-text-meta)]">
+                <dt className="mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--spark-text-meta)]">
                   {head[c]}
                 </dt>
                 <dd className="mt-0.5 text-sm text-[var(--spark-text)]">
@@ -215,7 +215,7 @@ export default function LegalDocumentView({ doc }: { doc: LegalDocument }) {
               className="spark-card overflow-hidden"
             >
               <div className="border-b border-[var(--spark-border)] px-5 py-4">
-                <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)] mb-1">
+                <p className="mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)] mb-1">
                   {doc.platform}
                 </p>
                 <h2 className="editorial-serif text-lg font-medium leading-tight text-[var(--spark-text)]">
@@ -229,7 +229,7 @@ export default function LegalDocumentView({ doc }: { doc: LegalDocument }) {
                     {multiPart ? (
                       <a
                         href={`#${part.id}`}
-                        className="block px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--spark-text-meta)] hover:text-[var(--spark-text)] transition-colors"
+                        className="block px-2.5 pb-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--spark-text-meta)] hover:text-[var(--spark-text)] transition-colors"
                       >
                         {part.label}: {part.title}
                       </a>
@@ -342,7 +342,7 @@ export default function LegalDocumentView({ doc }: { doc: LegalDocument }) {
                 </nav>
 
                 <div className="space-y-3">
-                  <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
+                  <p className="mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                     Legal Document
                   </p>
                   <h1 className="editorial-serif text-3xl sm:text-4xl font-medium tracking-tight leading-tight text-[var(--spark-text)]">
@@ -413,7 +413,7 @@ export default function LegalDocumentView({ doc }: { doc: LegalDocument }) {
                             : ""
                         }`}
                       >
-                        <p className="mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
+                        <p className="mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--spark-text-meta)]">
                           {part.label}
                         </p>
                         <h2 className="editorial-serif mt-1 text-2xl sm:text-[26px] font-medium tracking-tight text-[var(--spark-text)]">

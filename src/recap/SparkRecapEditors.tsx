@@ -83,7 +83,7 @@ export const ProductSampleEditor: React.FC<{
   return (
     <div className="mt-5">
       <label
-        className="mono text-[11px] block mb-2"
+        className="mono text-xs block mb-2"
         style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
       >
         Products sampled
@@ -126,7 +126,7 @@ export const ProductSampleEditor: React.FC<{
             <button
               type="button"
               onClick={() => removeRow(i)}
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{ color: "var(--spark-orange)" }}
             >
               REMOVE
@@ -137,7 +137,7 @@ export const ProductSampleEditor: React.FC<{
       <button
         type="button"
         onClick={addRow}
-        className="mono text-[11px] mt-2"
+        className="mono text-xs mt-2"
         style={{ color: "var(--spark-lime)" }}
       >
         + ADD PRODUCT LINE
@@ -160,7 +160,7 @@ export const ProductSampleEditor: React.FC<{
           type="button"
           onClick={addNewProduct}
           disabled={creating || !newName.trim()}
-          className="mono text-[11px] px-3 py-2 rounded-lg"
+          className="mono text-xs px-3 py-2 rounded-lg"
           style={{
             color: "var(--spark-bg)",
             background: "var(--spark-lime)",
@@ -212,7 +212,7 @@ export const BaSearch: React.FC<{
           {matches.length === 0 ? (
             <div>
               <p
-                className="mono text-[11px] py-1"
+                className="mono text-xs py-1"
                 style={{
                   letterSpacing: "0.16em",
                   color: "var(--recap-muted, #5c6154)",
@@ -244,7 +244,7 @@ export const BaSearch: React.FC<{
                   </span>{" "}
                   as external BA
                   <span
-                    className="mono text-[11px] block mt-1"
+                    className="mono text-xs block mt-1"
                     style={{
                       letterSpacing: "0.14em",
                       color: "var(--recap-muted, #5c6154)",
@@ -277,7 +277,7 @@ export const BaSearch: React.FC<{
                   {display}
                   {full && amb.user?.email && (
                     <span
-                      className="mono text-[11px] ml-2"
+                      className="mono text-xs ml-2"
                       style={{ color: "var(--recap-muted, #5c6154)" }}
                     >
                       {amb.user.email}

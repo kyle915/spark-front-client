@@ -215,7 +215,7 @@ export default function SparkForm(props: SparkFormProps) {
           <p className="text-xs font-semibold truncate">
             {values.name || values.retailer || "Activation request"}
           </p>
-          <p className="text-[11px] opacity-75 truncate tab-num">
+          <p className="text-xs opacity-75 truncate tab-num">
             {values.date ? String(values.date).slice(0, 10) : "Pick date"}
             {values.start_time && values.end_time
               ? ` · ${values.start_time}–${values.end_time}`

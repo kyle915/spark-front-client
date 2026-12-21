@@ -90,7 +90,7 @@ const Inner: React.FC<{
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
           >
             BROKER &amp; DISTRIBUTOR SCOPING

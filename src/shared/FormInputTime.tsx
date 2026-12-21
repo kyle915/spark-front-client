@@ -102,7 +102,7 @@ const FormInputTime = <T extends FieldValues>({
   }) => (
     <div className="flex flex-col min-w-0">
       <span
-        className="text-[11px] font-medium text-center pb-1.5"
+        className="text-xs font-medium text-center pb-1.5"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {columnLabel}

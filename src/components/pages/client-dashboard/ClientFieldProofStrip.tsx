@@ -4,12 +4,21 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { Link, useNavigate } from "react-router";
-import { Eye, Maximize2, MoreHorizontal, Pin, Share2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Maximize2,
+  MoreHorizontal,
+  Pin,
+  Share2,
+} from "lucide-react";
 import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
 import { PinnedPhotoRefsQuery } from "@/api/queries/PinnedPhotoRefsQuery";
@@ -97,7 +106,7 @@ export interface ClientFieldProofStripProps {
   endDate?: string;
   /** Fallback horizon when rendered standalone without explicit startDate/endDate. */
   horizon?: ClientSnapshotHorizon;
-  /** Compact 2x2 grid, full-width 4-up strip, or large Client Home showcase with hover/focus/touch-menu actions. */
+  /** Compact 2x2 grid, full-width 4-up strip, or compact horizontal carousel on Client Home. */
   layout?: "strip4" | "grid2x2" | "showcase";
 }
 
@@ -193,8 +202,46 @@ export function ClientFieldProofStrip({
         distinct.push(item);
       }
     }
-    return [...distinct, ...overflow].slice(0, 4);
-  }, [photoData]);
+    return [...distinct, ...overflow].slice(0, layout === "showcase" ? 10 : 4);
+  }, [photoData, layout]);
+
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const [scrollState, setScrollState] = useState({
+    canPrev: false,
+    canNext: false,
+  });
+
+  const syncScrollState = useCallback(() => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    setScrollState({
+      canPrev: el.scrollLeft > 4,
+      canNext: maxScroll - el.scrollLeft > 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (layout !== "showcase") return;
+    const el = carouselRef.current;
+    if (!el) return;
+    syncScrollState();
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => syncScrollState())
+        : null;
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+    };
+  }, [layout, frames.length, syncScrollState]);
+
+  const scrollCarousel = useCallback((direction: -1 | 1) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const delta = Math.max(240, Math.round(el.clientWidth * 0.75)) * direction;
+    el.scrollBy({ left: delta, behavior: "smooth" });
+  }, []);
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
@@ -442,7 +489,34 @@ export function ClientFieldProofStrip({
               </span>
             ) : null}
           </div>
-          {layout === "showcase" ? null : (
+          {layout === "showcase" ? (
+            scrollState.canPrev || scrollState.canNext ? (
+              <div
+                className="hidden sm:inline-flex items-center gap-1"
+                role="group"
+                aria-label="Scroll recent photos"
+              >
+                <button
+                  type="button"
+                  onClick={() => scrollCarousel(-1)}
+                  disabled={!scrollState.canPrev}
+                  aria-label="Previous photos"
+                  className="h-7 w-7 rounded-[8px] inline-flex items-center justify-center border border-spark-border bg-spark-surface text-spark-secondary transition hover:bg-spark-surface-2 hover:text-spark-text disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronLeft size={15} strokeWidth={1.75} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollCarousel(1)}
+                  disabled={!scrollState.canNext}
+                  aria-label="Next photos"
+                  className="h-7 w-7 rounded-[8px] inline-flex items-center justify-center border border-spark-border bg-spark-surface text-spark-secondary transition hover:bg-spark-surface-2 hover:text-spark-text disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronRight size={15} strokeWidth={1.75} aria-hidden />
+                </button>
+              </div>
+            ) : null
+          ) : (
             <div className="flex items-center gap-3.5 text-xs font-medium">
               <Link
                 to="/photos"
@@ -463,9 +537,11 @@ export function ClientFieldProofStrip({
         </div>
 
         <div
+          ref={layout === "showcase" ? carouselRef : undefined}
+          onScroll={layout === "showcase" ? syncScrollState : undefined}
           className={
             layout === "showcase"
-              ? "grid grid-cols-1 sm:grid-cols-2 gap-4"
+              ? "flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               : layout === "grid2x2"
                 ? "grid grid-cols-2 gap-2.5 sm:gap-3"
                 : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
@@ -479,7 +555,13 @@ export function ClientFieldProofStrip({
             return (
               <article
                 key={frame.uuid}
-                className={`group flex flex-col min-w-0 ${isGrid ? "gap-1.5" : isShowcase ? "gap-2" : "gap-2.5"}`}
+                className={`group flex flex-col min-w-0 ${
+                  isShowcase
+                    ? "w-[220px] sm:w-[248px] shrink-0 snap-start gap-2"
+                    : isGrid
+                      ? "gap-1.5"
+                      : "gap-2.5"
+                }`}
               >
                 <div
                   className={`relative w-full overflow-hidden ${isShowcase ? "rounded-[14px]" : "rounded-[8px]"}`}
@@ -505,7 +587,7 @@ export function ClientFieldProofStrip({
                   {isShowcase ? (
                     <>
                       <div
-                        className="hidden sm:flex items-center gap-1.5 absolute top-3 right-3 z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150"
+                        className="hidden sm:flex items-center gap-1 absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150"
                         role="group"
                         aria-label={`Actions for ${frame.storeLabel}`}
                       >
@@ -517,7 +599,7 @@ export function ClientFieldProofStrip({
                               e.stopPropagation();
                               void togglePinFrame(frame);
                             }}
-                            className="h-8 px-2.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer border-0"
+                            className="h-7 px-2 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer border-0"
                             style={{
                               background: pinned
                                 ? "var(--spark-lime)"
@@ -527,7 +609,7 @@ export function ClientFieldProofStrip({
                                 : "#f6f6f2",
                             }}
                           >
-                            <Pin size={12.5} strokeWidth={2} aria-hidden />
+                            <Pin size={12} strokeWidth={2} aria-hidden />
                             <span>{pinned ? "Pinned" : "Pin"}</span>
                           </button>
                         </LikeBurst>
@@ -537,13 +619,13 @@ export function ClientFieldProofStrip({
                             e.stopPropagation();
                             void shareFrameRecap(frame, idx);
                           }}
-                          className="h-8 px-2.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer border-0"
+                          className="h-7 px-2 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer border-0"
                           style={{
                             background: "rgba(15, 19, 16, 0.78)",
                             color: "#f6f6f2",
                           }}
                         >
-                          <Share2 size={12.5} strokeWidth={2} aria-hidden />
+                          <Share2 size={12} strokeWidth={2} aria-hidden />
                           <span>Share</span>
                         </button>
                       </div>
@@ -643,11 +725,11 @@ export function ClientFieldProofStrip({
                   <button
                     type="button"
                     onClick={() => setPeekIndex(idx)}
-                    className="flex items-start justify-between gap-2 min-w-0 w-full text-left bg-transparent border-0 p-0 cursor-pointer"
+                    className="flex flex-col gap-0.5 min-w-0 w-full text-left bg-transparent border-0 p-0 cursor-pointer"
                   >
-                    <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2 min-w-0 w-full">
                       <span
-                        className="block text-sm font-medium truncate hover:underline"
+                        className="block text-[13px] font-medium truncate hover:underline min-w-0 flex-1"
                         style={{
                           color: "var(--spark-text)",
                           textUnderlineOffset: "3px",
@@ -655,21 +737,21 @@ export function ClientFieldProofStrip({
                       >
                         {frame.retailerName}
                       </span>
-                      {frame.cityState ? (
-                        <span
-                          className="block text-xs truncate mt-0.5"
-                          style={{ color: "var(--spark-text-meta)" }}
-                        >
-                          {frame.cityState}
-                        </span>
-                      ) : null}
+                      <span
+                        className="text-xs tab-num shrink-0 whitespace-nowrap"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {frame.dateLabel || "Approved"}
+                      </span>
                     </span>
-                    <span
-                      className="text-xs tab-num shrink-0 whitespace-nowrap mt-0.5"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      {frame.dateLabel || "Approved"}
-                    </span>
+                    {frame.cityState ? (
+                      <span
+                        className="block text-xs truncate"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {frame.cityState}
+                      </span>
+                    ) : null}
                   </button>
                 ) : isGrid ? (
                   <div className="flex flex-col gap-1.5 min-w-0 px-0.5">

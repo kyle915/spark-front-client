@@ -295,7 +295,7 @@ export const ProductSamplesEditor = ({
                   />
                 ) : (
                   <span
-                    className="text-[11px] font-bold tracking-wider"
+                    className="text-xs font-bold tracking-wider"
                     style={faint}
                   >
                     SKU
@@ -309,7 +309,7 @@ export const ProductSamplesEditor = ({
                 <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                   {p.isOrphan ? (
                     <span
-                      className="mono text-[11px] font-semibold px-1.5 py-0.5 rounded"
+                      className="mono text-xs font-semibold px-1.5 py-0.5 rounded"
                       style={{
                         background:
                           "var(--spark-warn-bg, rgba(239, 90, 42, 0.12))",
@@ -324,7 +324,7 @@ export const ProductSamplesEditor = ({
                   ) : null}
                   {p.isArchived ? (
                     <span
-                      className="mono text-[11px] font-semibold px-1.5 py-0.5 rounded"
+                      className="mono text-xs font-semibold px-1.5 py-0.5 rounded"
                       style={{
                         background:
                           "var(--spark-warn-bg, rgba(239, 90, 42, 0.10))",
@@ -339,7 +339,7 @@ export const ProductSamplesEditor = ({
                   ) : null}
                   {p.productTypeName ? (
                     <p
-                      className="text-[11px] uppercase tracking-wider truncate m-0"
+                      className="text-xs uppercase tracking-wider truncate m-0"
                       style={muted}
                     >
                       {p.productTypeName}
@@ -362,7 +362,7 @@ export const ProductSamplesEditor = ({
           );
         })}
       </div>
-      <p className="mono text-[11px] mt-3" style={{ ...lime, letterSpacing: "0.14em" }}>
+      <p className="mono text-xs mt-3" style={{ ...lime, letterSpacing: "0.14em" }}>
         {totalUnits} UNIT{totalUnits === 1 ? "" : "S"} SAMPLED
       </p>
     </>

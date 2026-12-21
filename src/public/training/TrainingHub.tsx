@@ -349,7 +349,7 @@ export function BaVerifiedCredentialCard({
             alignItems: "center",
             gap: 6,
             fontFamily: MONO,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 700,
             letterSpacing: "0.14em",
             textTransform: "uppercase",
@@ -362,7 +362,7 @@ export function BaVerifiedCredentialCard({
         <span
           style={{
             fontFamily: MONO,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 700,
             letterSpacing: "0.1em",
             textTransform: "uppercase",
@@ -1434,7 +1434,7 @@ export default function TrainingHub() {
               <span
                 style={{
                   fontFamily: MONO,
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 700,
                   letterSpacing: "0.08em",
                   textTransform: "uppercase",
@@ -1555,7 +1555,7 @@ export default function TrainingHub() {
                       gap: 3,
                       padding: "2px 6px",
                       borderRadius: 999,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 700,
                       background: active
                         ? theme.isLiquidDeath
@@ -1578,7 +1578,7 @@ export default function TrainingHub() {
                   <span
                     className="tab-num"
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       padding: "1px 6px",
                       borderRadius: 999,
                       background: active
@@ -1710,7 +1710,7 @@ export default function TrainingHub() {
                 <span
                   style={{
                     fontFamily: MONO,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 700,
                     letterSpacing: "0.08em",
                     textTransform: "uppercase",

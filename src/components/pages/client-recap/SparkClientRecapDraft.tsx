@@ -1558,7 +1558,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                     <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                       <button
                         type="button"
-                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] disabled:opacity-40"
+                        className="spark-btn-ghost !px-2 !py-1 !text-xs disabled:opacity-40"
                         disabled={i === 0}
                         onClick={() => setPhotos((cur) => moveItem(cur, i, -1))}
                       >
@@ -1566,7 +1566,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                       </button>
                       <button
                         type="button"
-                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] disabled:opacity-40"
+                        className="spark-btn-ghost !px-2 !py-1 !text-xs disabled:opacity-40"
                         disabled={i === photos.length - 1}
                         onClick={() => setPhotos((cur) => moveItem(cur, i, 1))}
                       >
@@ -1574,7 +1574,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                       </button>
                       <button
                         type="button"
-                        className="spark-btn-ghost !px-2 !py-1 !text-[11px]"
+                        className="spark-btn-ghost !px-2 !py-1 !text-xs"
                         onClick={() => setPhotos((cur) => cur.filter((x) => x.id !== p.id))}
                       >
                         Remove

@@ -110,7 +110,7 @@ export const BeforeAfterPhotoSlider: React.FC<BeforeAfterPhotoSliderProps> = ({
           </div>
         </div>
         <span
-          className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+          className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
           style={{
             background: "rgba(20, 22, 15, 0.8)",
             color: "#ffffff",
@@ -120,7 +120,7 @@ export const BeforeAfterPhotoSlider: React.FC<BeforeAfterPhotoSliderProps> = ({
           {firstFacings != null ? ` (${firstFacings} facings)` : ""}
         </span>
         <span
-          className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+          className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
           style={{
             background: "rgba(20, 22, 15, 0.8)",
             color: "#ffffff",

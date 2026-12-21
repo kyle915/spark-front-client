@@ -63,7 +63,7 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
           wave
         </p>
         <p
-          className="text-[11.5px] m-0 mt-0.5 truncate"
+          className="text-xs m-0 mt-0.5 truncate"
           style={{ color: "var(--spark-text-meta)" }}
           title={cleanNames.join(", ")}
         >

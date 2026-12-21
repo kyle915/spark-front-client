@@ -306,7 +306,7 @@ export function PhotoLightbox({
             className="mono"
             style={{
               marginTop: 8,
-              fontSize: 10,
+              fontSize: 12,
               letterSpacing: "0.14em",
               color: C.faint,
             }}

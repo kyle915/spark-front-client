@@ -260,7 +260,7 @@ export default function RoamingShiftCards({
             <div style={{ marginTop: 12 }}>
               <p
                 className="mono"
-                style={{ fontSize: 11, opacity: 0.5, margin: "0 0 6px", letterSpacing: "0.1em" }}
+                style={{ fontSize: 12, opacity: 0.5, margin: "0 0 6px", letterSpacing: "0.1em" }}
               >
                 {stops.length + effectiveRoaming.pendingStops.length} STOP
                 {stops.length + effectiveRoaming.pendingStops.length === 1 ? "" : "S"} TODAY
@@ -280,7 +280,7 @@ export default function RoamingShiftCards({
                   <span style={{ flex: 1, minWidth: 0 }}>
                     {st.name || (st.address ? <MapAddressLink address={st.address} /> : "Logged stop")}
                     {st.name && st.address ? (
-                      <span style={{ display: "block", fontSize: 11, opacity: 0.7 }}>
+                      <span style={{ display: "block", fontSize: 12, opacity: 0.7 }}>
                         <MapAddressLink address={st.address} />
                       </span>
                     ) : null}
@@ -312,7 +312,7 @@ export default function RoamingShiftCards({
                   </span>
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 600,
                       color: "#9a3412",
                       whiteSpace: "nowrap",

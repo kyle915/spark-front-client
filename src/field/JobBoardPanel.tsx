@@ -688,18 +688,18 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                         {gig.dateLabel} · <span className="font-normal text-spark-meta">{gig.timeLabel}</span>
                       </p>
                       {kindLabel ? (
-                        <span className="mono text-[11px] px-2 py-0.5 rounded-full bg-spark-surface-2 text-spark-secondary border border-spark-hairline">
+                        <span className="mono text-xs px-2 py-0.5 rounded-full bg-spark-surface-2 text-spark-secondary border border-spark-hairline">
                           {kindLabel}
                         </span>
                       ) : null}
                       {rateLabel || payoutLabel ? (
-                        <span className="mono text-[10.5px] font-semibold px-2 py-0.5 rounded-full tab-num bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border">
+                        <span className="mono text-xs font-semibold px-2 py-0.5 rounded-full tab-num bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border">
                           {[rateLabel, payoutLabel].filter(Boolean).join(" · ")}
                         </span>
                       ) : null}
                     </div>
                     <p className="text-sm text-spark-text m-0 mt-0.5">{gig.venue}</p>
-                    <p className="mono text-[11px] tracking-[0.12em] text-spark-meta mt-0.5 m-0">
+                    <p className="mono text-xs tracking-[0.12em] text-spark-meta mt-0.5 m-0">
                       {[gig.market, gig.typeLabel].filter(Boolean).join(" · ").toUpperCase()}
                       {gig.requestCode ? (
                         <>
@@ -716,7 +716,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                     <ShiftsInput gig={gig} busy={busy} onSave={(value) => void saveGig(gig, { openShifts: value })} />
                   </label>
                   <span
-                    className={`mono text-[11px] font-medium px-2 py-1 rounded-md border ${
+                    className={`mono text-xs font-medium px-2 py-1 rounded-md border ${
                       full
                         ? "bg-spark-orange/15 text-spark-orange border-spark-orange/35"
                         : "bg-spark-ok-bg text-spark-ok-ink border-spark-ok-border"
@@ -729,7 +729,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                       type="button"
                       onClick={() => void toggleWaitlist(gig.id)}
                       aria-expanded={waitlistExpanded}
-                      className="mono text-[11px] font-medium px-2 py-1 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
+                      className="mono text-xs font-medium px-2 py-1 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/20"
                       style={{
                         background: "var(--spark-warn-badge-bg)",
                         color: "var(--spark-warn-badge-ink)",
@@ -784,7 +784,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                     style={{ borderColor: "var(--spark-warn-border)" }}
                   >
                     <p
-                      className="mono text-[11px] font-semibold tracking-[0.14em] m-0"
+                      className="mono text-xs font-semibold tracking-[0.14em] m-0"
                       style={{ color: "var(--spark-warn-badge-ink)" }}
                     >
                       BACKUP WAITLIST ({waitlistEntries.length || gig.waitlistCount})
@@ -817,7 +817,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                               </span>
                             ) : null}
                             {w.joinedAt ? (
-                              <span className="mono text-[10.5px] text-spark-meta ml-auto">
+                              <span className="mono text-xs text-spark-meta ml-auto">
                                 Joined {fmtJoinedAt(w.joinedAt)}
                               </span>
                             ) : null}
@@ -854,7 +854,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                   <p className="text-sm text-spark-text">
                     {startsOnLabel(p.startsOn)} · {p.name}
                   </p>
-                  <p className="mono text-[11px] tracking-[0.12em] text-spark-meta mt-0.5">
+                  <p className="mono text-xs tracking-[0.12em] text-spark-meta mt-0.5">
                     {[p.market, `${p.openShifts} BA${p.openShifts === 1 ? "" : "s"}`].filter(Boolean).join(" · ").toUpperCase()}{" "}
                     ·{" "}
                     <a href={p.requestUrl} className="underline text-spark-secondary hover:text-spark-text">

@@ -45,7 +45,7 @@ export const ShiftReceiptCard: React.FC<{
         <span
           className="mono"
           style={{
-            fontSize: 10.5,
+            fontSize: 12.5,
             fontWeight: 700,
             letterSpacing: "0.14em",
             textTransform: "uppercase",
@@ -56,7 +56,7 @@ export const ShiftReceiptCard: React.FC<{
         </span>
         <span
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
             padding: "2px 8px",
             borderRadius: 999,
@@ -84,7 +84,7 @@ export const ShiftReceiptCard: React.FC<{
           <div key={c.label} style={{ minWidth: 0 }}>
             <div
               style={{
-                fontSize: 11.5,
+                fontSize: 12.5,
                 color: "#78716c",
                 fontWeight: 500,
               }}

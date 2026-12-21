@@ -125,7 +125,7 @@ export const AmbassadorPicker: React.FC<{
             {isExternal ? externalName.trim() : selectedName}
           </p>
           <p
-            className="mono text-[11px] mt-0.5"
+            className="mono text-xs mt-0.5"
             style={{
               color: "var(--spark-text-meta)",
               letterSpacing: "0.12em",
@@ -137,7 +137,7 @@ export const AmbassadorPicker: React.FC<{
         <button
           type="button"
           onClick={onClear}
-          className="mono text-[11px] px-3 py-1.5 rounded-full"
+          className="mono text-xs px-3 py-1.5 rounded-full"
           style={{
             letterSpacing: "0.18em",
             background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -163,7 +163,7 @@ export const AmbassadorPicker: React.FC<{
           typed ? (
             <div className="space-y-1.5">
               <p
-                className="mono text-[11px] py-1"
+                className="mono text-xs py-1"
                 style={{
                   letterSpacing: "0.18em",
                   color: "var(--spark-text-meta)",
@@ -182,7 +182,7 @@ export const AmbassadorPicker: React.FC<{
               >
                 <p className="text-sm font-semibold">Use “{typed}”</p>
                 <p
-                  className="mono text-[11px] mt-0.5"
+                  className="mono text-xs mt-0.5"
                   style={{
                     color: "var(--spark-text-meta)",
                     letterSpacing: "0.12em",
@@ -212,7 +212,7 @@ export const AmbassadorPicker: React.FC<{
                       type="button"
                       onClick={submitCreate}
                       disabled={creatingInFlight}
-                      className="mono text-[11px] px-3 py-1.5 rounded-full"
+                      className="mono text-xs px-3 py-1.5 rounded-full"
                       style={{
                         letterSpacing: "0.18em",
                         background: "rgba(var(--spark-ink-rgb),0.08)",
@@ -228,7 +228,7 @@ export const AmbassadorPicker: React.FC<{
                         setCreatingName(null);
                         setNewEmail("");
                       }}
-                      className="mono text-[11px] px-3 py-1.5 rounded-full"
+                      className="mono text-xs px-3 py-1.5 rounded-full"
                       style={{
                         letterSpacing: "0.18em",
                         background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -254,7 +254,7 @@ export const AmbassadorPicker: React.FC<{
                 >
                   <p className="text-sm font-semibold">+ Create BA “{typed}”</p>
                   <p
-                    className="mono text-[11px] mt-0.5"
+                    className="mono text-xs mt-0.5"
                     style={{
                       color: "var(--spark-text-meta)",
                       letterSpacing: "0.12em",
@@ -267,7 +267,7 @@ export const AmbassadorPicker: React.FC<{
             </div>
           ) : (
             <p
-              className="mono text-[11px] py-2"
+              className="mono text-xs py-2"
               style={{
                 letterSpacing: "0.18em",
                 color: "var(--spark-text-meta)",
@@ -295,7 +295,7 @@ export const AmbassadorPicker: React.FC<{
                   <p className="text-sm font-semibold">{display}</p>
                   {amb.name && amb.email && (
                     <p
-                      className="mono text-[11px] mt-0.5"
+                      className="mono text-xs mt-0.5"
                       style={{
                         color: "var(--spark-text-meta)",
                         letterSpacing: "0.12em",
@@ -319,7 +319,7 @@ export const AmbassadorPicker: React.FC<{
               >
                 <p className="text-sm font-semibold">Use “{typed}” instead</p>
                 <p
-                  className="mono text-[11px] mt-0.5"
+                  className="mono text-xs mt-0.5"
                   style={{
                     color: "var(--spark-text-meta)",
                     letterSpacing: "0.12em",

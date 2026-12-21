@@ -169,7 +169,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
           {hasTarget ? (
             <span
               data-testid="goal-pace-status-badge"
-              className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num"
+              className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
               style={statusMeta.badgeStyle}
             >
               {statusMeta.label}
@@ -188,7 +188,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
           </p>
         ) : (
           <p
-            className="mono text-[11px] shrink-0 m-0"
+            className="mono text-xs shrink-0 m-0"
             style={{ letterSpacing: "0.06em", color: "var(--spark-text-meta)" }}
           >
             Set a target
@@ -242,7 +242,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
         </div>
         {hasTarget && (
           <span
-            className="mono tab-num text-[11px] font-semibold shrink-0"
+            className="mono tab-num text-xs font-semibold shrink-0"
             style={{
               letterSpacing: "0.04em",
               color: barColor,
@@ -276,7 +276,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
               {hasProjectedPill ? (
                 <span
                   data-testid="goal-projected-pill"
-                  className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tab-num"
+                  className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium tab-num"
                   style={{
                     background: "var(--spark-surface-2)",
                     border:
@@ -290,7 +290,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
               {hasMonthlyNeedPill ? (
                 <span
                   data-testid="goal-monthly-rate-pill"
-                  className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tab-num"
+                  className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium tab-num"
                   style={{
                     background: "var(--spark-surface-2)",
                     border:
@@ -411,7 +411,7 @@ const EditGoalsModal: React.FC<{
     >
       <div>
         <p
-          className="mono text-[11px] mb-1"
+          className="mono text-xs mb-1"
           style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
         >
           GOALS · {year}
@@ -460,7 +460,7 @@ const EditGoalsModal: React.FC<{
             onClick={() => {
               if (!isSaving) onClose();
             }}
-            className="mono text-[11px] disabled:opacity-50"
+            className="mono text-xs disabled:opacity-50"
             style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
           >
             CANCEL
@@ -468,7 +468,7 @@ const EditGoalsModal: React.FC<{
           <div className="flex items-center gap-3">
             {isSaving && (
               <span
-                className="mono text-[11px]"
+                className="mono text-xs"
                 style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
               >
                 SAVING…
@@ -608,14 +608,14 @@ const TenantGoalsPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         </h2>
         <div className="flex items-center gap-3 flex-wrap">
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
           >
             PACE TO TARGET · {year}
           </p>
           <button
             onClick={() => setEditing(true)}
-            className="mono text-[11px] rounded-lg px-3 py-1.5 cursor-pointer"
+            className="mono text-xs rounded-lg px-3 py-1.5 cursor-pointer"
             style={{
               background: "rgba(var(--spark-accent-rgb),0.08)",
               border: "1px solid rgba(var(--spark-accent-rgb),0.30)",

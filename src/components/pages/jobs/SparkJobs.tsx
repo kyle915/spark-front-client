@@ -411,7 +411,7 @@ const JobsInner: React.FC<{
                 {tile.value}
               </p>
               <p
-                className="text-[11px] mt-1"
+                className="text-xs mt-1"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {tile.sub}
@@ -560,7 +560,7 @@ const JobsInner: React.FC<{
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
-                  className="mono text-[11px] shrink-0 tab-num"
+                  className="mono text-xs shrink-0 tab-num"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {j.code}

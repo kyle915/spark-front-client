@@ -349,9 +349,9 @@ describe("Wave 16 Track F2 — Repeat Booking, Mobile Map, Admin Ops Cockpit & T
       expect(res.ratio, `light meta on ${surface}`).toBeGreaterThanOrEqual(5.5);
     }
 
-    // Label readability floor >= 11px and high-contrast token binding
+    // Label readability floor >= 12px and high-contrast token binding
     expect(css).toMatch(
-      /\.label-mini\s*\{[^}]*font-size:\s*11px;[^}]*color:\s*var\(--spark-text-meta\)/s,
+      /\.label-mini\s*\{[^}]*font-size:\s*12px;[^}]*color:\s*var\(--spark-text-meta\)/s,
     );
     expect(css).toMatch(
       /\.spark-kpi-label\s*\{[^}]*color:\s*var\(--spark-text-meta\)/s,
@@ -363,7 +363,7 @@ describe("Wave 16 Track F2 — Repeat Booking, Mobile Map, Admin Ops Cockpit & T
       /\.spark-page-header\s+\.spark-support\s*\{[^}]*color:\s*var\(--spark-text-meta\)/s,
     );
     expect(css).toContain(
-      ".text-\\[8px\\],\n.text-\\[9px\\],\n.text-\\[10px\\] {\n  font-size: 11px;",
+      ".text-\\[8px\\],\n.text-\\[9px\\],\n.text-\\[9\\.5px\\],\n.text-\\[10px\\],\n.text-\\[10\\.5px\\],\n.text-\\[11px\\],\n.text-\\[11\\.5px\\] {\n  font-size: 12px;",
     );
 
     // Restraint: neutral active nav indicators and table selection do not misuse --spark-orange

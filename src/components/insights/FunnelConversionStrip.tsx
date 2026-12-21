@@ -50,7 +50,7 @@ export const FunnelConversionStrip: React.FC<FunnelConversionStripProps> = ({
     >
       <span
         data-funnel-badge="true"
-        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tab-num whitespace-nowrap"
+        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tab-num whitespace-nowrap"
         style={{
           background: label ? "var(--spark-ok-bg)" : "var(--spark-surface-2)",
           color: label ? "var(--spark-ok-ink)" : "var(--spark-text-meta)",
@@ -85,7 +85,7 @@ export const FunnelConversionStrip: React.FC<FunnelConversionStripProps> = ({
         </span>
         {step.note && !compact ? (
           <span
-            className="text-[10.5px] truncate"
+            className="text-xs truncate"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {step.note}
@@ -131,7 +131,7 @@ export const FunnelConversionStrip: React.FC<FunnelConversionStripProps> = ({
         </p>
         {rangeLabel ? (
           <span
-            className="text-[11px] tab-num"
+            className="text-xs tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {rangeLabel}

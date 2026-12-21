@@ -176,7 +176,7 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
               </span>
               <span
                 data-testid="happening-today-live-pulse"
-                className="text-[11px] font-medium tab-num text-spark-meta"
+                className="text-xs font-medium tab-num text-spark-meta"
               >
                 Live · 60s
               </span>

@@ -95,7 +95,7 @@ export const MsrpDispersionPanel: React.FC<{
         <div className="flex items-center gap-2 flex-wrap">
           {data.totalMissingPriceTags > 0 ? (
             <span
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
               style={{
                 background: "rgba(239, 90, 42, 0.12)",
                 color: "var(--spark-orange, #c2410c)",
@@ -167,7 +167,7 @@ export const MsrpDispersionPanel: React.FC<{
                 )}
                 {row.missingPriceTagCount > 0 ? (
                   <span
-                    className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-full tab-num"
+                    className="shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded-full tab-num"
                     style={{
                       background: "rgba(239, 90, 42, 0.12)",
                       color: "var(--spark-orange, #c2410c)",
@@ -231,7 +231,7 @@ export const MsrpDispersionPanel: React.FC<{
                     {variance > 0 ? `+${variance.toFixed(0)}%` : `${variance.toFixed(0)}%`}
                   </span>
                 ) : null}
-                <span className="text-[11px]" style={metaStyle}>
+                <span className="text-xs" style={metaStyle}>
                   n={row.observations}
                 </span>
               </div>
@@ -242,7 +242,7 @@ export const MsrpDispersionPanel: React.FC<{
 
       {refPrice != null ? (
         <div
-          className="flex flex-wrap items-center gap-4 mt-3 pt-2.5 text-[11px]"
+          className="flex flex-wrap items-center gap-4 mt-3 pt-2.5 text-xs"
           style={{ ...hairlineBorder, ...metaStyle }}
         >
           <span className="inline-flex items-center gap-1.5">
@@ -448,7 +448,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                     }}
                   />
                 </div>
-                <p className="text-[11px] m-0 tab-num" style={metaStyle}>
+                <p className="text-xs m-0 tab-num" style={metaStyle}>
                   {step.note}
                 </p>
               </div>
@@ -500,7 +500,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                         {funnel.ntbSharePct.toFixed(1)}%
                       </p>
                       {funnel.firstTimeConsumers > 0 ? (
-                        <p className="text-[11px] m-0" style={metaStyle}>
+                        <p className="text-xs m-0" style={metaStyle}>
                           {fmtInt(funnel.firstTimeConsumers)} new triers
                         </p>
                       ) : null}
@@ -528,7 +528,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
               <button
                 type="button"
                 onClick={() => setActiveQuad("all")}
-                className="px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition"
+                className="px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer transition"
                 style={
                   activeQuad === "all"
                     ? {
@@ -554,7 +554,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                     key={key}
                     type="button"
                     onClick={() => setActiveQuad(active ? "all" : key)}
-                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition"
+                    className="px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer transition"
                     style={{
                       background: active ? info.bg : "transparent",
                       color: info.color,
@@ -592,7 +592,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                         >
                           {sku.productName}
                         </Link>
-                        <p className="text-[11px] mt-0.5 m-0 tab-num" style={metaStyle}>
+                        <p className="text-xs mt-0.5 m-0 tab-num" style={metaStyle}>
                           {fmtInt(sku.samplesCount)} samples · {fmtInt(sku.unitsSold)}{" "}
                           sold
                           {sku.conversionPct != null
@@ -604,7 +604,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                         </p>
                       </div>
                       <span
-                        className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                        className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full"
                         style={{ background: qInfo.bg, color: qInfo.color }}
                       >
                         {qInfo.label.split(" ")[0]}
@@ -624,7 +624,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                             skuFocus: [sku.productName],
                           })
                         }
-                        className="spark-btn-ghost !py-0.5 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                        className="spark-btn-ghost !py-0.5 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                         title={`Build a SKU-focused Buyer Pack for ${sku.productName}`}
                       >
                         <Briefcase size={11} aria-hidden />
@@ -632,7 +632,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       </button>
                       <Link
                         to={scorecardHref}
-                        className="inline-flex items-center gap-0.5 text-[11px] font-medium no-underline hover:underline whitespace-nowrap"
+                        className="inline-flex items-center gap-0.5 text-xs font-medium no-underline hover:underline whitespace-nowrap"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
                         <span>Scorecard ↗</span>
@@ -910,13 +910,13 @@ export const StoreActionMatrixPanel: React.FC<{
                         {row.storeName}
                       </button>
                       {row.state ? (
-                        <span className="text-[11px]" style={metaStyle}>
+                        <span className="text-xs" style={metaStyle}>
                           {row.state}
                         </span>
                       ) : null}
                     </div>
                     <p
-                      className="text-[11px] mt-0.5 m-0 truncate"
+                      className="text-xs mt-0.5 m-0 truncate"
                       style={metaStyle}
                       title={row.reason}
                     >
@@ -935,7 +935,7 @@ export const StoreActionMatrixPanel: React.FC<{
                   </td>
                   <td className="py-2.5 px-2 whitespace-nowrap">
                     <span
-                      className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                      className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
                       style={{
                         background: bucketInfo.bg,
                         color: bucketInfo.tone,
@@ -981,7 +981,7 @@ export const StoreActionMatrixPanel: React.FC<{
                             endDate,
                           })
                         }
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition hover:opacity-85"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-85"
                         style={{
                           border: "1px solid var(--spark-border)",
                           background: "var(--spark-surface-2)",
@@ -1184,7 +1184,7 @@ export const ShelfBeforeAfterPanel: React.FC<{
                 </div>
               </div>
               <span
-                className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-xs font-semibold"
                 style={{
                   background: "rgba(20, 22, 15, 0.78)",
                   color: "#ffffff",
@@ -1193,7 +1193,7 @@ export const ShelfBeforeAfterPanel: React.FC<{
                 Before · {fmtShortDate(active.beforePhotoDate)}
               </span>
               <span
-                className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-xs font-semibold"
                 style={{
                   background: "rgba(20, 22, 15, 0.78)",
                   color: "#ffffff",
@@ -1244,7 +1244,7 @@ export const ShelfBeforeAfterPanel: React.FC<{
                 background: "var(--spark-surface)",
               }}
             >
-              <p className="text-[11px] font-semibold m-0 mb-1" style={metaStyle}>
+              <p className="text-xs font-semibold m-0 mb-1" style={metaStyle}>
                 Shelf facings trend
               </p>
               <svg
@@ -1383,7 +1383,7 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
                     >
                       {row.label}
                     </span>
-                    <span className="text-[11px] tab-num" style={metaStyle}>
+                    <span className="text-xs tab-num" style={metaStyle}>
                       n={row.visits}
                     </span>
                   </div>
@@ -1441,7 +1441,7 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
           style={hairlineBorder}
         >
           <div>
-            <p className="text-[11px] font-medium m-0" style={metaStyle}>
+            <p className="text-xs font-medium m-0" style={metaStyle}>
               Promo tag visible ({promo.promoVisits} visits)
             </p>
             <p className="text-base font-bold m-0 mt-0.5">
@@ -1449,7 +1449,7 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
                 ? `${promo.promoAvgUnits.toFixed(1)} units/demo`
                 : "—"}
             </p>
-            <p className="text-[11px] m-0 mt-0.5" style={metaStyle}>
+            <p className="text-xs m-0 mt-0.5" style={metaStyle}>
               {promo.promoConversionPct != null
                 ? `${promo.promoConversionPct.toFixed(1)}% conversion`
                 : "Shelf promo active"}
@@ -1459,7 +1459,7 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-medium m-0" style={metaStyle}>
+            <p className="text-xs font-medium m-0" style={metaStyle}>
               Everyday shelf price ({promo.regularVisits} visits)
             </p>
             <p className="text-base font-bold m-0 mt-0.5">
@@ -1467,7 +1467,7 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
                 ? `${promo.regularAvgUnits.toFixed(1)} units/demo`
                 : "—"}
             </p>
-            <p className="text-[11px] m-0 mt-0.5" style={metaStyle}>
+            <p className="text-xs m-0 mt-0.5" style={metaStyle}>
               {promo.regularConversionPct != null
                 ? `${promo.regularConversionPct.toFixed(1)}% conversion`
                 : "Standard tag"}
@@ -1482,7 +1482,7 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
 
       {competitors.length > 0 ? (
         <div className="pt-3 space-y-2" style={hairlineBorder}>
-          <p className="text-[11px] font-semibold m-0" style={metaStyle}>
+          <p className="text-xs font-semibold m-0" style={metaStyle}>
             Adjacent shelf neighbors (% of audited shelves)
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -1570,7 +1570,7 @@ export const PriceElasticityPanel: React.FC<{
                   >
                     {tier.label}
                   </span>
-                  <span className="text-[11px] tab-num" style={metaStyle}>
+                  <span className="text-xs tab-num" style={metaStyle}>
                     n={tier.visits}
                   </span>
                 </div>
@@ -1613,7 +1613,7 @@ export const PriceElasticityPanel: React.FC<{
                   }}
                 />
               </div>
-              <p className="text-[11px] m-0 tab-num" style={metaStyle}>
+              <p className="text-xs m-0 tab-num" style={metaStyle}>
                 Avg observed price {fmtMoney(tier.avgPrice)} · {fmtInt(tier.unitsSold)}{" "}
                 total units sold
               </p>
@@ -1716,7 +1716,7 @@ export const PosHaloLiftPanel: React.FC<{
               className="flex flex-col items-center gap-1.5 text-center min-w-0"
             >
               <span
-                className="text-[11px] font-semibold tab-num"
+                className="text-xs font-semibold tab-num"
                 style={{
                   color: hasData ? "var(--spark-text)" : "var(--spark-text-meta)",
                 }}
@@ -1751,7 +1751,7 @@ export const PosHaloLiftPanel: React.FC<{
               </div>
               <div>
                 <p
-                  className="text-[11px] font-semibold m-0 whitespace-nowrap"
+                  className="text-xs font-semibold m-0 whitespace-nowrap"
                   style={{
                     color: isDemoWeek
                       ? "var(--spark-text)"
@@ -1761,7 +1761,7 @@ export const PosHaloLiftPanel: React.FC<{
                   {pt.label}
                 </p>
                 <p
-                  className="text-[10.5px] m-0 tab-num"
+                  className="text-xs m-0 tab-num"
                   style={{
                     color:
                       pt.liftPct != null && pt.liftPct > 0
@@ -1904,7 +1904,7 @@ export const VisionTelemetryPanel: React.FC<{
         </div>
         {totalIssues > 0 ? (
           <span
-            className="text-[11px] font-medium px-2.5 py-1 rounded-full tab-num"
+            className="text-xs font-medium px-2.5 py-1 rounded-full tab-num"
             style={{
               background: "var(--spark-warn-bg, rgba(245, 158, 11, 0.12))",
               color: "var(--spark-warn-ink, #b45309)",
@@ -1937,14 +1937,14 @@ export const VisionTelemetryPanel: React.FC<{
                     <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
                       {row.label}
                     </span>
-                    <span className="ml-2 text-[11px] tab-num" style={metaStyle}>
+                    <span className="ml-2 text-xs tab-num" style={metaStyle}>
                       {fmtInt(row.demosCount)} demo{row.demosCount === 1 ? "" : "s"} · {fmtInt(row.photoCount)} photos
                     </span>
                   </div>
                   <div className="shrink-0 text-right tab-num font-semibold" style={{ color: "var(--spark-text)" }}>
                     {row.avgUnitsPerDemo != null ? `${row.avgUnitsPerDemo.toFixed(1)} u/demo` : "—"}
                     {row.conversionPct != null ? (
-                      <span className="ml-2 text-[11px] font-normal" style={metaStyle}>
+                      <span className="ml-2 text-xs font-normal" style={metaStyle}>
                         {row.conversionPct.toFixed(1)}% conv
                       </span>
                     ) : null}
@@ -1976,14 +1976,14 @@ export const VisionTelemetryPanel: React.FC<{
                     <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
                       {row.label}
                     </span>
-                    <span className="ml-2 text-[11px] tab-num" style={metaStyle}>
+                    <span className="ml-2 text-xs tab-num" style={metaStyle}>
                       {fmtInt(row.demosCount)} demo{row.demosCount === 1 ? "" : "s"} · {fmtInt(row.photoCount)} photos
                     </span>
                   </div>
                   <div className="shrink-0 text-right tab-num font-semibold" style={{ color: "var(--spark-text)" }}>
                     {row.avgUnitsPerDemo != null ? `${row.avgUnitsPerDemo.toFixed(1)} u/demo` : "—"}
                     {row.conversionPct != null ? (
-                      <span className="ml-2 text-[11px] font-normal" style={metaStyle}>
+                      <span className="ml-2 text-xs font-normal" style={metaStyle}>
                         {row.conversionPct.toFixed(1)}% conv
                       </span>
                     ) : null}

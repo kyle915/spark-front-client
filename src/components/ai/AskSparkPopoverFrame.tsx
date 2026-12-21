@@ -148,7 +148,7 @@ export default function AskSparkPopoverFrame({
                   </h2>
                   {contextLabel ? (
                     <span
-                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10.5px] font-medium truncate max-w-[130px]"
+                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium truncate max-w-[130px]"
                       style={{
                         background: "var(--spark-surface-2)",
                         color: "var(--spark-text-secondary)",
@@ -160,7 +160,7 @@ export default function AskSparkPopoverFrame({
                   ) : null}
                   {roleBadge ? (
                     <span
-                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium shrink-0"
+                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium shrink-0"
                       style={{
                         background: "rgba(var(--spark-ink-rgb),0.08)",
                         color: "var(--spark-text)",

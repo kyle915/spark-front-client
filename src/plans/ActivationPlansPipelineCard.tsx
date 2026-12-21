@@ -24,7 +24,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   return (
     <div className="spark-card p-5 space-y-4">
       <p
-        className="mono text-[11px]"
+        className="mono text-xs"
         style={{
           letterSpacing: "0.16em",
           color: "var(--spark-text-meta)",
@@ -44,7 +44,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               </Link>
               <Link
                 to={`/requests/list?plan=${encodeURIComponent(plan.id)}`}
-                className="mono text-[11px] shrink-0"
+                className="mono text-xs shrink-0"
                 style={{
                   letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",

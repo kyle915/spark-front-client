@@ -217,7 +217,7 @@ export const ChipInput: React.FC<ChipInputProps> = ({
       {validationErr ? (
         <p
           role="status"
-          className="text-[11px] font-medium"
+          className="text-xs font-medium"
           style={{ color: "var(--spark-flag-ink, var(--spark-orange, #ef5a2a))" }}
         >
           {validationErr}

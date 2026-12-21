@@ -427,7 +427,7 @@ export function SharedPhotoGallerySheet({
                     All photos
                   </p>
                   <p
-                    className="text-[11px] tab-num m-0"
+                    className="text-xs tab-num m-0"
                     style={{ color: STUDIO.faint }}
                   >
                     {photos.length.toLocaleString("en-US")}
@@ -479,7 +479,7 @@ export function SharedPhotoGallerySheet({
                         {group.name}
                       </p>
                       <p
-                        className="text-[11px] tab-num m-0"
+                        className="text-xs tab-num m-0"
                         style={{ color: STUDIO.faint }}
                       >
                         {group.photos.length.toLocaleString("en-US")}
@@ -622,7 +622,7 @@ export function SharedPhotoGallerySheet({
                             </span>
                             {photo.meta ? (
                               <span
-                                className="text-[11px] tab-num shrink-0"
+                                className="text-xs tab-num shrink-0"
                                 style={{ color: STUDIO.muted }}
                               >
                                 {photo.meta}

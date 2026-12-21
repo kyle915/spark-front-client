@@ -611,7 +611,7 @@ export default function ChartBlock({
                         />
                       ) : null}
                       <span
-                        className="relative z-[1] text-[11px] font-medium"
+                        className="relative z-[1] text-xs font-medium"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
                         {sharePct.toFixed(1)}%
@@ -650,7 +650,7 @@ export default function ChartBlock({
                 {valueTotal.toLocaleString("en-US")}
               </td>
               <td
-                className="py-2 px-3 text-right whitespace-nowrap text-[11px]"
+                className="py-2 px-3 text-right whitespace-nowrap text-xs"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 100%

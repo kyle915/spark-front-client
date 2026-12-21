@@ -249,7 +249,7 @@ const CampaignQrCard: React.FC<{
           </div>
           <div className="space-y-1.5 text-xs min-w-0 flex-1">
             <p className="font-semibold m-0">Shelf talker / tabletop QR</p>
-            <p className="mono text-[11px] break-all m-0" style={META}>
+            <p className="mono text-xs break-all m-0" style={META}>
               {shareUrl}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -709,7 +709,7 @@ const RebatesBody: React.FC<{
             >
               {card.value}
             </p>
-            <p className="text-[11px] tab-num mt-1 m-0" style={META}>
+            <p className="text-xs tab-num mt-1 m-0" style={META}>
               {card.sub}
             </p>
           </div>
@@ -769,7 +769,7 @@ const RebatesBody: React.FC<{
               : ""}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={META}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={META}>
           {benchmarks.avgVerifiedBasket != null ? (
             <span>
               Avg basket{" "}
@@ -1011,7 +1011,7 @@ const RebatesBody: React.FC<{
                                 {isLowSample ? (
                                   <span
                                     data-testid="rebates-low-sample-badge"
-                                    className="ml-1 text-[11px] font-normal"
+                                    className="ml-1 text-xs font-normal"
                                     style={META}
                                   >
                                     (n={row.validated})
@@ -1028,14 +1028,14 @@ const RebatesBody: React.FC<{
                             className="rounded-md px-2 py-1.5"
                             style={{ background: "var(--spark-surface-2)" }}
                           >
-                            <p className="text-[11px] m-0" style={META}>
+                            <p className="text-xs m-0" style={META}>
                               Validated / Sub
                             </p>
                             <p className="font-semibold m-0 mt-0.5">
                               {row.validated} / {row.submitted}
                               {appr != null ? (
                                 <span
-                                  className="ml-1 font-normal text-[11px]"
+                                  className="ml-1 font-normal text-xs"
                                   style={META}
                                 >
                                   ({appr}%)
@@ -1047,7 +1047,7 @@ const RebatesBody: React.FC<{
                             className="rounded-md px-2 py-1.5"
                             style={{ background: "var(--spark-surface-2)" }}
                           >
-                            <p className="text-[11px] m-0" style={META}>
+                            <p className="text-xs m-0" style={META}>
                               Rebate paid
                             </p>
                             <p className="font-semibold m-0 mt-0.5">
@@ -1058,7 +1058,7 @@ const RebatesBody: React.FC<{
                             className="rounded-md px-2 py-1.5 col-span-2 flex items-center justify-between gap-2"
                             style={{ background: "var(--spark-surface-2)" }}
                           >
-                            <span className="text-[11px]" style={META}>
+                            <span className="text-xs" style={META}>
                               Verified retail spend
                             </span>
                             <span className="font-semibold">
@@ -1209,7 +1209,7 @@ const RebatesBody: React.FC<{
                                 {isLowSample ? (
                                   <span
                                     data-testid="rebates-low-sample-badge"
-                                    className="ml-1 text-[11px] font-normal"
+                                    className="ml-1 text-xs font-normal"
                                     style={META}
                                   >
                                     (n={row.validated})
@@ -1287,7 +1287,7 @@ const RebatesBody: React.FC<{
                                 {isLowSample ? (
                                   <span
                                     data-testid="rebates-low-sample-badge"
-                                    className="ml-1 text-[11px] font-normal"
+                                    className="ml-1 text-xs font-normal"
                                     style={META}
                                   >
                                     (n={row.validated})
@@ -1304,14 +1304,14 @@ const RebatesBody: React.FC<{
                             className="rounded-md px-2 py-1.5"
                             style={{ background: "var(--spark-surface-2)" }}
                           >
-                            <p className="text-[11px] m-0" style={META}>
+                            <p className="text-xs m-0" style={META}>
                               Validated / Sub
                             </p>
                             <p className="font-semibold m-0 mt-0.5">
                               {row.validated} / {row.submitted}
                               {appr != null ? (
                                 <span
-                                  className="ml-1 font-normal text-[11px]"
+                                  className="ml-1 font-normal text-xs"
                                   style={META}
                                 >
                                   ({appr}%)
@@ -1323,7 +1323,7 @@ const RebatesBody: React.FC<{
                             className="rounded-md px-2 py-1.5"
                             style={{ background: "var(--spark-surface-2)" }}
                           >
-                            <p className="text-[11px] m-0" style={META}>
+                            <p className="text-xs m-0" style={META}>
                               Rebate paid
                             </p>
                             <p className="font-semibold m-0 mt-0.5">
@@ -1334,7 +1334,7 @@ const RebatesBody: React.FC<{
                             className="rounded-md px-2 py-1.5 col-span-2 flex items-center justify-between gap-2"
                             style={{ background: "var(--spark-surface-2)" }}
                           >
-                            <span className="text-[11px]" style={META}>
+                            <span className="text-xs" style={META}>
                               Verified retail spend
                             </span>
                             <span className="font-semibold">
@@ -1479,7 +1479,7 @@ const RebatesBody: React.FC<{
                                 {isLowSample ? (
                                   <span
                                     data-testid="rebates-low-sample-badge"
-                                    className="ml-1 text-[11px] font-normal"
+                                    className="ml-1 text-xs font-normal"
                                     style={META}
                                   >
                                     (n={row.validated})

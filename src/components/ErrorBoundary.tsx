@@ -84,7 +84,7 @@ class ErrorBoundary extends Component<Props, State> {
         style={{ marginTop: "4vh" }}
       >
         <p
-          className="mono text-[11px]"
+          className="mono text-xs"
           style={{ letterSpacing: "0.18em", color: "var(--spark-orange)" }}
         >
           SOMETHING WENT WRONG
@@ -121,7 +121,7 @@ class ErrorBoundary extends Component<Props, State> {
               Technical details
             </summary>
             <p
-              className="mono text-[11px] mt-2 break-words whitespace-pre-wrap"
+              className="mono text-xs mt-2 break-words whitespace-pre-wrap"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               {(message.split("\n")[0] ?? message).trim().slice(0, 240)}

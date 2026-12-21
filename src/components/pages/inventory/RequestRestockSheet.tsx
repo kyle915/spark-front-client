@@ -160,7 +160,7 @@ export const RequestRestockSheet: React.FC<{
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-sm">{skuDisplay}</span>
-              <span className="mono tab-num text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+              <span className="mono tab-num text-xs" style={{ color: "var(--spark-text-meta)" }}>
                 {item.quantityOnHand} {item.unitType} on hand
                 {item.estimatedWeeksOfSupply != null
                   ? ` · ${Number(item.estimatedWeeksOfSupply).toFixed(1)}w runway`
@@ -176,7 +176,7 @@ export const RequestRestockSheet: React.FC<{
               />
               <div>
                 <p
-                  className="mono text-[11px] uppercase m-0"
+                  className="mono text-xs uppercase m-0"
                   style={{
                     letterSpacing: "0.1em",
                     color: "var(--spark-text-meta)",
@@ -193,7 +193,7 @@ export const RequestRestockSheet: React.FC<{
             </div>
             {item.projectedRunoutDate ? (
               <p
-                className="text-[11px] m-0 tab-num"
+                className="text-xs m-0 tab-num"
                 style={{ color: "var(--spark-orange)" }}
               >
                 Projected runout: {item.projectedRunoutDate}
@@ -237,7 +237,7 @@ export const RequestRestockSheet: React.FC<{
               {item.estimatedCasesNeeded != null &&
               item.estimatedCasesNeeded > 0 ? (
                 <span
-                  className="block text-[11px] tab-num"
+                  className="block text-xs tab-num"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Pre-filled from estimated 60-day demand (

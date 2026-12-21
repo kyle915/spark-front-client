@@ -317,7 +317,7 @@ export const TalentBulkActionsBar: React.FC<TalentBulkActionsBarProps> = ({
               style={{ borderBottom: "1px solid var(--spark-hairline)" }}
             >
               <span
-                className="text-[11px] font-semibold uppercase tracking-[0.1em]"
+                className="text-xs font-semibold uppercase tracking-[0.1em]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Add {selectedIds.size} to pool
@@ -398,7 +398,7 @@ export const TalentBulkActionsBar: React.FC<TalentBulkActionsBarProps> = ({
                     >
                       <span className="font-medium truncate">{pool.name}</span>
                       <span
-                        className="tab-num text-[11px] shrink-0"
+                        className="tab-num text-xs shrink-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         {isThisAdding

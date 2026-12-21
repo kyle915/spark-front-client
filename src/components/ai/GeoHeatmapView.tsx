@@ -720,7 +720,7 @@ export const GeoHeatmapView: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span
-                className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold tab-num"
+                className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold tab-num"
                 style={{
                   background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
@@ -783,7 +783,7 @@ export const GeoHeatmapView: React.FC<{
                   border: "1px solid var(--spark-hairline, var(--spark-border))",
                 }}
               >
-                <p className="text-[11px] m-0" style={META}>
+                <p className="text-xs m-0" style={META}>
                   {stat.label}
                 </p>
                 <p className="tab-num text-sm font-semibold m-0 mt-0.5" style={TEXT}>

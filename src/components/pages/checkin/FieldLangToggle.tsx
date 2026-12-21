@@ -45,7 +45,7 @@ export default function FieldLangToggle({
               border: "none",
               background: on ? activeBg : "transparent",
               color: on ? activeColor : inactiveColor,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               letterSpacing: "0.06em",
               cursor: "pointer",

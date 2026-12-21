@@ -620,7 +620,7 @@ export default function NotificationBellPopover({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="text-[11px] font-semibold"
+                          className="text-xs font-semibold"
                           style={{
                             color:
                               confirm.decision === "approve"
@@ -651,7 +651,7 @@ export default function NotificationBellPopover({
                                 setReasonText(preset);
                                 setErr(null);
                               }}
-                              className="px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors"
+                              className="px-2 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors"
                               style={{
                                 background: selected
                                   ? "var(--spark-surface)"

@@ -116,7 +116,7 @@ export default function RecapsMoreFiltersPopover({
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className="mono text-[11px] uppercase"
+          className="mono text-xs uppercase"
           style={{
             letterSpacing: "0.14em",
             color: "var(--spark-text-meta)",

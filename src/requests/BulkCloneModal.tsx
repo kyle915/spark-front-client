@@ -130,7 +130,7 @@ export default function BulkCloneModal({
       >
         <div className="p-5" style={{ borderBottom: "1px solid var(--spark-border)" }}>
           <p
-            className="mono text-[11px] mb-1"
+            className="mono text-xs mb-1"
             style={{
               letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
@@ -152,7 +152,7 @@ export default function BulkCloneModal({
           <div className="p-5 space-y-4">
             <div>
               <label
-                className="mono text-[11px] block mb-1.5"
+                className="mono text-xs block mb-1.5"
                 style={{
                   letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
@@ -177,7 +177,7 @@ export default function BulkCloneModal({
                 }}
               />
               <div
-                className="mono text-[11px] mt-1 flex items-center gap-2 flex-wrap"
+                className="mono text-xs mt-1 flex items-center gap-2 flex-wrap"
                 style={{
                   letterSpacing: "0.14em",
                 }}
@@ -227,7 +227,7 @@ export default function BulkCloneModal({
           style={{ borderTop: "1px solid var(--spark-border)" }}
         >
           <span
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{
               letterSpacing: "0.18em",
               color:

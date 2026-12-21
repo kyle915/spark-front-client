@@ -110,7 +110,7 @@ export const LiveShiftMapPanel: React.FC<{
           </span>
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               color: isLight ? "var(--spark-text-meta, rgba(20,22,15,0.64))" : "var(--spark-text-meta)",
             }}
           >
@@ -212,7 +212,7 @@ export const LiveShiftMapPanel: React.FC<{
                   <p className="m-0 text-[12px]">{selectedPoint.subtitle}</p>
                   {hasWorkspaceSession && selectedPoint.address ? (
                     <p
-                      className="m-0 text-[11px]"
+                      className="m-0 text-xs"
                       style={{
                         color: isLight ? "#5c6154" : "#92978c",
                       }}
@@ -227,7 +227,7 @@ export const LiveShiftMapPanel: React.FC<{
                     {hasWorkspaceSession && selectedPoint.requestUuid ? (
                       <Link
                         to={`/request/view/${selectedPoint.requestUuid}`}
-                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold no-underline"
+                        className="spark-btn-ghost !px-2 !py-1 !text-xs font-semibold no-underline"
                       >
                         Open request
                       </Link>
@@ -235,7 +235,7 @@ export const LiveShiftMapPanel: React.FC<{
                     {hasWorkspaceSession && selectedPoint.storeName ? (
                       <button
                         type="button"
-                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-medium"
+                        className="spark-btn-ghost !px-2 !py-1 !text-xs font-medium"
                         onClick={() =>
                           useStoreSheetStore.getState().openStoreSheet({
                             storeName: selectedPoint.storeName!,
@@ -254,7 +254,7 @@ export const LiveShiftMapPanel: React.FC<{
                       })}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                      className="text-xs font-medium underline underline-offset-2 ml-auto"
                       style={{ color: isLight ? "#3f4338" : "#c8ccc2" }}
                     >
                       Directions ↗
