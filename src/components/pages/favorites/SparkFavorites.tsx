@@ -81,8 +81,8 @@ const Inner: React.FC = () => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [search, setSearch] = useState("");
   // Bumped after every toggle so both the favorites roster and the
-  // browse pool re-fetch (store-and-network) and the star state stays
-  // honest with the backend.
+  // browse pool re-fetch (network-only on refresh, store-or-network on mount)
+  // and the star state stays honest with the backend.
   const [refreshKey, setRefreshKey] = useState(0);
   // Ambassador global ids with a toggle in flight — disables the star
   // so a double-tap can't fire a second mutation before the refetch.
@@ -91,7 +91,7 @@ const Inner: React.FC = () => {
   const favData = useLazyLoadQuery<FavoriteAmbassadorsQueryType>(
     FavoriteAmbassadorsQuery,
     { tenantId: tenantId ?? null },
-    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+    { fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network", fetchKey: refreshKey },
   );
 
   const baFilters = useMemo(
@@ -107,7 +107,7 @@ const Inner: React.FC = () => {
       filters: baFilters,
       first: AMBASSADOR_ROSTER_PAGE_SIZE,
     },
-    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+    { fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network", fetchKey: refreshKey },
   );
 
   const [commitAdd] = useMutation<AddFavoriteAmbassadorMutationType>(

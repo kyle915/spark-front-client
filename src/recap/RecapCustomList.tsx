@@ -322,7 +322,7 @@ const RecapCustomList = () => {
       filters: { tenantId: tenantId || undefined },
       q: eventSearch || undefined,
     },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const statesData = useLazyLoadQuery<StatesQueryType>(
@@ -331,7 +331,7 @@ const RecapCustomList = () => {
       q: stateSearch || undefined,
       first: 200,
     },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const eventOptions = useMemo(

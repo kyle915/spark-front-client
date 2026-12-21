@@ -1,5 +1,7 @@
 @import "tailwindcss";
-@plugin "daisyui";
+@plugin "daisyui" {
+  include: properties, rootcolor, rootscrollgutter, rootscrolllock, scrollbar, svg, badge, button, checkbox, dropdown, input, label, link, loading, select, skeleton, swap, table;
+}
 @import "./styles/tokens.css";
 @import "./styles/shell.css";
 @import "./styles/recap-doc.css";
@@ -2173,10 +2175,6 @@ body { background: var(--spark-bg); }
 .recap-doc .spark-inset-label {
   color: var(--recap-muted);
 }
-.recap-doc .chip-muted {
-  color: var(--recap-muted);
-  background: rgba(20, 22, 15, 0.04);
-}
 .recap-doc .spark-input {
   background: #ffffff;
   color: var(--recap-text);
@@ -3713,6 +3711,10 @@ main table th {
 .spark-cv-row {
   content-visibility: auto;
   contain-intrinsic-size: auto 52px;
+}
+.spark-cv-recap-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 42px;
 }
 .spark-cv-card {
   content-visibility: auto;

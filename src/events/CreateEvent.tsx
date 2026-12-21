@@ -198,7 +198,7 @@ const CreateEventForm = ({
   const rmmClientsData = useLazyLoadQuery<RmmClientsQueryType>(
     RmmClientsQuery,
     { tenantId: request.tenantId },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const rmmClients = rmmClientsData.rmmClients?.map((c) => c) || [];
@@ -206,7 +206,7 @@ const CreateEventForm = ({
   const timezonesData = useLazyLoadQuery<TimezonesQueryType>(
     TimezonesQuery,
     {},
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const timeZones = timezonesData.timezones.edges.map((e) => e.node);

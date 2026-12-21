@@ -210,7 +210,7 @@ const PhotoWallBody: React.FC<{
   const data = useLazyLoadQuery<PhotoWallQueryType>(
     PitchDeckQueriesPhotoWallQuery,
     vars,
-    { fetchPolicy: "store-and-network", fetchKey },
+    { fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network", fetchKey },
   );
   const wall = data.photoWall;
   const [photos, setPhotos] = useState<PhotoRow[]>(() => [...wall.photos]);

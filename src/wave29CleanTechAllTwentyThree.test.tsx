@@ -112,7 +112,11 @@ describe("Wave 29 — All 23 Mobbin-Grounded UI/UX & Feature Upgrades (P0/P1/P2)
 
   it("P1-5, P1-6, P1-7 & P2-3: Client Portal ISO Drill-Down, Approvals Parity, Ask Spark Anchors & Portaled Popovers", () => {
     const reports = readRepo("src/components/pages/reports/SparkReports.tsx");
-    expect(reports).toContain("formatWeekAxisLabel");
+    const reportsHelpers = readRepo(
+      "src/components/pages/reports/sparkReportsHelpers.ts",
+    );
+    expect(reports).toContain("weekBuckets");
+    expect(reportsHelpers).toContain("formatWeekAxisLabel");
 
     const clientApprovals = readRepo(
       "src/components/pages/approvals/SparkClientApprovals.tsx",

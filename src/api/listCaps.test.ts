@@ -86,8 +86,10 @@ describe("list fetch caps (no silent truncation)", () => {
 
   it("Master Tracker rows use slim TrackerListQuery", () => {
     const tracker = src("../requests/MasterTracker.tsx");
+    const trackerHelpers = src("../requests/masterTrackerHelpers.ts");
     expect(tracker).toContain("TrackerListQuery");
-    expect(tracker).toContain("TRACKER_PAGE_SIZE = 50");
+    expect(tracker).toContain("TRACKER_PAGE_SIZE");
+    expect(trackerHelpers).toContain("TRACKER_PAGE_SIZE = 50");
     // Row page must not keep the fat RequestsQuery import.
     expect(tracker).not.toContain('from "@/api/queries/RequestsQuery"');
     expect(src("./queries/TrackerListQuery.ts")).toContain("TrackerListQuery");
@@ -112,7 +114,9 @@ describe("list fetch caps (no silent truncation)", () => {
     expect(inbox).not.toMatch(/first:\s*500\s*[,}]/);
 
     const tracker = src("../requests/MasterTracker.tsx");
-    expect(tracker).toContain("RMM_ROSTER_PAGE_SIZE = 100");
+    const trackerHelpers = src("../requests/masterTrackerHelpers.ts");
+    expect(tracker).toContain("RMM_ROSTER_PAGE_SIZE");
+    expect(trackerHelpers).toContain("RMM_ROSTER_PAGE_SIZE = 100");
     expect(tracker).toContain("no silent first:500");
     expect(tracker).not.toMatch(/first:\s*500\s*[,}]/);
 

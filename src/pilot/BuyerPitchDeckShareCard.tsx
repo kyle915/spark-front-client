@@ -92,7 +92,7 @@ const DecksList: React.FC<
   const data = useLazyLoadQuery<DecksQueryType>(
     PitchDeckQueriesBuyerPitchDecksQuery,
     {},
-    { fetchPolicy: "store-and-network", fetchKey },
+    { fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network", fetchKey },
   );
   const pinnedData = useLazyLoadQuery<PhotoWallQueryType>(
     PitchDeckQueriesPhotoWallQuery,
@@ -108,7 +108,7 @@ const DecksList: React.FC<
       first: 24,
       offset: 0,
     },
-    { fetchPolicy: "store-and-network", fetchKey },
+    { fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network", fetchKey },
   );
 
   const [commitCreate, creating] = useMutation<CreateDeckType>(

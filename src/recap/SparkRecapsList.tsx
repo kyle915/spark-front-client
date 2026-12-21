@@ -441,8 +441,8 @@ export const RecapCard: React.FC<{
       ].join(" · ");
   return (
   <div
-    className={`spark-card spark-cv-card hov cursor-pointer relative ${
-      menuOpen ? "overflow-visible z-30" : "overflow-hidden"
+    className={`spark-card hov cursor-pointer relative ${
+      menuOpen ? "overflow-visible z-30" : "spark-cv-card overflow-hidden"
     }`}
     onPointerEnter={() => {
       if (hoverTimerRef.current != null) {
@@ -956,10 +956,7 @@ export default function SparkRecapsList() {
   const [searchInput, setSearchInput] = useState(initialUrlFilters.q);
   const [isFilterPending, startFilterTransition] = useTransition();
   const searchRef = useRef<HTMLInputElement | null>(null);
-  useEffect(() => {
-    setSearchInput(search);
-  }, [search]);
-  const [density, setDensity] = useState<"cards" | "compact">(() => {
+  const [density, setDensityState] = useState<"cards" | "compact">(() => {
     try {
       const saved = localStorage.getItem("spark-recaps-density");
       if (saved === "cards" || saved === "compact") return saved;
@@ -968,6 +965,14 @@ export default function SparkRecapsList() {
       return isClient ? "cards" : "compact";
     }
   });
+  const setDensity = useCallback((next: "cards" | "compact") => {
+    setDensityState(next);
+    try {
+      localStorage.setItem("spark-recaps-density", next);
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [peekUuid, setPeekUuid] = useState<string | null>(null);
   const [peekMounted, setPeekMounted] = useState(false);
@@ -1048,6 +1053,7 @@ export default function SparkRecapsList() {
     setStatusFilterState(parsed.status);
     setActivationFilterState(parsed.activation);
     setSearch(parsed.q);
+    setSearchInput(parsed.q);
     setRetailerFilter(parsed.retailer);
     setStateFilter(parsed.state);
     setRmmFilter(parsed.rmm);
@@ -1784,21 +1790,10 @@ export default function SparkRecapsList() {
     prefetchRecapDetails(environment, head);
   }, [environment, flagsEnabled, isClient, queueItems]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem("spark-recaps-density", density);
-    } catch {
-      /* ignore */
-    }
-  }, [density]);
-
-  useEffect(() => {
-    if (visibleRecaps.length === 0) {
-      if (focusedIdx !== -1) setFocusedIdx(-1);
-      return;
-    }
-    if (focusedIdx >= visibleRecaps.length) setFocusedIdx(visibleRecaps.length - 1);
-  }, [visibleRecaps.length, focusedIdx]);
+  const clampedFocusedIdx =
+    visibleRecaps.length === 0
+      ? -1
+      : Math.min(focusedIdx, visibleRecaps.length - 1);
 
   const modalOpenRef = useRef(false);
 
@@ -1844,13 +1839,21 @@ export default function SparkRecapsList() {
         return;
       }
       if (visibleRecaps.length === 0) return;
-      const focused = focusedIdx >= 0 ? visibleRecaps[focusedIdx] : null;
+      const focused =
+        clampedFocusedIdx >= 0 ? visibleRecaps[clampedFocusedIdx] : null;
       if (e.key === "j" || e.key === "ArrowDown") {
         e.preventDefault();
-        setFocusedIdx((i) => Math.min(visibleRecaps.length - 1, i + 1 < 0 ? 0 : i + 1));
+        setFocusedIdx(
+          Math.min(
+            visibleRecaps.length - 1,
+            clampedFocusedIdx + 1 < 0 ? 0 : clampedFocusedIdx + 1,
+          ),
+        );
       } else if (e.key === "k" || e.key === "ArrowUp") {
         e.preventDefault();
-        setFocusedIdx((i) => Math.max(0, (i < 0 ? 0 : i) - 1));
+        setFocusedIdx(
+          Math.max(0, (clampedFocusedIdx < 0 ? 0 : clampedFocusedIdx) - 1),
+        );
       } else if (e.key === " " && focused) {
         e.preventDefault();
         handleOpenRecap(focused);
@@ -1859,14 +1862,14 @@ export default function SparkRecapsList() {
         e.preventDefault();
         handleOpenRecap(focused);
         navigate(recapHref(focused, statusFilter, activationFilter, returnFilters));
-      } else if (e.key === "Escape" && focusedIdx !== -1) {
+      } else if (e.key === "Escape" && clampedFocusedIdx !== -1) {
         e.preventDefault();
         setFocusedIdx(-1);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [focusedIdx, handleOpenRecap, isClient, navigate, openNextReview, openPeek, peekUuid, returnFilters, showHelp, statusFilter, activationFilter, visibleRecaps]);
+  }, [clampedFocusedIdx, handleOpenRecap, isClient, navigate, openNextReview, openPeek, peekUuid, returnFilters, showHelp, statusFilter, activationFilter, visibleRecaps]);
 
   // ─── Campaign report multi-select ────────────────────────────
   // Set of recap.id (relay id) the user has ticked. Survives filter
@@ -1891,6 +1894,7 @@ export default function SparkRecapsList() {
       prevTenantUuidRef.current !== tenantUuid
     ) {
       setSearch("");
+      setSearchInput("");
       setRetailerFilter("all");
       setStateFilter("all");
       setRmmFilter("all");
@@ -2224,22 +2228,22 @@ export default function SparkRecapsList() {
   };
 
   const viewsKey = `spark.recapFilterViews.${tenantId ?? "none"}`;
-  const [savedViews, setSavedViews] = useState<SavedView[]>(() => {
+  const readSavedViews = (key: string): SavedView[] => {
     try {
-      const raw = localStorage.getItem(viewsKey);
+      const raw = localStorage.getItem(key);
       return raw ? (JSON.parse(raw) as SavedView[]) : [];
     } catch {
       return [];
     }
-  });
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(viewsKey);
-      setSavedViews(raw ? (JSON.parse(raw) as SavedView[]) : []);
-    } catch {
-      setSavedViews([]);
-    }
-  }, [viewsKey]);
+  };
+  const [savedViewsState, setSavedViewsState] = useState<{
+    key: string;
+    items: SavedView[];
+  }>(() => ({ key: viewsKey, items: readSavedViews(viewsKey) }));
+  const savedViews =
+    savedViewsState.key === viewsKey
+      ? savedViewsState.items
+      : readSavedViews(viewsKey);
   const isSavedViewActive = (v: SavedView) =>
     v.search === search &&
     (v.retailerFilter || "all") === (retailerFilter || "all") &&
@@ -2298,7 +2302,7 @@ export default function SparkRecapsList() {
     bulkModalOpen || pinViewPromptOpen || confirmApproveCleanTargets,
   );
   const persistViews = (next: SavedView[]) => {
-    setSavedViews(next);
+    setSavedViewsState({ key: viewsKey, items: next });
     localStorage.setItem(viewsKey, JSON.stringify(next));
   };
   const pinCurrentView = () => {
@@ -2430,7 +2434,10 @@ export default function SparkRecapsList() {
     removableChips.push({
       key: "search",
       label: `Search: "${search.trim()}"`,
-      onRemove: () => setSearch(""),
+      onRemove: () => {
+        setSearchInput("");
+        setSearch("");
+      },
     });
   }
   if (retailerFilter !== "all") {
@@ -3722,7 +3729,9 @@ export default function SparkRecapsList() {
                   merchSignalsById={isClient ? undefined : merchSignalsById}
                   unlistedSkusOnly={!isClient && unlistedSkusOnly}
                   focusedId={
-                    focusedIdx >= 0 ? visibleRecaps[focusedIdx]?.uuid ?? null : null
+                    clampedFocusedIdx >= 0
+                      ? visibleRecaps[clampedFocusedIdx]?.uuid ?? null
+                      : null
                   }
                   mapLegacyNode={mapLegacyRecap}
                   mapCustomNode={mapCustomRecap}

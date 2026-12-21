@@ -182,6 +182,7 @@ const RecapCompactRow: React.FC<{
   forceApproved?: boolean;
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
   needsEyesWhy?: string | null;
+  deferPaint?: boolean;
 }> = ({
   recap,
   href,
@@ -191,6 +192,7 @@ const RecapCompactRow: React.FC<{
   forceApproved,
   onOpenRecap,
   needsEyesWhy,
+  deferPaint,
 }) => {
   const baLabel = useBaLabel();
   const hoverTimerRef = useRef<number | null>(null);
@@ -220,7 +222,7 @@ const RecapCompactRow: React.FC<{
   });
   return (
     <div
-      className="spark-inset-row relative"
+      className={`spark-inset-row relative${deferPaint ? " spark-cv-recap-row" : ""}`}
       onPointerEnter={() => {
         if (hoverTimerRef.current != null) {
           window.clearTimeout(hoverTimerRef.current);
@@ -1099,7 +1101,7 @@ const RecapsListFetched: React.FC<
       <div>
         <p className="spark-inset-label">Recaps</p>
         <div className="spark-inset-group">
-          {windowed.map((r) => (
+          {windowed.map((r, idx) => (
             <RecapCompactRow
               key={r.uuid}
               recap={r}
@@ -1110,6 +1112,7 @@ const RecapsListFetched: React.FC<
               onToggleSelect={() => onToggleSelected(r.id)}
               forceApproved={justApprovedIds.has(r.id)}
               onOpenRecap={onOpenRecap}
+              deferPaint={idx >= 16}
               needsEyesWhy={needsEyesWhyText(
                 isClient ? null : triageById?.get(r.id),
               )}

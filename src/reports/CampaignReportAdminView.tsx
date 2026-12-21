@@ -194,7 +194,7 @@ const ReportLoaded: React.FC<{ requestId: string }> = ({ requestId }) => {
   const data = useLazyLoadQuery<CampaignReportQueryType>(
     CampaignReportQuery,
     { requestId },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const report = data?.campaignReport ?? null;
