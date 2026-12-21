@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s103o",
+    date: "December 21, 2026",
+    title: "Restored key pages to the Admin sidebar",
+    staffOnly: true,
+    items: [
+      "Direct sidebar access — Restored Account Map, Approvals, Plans, and Photos directly in the Admin sidebar and aligned labels to Inbox & Activity and Reports & ROI.",
+      "Clearer pending counts — Approvals now carries its own pending-approval badge instead of combining with Requests, and Plans routes straight to Field Marketing for Torch.",
+    ],
+  },
+  {
     id: "2026-12-21s102o",
     date: "December 21, 2026",
     title: "Faster large-account loading across requests, recaps, and workspaces",
@@ -186,6 +196,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s103o",
   "2026-12-21s102",
   "2026-12-21s102o",
   "2026-12-21s101",

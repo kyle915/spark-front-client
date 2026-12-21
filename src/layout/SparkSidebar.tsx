@@ -152,12 +152,16 @@ const ADMIN_NAV_SECTIONS: NavSection[] = [
     pinned: true,
     items: [
       { label: "Dashboard", Icon: LayoutDashboard, to: "/" },
-      { label: "Inbox", Icon: Inbox, to: "/inbox" },
+      { label: "Inbox & Activity", Icon: Inbox, to: "/inbox" },
       { label: "Schedule", Icon: CalendarRange, to: "/upcoming" },
+      { label: "Account Map", Icon: MapPin, to: "/account-map" },
       { label: "Requests", Icon: ListChecks, to: "/requests/list" },
+      { label: "Approvals", Icon: CheckCircle2, to: "/approvals" },
+      { label: "Plans", Icon: Compass, to: "/plans" },
       { label: "Recaps", Icon: FileText, to: "/recaps/list" },
+      { label: "Photos", Icon: Images, to: "/photos" },
       { label: "People", Icon: UsersRound, to: "/people" },
-      { label: "Reports", Icon: BarChart3, to: "/reports" },
+      { label: "Reports & ROI", Icon: BarChart3, to: "/reports" },
       { label: "Payroll", Icon: Clock, to: "/payroll" },
     ],
   },
@@ -1110,15 +1114,14 @@ const SidebarNav: React.FC<{
       }
       if (it.to === "/requests/list") {
         if (!isClient) {
-          const actionable = counts.approvals + counts.pendingWalkups;
-          if (actionable > 0) {
+          if (counts.pendingWalkups > 0) {
             chip = {
-              text: actionable > 99 ? "99+" : String(actionable),
-              tone: counts.approvalsSlaBreach > 0 ? "orange" : "gold",
-              label:
-                counts.pendingWalkups > 0
-                  ? `${counts.approvals} pending approvals and ${counts.pendingWalkups} walk-ups to review`
-                  : `${counts.approvals} pending approvals`,
+              text:
+                counts.pendingWalkups > 99
+                  ? "99+"
+                  : String(counts.pendingWalkups),
+              tone: "gold",
+              label: `${counts.pendingWalkups} walk-ups to review`,
             };
           } else if (counts.tracker > 0) {
             chip = {
@@ -1523,9 +1526,20 @@ export const SparkSidebar: React.FC = () => {
   // fallback (while the counts query loads) AND as the ErrorBoundary
   // fallback below — so if the counts query ever throws, the nav stays
   // fully usable (just no badge numbers) instead of blanking the app.
-  const navSections = isClient ? visibleSections : ADMIN_NAV_SECTIONS;
+  const adminNavSections: NavSection[] = torch
+    ? ADMIN_NAV_SECTIONS.map((s) => ({
+        ...s,
+        items: s.items.map((it) =>
+          it.to === "/plans" ? { ...it, to: "/field-marketing" } : it,
+        ),
+      }))
+    : ADMIN_NAV_SECTIONS;
+  const adminAllNavSections: NavSection[] = torch
+    ? [...adminNavSections, { title: "Settings", pinned: true, items: [ADMIN_SETTINGS_ITEM] }]
+    : ADMIN_ALL_NAV_SECTIONS;
+  const navSections = isClient ? visibleSections : adminNavSections;
   const activePath = pickActivePath(
-    isClient ? visibleSections : ADMIN_ALL_NAV_SECTIONS,
+    isClient ? visibleSections : adminAllNavSections,
     pathname,
     isClient,
   );
