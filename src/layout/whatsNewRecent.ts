@@ -175,6 +175,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s101",
   "2026-12-21s100o",
   "2026-12-21s99",
   "2026-12-21s98",

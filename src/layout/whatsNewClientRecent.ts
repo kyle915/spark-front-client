@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s101",
+    date: "December 21, 2026",
+    title: "Faster client home and steadier request list paging",
+    items: [
+      "Faster client home load — Client home now fetches only the core summary numbers before displaying your overview, letting recent photos and upcoming events stream in separately instead of holding up the first screen.",
+      "Steadier paging on My Requests — Large request lists load 50 rows first and now wait for you to click Load 50 more instead of auto-loading every remaining page in the background.",
+      "Less background traffic during load — Spark now waits until a page finishes loading before warming other views in the background, and skips re-fetching the page you are already viewing.",
+    ],
+  },
+  {
     id: "2026-12-21s99",
     date: "December 21, 2026",
     title: "Simpler client home and clearer program metrics",

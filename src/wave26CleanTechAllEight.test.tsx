@@ -45,10 +45,11 @@ describe("Wave 26 — All 8 Clean-Tech Upgrades", () => {
     const clientQuery = readRepo("src/api/queries/ClientHomeOverviewQuery.ts");
     expect(clientQuery).toContain("query ClientHomeOverviewQuery");
     expect(clientQuery).toContain("tenantChannelSplit(");
-    expect(clientQuery).toContain("tenantWeeklySummary(");
-    expect(clientQuery).toContain("clientSignalCounts(");
-    expect(clientQuery).toContain("programPacing(");
-    expect(clientQuery).toContain("tenantRequestsRollup(");
+    expect(clientQuery).toContain("tenantConversionKpis(");
+    expect(clientQuery).not.toContain("tenantWeeklySummary(");
+    expect(clientQuery).not.toContain("clientSignalCounts(");
+    expect(clientQuery).not.toContain("programPacing(");
+    expect(clientQuery).not.toContain("activationPlans(");
 
     const adminQuery = readRepo("src/api/queries/AdminInsightsOverviewQuery.ts");
     expect(adminQuery).toContain("query AdminInsightsOverviewQuery");

@@ -63,6 +63,8 @@ const HotRelayPrefetch = () => {
   useEffect(() => {
     if (!tenantId) return;
     let cancelled = false;
+    let idleId: number | null = null;
+    let timerId: ReturnType<typeof globalThis.setTimeout> | null = null;
     const warm = () => {
       if (cancelled) return;
       void import("@/lib/prefetchHotRelayData")
@@ -73,17 +75,34 @@ const HotRelayPrefetch = () => {
         })
         .catch(() => {});
     };
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(warm, { timeout: 4000 });
+    const schedule = () => {
+      if (cancelled) return;
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(warm, { timeout: 5000 });
+      } else {
+        timerId = globalThis.setTimeout(warm, 2500);
+      }
+    };
+    // Wait until initial document resources finish loading so background
+    // warmup never competes with the active route's critical queries.
+    if (typeof document !== "undefined" && document.readyState !== "complete") {
+      window.addEventListener("load", schedule, { once: true });
       return () => {
         cancelled = true;
-        window.cancelIdleCallback?.(id);
+        window.removeEventListener("load", schedule);
+        if (idleId !== null && typeof window !== "undefined") {
+          window.cancelIdleCallback?.(idleId);
+        }
+        if (timerId !== null) globalThis.clearTimeout(timerId);
       };
     }
-    const timer = globalThis.setTimeout(warm, 1500);
+    schedule();
     return () => {
       cancelled = true;
-      globalThis.clearTimeout(timer);
+      if (idleId !== null && typeof window !== "undefined") {
+        window.cancelIdleCallback?.(idleId);
+      }
+      if (timerId !== null) globalThis.clearTimeout(timerId);
     };
   }, [tenantId, isClient]);
   return null;

@@ -608,7 +608,7 @@ const ClientOverviewHydrator: React.FC<{
   dateWindow: { startDate: string; endDate: string };
   isClient: boolean;
   children: ReactNode;
-}> = ({ tenantId, horizonWindow, dateWindow, isClient, children }) => {
+}> = ({ tenantId, horizonWindow, children }) => {
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const activeChannel = useChannelLensStore((s) => s.lens);
@@ -617,62 +617,10 @@ const ClientOverviewHydrator: React.FC<{
     [horizonWindow.startDate, horizonWindow.endDate],
   );
 
-  const currentFilters = useMemo(
-    () => ({
-      tenantId,
-      distributorIds: [] as string[],
-      rmmAsignedId: null,
-      quarter: null,
-      startDate: horizonWindow.startDate,
-      endDate: horizonWindow.endDate,
-      ...(isClient ? { clientView: true } : {}),
-      ...territoryArgs,
-    }),
-    [
-      tenantId,
-      horizonWindow.startDate,
-      horizonWindow.endDate,
-      isClient,
-      territoryArgs,
-    ],
-  );
-
-  const priorFilters = useMemo(
-    () => ({
-      tenantId,
-      distributorIds: [] as string[],
-      rmmAsignedId: null,
-      quarter: null,
-      startDate: horizonWindow.priorStart,
-      endDate: horizonWindow.priorEnd,
-      ...(isClient ? { clientView: true } : {}),
-      ...territoryArgs,
-    }),
-    [
-      tenantId,
-      horizonWindow.priorStart,
-      horizonWindow.priorEnd,
-      isClient,
-      territoryArgs,
-    ],
-  );
-
-  const photoFilters = useMemo(
-    () => ({
-      tenantId,
-      startDate: horizonWindow.startDate,
-      endDate: horizonWindow.endDate,
-      approved: true,
-      ...territoryArgs,
-    }),
-    [tenantId, horizonWindow.startDate, horizonWindow.endDate, territoryArgs],
-  );
-
   const variables = useMemo(
     () =>
       ({
         tenantId,
-        rollupTenantId: tenantId || null,
         startDate: horizonWindow.startDate,
         endDate: horizonWindow.endDate,
         priorStartDate: priorWin?.startDate ?? horizonWindow.startDate,
@@ -680,15 +628,6 @@ const ClientOverviewHydrator: React.FC<{
         hasPrior: Boolean(priorWin),
         ...territoryArgs,
         ...(activeChannel !== "all" ? { channel: activeChannel } : {}),
-        currentFilters,
-        priorFilters,
-        photoFirst: 10,
-        photoFilters,
-        pacingStartDate: null,
-        pacingEndDate: null,
-        activationPlanId: null,
-        aheadStartDate: dateWindow.startDate,
-        aheadEndDate: dateWindow.endDate,
       }) as ClientHomeOverviewQueryType["variables"],
     [
       tenantId,
@@ -697,11 +636,6 @@ const ClientOverviewHydrator: React.FC<{
       priorWin,
       territoryArgs,
       activeChannel,
-      currentFilters,
-      priorFilters,
-      photoFilters,
-      dateWindow.startDate,
-      dateWindow.endDate,
     ],
   );
 
