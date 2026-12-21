@@ -16,9 +16,13 @@ import {
   ChevronDown,
   Copy,
   CornerDownRight,
+  Download,
   History,
+  ListChecks,
   Mail,
   MessageSquare,
+  Mic,
+  MicOff,
   Pencil,
   Plus,
   Presentation,
@@ -41,6 +45,11 @@ import useSparkRole from "@/hooks/useSparkRole";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import AiMarkdown from "./LazyAiMarkdown";
 import { autolinkEntitiesInMarkdown } from "./aiMarkdownEntityLinks";
+import {
+  exportAnswerTablesToCsv,
+  formatAnswerAsExecBullets,
+  hasMarkdownTable,
+} from "./aiAnswerExport";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
 
 const LazyAiChartView = lazy(() => import("./AiChartView"));
@@ -120,6 +129,32 @@ type PersistedAskEnvelope = {
   turns: DataTurn[];
   metaById: Record<string, TurnEvidenceMeta>;
 };
+
+type SpeechRecognitionResultEventLike = {
+  resultIndex: number;
+  results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
+};
+
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionResultEventLike) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort?: () => void;
+};
+
+function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
+  if (typeof window === "undefined") return null;
+  const host = window as Window & {
+    SpeechRecognition?: new () => SpeechRecognitionLike;
+    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+  };
+  return host.SpeechRecognition ?? host.webkitSpeechRecognition ?? null;
+}
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -557,6 +592,99 @@ function CopySlackReplyButton({ text }: { text: string }) {
   );
 }
 
+function CopyBulletsReplyButton({
+  text,
+  question,
+}: {
+  text: string;
+  question?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    const bullets = formatAnswerAsExecBullets(text, question);
+    if (!bullets) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(bullets);
+        setCopied(true);
+        if (timerRef.current != null) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      /* ignore clipboard denial */
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      data-testid="ask-spark-copy-bullets-btn"
+      onClick={() => void handleCopy()}
+      title="Copy clean plain-text executive slide bullets"
+      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      style={{ ...META, background: "transparent", border: "none", padding: 0 }}
+    >
+      {copied ? (
+        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
+      ) : (
+        <ListChecks size={11} strokeWidth={1.85} aria-hidden="true" />
+      )}
+      <span>{copied ? "Copied bullets" : "Copy bullets"}</span>
+    </button>
+  );
+}
+
+function ExportCsvReplyButton({
+  text,
+  question,
+}: {
+  text: string;
+  question?: string;
+}) {
+  const [exported, setExported] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleExport = () => {
+    const res = exportAnswerTablesToCsv(text, question);
+    if (!res.ok) return;
+    setExported(true);
+    if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setExported(false), 1800);
+  };
+
+  return (
+    <button
+      type="button"
+      data-testid="ask-spark-export-csv-btn"
+      onClick={handleExport}
+      title="Download table data as formula-safe CSV"
+      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      style={{ ...META, background: "transparent", border: "none", padding: 0 }}
+    >
+      {exported ? (
+        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
+      ) : (
+        <Download size={11} strokeWidth={1.85} aria-hidden="true" />
+      )}
+      <span>{exported ? "Exported CSV" : "Export CSV"}</span>
+    </button>
+  );
+}
+
 function CopyThreadButton({
   transcript,
   disabled,
@@ -832,6 +960,9 @@ export const AskAiModal: React.FC<{
   const [threadsOpen, setThreadsOpen] = useState(false);
   const [deletingThreadId, setDeletingThreadId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [dictating, setDictating] = useState(false);
+  const speechCtor = useMemo(() => getSpeechRecognitionCtor(), []);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [turnMetaById, setTurnMetaById] = useState<
     Record<string, TurnEvidenceMeta>
   >(() => initialEnvelope.metaById);
@@ -870,13 +1001,49 @@ export const AskAiModal: React.FC<{
     priority: LAYER_PRIORITY.POPOVER,
   });
 
+  const stopDictation = useCallback(() => {
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      try {
+        if (typeof rec.abort === "function") rec.abort();
+        else rec.stop();
+      } catch {
+        /* ignore stop/abort errors on inactive recognition sessions */
+      }
+    }
+    if (mountedRef.current) setDictating(false);
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       streamAbortRef.current?.abort();
+      const rec = recognitionRef.current;
+      recognitionRef.current = null;
+      if (rec) {
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = null;
+        try {
+          if (typeof rec.abort === "function") rec.abort();
+          else rec.stop();
+        } catch {
+          /* ignore cleanup errors */
+        }
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (!open) {
+      stopDictation();
+    }
+  }, [open, stopDictation]);
 
   // Re-hydrate from sessionStorage whenever the active brand or detail scope changes.
   useEffect(() => {
@@ -886,6 +1053,7 @@ export const AskAiModal: React.FC<{
     consumedInitialRef.current = null;
     requestSeqRef.current += 1;
     streamAbortRef.current?.abort();
+    stopDictation();
     const env = loadAdminAskEnvelope(threadKey);
     cachedConversationIdRef.current = env.conversationId;
     turnMetaByIdRef.current = env.metaById;
@@ -902,7 +1070,7 @@ export const AskAiModal: React.FC<{
     setConfirmClear(false);
     setTurnMetaById(env.metaById);
     setDataTurns(env.turns);
-  }, [threadKey]);
+  }, [threadKey, stopDictation]);
 
   // Hydrate saved DB conversation threads for tenant-scoped Admin Ask Spark.
   // Compares server conversationId against cached sessionStorage conversationId
@@ -1114,6 +1282,55 @@ export const AskAiModal: React.FC<{
     !isBusy &&
     (Boolean(tenantId) || scope === "tenant");
 
+  useEffect(() => {
+    if (isBusy) {
+      stopDictation();
+    }
+  }, [isBusy, stopDictation]);
+
+  const toggleDictation = useCallback(() => {
+    if (!speechCtor || isBusy) return;
+    if (dictating) {
+      stopDictation();
+      return;
+    }
+    try {
+      const rec = new speechCtor();
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.lang = "en-US";
+      rec.onresult = (ev) => {
+        const chunks: string[] = [];
+        for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
+          const item = ev.results[i];
+          if (item?.[0]?.transcript) chunks.push(item[0].transcript);
+        }
+        const spoken = chunks.join(" ").trim();
+        if (spoken && mountedRef.current) {
+          setQuestion((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+        }
+      };
+      rec.onerror = () => {
+        if (recognitionRef.current === rec) {
+          recognitionRef.current = null;
+        }
+        if (mountedRef.current) setDictating(false);
+      };
+      rec.onend = () => {
+        if (recognitionRef.current === rec) {
+          recognitionRef.current = null;
+        }
+        if (mountedRef.current) setDictating(false);
+      };
+      recognitionRef.current = rec;
+      setDictating(true);
+      rec.start();
+    } catch {
+      recognitionRef.current = null;
+      setDictating(false);
+    }
+  }, [speechCtor, isBusy, dictating, stopDictation]);
+
   // Only auto-focus on desktop pointer devices so mobile viewports don't pop
   // the software keyboard over the thread when opening the panel.
   useEffect(() => {
@@ -1138,6 +1355,7 @@ export const AskAiModal: React.FC<{
     async (raw?: string) => {
       const q = (raw ?? question).trim();
       if (!q || pendingData || (!tenantId && scope !== "tenant")) return;
+      stopDictation();
       const requestThreadKey = threadKey;
       requestSeqRef.current += 1;
       const reqSeq = requestSeqRef.current;
@@ -1473,6 +1691,7 @@ export const AskAiModal: React.FC<{
       conversationId,
       location.pathname,
       territoryScope,
+      stopDictation,
     ],
   );
 
@@ -1937,7 +2156,7 @@ export const AskAiModal: React.FC<{
                                 "1px solid var(--spark-hairline, var(--spark-border))",
                             }}
                           >
-                            <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                               {dt.answer ? (
                                 <>
                                   <CopyReplyButton text={cleanAnswer} />
@@ -1959,6 +2178,16 @@ export const AskAiModal: React.FC<{
                                       },
                                     )}
                                   />
+                                  <CopyBulletsReplyButton
+                                    text={cleanAnswer}
+                                    question={dt.question}
+                                  />
+                                  {hasMarkdownTable(cleanAnswer) ? (
+                                    <ExportCsvReplyButton
+                                      text={cleanAnswer}
+                                      question={dt.question}
+                                    />
+                                  ) : null}
                                 </>
                               ) : null}
                               {isRecoverableTurn ? (
@@ -2192,6 +2421,36 @@ export const AskAiModal: React.FC<{
             className="spark-no-inner-focus-ring flex-1 min-w-0 max-h-36 resize-none bg-transparent py-1 text-[13.5px] leading-snug outline-none disabled:opacity-60"
             style={{ color: "var(--spark-text)" }}
           />
+          {speechCtor && !isBusy ? (
+            <button
+              type="button"
+              data-testid="ask-ai-voice-mic-btn"
+              onClick={toggleDictation}
+              aria-pressed={dictating}
+              aria-label={dictating ? "Stop voice dictation" : "Dictate question"}
+              title={dictating ? "Stop voice dictation" : "Dictate question"}
+              className="h-8 w-8 shrink-0 rounded-md inline-flex items-center justify-center transition hover:opacity-90 active:scale-95 cursor-pointer"
+              style={
+                dictating
+                  ? {
+                      background: "rgba(239, 90, 42, 0.14)",
+                      color: "var(--spark-orange)",
+                      border: "1px solid rgba(239, 90, 42, 0.45)",
+                    }
+                  : {
+                      background: "transparent",
+                      color: "var(--spark-text-secondary)",
+                      border: "1px solid var(--spark-border)",
+                    }
+              }
+            >
+              {dictating ? (
+                <MicOff size={14} strokeWidth={1.9} className="animate-pulse" aria-hidden="true" />
+              ) : (
+                <Mic size={14} strokeWidth={1.85} aria-hidden="true" />
+              )}
+            </button>
+          ) : null}
           {isBusy ? (
             <button
               type="button"

@@ -31,6 +31,23 @@ export interface AdminAiProvidersMeta {
   openaiReasoningModel?: string;
 }
 
+export interface AdminAiThumbsDownCluster {
+  label?: string;
+  cluster?: string;
+  topic?: string;
+  reason?: string;
+  count?: number;
+}
+
+export interface AdminAiChatQuality {
+  cacheHitPct?: number | null;
+  avgReasoningTokens?: number | null;
+  thumbsUp?: number | null;
+  thumbsDown?: number | null;
+  unsupportedTurns?: number | null;
+  topThumbsDownClusters?: ReadonlyArray<string | AdminAiThumbsDownCluster> | null;
+}
+
 export interface AdminAiTelemetrySnapshot {
   windowHours: number;
   calls: number;
@@ -52,6 +69,7 @@ export interface AdminAiTelemetrySnapshot {
   promptCacheRetention: string;
   storeDisabled: boolean;
   providers?: AdminAiProvidersMeta;
+  chatQuality?: AdminAiChatQuality | null;
   byFeature: AdminAiTelemetryRow[];
   byModel: AdminAiTelemetryRow[];
   byTenant: AdminAiTelemetryRow[];
@@ -64,6 +82,7 @@ export async function fetchAdminAiTelemetry(
   const body = await requestJson<{
     ok?: boolean;
     telemetry?: AdminAiTelemetrySnapshot;
+    chatQuality?: AdminAiChatQuality | null;
   }>(
     url,
     { method: "GET" },
@@ -72,7 +91,10 @@ export async function fetchAdminAiTelemetry(
   if (!body?.telemetry) {
     throw new Error("Malformed AI telemetry response.");
   }
-  return body.telemetry;
+  return {
+    ...body.telemetry,
+    chatQuality: body.chatQuality ?? body.telemetry.chatQuality ?? null,
+  };
 }
 
 export interface AdminAiDiagnosticProbe {

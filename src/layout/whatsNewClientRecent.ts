@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s97",
+    date: "December 21, 2026",
+    title: "Charts, CSV Export, Slide Bullets & Buyer Talking Points in Ask Spark",
+    items: [
+      "Visual charts & instant exports in Ask Spark — Answers with tables now render interactive inline bar or trend charts, let you export tables straight to CSV, and copy clean executive bullet points in one click.",
+      "Faster answers & smarter starter prompts — Ask Spark now starts with tailored prompts like Draft buyer talking points from approved recaps, uses exact code calculations when needed, and caches identical repeat questions for instant replies.",
+    ],
+  },
+  {
     id: "2026-12-21s96",
     date: "December 21, 2026",
     title: "Faster Page Loads, Smoother Recap Scrolling & Cleaner Release History",

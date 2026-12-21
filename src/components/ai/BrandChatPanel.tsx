@@ -1,4 +1,13 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useLocation } from "react-router";
 import {
   ArrowUpRight,
@@ -8,7 +17,9 @@ import {
   Clock,
   Copy,
   CornerDownRight,
+  Download,
   History,
+  ListChecks,
   Mail,
   MessageSquare,
   Presentation,
@@ -35,7 +46,17 @@ import type { JumpOrigin } from "@/motion/opsMotion";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import AiMarkdown from "./LazyAiMarkdown";
 import { autolinkEntitiesInMarkdown } from "./aiMarkdownEntityLinks";
+import {
+  deriveChartFromMarkdownTable,
+  exportAnswerTablesToCsv,
+  formatAnswerAsExecBullets,
+  hasMarkdownTable,
+  isValidAiChart,
+} from "./aiAnswerExport";
+import type { AiChart } from "./AiChartView";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
+
+const LazyAiChartView = lazy(() => import("./AiChartView"));
 import {
   AskSparkChannelPill,
   AskSparkDateWindowPill,
@@ -78,8 +99,76 @@ import {
 
 type View = NonNullable<BrandChatQueryType["response"]["brandChat"]>;
 type Turn = View["turns"][number];
-type PanelTurn = Turn & { readonly stopped?: boolean };
+type PanelTurn = Turn & {
+  readonly stopped?: boolean;
+  readonly chart?: AiChart | null;
+};
 type ChatSession = View["sessions"][number];
+
+const BUYER_TALKING_POINTS_PROMPT =
+  "Draft buyer talking points from approved recaps";
+
+function buildClientStarterPrompts(
+  pathname: string,
+  routePrompts: readonly string[] | undefined,
+  rawSuggestions: readonly string[],
+): string[] {
+  const cleanPath = (pathname || "/").split("?")[0].replace(/\/+$/, "") || "/";
+  const isRecapRoute =
+    cleanPath.startsWith("/recaps") ||
+    cleanPath.startsWith("/custom-recap") ||
+    cleanPath.startsWith("/recap/") ||
+    cleanPath === "/my-approvals" ||
+    cleanPath === "/approvals" ||
+    cleanPath.startsWith("/photos");
+  const isReportRoute =
+    cleanPath === "/buyer-report" ||
+    cleanPath === "/retailer-pos" ||
+    cleanPath === "/reports" ||
+    cleanPath.startsWith("/reports/") ||
+    cleanPath === "/roi-pacing" ||
+    cleanPath === "/demo-costs";
+  const isStoreOrScheduleRoute =
+    cleanPath === "/account-map" ||
+    cleanPath.startsWith("/store/") ||
+    cleanPath === "/upcoming" ||
+    cleanPath.startsWith("/upcoming/") ||
+    cleanPath === "/calendar";
+
+  const kpiRoutePrompts = isRecapRoute
+    ? [
+        BUYER_TALKING_POINTS_PROMPT,
+        "Which 5 stores should we rebook?",
+        "Summarize retail conversion by chain",
+      ]
+    : isReportRoute
+      ? [
+          BUYER_TALKING_POINTS_PROMPT,
+          "Summarize retail conversion by chain",
+          "How many cans sampled MTD?",
+          "Which 5 stores should we rebook?",
+        ]
+      : isStoreOrScheduleRoute
+        ? [
+            "Which 5 stores should we rebook?",
+            BUYER_TALKING_POINTS_PROMPT,
+            "Plan next month's 15-store demo wave",
+          ]
+        : [
+            BUYER_TALKING_POINTS_PROMPT,
+            "How many cans sampled MTD?",
+            "Summarize retail conversion by chain",
+            "Which 5 stores should we rebook?",
+          ];
+
+  const merged = [
+    ...(kpiRoutePrompts.slice(0, 2)),
+    ...(routePrompts?.slice(0, 2) ?? []),
+    ...kpiRoutePrompts.slice(2),
+    ...rawSuggestions,
+  ];
+  return Array.from(new Set(merged.map((s) => s.trim()).filter(Boolean))).slice(0, 5);
+}
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
@@ -157,6 +246,99 @@ function CopySlackReplyButton({ text }: { text: string }) {
   );
 }
 
+function CopyBulletsReplyButton({
+  text,
+  question,
+}: {
+  text: string;
+  question?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    const bullets = formatAnswerAsExecBullets(text, question);
+    if (!bullets) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(bullets);
+        setCopied(true);
+        if (timerRef.current != null) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      /* ignore clipboard denial */
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      data-testid="ask-spark-copy-bullets-btn"
+      onClick={() => void handleCopy()}
+      title="Copy clean plain-text executive slide bullets"
+      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      style={{ ...META, background: "transparent", border: "none", padding: 0 }}
+    >
+      {copied ? (
+        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
+      ) : (
+        <ListChecks size={11} strokeWidth={1.85} aria-hidden="true" />
+      )}
+      <span>{copied ? "Copied bullets" : "Copy bullets"}</span>
+    </button>
+  );
+}
+
+function ExportCsvReplyButton({
+  text,
+  question,
+}: {
+  text: string;
+  question?: string;
+}) {
+  const [exported, setExported] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleExport = () => {
+    const res = exportAnswerTablesToCsv(text, question);
+    if (!res.ok) return;
+    setExported(true);
+    if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setExported(false), 1800);
+  };
+
+  return (
+    <button
+      type="button"
+      data-testid="ask-spark-export-csv-btn"
+      onClick={handleExport}
+      title="Download table data as formula-safe CSV"
+      className="inline-flex items-center gap-1 text-[11px] transition hover:opacity-80 cursor-pointer"
+      style={{ ...META, background: "transparent", border: "none", padding: 0 }}
+    >
+      {exported ? (
+        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
+      ) : (
+        <Download size={11} strokeWidth={1.85} aria-hidden="true" />
+      )}
+      <span>{exported ? "Exported CSV" : "Export CSV"}</span>
+    </button>
+  );
+}
+
 function CopyThreadButton({
   transcript,
   disabled,
@@ -211,7 +393,15 @@ function CopyThreadButton({
   );
 }
 
-function SourceChips({ turn, onNavigate }: { turn: Turn; onNavigate: () => void }) {
+function SourceChips({
+  turn,
+  hasChart,
+  onNavigate,
+}: {
+  turn: Turn;
+  hasChart?: boolean;
+  onNavigate: () => void;
+}) {
   const waveAction = turn.sources.find(
     (s) => s.tool === "propose_demo_wave" && s.link.includes("wave=1"),
   );
@@ -223,6 +413,7 @@ function SourceChips({ turn, onNavigate }: { turn: Turn; onNavigate: () => void 
       <AskSparkEvidenceBar
         sourceCount={evidenceCount}
         scopeLabel="approved program data"
+        hasChart={hasChart}
       >
         {evidenceCount > 0 ? (
           <div className="flex flex-wrap gap-1.5" aria-label="Sources">
@@ -386,6 +577,12 @@ function TurnView({
     !turn.stopped &&
     !String(turn.id).startsWith("stopped-") &&
     !String(turn.id).startsWith("interrupted-");
+  const showCsvExport = answered && Boolean(cleanAnswer) && hasMarkdownTable(cleanAnswer);
+  const inlineChart: AiChart | null = useMemo(() => {
+    if (!answered || !canFlagUnhelpful) return null;
+    if (isValidAiChart(turn.chart)) return turn.chart;
+    return deriveChartFromMarkdownTable(cleanAnswer, cleanQuestion);
+  }, [answered, canFlagUnhelpful, turn.chart, cleanAnswer, cleanQuestion]);
   const actionChips =
     answered && canFlagUnhelpful
       ? deriveAskSparkActionChips(
@@ -418,7 +615,13 @@ function TurnView({
           border: "1px solid var(--spark-hairline, var(--spark-border))",
         }}
       >
-        {answered ? <SourceChips turn={turn} onNavigate={onNavigate} /> : null}
+        {answered ? (
+          <SourceChips
+            turn={turn}
+            hasChart={Boolean(inlineChart)}
+            onNavigate={onNavigate}
+          />
+        ) : null}
         {answered ? (
           <AiMarkdown
             links={false}
@@ -432,6 +635,17 @@ function TurnView({
             {cleanAnswer}
           </p>
         )}
+        {inlineChart ? (
+          <div data-testid="brand-chat-inline-chart">
+            <Suspense
+              fallback={
+                <div className="skeleton-block h-44 rounded-lg mt-2" />
+              }
+            >
+              <LazyAiChartView chart={inlineChart} />
+            </Suspense>
+          </div>
+        ) : null}
         {actionChips.length > 0 ? (
           <AskSparkActionChipsRow chips={actionChips} onNavigate={onNavigate} />
         ) : null}
@@ -442,13 +656,23 @@ function TurnView({
         ) : null}
         {answered || turn.status === "not_grounded" ? (
           <div
-            className="mt-2.5 pt-2 flex items-center justify-between gap-3"
+            className="mt-2.5 pt-2 flex flex-wrap items-center justify-between gap-2"
             style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           >
             {answered && cleanAnswer ? (
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <CopyReplyButton text={cleanAnswer} />
                 <CopySlackReplyButton text={slackText} />
+                <CopyBulletsReplyButton
+                  text={cleanAnswer}
+                  question={cleanQuestion}
+                />
+                {showCsvExport ? (
+                  <ExportCsvReplyButton
+                    text={cleanAnswer}
+                    question={cleanQuestion}
+                  />
+                ) : null}
               </div>
             ) : (
               <span />
@@ -957,15 +1181,15 @@ export default function BrandChatPanel({
 
   const brand = view?.brandName || "your brand";
   const pageLabel = routeContextLabel(location.pathname);
-  const rawSuggestions = view?.suggestions ?? [];
-  const wavePrompt = "Plan next month's 15-store demo wave";
-  const baseSuggestions = rawSuggestions.some((s) => s.toLowerCase().includes("wave"))
-    ? rawSuggestions
-    : [wavePrompt, ...rawSuggestions.slice(0, 3)];
-  const merged = routePrompts?.length
-    ? [...routePrompts.slice(0, 3), ...baseSuggestions]
-    : baseSuggestions;
-  const dataSuggestions = Array.from(new Set(merged.filter(Boolean))).slice(0, 4);
+  const dataSuggestions = useMemo(
+    () =>
+      buildClientStarterPrompts(
+        location.pathname,
+        routePrompts,
+        view?.suggestions ?? [],
+      ),
+    [location.pathname, routePrompts, view?.suggestions],
+  );
 
   const canAsk = Boolean(question.trim()) && !pending && left !== 0 && Boolean(view);
 
@@ -1242,23 +1466,39 @@ export default function BrandChatPanel({
                     Try asking on {pageLabel}
                   </p>
                   <div className="flex flex-col gap-1.5">
-                    {dataSuggestions.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => ask(s)}
-                        className="group flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium text-left transition hover:opacity-90 active:scale-[0.99] cursor-pointer"
-                        style={chip}
-                      >
-                        <span style={TEXT}>{s}</span>
-                        <ArrowUpRight
-                          size={13}
-                          strokeWidth={1.85}
-                          className="shrink-0 opacity-50 group-hover:opacity-100 transition"
-                          style={TEXT}
-                        />
-                      </button>
-                    ))}
+                    {dataSuggestions.map((s) => {
+                      const isBuyerTalkingPoints = s === BUYER_TALKING_POINTS_PROMPT;
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          data-testid={
+                            isBuyerTalkingPoints
+                              ? "brand-chat-buyer-talking-points-chip"
+                              : undefined
+                          }
+                          onClick={() => ask(s)}
+                          className="group flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium text-left transition hover:opacity-90 active:scale-[0.99] cursor-pointer"
+                          style={
+                            isBuyerTalkingPoints
+                              ? {
+                                  ...chip,
+                                  borderColor:
+                                    "var(--spark-ok-border, var(--spark-border))",
+                                }
+                              : chip
+                          }
+                        >
+                          <span style={TEXT}>{s}</span>
+                          <ArrowUpRight
+                            size={13}
+                            strokeWidth={1.85}
+                            className="shrink-0 opacity-50 group-hover:opacity-100 transition"
+                            style={TEXT}
+                          />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

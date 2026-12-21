@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s97o",
+    date: "December 21, 2026",
+    title: "Ask Spark Model Routing, Code Interpreter, 3 Ops Tools & Quality Telemetry",
+    staffOnly: true,
+    items: [
+      "Code interpreter, adaptive routing & cache tuning — Enabled code interpreter with a 25/day per-brand cap, added adaptive routing between gpt-6.1-terra and gpt-6.2-sol, moved dynamic context after static instructions for higher cache hits, and added a short-TTL repeat-answer cache.",
+      "Three new staff ops tools & voice parity — Added ops_ba_reliability_lookup, ops_unbilled_revenue_summary, and ops_ai_spend_status strictly for Ignite staff, plus Web Speech voice dictation inside the admin Ask Spark modal.",
+      "Quality telemetry loop & scheduler parity — Added chatQuality rollups (cache-hit %, reasoning tokens, thumbs counts, unsupported turns, and PII-redacted feedback clusters) to AI Telemetry and updated all 4 scheduler parity tests to 54 specs.",
+    ],
+  },
+  {
     id: "2026-12-21s96o",
     date: "December 21, 2026",
     title: "Receipt Flag Launch, Overnight AI Batch Workflow & Faster API Concurrency",
@@ -153,6 +164,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s97o",
+  "2026-12-21s97",
   "2026-12-21s96o",
   "2026-12-21s96",
   "2026-12-20s95o",

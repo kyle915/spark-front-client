@@ -8,8 +8,10 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import {
   fetchAdminAiTelemetry,
   runAdminAiDiagnostic,
+  type AdminAiChatQuality,
   type AdminAiDiagnosticResult,
   type AdminAiTelemetrySnapshot,
+  type AdminAiThumbsDownCluster,
   type AiTelemetryWindowHours,
 } from "@/components/settings/adminAiTelemetryClient";
 import {
@@ -204,6 +206,16 @@ const fmtTok = (n: number): string =>
     : n >= 1_000
       ? `${(n / 1_000).toFixed(1)}k`
       : String(n);
+
+const normalizeCluster = (
+  item: string | AdminAiThumbsDownCluster,
+): { label: string; count: number | null } => {
+  if (typeof item === "string") return { label: item, count: null };
+  return {
+    label: item.label || item.cluster || item.topic || item.reason || "Unspecified",
+    count: typeof item.count === "number" && Number.isFinite(item.count) ? item.count : null,
+  };
+};
 
 const KpiCell: React.FC<{
   label: string;
@@ -1219,6 +1231,8 @@ const Inner: React.FC = () => {
                     ? ai.byTenant
                     : ai.byFeature;
               const maxRowSpend = Math.max(0, ...tabRows.map((r) => r.spendUsd));
+              const chatQuality: AdminAiChatQuality | null =
+                "chatQuality" in ai && ai.chatQuality ? ai.chatQuality : null;
               return (
                 <section aria-label="OpenAI spend, cache, and reliability" className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1472,6 +1486,107 @@ const Inner: React.FC = () => {
                       </div>
                     )}
                   </div>
+
+                  {chatQuality ? (() => {
+                    const up = typeof chatQuality.thumbsUp === "number" ? chatQuality.thumbsUp : 0;
+                    const down = typeof chatQuality.thumbsDown === "number" ? chatQuality.thumbsDown : 0;
+                    const totalFb = up + down;
+                    const helpfulPct = totalFb > 0 ? Math.round((up / totalFb) * 100) : null;
+                    const unsupported =
+                      typeof chatQuality.unsupportedTurns === "number"
+                        ? chatQuality.unsupportedTurns
+                        : null;
+                    const clusters = Array.isArray(chatQuality.topThumbsDownClusters)
+                      ? chatQuality.topThumbsDownClusters.filter(Boolean)
+                      : [];
+                    return (
+                      <div
+                        data-testid="system-health-ai-chat-quality-card"
+                        className="spark-card p-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+                              Ask Spark Quality &amp; Cache
+                            </h3>
+                            <p className="text-xs m-0 mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                              Prompt cache hit rate, reasoning tokens, and user feedback signals.
+                            </p>
+                          </div>
+                          {helpfulPct != null ? (
+                            <span className={`chip chip-sm ${helpfulPct >= 80 ? "chip-lime" : "chip-muted"}`}>
+                              {helpfulPct}% helpful
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="spark-kpi-band">
+                          <div
+                            className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+                            style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+                          >
+                            <KpiCell
+                              label="Cache hit"
+                              value={
+                                typeof chatQuality.cacheHitPct === "number"
+                                  ? `${chatQuality.cacheHitPct.toFixed(1)}%`
+                                  : "—"
+                              }
+                            />
+                            <KpiCell
+                              label="Avg reasoning tokens"
+                              value={
+                                typeof chatQuality.avgReasoningTokens === "number"
+                                  ? Math.round(chatQuality.avgReasoningTokens).toLocaleString()
+                                  : "—"
+                              }
+                            />
+                            <KpiCell
+                              label="Thumbs up / down"
+                              value={`${up.toLocaleString()} / ${down.toLocaleString()}`}
+                            />
+                            <KpiCell
+                              label="Unsupported turns"
+                              value={unsupported != null ? unsupported.toLocaleString() : "—"}
+                              tone={unsupported != null && unsupported > 0 ? "var(--spark-orange)" : undefined}
+                            />
+                          </div>
+                        </div>
+                        {clusters.length > 0 ? (
+                          <div className="space-y-1.5">
+                            <p
+                              className="mono text-[11px] m-0"
+                              style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
+                            >
+                              TOP THUMBS-DOWN CLUSTERS
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {clusters.slice(0, 6).map((item, idx) => {
+                                const { label, count } = normalizeCluster(item);
+                                return (
+                                  <span
+                                    key={`${label}-${idx}`}
+                                    className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs"
+                                    style={{
+                                      background: "var(--spark-surface-2)",
+                                      border: "1px solid var(--spark-border)",
+                                      color: "var(--spark-text-secondary)",
+                                    }}
+                                  >
+                                    <span>{label}</span>
+                                    {count != null ? (
+                                      <span className="tab-num font-semibold" style={{ color: "var(--spark-text)" }}>
+                                        {count.toLocaleString()}
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })() : null}
                 </section>
               );
             })() : (
