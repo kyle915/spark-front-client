@@ -2,7 +2,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RecapStickyOpsBar } from "./RecapStickyOpsBar";
 import {
-  orderInlineActions,
   orderMenuActions,
   type RecapStickyAction,
 } from "./recapStickyActions";
@@ -10,29 +9,19 @@ import {
 const noop = () => {};
 
 const actions: RecapStickyAction[] = [
-  { key: "approve-next", label: "Approve & next →", onClick: noop, phoneOnly: true },
-  { key: "share", label: "↗ Share", onClick: noop },
-  { key: "edit", label: "✎ Edit recap", onClick: noop },
-  { key: "archive", label: "Archive", onClick: noop },
+  { key: "edit", label: "Edit recap", onClick: noop },
+  { key: "share", label: "Share", onClick: noop },
   { key: "delete", label: "Delete", onClick: noop, tone: "danger" },
+  { key: "approve-only", label: "Approve without advancing", onClick: noop },
+  { key: "archive", label: "Archive", onClick: noop },
 ];
 
 describe("RecapStickyOpsBar action order", () => {
-  it("keeps Delete away from Approve on wide screens", () => {
-    // Approve is rendered after the inline group, so Delete must lead it.
-    expect(orderInlineActions(actions).map((a) => a.key)).toEqual([
-      "delete",
-      "share",
-      "edit",
-      "archive",
-    ]);
-  });
-
-  it("puts Delete last in the More menu, far from the approve item", () => {
+  it("preserves menu order and puts Delete strictly last", () => {
     expect(orderMenuActions(actions).map((a) => a.key)).toEqual([
-      "approve-next",
-      "share",
       "edit",
+      "share",
+      "approve-only",
       "archive",
       "delete",
     ]);
@@ -51,26 +40,34 @@ describe("RecapStickyOpsBar markup", () => {
         onNavigate: noop,
       }}
     >
-      <button type="button">Approve recap</button>
+      <button type="button">Send back</button>
+      <button type="button">Approve & next →</button>
     </RecapStickyOpsBar>,
   );
 
-  it("keeps Prev, Next, the count and Approve in the bar", () => {
+  it("keeps Prev, Next, the count, Send back, and Approve & next in the bar", () => {
     expect(html).toContain('aria-label="Previous recap in queue"');
     expect(html).toContain('aria-label="Next recap in queue"');
     expect(html).toContain("1 of 6");
-    expect(html).toContain("Approve recap");
+    expect(html).toContain("Send back");
+    expect(html).toContain("Approve &amp; next →");
     expect(html).toContain('aria-label="Recap actions"');
   });
 
-  it("offers one More menu button, closed until pressed", () => {
-    expect(html.match(/aria-haspopup="menu"/g)).toHaveLength(1);
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain('role="menu"');
+  it("keeps secondary actions out of the inline bar at every breakpoint", () => {
+    expect(html).not.toContain("recap-sticky-ops-inline");
+    expect(html).not.toContain("Edit recap");
+    expect(html).not.toContain("Share");
+    expect(html).not.toContain("Approve without advancing");
+    expect(html).not.toContain("Archive");
+    expect(html).not.toContain("Delete");
   });
 
-  it("never renders the phone-only action inline", () => {
-    expect(html).not.toContain("Approve &amp; next");
+  it("always shows one More menu button at all breakpoints, closed until pressed", () => {
+    expect(html.match(/aria-haspopup="menu"/g)).toHaveLength(1);
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("display:inline-flex");
+    expect(html).not.toContain('role="menu"');
   });
 
   it("centers stickily inside main instead of fixed to the full viewport", () => {
@@ -83,7 +80,7 @@ describe("RecapStickyOpsBar markup", () => {
   it("has no More button when there is nothing to put in it", () => {
     const bare = renderToStaticMarkup(
       <RecapStickyOpsBar>
-        <button type="button">Approve recap</button>
+        <button type="button">Approve</button>
       </RecapStickyOpsBar>,
     );
     expect(bare).not.toContain('aria-haspopup="menu"');

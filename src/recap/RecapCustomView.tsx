@@ -5178,32 +5178,6 @@ const RecapCustomViewInner = ({
               : null
           }
           actions={[
-            ...(!recap.approved && !recap.archivedAt && queueInfo?.nextUnapproved
-              ? [
-                  {
-                    key: "approve-next",
-                    label: "Approve & next →",
-                    onClick: () => handleApprove(true),
-                    disabled: isApproving,
-                    title:
-                      "Approve recap and advance to the next unapproved recap in the queue (a)",
-                    phoneOnly: true,
-                  },
-                ]
-              : []),
-            { key: "share", label: "Share", onClick: openShare },
-            ...(!recap.approved && !recap.archivedAt
-              ? [
-                  {
-                    key: "send-back",
-                    label: "Send back / Retake",
-                    onClick: () => setDeclineModalOpen(true),
-                    disabled: isDecliningCustom,
-                    title:
-                      "Send this recap back to the BA with a 1-tap photo/check-in retake link (d)",
-                  },
-                ]
-              : []),
             {
               key: "edit",
               label: "Edit recap",
@@ -5211,6 +5185,19 @@ const RecapCustomViewInner = ({
               title:
                 "Correct metrics, field values, sampled products and title (e). Changes are logged in edit history.",
             },
+            { key: "share", label: "Share", onClick: openShare },
+            ...(!recap.approved && !recap.archivedAt && queueInfo?.nextUnapproved
+              ? [
+                  {
+                    key: "approve-only",
+                    label: "Approve without advancing",
+                    onClick: () => handleApprove(false),
+                    disabled: isApproving,
+                    title:
+                      "Approve recap and email the requestor + mapped RMM without moving to the next recap",
+                  },
+                ]
+              : []),
             recap.archivedAt
               ? {
                   key: "unarchive",
@@ -5236,58 +5223,54 @@ const RecapCustomViewInner = ({
             },
           ]}
         >
+          {!recap.approved && !recap.archivedAt ? (
+            <button
+              type="button"
+              onClick={() => setDeclineModalOpen(true)}
+              disabled={isDecliningCustom}
+              className="recap-sticky-ops-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap"
+              title="Send this recap back to the BA with a 1-tap photo/check-in retake link (d)"
+            >
+              Send back
+            </button>
+          ) : null}
           {recap.approved ? (
             <span className="chip chip-lime">
               <StatusMorph value="Approved" />
             </span>
+          ) : queueInfo?.nextUnapproved && !recap.archivedAt ? (
+            <ActionMorphButton
+              onClick={() => handleApprove(true)}
+              disabled={isApproving}
+              phase={approvePhase}
+              className="px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap"
+              style={{ ...limeBtn, opacity: isApproving ? 0.5 : 1 }}
+              title="Approve recap and advance to the next unapproved recap in the queue (a)"
+              pendingLabel="Approving…"
+              successLabel="Approved →"
+            >
+              Approve & next →
+            </ActionMorphButton>
           ) : (
-            <>
-              <ActionMorphButton
-                onClick={() => handleApprove(false)}
-                disabled={isApproving || Boolean(recap.archivedAt)}
-                phase={approvePhase}
-                className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                style={
-                  queueInfo?.nextUnapproved
-                    ? {
-                        background: "transparent",
-                        color: "var(--spark-ok-ink)",
-                        border: "1px solid var(--spark-ok-border, var(--spark-border))",
-                        opacity: isApproving ? 0.5 : 1,
-                      }
-                    : { ...limeBtn, opacity: isApproving ? 0.5 : 1 }
-                }
-                title={
-                  recap.archivedAt
-                    ? "Unarchive before approving"
-                    : queueInfo?.nextUnapproved
-                      ? "Approve recap and email the requestor + mapped RMM"
-                      : "Approve recap and email the requestor + mapped RMM (a)"
-                }
-                pendingLabel="Approving…"
-                successLabel="Approved"
-              >
-                Approve recap
-              </ActionMorphButton>
-              {queueInfo?.nextUnapproved && !recap.archivedAt && (
-                // Phones have room for one primary button; there this
-                // action is the first item in the More menu instead.
-                <span className="recap-sticky-ops-from-sm">
-                  <ActionMorphButton
-                    onClick={() => handleApprove(true)}
-                    disabled={isApproving}
-                    phase={approvePhase}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                    style={{ ...limeBtn, opacity: isApproving ? 0.5 : 1 }}
-                    title="Approve recap and advance to the next unapproved recap in the queue (a)"
-                    pendingLabel="Approving…"
-                    successLabel="Approved →"
-                  >
-                    Approve & next →
-                  </ActionMorphButton>
-                </span>
-              )}
-            </>
+            <ActionMorphButton
+              onClick={() => handleApprove(false)}
+              disabled={isApproving || Boolean(recap.archivedAt)}
+              phase={approvePhase}
+              className="px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap"
+              style={{
+                ...limeBtn,
+                opacity: isApproving || recap.archivedAt ? 0.5 : 1,
+              }}
+              title={
+                recap.archivedAt
+                  ? "Unarchive before approving"
+                  : "Approve recap and email the requestor + mapped RMM (a)"
+              }
+              pendingLabel="Approving…"
+              successLabel="Approved"
+            >
+              Approve
+            </ActionMorphButton>
           )}
         </RecapStickyOpsBar>
       )}

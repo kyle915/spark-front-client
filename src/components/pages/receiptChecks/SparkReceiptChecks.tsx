@@ -9,6 +9,8 @@ import type {
 import type { SparkReceiptChecksCsvQuery as CsvQueryType } from "./__generated__/SparkReceiptChecksCsvQuery.graphql";
 import environment from "@/api/relay/environment";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PAYROLL_HUB_TABS } from "@/shared/sparkHubNav";
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { InkSwitch } from "@/motion/InkSwitch";
@@ -409,6 +411,7 @@ export default function SparkReceiptChecks() {
 
   return (
     <div className="space-y-5 w-full spark-scale">
+      <SparkHubTabs tabs={PAYROLL_HUB_TABS} ariaLabel="Payroll sections" />
       <SparkPageHeader
         title="Receipt checks"
         support="What Spark read off recap receipts: spend for billing, and recaps that need a second look."

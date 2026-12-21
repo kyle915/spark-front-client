@@ -266,13 +266,13 @@ describe("Wave 18 — High-Agency Studio Polish & Visual Audit Fixes", () => {
       const insightsSrc = readSrc(
         "src/components/pages/insights/SparkInsights.tsx",
       );
-      const adminDashSrc = readSrc(
-        "src/components/pages/dashboard-event/DashboardEvent.tsx",
+      const adminQueueSrc = readSrc(
+        "src/components/dashboard/AdminWorkQueue.tsx",
       );
 
       expect(dashSrc).not.toContain("<InsightsBody");
       expect(insightsSrc).toContain("omitTakeawayText = false");
-      expect(adminDashSrc).toContain('data-testid="ops-clear-inline-strip"');
+      expect(adminQueueSrc).toContain('data-testid="work-queue-clear"');
     });
   });
 

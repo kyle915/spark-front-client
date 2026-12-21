@@ -2,13 +2,36 @@ import { useEffect, useState, Suspense, lazy } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
+  Activity,
   ArrowRight,
   ArrowUpRight,
+  BookOpen,
+  Building2,
+  CalendarClock,
+  CalendarRange,
   Circle,
+  ClipboardList,
+  CreditCard,
   Diamond,
+  DollarSign,
+  FlaskConical,
+  HelpCircle,
   LayoutGrid,
+  ListChecks,
+  MapPin,
+  Package,
+  Palette,
+  Plug,
+  ShieldCheck,
+  Star,
+  Store,
+  Tags,
+  Truck,
+  Upload,
+  UsersRound,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { shouldShowMultiAgencySidebarLinks } from "@/layout/clientSidebarNav";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -68,6 +91,238 @@ const DEFAULT_ACTIVATIONS: ActivationPrefs = {
   onprem: true,
   event: true,
 };
+
+interface DirectoryLink {
+  label: string;
+  description: string;
+  to: string;
+  Icon: React.ComponentType<{
+    className?: string;
+    size?: number;
+    strokeWidth?: number;
+    style?: React.CSSProperties;
+  }>;
+  multiAgencyOnly?: boolean;
+}
+
+const ADMIN_DIRECTORY_GROUPS: ReadonlyArray<{
+  title: string;
+  links: readonly DirectoryLink[];
+}> = [
+  {
+    title: "Brand & appearance",
+    links: [
+      {
+        label: "Brand Kit",
+        description: "SKUs, talking points, MSRP & prep sheets",
+        to: "/brand-kit",
+        Icon: Palette,
+      },
+      {
+        label: "Brand Theme",
+        description: "Colors, logos & public portal styling",
+        to: "/customize-theme",
+        Icon: Palette,
+      },
+    ],
+  },
+  {
+    title: "Templates & catalogs",
+    links: [
+      {
+        label: "Recap Templates",
+        description: "Custom recap forms and question sets",
+        to: "/recaps/templates",
+        Icon: Star,
+      },
+      {
+        label: "Products",
+        description: "Brand SKU list and product details",
+        to: "/products/products-list",
+        Icon: Package,
+      },
+      {
+        label: "Locations",
+        description: "Markets, cities & town directory",
+        to: "/catalogs/locations/list",
+        Icon: MapPin,
+      },
+      {
+        label: "Retailers",
+        description: "Retailer banners and chain records",
+        to: "/catalogs/retailers/list",
+        Icon: Store,
+      },
+      {
+        label: "Store names",
+        description: "Combine duplicate store name spellings",
+        to: "/catalogs/store-names",
+        Icon: ListChecks,
+      },
+      {
+        label: "Distributors",
+        description: "Distributor accounts and catalog",
+        to: "/catalogs/distributors/list",
+        Icon: Truck,
+      },
+      {
+        label: "Event Types",
+        description: "Activation event type definitions",
+        to: "/catalogs/event-types/list",
+        Icon: CalendarRange,
+      },
+      {
+        label: "Product Types",
+        description: "Product category classifications",
+        to: "/catalogs/product-types/list",
+        Icon: Tags,
+      },
+      {
+        label: "Request Types",
+        description: "Intake request type options",
+        to: "/catalogs/request-types/list",
+        Icon: ClipboardList,
+      },
+    ],
+  },
+  {
+    title: "Clients & team",
+    links: [
+      {
+        label: "Clients",
+        description: "Brand workspaces and client records",
+        to: "/clients",
+        Icon: Building2,
+      },
+      {
+        label: "Team",
+        description: "Internal admins and staff accounts",
+        to: "/team",
+        Icon: UsersRound,
+      },
+      {
+        label: "Workspace & Agencies",
+        description: "Multi-agency partners and sharing rules",
+        to: "/workspace",
+        Icon: Building2,
+        multiAgencyOnly: true,
+      },
+    ],
+  },
+  {
+    title: "Imports & operations",
+    links: [
+      {
+        label: "Bulk Upload",
+        description: "Import multiple requests from a spreadsheet",
+        to: "/requests/bulk-upload",
+        Icon: Upload,
+      },
+      {
+        label: "Provider CSV Imports",
+        description: "Ingest external agency CSV files",
+        to: "/imports",
+        Icon: Upload,
+        multiAgencyOnly: true,
+      },
+      {
+        label: "Inventory & Kits",
+        description: "Sample stock, demo kits & storage tracking",
+        to: "/inventory",
+        Icon: Package,
+      },
+    ],
+  },
+  {
+    title: "Billing & finance",
+    links: [
+      {
+        label: "Billing & Invoices",
+        description: "Invoices, billing history & payment status",
+        to: "/billing",
+        Icon: DollarSign,
+      },
+      {
+        label: "Plans & Usage",
+        description: "Workspace plan tier and seat usage",
+        to: "/plans-billing",
+        Icon: CreditCard,
+      },
+      {
+        label: "Finance Queue",
+        description: "Unmatched costs and proof exceptions",
+        to: "/finance-queue",
+        Icon: ShieldCheck,
+        multiAgencyOnly: true,
+      },
+      {
+        label: "Demo Costs",
+        description: "Actual cost per activation and rate rollups",
+        to: "/demo-costs",
+        Icon: DollarSign,
+        multiAgencyOnly: true,
+      },
+    ],
+  },
+  {
+    title: "Integrations & AI",
+    links: [
+      {
+        label: "Calendar Sync",
+        description: "Connect and manage Google Calendar sync",
+        to: "/settings/calendar",
+        Icon: CalendarClock,
+      },
+      {
+        label: "AI Connector",
+        description: "MCP access, Google Sheets sync & webhooks",
+        to: "/ai-connector",
+        Icon: Plug,
+      },
+      {
+        label: "AI Knowledge Base",
+        description: "Help articles, knowledge gaps & embeddings",
+        to: "/help-knowledge",
+        Icon: BookOpen,
+      },
+    ],
+  },
+  {
+    title: "System & support",
+    links: [
+      {
+        label: "System Health",
+        description: "API health, email delivery & AI usage",
+        to: "/system-health",
+        Icon: Activity,
+      },
+      {
+        label: "Legal Acceptances",
+        description: "Terms of service acceptance audit trail",
+        to: "/legal-acceptances",
+        Icon: ShieldCheck,
+      },
+      {
+        label: "Setup Guide",
+        description: "Onboarding checklist and workspace setup",
+        to: "/setup-guide",
+        Icon: BookOpen,
+      },
+      {
+        label: "Help",
+        description: "Guides, FAQs and support resources",
+        to: "/help",
+        Icon: HelpCircle,
+      },
+      {
+        label: "Sandbox",
+        description: "Fictional brand preview for admins",
+        to: "/sandbox",
+        Icon: FlaskConical,
+      },
+    ],
+  },
+];
 
 /**
  * Editable row for the per-tenant linked Google Sheet.
@@ -162,9 +417,13 @@ const LinkedSheetRow: React.FC = () => {
 };
 
 function SparkSettingsBody() {
-  const { tenantMeta, tenantId } = useAuthStore();
-  const { isAdmin } = useSparkRole();
+  const { tenantMeta, tenantId, workspaceRole } = useAuthStore();
+  const { isAdmin, isClient } = useSparkRole();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const showMultiAgencyLinks = shouldShowMultiAgencySidebarLinks({
+    isClient,
+    workspaceRole,
+  });
 
   // Backend is the source of truth for per-user prefs. Load once, then
   // hold the three fields in local state for snappy controlled inputs;
@@ -498,6 +757,83 @@ function SparkSettingsBody() {
           <LinkedSheetRow />
         </div>
       </div>
+
+      {/* Admin & workspace pages directory */}
+      {isAdmin ? (
+        <div
+          className="spark-card rounded-[14px] p-6 space-y-5"
+          aria-label="Admin and workspace pages"
+        >
+          <div>
+            <h3 className="font-semibold text-sm m-0">
+              Admin &amp; workspace pages
+            </h3>
+            <p
+              className="text-xs m-0 mt-0.5"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Jump directly to catalogs, billing, integrations, and workspace tools.
+            </p>
+          </div>
+
+          <div className="space-y-5">
+            {ADMIN_DIRECTORY_GROUPS.map((group) => {
+              const links = group.links.filter(
+                (link) => !link.multiAgencyOnly || showMultiAgencyLinks,
+              );
+              if (links.length === 0) return null;
+              return (
+                <div key={group.title} className="space-y-2">
+                  <h4
+                    className="text-xs font-medium m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {group.title}
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {links.map((link) => (
+                      <Link
+                        key={link.to}
+                        to={link.to}
+                        className="group flex items-start gap-2.5 rounded-[8px] px-3 py-2.5 no-underline transition-colors hover:bg-[var(--spark-surface-2)]"
+                        style={{
+                          border: "1px solid var(--spark-border)",
+                          color: "var(--spark-text)",
+                        }}
+                      >
+                        <link.Icon
+                          size={15}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                          className="shrink-0 mt-0.5"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium truncate">
+                            {link.label}
+                          </span>
+                          <span
+                            className="block text-xs truncate mt-0.5"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {link.description}
+                          </span>
+                        </span>
+                        <ArrowRight
+                          size={13}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                          className="shrink-0 mt-1 opacity-55 transition-opacity group-hover:opacity-100"
+                        />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -507,7 +843,6 @@ export default function SparkSettings() {
     <Layout>
       <div className="space-y-6 max-w-5xl">
         <SparkPageHeader
-          eyebrow="System"
           title="Workspace settings"
           support="Manage workspace identity, time zone, currency, and automated sheet/digest behavior."
         />

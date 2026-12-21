@@ -26,6 +26,8 @@ import { Search, Star, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PEOPLE_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -268,6 +270,7 @@ const Inner: React.FC = () => {
 
   return (
     <div className="space-y-6 w-full max-w-[1600px]">
+      <SparkHubTabs tabs={PEOPLE_HUB_TABS} ariaLabel="People sections" />
       <SparkPageHeader
         eyebrow={`Favorites · ${favs.length.toLocaleString("en-US")} BAs`}
         title="Favorite ambassadors"

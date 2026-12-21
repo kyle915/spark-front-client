@@ -35,7 +35,8 @@ import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { LikeBurst } from "@/motion/LikeBurst";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { InkSwitch } from "@/motion/InkSwitch";
-import { PHOTOS_HUB_TABS } from "@/shared/sparkHubNav";
+import { PHOTOS_HUB_TABS, recapsHubTabsFor } from "@/shared/sparkHubNav";
+import { showsMissingRecaps } from "@/field/missingRecaps";
 import { TenantPhotoGalleryQuery } from "@/api/queries/TenantPhotoGalleryQuery";
 import type { TenantPhotoGalleryQuery as QueryType } from "@api/queries/__generated__/TenantPhotoGalleryQuery.graphql";
 import { CreatePhotoAlbumShareLinkMutation } from "@/api/mutations/DataPortabilityMutations";
@@ -1448,6 +1449,14 @@ const SparkPhotoGallery: React.FC = () => {
           chosen.length > 0 ? "pb-56 md:pb-44" : ""
         }`.trim()}
       >
+        {!isClient ? (
+          <SparkHubTabs
+            tabs={recapsHubTabsFor(
+              showsMissingRecaps(tenantSlug, tenantMeta?.requestUrlName),
+            )}
+            ariaLabel="Recaps sections"
+          />
+        ) : null}
         <SparkHubTabs tabs={PHOTOS_HUB_TABS} ariaLabel="Photo views" />
         <SparkPageHeader
           eyebrow="Recaps · Field gallery"

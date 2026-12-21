@@ -46,6 +46,9 @@ import { useAlertStore } from "@/store/alertStore";
 import { prefersReducedMotion } from "@/shared/map/mapFit";
 import { COVERAGE_MARK } from "@/shared/map/markerIcons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { isTorchTenant } from "@/field/torch";
+import { requestsHubTabsFor } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import { TerritoryScopeBadge } from "@/shared/TerritoryScopeBadge";
@@ -2004,6 +2007,14 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         selectedWaveList.length > 0 ? "pb-24" : ""
       }`.trim()}
     >
+      {!isClient ? (
+        <SparkHubTabs
+          tabs={requestsHubTabsFor(
+            isTorchTenant(tenantSlug, tenantMeta?.requestUrlName),
+          )}
+          ariaLabel="Requests sections"
+        />
+      ) : null}
       <SparkPageHeader
         title="Account map"
         support="One pin per store. Coverage counts filed recaps only: sampled is one visit, repeat is two or more."

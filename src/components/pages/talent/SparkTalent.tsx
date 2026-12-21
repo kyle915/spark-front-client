@@ -13,6 +13,8 @@ import { useSearchParams } from "react-router";
 import { LayoutGrid, Table2 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PEOPLE_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import { SparkIllustration } from "@/shared/SparkIllustration";
@@ -526,6 +528,7 @@ const TalentInner: React.FC = () => {
         activeTab === "roster" && effectiveSelectedIds.size > 0 ? "pb-24" : ""
       }`}
     >
+      <SparkHubTabs tabs={PEOPLE_HUB_TABS} ariaLabel="People sections" />
       <SparkPageHeader
         eyebrow={`Roster · ${visibleRows.length.toLocaleString("en-US")} of ${totalCount.toLocaleString("en-US")} BAs${searching ? " · searching…" : ""}`}
         title="Search talent"

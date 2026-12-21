@@ -8,6 +8,8 @@ import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import LeafTabs from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkSheet from "@/shared/SparkSheet";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -1082,6 +1084,7 @@ export default function SparkWeeklySummaries() {
   return (
     <Layout>
       <div className="spark-scale w-full max-w-[1440px] flex flex-col gap-4">
+        <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Reports sections" />
         <SparkPageHeader
           title="Client summaries"
           infoTip="Weekly briefs, monthly email drafts, and store recommendations written from approved recaps."

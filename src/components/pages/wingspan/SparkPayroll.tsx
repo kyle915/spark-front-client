@@ -14,6 +14,8 @@ import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PAYROLL_HUB_TABS } from "@/shared/sparkHubNav";
 import useSparkRole from "@/hooks/useSparkRole";
 import { WingspanPayrollPeriodsQuery } from "@/api/queries/WingspanPayrollPeriodsQuery";
 import type { WingspanPayrollPeriodsQuery as WingspanPayrollPeriodsQueryType } from "@api/queries/__generated__/WingspanPayrollPeriodsQuery.graphql";
@@ -67,6 +69,7 @@ const Inner: React.FC = () => {
 
   return (
     <div className="space-y-6 w-full max-w-[1600px]">
+      <SparkHubTabs tabs={PAYROLL_HUB_TABS} ariaLabel="Payroll sections" />
       <SparkPageHeader
         eyebrow="Payroll · Hours"
         title="Ambassador payroll"

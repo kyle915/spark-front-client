@@ -12,6 +12,8 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { COMMUNICATION_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
@@ -226,6 +228,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
   return (
     <div className="space-y-6 max-w-4xl">
+      <SparkHubTabs
+        tabs={COMMUNICATION_HUB_TABS}
+        ariaLabel="Inbox sections"
+      />
       <SparkPageHeader
         eyebrow="Communication"
         title="Announcements"

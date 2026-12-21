@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s100o",
+    date: "December 21, 2026",
+    title: "Unified Admin Work Queue, Cleaner Recap Review & Streamlined Navigation",
+    staffOnly: true,
+    items: [
+      "One work queue across brands — Live check-in alerts, overdue notices, and cross-brand pending queues now share one deduplicated, oldest-first list with brand and type filters and keyboard navigation. Discarding visible notices moved into a menu with a confirmation showing how many notices will be hidden for every admin.",
+      "Focused recap review bar — Previous, Next, Send back, and Approve & next stay visible while Edit, Share, Approve without advancing, Archive, and Delete sit inside the More menu (Delete last, with confirmation). When nothing is flagged, review checks collapse into a single expandable No issues found line.",
+      "Eight top-level admin links — Sidebar groups daily work under Dashboard, Inbox, Schedule, Requests (Walk-ups, Plans, Account Map), Recaps (Photos, Missing), People, Reports, and Payroll (Timesheet, Receipts, Payments). Catalogs, templates, clients, team, imports, and system pages moved to Settings, all searchable in Jump.",
+    ],
+  },
+  {
     id: "2026-12-21s97o",
     date: "December 21, 2026",
     title: "Ask Spark Model Routing, Code Interpreter, 3 Ops Tools & Quality Telemetry",
@@ -164,6 +175,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s100o",
   "2026-12-21s99",
   "2026-12-21s98",
   "2026-12-21s97o",

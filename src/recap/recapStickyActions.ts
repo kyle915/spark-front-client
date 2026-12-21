@@ -1,6 +1,8 @@
 /**
- * A secondary action (Share, Edit recap, Archive, Delete). Shown inline on
- * wide screens and inside the "More" menu on narrow ones.
+ * A secondary action (Edit recap, Share, Approve without advancing, Archive,
+ * Delete). Always placed inside the "More" menu at every breakpoint so the
+ * sticky bar stays focused on navigation, Send back, and the primary Approve
+ * action.
  */
 export type RecapStickyAction = {
   key: string;
@@ -11,28 +13,13 @@ export type RecapStickyAction = {
   /** `danger` = destructive (Delete); `active` = a toggle that is on. */
   tone?: "default" | "danger" | "active";
   /**
-   * Only offered in the "More" menu, and only on phones, where the bar has
-   * room for a single primary button. The matching bar button is wrapped in
-   * `recap-sticky-ops-from-sm` by the caller.
+   * Only offered in the "More" menu on narrow screens when a caller still
+   * renders a duplicate bar button wrapped in `recap-sticky-ops-from-sm`.
    */
   phoneOnly?: boolean;
 };
 
-/**
- * Wide screens: the destructive action leads the inline group, so it never
- * sits beside Approve at the far end of the bar.
- */
-export const orderInlineActions = (
-  actions: RecapStickyAction[],
-): RecapStickyAction[] => {
-  const bar = actions.filter((a) => !a.phoneOnly);
-  return [
-    ...bar.filter((a) => a.tone === "danger"),
-    ...bar.filter((a) => a.tone !== "danger"),
-  ];
-};
-
-/** More menu: the destructive action goes last, under a divider. */
+/** More menu: non-danger actions keep their declared order; destructive goes strictly last under a divider. */
 export const orderMenuActions = (
   actions: RecapStickyAction[],
 ): RecapStickyAction[] => [

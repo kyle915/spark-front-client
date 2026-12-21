@@ -174,19 +174,16 @@ describe("Wave 16 Track F2 — Repeat Booking, Mobile Map, Admin Ops Cockpit & T
     const dashSrc = read(
       "src/components/pages/dashboard-event/DashboardEvent.tsx",
     );
-    const triageIdx = dashSrc.indexOf("LazyCrossTenantOpsTriageStrip");
-    const snapshotIdx = dashSrc.indexOf("<TodaysSnapshot />");
-    const panelsIdx = dashSrc.indexOf("<TodayAttentionPanels");
+    const queueSrc = read("src/components/dashboard/AdminWorkQueue.tsx");
+    const queueIdx = dashSrc.indexOf("<AdminWorkQueue");
     const setupIdx = dashSrc.indexOf("<SetupChecklistCard");
 
-    expect(triageIdx).toBeGreaterThan(0);
-    expect(snapshotIdx).toBeGreaterThan(triageIdx);
-    expect(panelsIdx).toBeGreaterThan(snapshotIdx);
-    expect(setupIdx).toBeGreaterThan(panelsIdx);
+    expect(queueIdx).toBeGreaterThan(0);
+    expect(setupIdx).toBeGreaterThan(queueIdx);
 
-    // Active requests demoted to quiet header metadata link
-    expect(dashSrc).toContain('data-testid="ops-active-requests-meta"');
-    expect(dashSrc).toContain("Active requests: {counts.tracker.toLocaleString()}");
+    // Active requests demoted to quiet header metadata link inside the unified work queue
+    expect(queueSrc).toContain('data-testid="ops-active-requests-meta"');
+    expect(queueSrc).toContain("Active requests: {counts.tracker.toLocaleString()}");
   });
 
   it("3b. Renders oldest item age chips and 1-click Review oldest CTA in CrossTenantOpsTriageStrip with graceful fallback", () => {

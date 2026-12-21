@@ -15,12 +15,13 @@ import environment from "@/api/relay/environment";
 import { clearGraphQLQueryCache } from "@/api/relay/queryResponseCache";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import useSidebarCounts, { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
+import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import ClockSummaryCard from "@/components/dashboard/ClockSummaryCard";
 import TodayAttentionPanels, {
   OnTheSheets,
+  StartsTodayPanel,
 } from "@/components/dashboard/TodayAttentionPanels";
-import TodayAttentionStrip from "@/components/dashboard/TodayAttentionStrip";
+import AdminWorkQueue from "@/components/dashboard/AdminWorkQueue";
 import StaffingGlanceCard from "@/components/dashboard/StaffingGlanceCard";
 import SetupChecklistCard from "@/components/dashboard/SetupChecklistCard";
 import { UpcomingLowStockShiftsQuery } from "@/api/queries/UpcomingLowStockShiftsQuery";
@@ -33,16 +34,10 @@ const loadInsightsBody = () =>
     default: m.InsightsBody,
   }));
 const LazyInsightsBody = lazy(loadInsightsBody);
-const LazyCrossTenantOpsTriageStrip = lazy(
-  () => import("@/components/dashboard/CrossTenantOpsTriageStrip"),
-);
 import DashboardProgramSwitch from "@/field/DashboardProgramSwitch";
-import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
 import { useDashboardProgram } from "@/field/useDashboardProgram";
 import { DashboardSkeleton, PanelSkeleton } from "@/layout/PageSkeletons";
-import { SparkKpiLockup } from "@/shared/SparkStatBlocks";
-import { attentionSnapshotKpis } from "@/shared/sparkStat";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { InkSwitch } from "@/motion/InkSwitch";
 import {
@@ -50,12 +45,10 @@ import {
   ArrowDown,
   ArrowUpRight,
   BarChart3,
-  CheckCircle2,
   Clock,
   RefreshCw,
   Users,
 } from "lucide-react";
-import { useNavigate } from "react-router";
 import { BrandViewSwitch } from "@/components/brandGroup/BrandViewSwitch";
 import { useBrandView } from "@/components/brandGroup/useBrandView";
 
@@ -101,118 +94,9 @@ const OPS_STATUS_JUMPS: ReadonlyArray<{
 }> = [
   { key: "triage", label: "Triage", targetId: "ops-triage", icon: Activity },
   { key: "staffing", label: "Staffing", targetId: "ops-staffing", icon: Users },
-  { key: "clock", label: "Clock", targetId: "live-clock", icon: Clock },
+  { key: "clock", label: "Live board", targetId: "live-clock", icon: Clock },
   { key: "analytics", label: "Analytics", targetId: "performance", icon: BarChart3 },
 ];
-
-/**
- * Compact priority-glance card: pending approvals (SLA), recaps due,
- * upcoming 14d, unread alerts. Tremor lockups + CountReel; orange only
- * when attention-worthy. DashWind-ish band spacing.
- *
- * Sourced from useSidebarCounts so tracker / approvals / recaps-due
- * share the sidebar's server scalars — no extra 2,000-row fetch.
- */
-const TodaysSnapshot: React.FC = () => {
-  const navigate = useNavigate();
-  const counts = useSidebarCounts();
-  const { tenantSlug, tenantMeta } = useAuthStore();
-  const showMissing = showsMissingRecaps(
-    tenantSlug,
-    tenantMeta?.requestUrlName,
-  );
-  const allTiles = attentionSnapshotKpis({
-    ...counts,
-    showMissingRecaps: showMissing,
-  });
-  const opsClear =
-    counts.approvals === 0 &&
-    counts.approvalsSlaBreach === 0 &&
-    (!showMissing || counts.recapsDue === 0);
-  const visibleTiles = opsClear
-    ? allTiles.filter((t) => t.label !== "Recaps due")
-    : allTiles;
-
-  if (visibleTiles.length === 0 && !opsClear) return null;
-
-  const activeRequestsMetaLink =
-    counts.tracker > 0 ? (
-      <button
-        type="button"
-        data-testid="ops-active-requests-meta"
-        onClick={() => navigate("/requests/list")}
-        className="text-xs font-medium tab-num inline-flex items-center gap-1 cursor-pointer transition-colors hover:underline"
-        style={{
-          color: "var(--spark-text-meta)",
-          background: "transparent",
-          border: "none",
-          padding: 0,
-        }}
-        title="View all active requests in Master Tracker"
-      >
-        <span>Active requests: {counts.tracker.toLocaleString()}</span>
-        <ArrowUpRight size={12} strokeWidth={1.75} aria-hidden="true" />
-      </button>
-    ) : null;
-
-  if (opsClear && counts.upcoming === 0 && counts.alertsUnread === 0) {
-    return (
-      <div
-        data-testid="ops-clear-inline-strip"
-        className="flex flex-wrap items-center justify-between gap-2 py-0.5 text-xs"
-      >
-        <span
-          className="inline-flex items-center gap-1.5 font-medium"
-          style={{ color: "var(--spark-ok-ink)" }}
-        >
-          <CheckCircle2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
-          Recaps &amp; approvals clear
-        </span>
-        {activeRequestsMetaLink}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="spark-card px-4 py-3.5"
-      data-testid="needs-you-card"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="spark-kpi-label">Needs you</p>
-          {opsClear ? (
-            <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-xs font-medium"
-              style={{
-                background: "var(--spark-ok-bg)",
-                color: "var(--spark-ok-ink)",
-                border: "1px solid var(--spark-ok-border)",
-              }}
-            >
-              <CheckCircle2 size={13} strokeWidth={1.75} />
-              Recaps &amp; approvals clear
-            </span>
-          ) : null}
-        </div>
-        {activeRequestsMetaLink}
-      </div>
-      <div className="spark-stat-band-grid">
-        {visibleTiles.map((t) => (
-          <button
-            key={t.label}
-            type="button"
-            onClick={() => navigate(t.to)}
-            className="text-left transition cursor-pointer"
-            style={{ background: "transparent", border: "none", padding: 0 }}
-          >
-            <SparkKpiLockup {...t} />
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-};
 
 const CompactSkeletonStrip: React.FC<{ height: number; label: string }> = ({
   height,
@@ -577,35 +461,19 @@ function DashboardInner() {
                 style={{ scrollMarginTop: 84 }}
               >
                 {!isClient ? (
+                  <AdminWorkQueue refreshTick={opsRefreshKey} />
+                ) : (
                   <ErrorBoundary fallback={null}>
                     <Suspense
-                      fallback={
-                        <div
-                          data-testid="ops-triage-strip-skeleton"
-                          className="skeleton-block h-[52px] w-full rounded-xl"
-                          aria-busy="true"
-                          aria-label="Loading ops triage"
-                        />
-                      }
+                      fallback={<PanelSkeleton label="Loading today's attention" />}
                     >
-                      <LazyCrossTenantOpsTriageStrip
-                        refreshTick={opsRefreshKey}
+                      <TodayAttentionPanels
+                        key={opsRefreshKey}
+                        staff={false}
                       />
                     </Suspense>
                   </ErrorBoundary>
-                ) : null}
-                <Suspense
-                  fallback={
-                    <CompactSkeletonStrip
-                      height={92}
-                      label="Loading priority counts"
-                    />
-                  }
-                >
-                  <TodaysSnapshot />
-                </Suspense>
-
-                {!isClient ? <TodayAttentionStrip /> : null}
+                )}
 
                 {user && isAdmin && !isClient ? (
                   <ErrorBoundary fallback={null}>
@@ -617,17 +485,6 @@ function DashboardInner() {
                     </Suspense>
                   </ErrorBoundary>
                 ) : null}
-
-                <ErrorBoundary fallback={null}>
-                  <Suspense
-                    fallback={<PanelSkeleton label="Loading today's attention" />}
-                  >
-                    <TodayAttentionPanels
-                      key={opsRefreshKey}
-                      staff={!isClient}
-                    />
-                  </Suspense>
-                </ErrorBoundary>
               </div>
             )}
 
@@ -658,6 +515,23 @@ function DashboardInner() {
           className="spark-dash-rail space-y-4 lg:space-y-5"
           style={{ scrollMarginTop: 84 }}
         >
+          {user && !isClient ? (
+            <ErrorBoundary fallback={null}>
+              <Suspense
+                fallback={
+                  <CompactSkeletonStrip
+                    height={110}
+                    label="Loading today's shifts"
+                  />
+                }
+              >
+                <StartsTodayPanel
+                  key={opsRefreshKey}
+                  tenantId={tenantId || null}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          ) : null}
           {isAdmin ? (
             <ErrorBoundary fallback={null}>
               <Suspense

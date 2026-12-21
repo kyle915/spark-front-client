@@ -49,6 +49,8 @@ import {
 import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
 import type { ActivationPlansQuery as ActivationPlansQueryType } from "@api/queries/__generated__/ActivationPlansQuery.graphql";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { requestsHubTabsFor } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
@@ -3565,6 +3567,12 @@ export default function MasterTracker() {
   return (
     <Layout>
       <div className="spark-page spark-page-wide spark-tracker-page spark-fade-in spark-scale">
+        {!isClient ? (
+          <SparkHubTabs
+            tabs={requestsHubTabsFor(torchProgram)}
+            ariaLabel="Requests sections"
+          />
+        ) : null}
         <SparkPageHeader
           className="spark-tracker-header"
           title={isClient ? "My requests" : "Master tracker"}
