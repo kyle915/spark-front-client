@@ -675,7 +675,7 @@ function DashboardInner() {
               </Suspense>
             </ErrorBoundary>
           ) : null}
-          <div id="ops-staffing" style={{ scrollMarginTop: 84 }}>
+          <div id="ops-staffing" className="empty:hidden" style={{ scrollMarginTop: 84 }}>
             <ErrorBoundary fallback={null}>
               <Suspense
                 fallback={

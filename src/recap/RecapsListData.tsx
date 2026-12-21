@@ -17,8 +17,10 @@ import {
 } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { Link, useNavigate } from "react-router";
+import { Image as ImageIcon } from "lucide-react";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import { RecapsCardGridSkeleton } from "@/layout/PageSkeletons";
+import { RecapPhotoImg } from "./RecapPhotoImg";
 import { RecapsListQuery } from "@/api/queries/RecapsListQuery";
 import type { RecapsListQuery as RecapsListQueryType } from "@api/queries/__generated__/RecapsListQuery.graphql";
 import { CustomRecapsListQuery } from "@/api/queries/CustomRecapsListQuery";
@@ -75,6 +77,7 @@ import {
   type CachedRecapListKinds,
 } from "./recapListKindsCache";
 import { formatClientSafeRecapTitle } from "./clientRecapTitle";
+import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { formatRecapDisplayDate } from "@/utils/eventLabel";
 import {
@@ -172,6 +175,46 @@ type RecapsListFetchedBaseProps = RecapsListInnerSharedProps & {
   setShareTarget: Dispatch<SetStateAction<Recap | null>>;
 };
 
+function scanResultParts(recap: Recap): {
+  primary: string;
+  secondary: string | null;
+  mobile: string;
+} {
+  const hasEng = recap.engagements != null;
+  const hasSold = recap.productsSold != null;
+  if (hasEng && hasSold) {
+    const engText = `${recap.engagements!.toLocaleString("en-US")} eng`;
+    const soldText = `${recap.productsSold!.toLocaleString("en-US")} sold`;
+    return {
+      primary: engText,
+      secondary: soldText,
+      mobile: engText,
+    };
+  }
+  if (hasEng) {
+    const n = recap.engagements!;
+    return {
+      primary: `${n.toLocaleString("en-US")} ${n === 1 ? "engagement" : "engagements"}`,
+      secondary: null,
+      mobile: `${n.toLocaleString("en-US")} eng`,
+    };
+  }
+  if (hasSold) {
+    const soldText = `${recap.productsSold!.toLocaleString("en-US")} sold`;
+    return {
+      primary: soldText,
+      secondary: null,
+      mobile: soldText,
+    };
+  }
+  return { primary: "—", secondary: null, mobile: "—" };
+}
+
+const SCAN_GRID_WITH_STATUS =
+  "md:grid md:grid-cols-[40px_minmax(0,1.8fr)_104px_minmax(0,0.9fr)_124px_108px] md:items-center md:gap-3";
+const SCAN_GRID_NO_STATUS =
+  "md:grid md:grid-cols-[40px_minmax(0,2fr)_104px_minmax(0,1fr)_124px] md:items-center md:gap-3";
+
 const RecapCompactRow: React.FC<{
   recap: Recap;
   href: string;
@@ -183,6 +226,9 @@ const RecapCompactRow: React.FC<{
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
   needsEyesWhy?: string | null;
   deferPaint?: boolean;
+  eventAddress?: string | null;
+  brandName?: string | null;
+  showStatusCol: boolean;
 }> = ({
   recap,
   href,
@@ -193,6 +239,9 @@ const RecapCompactRow: React.FC<{
   onOpenRecap,
   needsEyesWhy,
   deferPaint,
+  eventAddress,
+  brandName,
+  showStatusCol,
 }) => {
   const baLabel = useBaLabel();
   const hoverTimerRef = useRef<number | null>(null);
@@ -213,16 +262,50 @@ const RecapCompactRow: React.FC<{
     archivedAt: recap.archivedAt,
     isClient,
   });
+  const display = formatEventDisplayTitle({
+    rawName: recap.name,
+    retailerName:
+      recap.retailerName && recap.retailerName !== "—"
+        ? recap.retailerName
+        : null,
+    address: eventAddress ?? null,
+    state: recap.stateCode,
+    brandName: brandName ?? null,
+    forClient: isClient,
+  });
+  const displayDate = formatRecapDisplayDate(recap.eventDate, recap.date);
+  const ambassador = baLabel(recap.baName) || "Unattributed";
+  const result = scanResultParts(recap);
+  const rowTitle = display.title || recap.name || "Untitled recap";
   const line = scanRecapLine({
-    who: baLabel(recap.baName) || "Unattributed",
+    who: ambassador,
     activation: recapActivationFilterLabel(recap.recapType),
-    date: formatRecapDisplayDate(recap.eventDate, recap.date),
+    date: displayDate,
     status: status.text,
     engagements: recap.engagements,
   });
+  const ariaSummary = `${rowTitle}${display.subtitle ? `, ${display.subtitle}` : ""} · ${line}`;
+  const statusColor =
+    status.tone === "attention"
+      ? "var(--spark-flag-ink, var(--spark-orange))"
+      : status.tone === "done"
+        ? "var(--spark-ok-ink)"
+        : "var(--spark-text-meta)";
+  const statusBg =
+    status.tone === "attention"
+      ? "rgba(var(--spark-orange-rgb, 239, 90, 42), 0.12)"
+      : status.tone === "done"
+        ? "rgba(var(--spark-ok-rgb), 0.12)"
+        : "rgba(var(--spark-ink-rgb), 0.06)";
+  const mobileMeta = [display.subtitle, displayDate || "No date", ambassador]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div
-      className={`spark-inset-row relative${deferPaint ? " spark-cv-recap-row" : ""}`}
+      className={`spark-inset-row flex items-center gap-2.5 min-w-0 transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.04)]${
+        deferPaint ? " spark-cv-recap-row" : ""
+      }`}
       onPointerEnter={() => {
         if (hoverTimerRef.current != null) {
           window.clearTimeout(hoverTimerRef.current);
@@ -246,9 +329,8 @@ const RecapCompactRow: React.FC<{
         }
       }}
       style={{
-        minHeight: 40,
+        minHeight: 56,
         padding: "8px 12px",
-        gap: 8,
         background: focused
           ? "rgba(var(--spark-ink-rgb),0.08)"
           : selected
@@ -262,31 +344,142 @@ const RecapCompactRow: React.FC<{
             : undefined,
       }}
     >
-      <Link
-        to={href}
-        onClick={(e) => onOpenRecap?.(recap, e)}
-        aria-label={line}
-        title={needsEyesWhy ? `${line}. ${needsEyesWhy}` : line}
-        className="absolute inset-0 z-[1]"
-      />
       <label
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 cursor-pointer shrink-0"
+        className="shrink-0 flex items-center justify-center p-1 -m-1 cursor-pointer"
       >
         <input
           type="checkbox"
           checked={selected}
           onChange={onToggleSelect}
-          aria-label={`Select ${line}`}
-          style={{ accentColor: "var(--spark-lime)", width: 14, height: 14 }}
+          aria-label={`Select ${rowTitle}`}
+          className="cursor-pointer block"
+          style={{ accentColor: "var(--spark-lime)", width: 15, height: 15 }}
         />
       </label>
-      <p
-        className="relative z-10 min-w-0 flex-1 truncate text-[13px] leading-tight"
-        style={{ color: "var(--spark-text)" }}
+      <Link
+        to={href}
+        onClick={(e) => onOpenRecap?.(recap, e)}
+        aria-label={ariaSummary}
+        title={needsEyesWhy ? `${ariaSummary}. ${needsEyesWhy}` : ariaSummary}
+        className={`flex-1 min-w-0 no-underline text-inherit rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--spark-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--spark-bg)] ${
+          showStatusCol ? SCAN_GRID_WITH_STATUS : SCAN_GRID_NO_STATUS
+        } flex items-center gap-3`}
       >
-        {line}
-      </p>
+        {/* Thumbnail */}
+        <div
+          className="h-10 w-10 shrink-0 rounded-lg overflow-hidden grid place-items-center"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          {recap.heroImage ? (
+            <RecapPhotoImg
+              displayUrl={recap.heroImage}
+              rawUrl={recap.heroImage}
+              width={400}
+              alt=""
+              className="h-full w-full"
+            />
+          ) : (
+            <ImageIcon
+              size={15}
+              strokeWidth={1.75}
+              style={{ color: "var(--spark-text-meta)" }}
+              aria-hidden
+            />
+          )}
+        </div>
+
+        {/* Store title + City, ST (and mobile compact second line) */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-baseline justify-between gap-2 min-w-0 md:block">
+            <p
+              className="min-w-0 truncate text-sm font-medium leading-tight m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              {rowTitle}
+            </p>
+            <span
+              className="md:hidden shrink-0 text-xs font-semibold tab-num whitespace-nowrap"
+              style={{ color: "var(--spark-text)" }}
+            >
+              {result.mobile}
+            </span>
+          </div>
+          {display.subtitle ? (
+            <p
+              className="hidden md:block truncate text-xs leading-tight mt-0.5 m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {display.subtitle}
+            </p>
+          ) : null}
+          <div className="md:hidden flex items-center justify-between gap-2 min-w-0 mt-0.5">
+            <p
+              className="min-w-0 truncate text-xs leading-tight m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {mobileMeta}
+            </p>
+            {showStatusCol ? (
+              <span
+                className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium leading-none whitespace-nowrap"
+                style={{ color: statusColor, background: statusBg }}
+              >
+                {status.text}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Date (desktop) */}
+        <span
+          className="hidden md:block text-xs tab-num whitespace-nowrap truncate"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          {displayDate || "No date"}
+        </span>
+
+        {/* Ambassador (desktop) */}
+        <span
+          className="hidden md:block text-xs truncate min-w-0"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          {ambassador}
+        </span>
+
+        {/* Result (desktop) */}
+        <div className="hidden md:flex md:flex-col md:items-end md:justify-center min-w-0">
+          <span
+            className="text-xs font-semibold tab-num whitespace-nowrap leading-tight"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {result.primary}
+          </span>
+          {result.secondary ? (
+            <span
+              className="text-xs tab-num whitespace-nowrap leading-tight mt-0.5"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {result.secondary}
+            </span>
+          ) : null}
+        </div>
+
+        {/* Status (desktop, only when list mixes statuses) */}
+        {showStatusCol ? (
+          <div className="hidden md:flex md:justify-end min-w-0">
+            <span
+              className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium leading-tight whitespace-nowrap"
+              style={{ color: statusColor, background: statusBg }}
+            >
+              {status.text}
+            </span>
+          </div>
+        ) : null}
+      </Link>
     </div>
   );
 };
@@ -585,6 +778,7 @@ const RecapsListFetched: React.FC<
 
   const [extraLegacy, setExtraLegacy] = useState<Recap[]>([]);
   const [extraCustom, setExtraCustom] = useState<Recap[]>([]);
+  const [extraAddresses, setExtraAddresses] = useState<Record<string, string>>({});
   const [legacyAfter, setLegacyAfter] = useState<string | null>(null);
   const [customAfter, setCustomAfter] = useState<string | null>(null);
   const [legacyHasMore, setLegacyHasMore] = useState(false);
@@ -616,6 +810,7 @@ const RecapsListFetched: React.FC<
   useEffect(() => {
     setExtraLegacy([]);
     setExtraCustom([]);
+    setExtraAddresses({});
     setLoadMoreError(null);
     setLoadingMore(false);
     setLoadedPages(1);
@@ -683,6 +878,16 @@ const RecapsListFetched: React.FC<
         setLegacyHasMore(Boolean(legacyPage.recaps.pageInfo.hasNextPage));
       }
       if (customPage?.customRecaps) {
+        const addedAddresses: Record<string, string> = {};
+        for (const edge of customPage.customRecaps.edges ?? []) {
+          const node = edge?.node;
+          if (node?.uuid && node?.eventAddress) {
+            addedAddresses[String(node.uuid)] = node.eventAddress;
+          }
+        }
+        if (Object.keys(addedAddresses).length > 0) {
+          setExtraAddresses((prev) => ({ ...prev, ...addedAddresses }));
+        }
         setExtraCustom((prev) =>
           appendUniqueByUuid(
             prev,
@@ -955,6 +1160,17 @@ const RecapsListFetched: React.FC<
     if (onTriageBaseRecapsChange) onTriageBaseRecapsChange(triageBase);
   }, [triageBase, onTriageBaseRecapsChange]);
 
+  const addressByUuid = useMemo(() => {
+    const map: Record<string, string> = { ...extraAddresses };
+    for (const edge of customData?.customRecaps?.edges ?? []) {
+      const node = edge?.node;
+      if (node?.uuid && node?.eventAddress) {
+        map[String(node.uuid)] = node.eventAddress;
+      }
+    }
+    return map;
+  }, [customData, extraAddresses]);
+
   const listFooter = (
     <div className="flex flex-col items-center gap-2 py-4">
       {canExpandWindow ? (
@@ -978,9 +1194,9 @@ const RecapsListFetched: React.FC<
       ) : null}
       {loadingMore ? (
         <p
-          className="mono text-[11px]"
+          className="mono text-xs"
           style={{
-            letterSpacing: "0.16em",
+            letterSpacing: "0.14em",
             color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
           }}
         >
@@ -994,7 +1210,7 @@ const RecapsListFetched: React.FC<
             screen are still here.
           </p>
           <p
-            className="mono text-[11px] mt-2 break-words"
+            className="mono text-xs mt-2 break-words"
             style={{ color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))" }}
           >
             {loadMoreError.slice(0, 300)}
@@ -1061,9 +1277,9 @@ const RecapsListFetched: React.FC<
                 {filterChips.map((chip) => (
                   <span
                     key={chip.key}
-                    className="mono text-[11px] px-2.5 py-1.5 rounded-full"
+                    className="mono text-xs px-2.5 py-1.5 rounded-full"
                     style={{
-                      letterSpacing: "0.12em",
+                      letterSpacing: "0.1em",
                       color: "var(--spark-ok-ink)",
                       background: "rgba(var(--spark-ok-rgb),0.10)",
                       border: "1px solid rgba(var(--spark-ok-rgb),0.28)",
@@ -1075,9 +1291,9 @@ const RecapsListFetched: React.FC<
                 <button
                   type="button"
                   onClick={onClearFilters}
-                  className="mono text-[11px] px-2.5 py-1.5 rounded-full font-semibold cursor-pointer"
+                  className="mono text-xs px-2.5 py-1.5 rounded-full font-semibold cursor-pointer"
                   style={{
-                    letterSpacing: "0.12em",
+                    letterSpacing: "0.1em",
                     color: "var(--spark-on-accent)",
                     background: "var(--spark-lime)",
                     border: "none",
@@ -1096,11 +1312,45 @@ const RecapsListFetched: React.FC<
   }
 
   if (density === "compact") {
+    const distinctStatuses = new Set(
+      windowed.map(
+        (r) =>
+          recapRowStatus({
+            emptyShell: recapIsEmptyShell(r),
+            approved: r.approved || justApprovedIds.has(r.id),
+            sharedAt: r.sharedAt,
+            archivedAt: r.archivedAt,
+            isClient,
+          }).text,
+      ),
+    );
+    const showStatusCol = distinctStatuses.size > 1;
     return (
       <>
-      <div>
-        <p className="spark-inset-label">Recaps</p>
-        <div className="spark-inset-group">
+      <div className="min-w-0">
+        <div className="spark-inset-group overflow-hidden">
+          <div
+            aria-hidden
+            className="hidden md:flex items-center gap-2.5 px-3 py-2 text-xs font-medium"
+            style={{
+              color: "var(--spark-text-meta)",
+              borderBottom: "1px solid rgba(var(--spark-ink-rgb), 0.06)",
+            }}
+          >
+            <span className="w-[15px] shrink-0" />
+            <div
+              className={`flex-1 min-w-0 ${
+                showStatusCol ? SCAN_GRID_WITH_STATUS : SCAN_GRID_NO_STATUS
+              }`}
+            >
+              <span />
+              <span>Store</span>
+              <span>Date</span>
+              <span>Ambassador</span>
+              <span className="text-right">Result</span>
+              {showStatusCol ? <span className="text-right">Status</span> : null}
+            </div>
+          </div>
           {windowed.map((r, idx) => (
             <RecapCompactRow
               key={r.uuid}
@@ -1113,6 +1363,9 @@ const RecapsListFetched: React.FC<
               forceApproved={justApprovedIds.has(r.id)}
               onOpenRecap={onOpenRecap}
               deferPaint={idx >= 16}
+              eventAddress={addressByUuid[r.uuid] ?? null}
+              brandName={brandDisplayName}
+              showStatusCol={showStatusCol}
               needsEyesWhy={needsEyesWhyText(
                 isClient ? null : triageById?.get(r.id),
               )}

@@ -1,117 +1,102 @@
-import { useEffect, useMemo, useState } from "react";
-import { resolveLoadingPhrases } from "./loadingCopy";
+import { useEffect, useState } from "react";
+import {
+  resolveLoadingLabel,
+  SLOW_LOAD_DELAY_MS,
+  STILL_LOADING_LABEL,
+} from "./loadingCopy";
 
 export interface SparkWorkingIndicatorProps {
-  /** Contextual aria/panel label used to pick domain-appropriate copy. */
+  /** Contextual label announced to screen readers (defaults to "Loading"). */
   label?: string | null;
-  /** Also inspect `window.location.pathname` when rendered as a route fallback. */
+  /** Kept optional for caller compatibility; loading uses calm uniform copy. */
   usePathname?: boolean;
-  /** Delay before revealing text so cached/fast loads (<280ms) never flash. */
+  /** Delay before revealing the quiet "Still loading" text (defaults to 5000ms). */
   delayMs?: number;
-  /** Interval between progressive status phrases on longer queries. */
+  /** Kept optional for caller compatibility. */
   stepIntervalMs?: number;
-  /** Compact inline treatment for narrow strips and nested cards. */
+  /** Compact spacing for narrow strips and nested cards. */
   compact?: boolean;
+  /** Plain-language error reason to show in place of the loading indicator. */
+  error?: string | null;
+  /** Optional retry callback rendered alongside `error`. */
+  onRetry?: () => void;
 }
 
 /**
- * Hardware-accelerated 4-bar telemetry pulse + progressive status copy
- * ("One second — crunching the numbers…") for Suspense & analytics skeletons.
+ * Quiet loading status companion for skeletons.
+ *
+ * Renders an `sr-only` polite live announcement immediately, reveals a quiet
+ * 12px "Still loading" label only after `delayMs` (5 seconds by default), and
+ * renders a plain error reason + Retry button when `error` is set.
  */
 export function SparkWorkingIndicator({
   label,
-  usePathname = false,
-  delayMs = 280,
-  stepIntervalMs = 2200,
+  delayMs = SLOW_LOAD_DELAY_MS,
   compact = false,
+  error,
+  onRetry,
 }: SparkWorkingIndicatorProps) {
-  const pathname =
-    usePathname && typeof window !== "undefined"
-      ? window.location.pathname
-      : null;
-
-  const phrases = useMemo(
-    () => resolveLoadingPhrases(label, pathname),
-    [label, pathname],
-  );
-
-  const [visible, setVisible] = useState(() => delayMs <= 0);
-  const [step, setStep] = useState(0);
+  const accessibleLabel = resolveLoadingLabel(label);
+  const errorMessage = (error ?? "").trim();
+  const [slow, setSlow] = useState(() => !errorMessage && delayMs <= 0);
 
   useEffect(() => {
-    if (delayMs <= 0) {
-      setVisible(true);
+    if (errorMessage) {
+      setSlow(false);
       return;
     }
-    const showTimer = globalThis.setTimeout(() => {
-      setVisible(true);
+    if (delayMs <= 0) {
+      setSlow(true);
+      return;
+    }
+    setSlow(false);
+    const timer = globalThis.setTimeout(() => {
+      setSlow(true);
     }, delayMs);
-    return () => globalThis.clearTimeout(showTimer);
-  }, [delayMs]);
+    return () => globalThis.clearTimeout(timer);
+  }, [delayMs, errorMessage]);
 
-  useEffect(() => {
-    if (!visible) return;
-    const interval = globalThis.setInterval(() => {
-      setStep((prev) => (prev + 1) % phrases.length);
-    }, stepIntervalMs);
-    return () => globalThis.clearInterval(interval);
-  }, [visible, phrases.length, stepIntervalMs]);
-
-  if (!visible) {
-    return <span className="sr-only">{phrases[0]}</span>;
+  if (errorMessage) {
+    return (
+      <div
+        role="alert"
+        className={`flex flex-wrap items-center justify-center gap-2 text-xs ${compact ? "py-1" : "py-2"}`}
+        style={{ color: "var(--spark-text-secondary)" }}
+      >
+        <span>{errorMessage}</span>
+        {onRetry ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-semibold cursor-pointer"
+          >
+            Retry
+          </button>
+        ) : null}
+      </div>
+    );
   }
 
-  const activePhrase = phrases[step] ?? phrases[0];
+  if (!slow) {
+    return (
+      <span role="status" aria-live="polite" className="sr-only">
+        {accessibleLabel}
+      </span>
+    );
+  }
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`spark-working-pill ${compact ? "is-compact" : ""}`}
+      className="inline-flex items-center justify-center"
     >
-      <svg
-        width={compact ? 14 : 16}
-        height={compact ? 12 : 14}
-        viewBox="0 0 16 14"
-        fill="none"
-        aria-hidden="true"
-        className="spark-working-bars shrink-0"
+      <span className="sr-only">{accessibleLabel}. </span>
+      <span
+        className="text-xs font-medium"
+        style={{ color: "var(--spark-text-meta)" }}
       >
-        <rect
-          x="1"
-          y="3"
-          width="2.4"
-          height="10"
-          rx="1.2"
-          className="spark-working-bar spark-working-bar-1"
-        />
-        <rect
-          x="5.2"
-          y="1"
-          width="2.4"
-          height="12"
-          rx="1.2"
-          className="spark-working-bar spark-working-bar-2"
-        />
-        <rect
-          x="9.4"
-          y="4"
-          width="2.4"
-          height="9"
-          rx="1.2"
-          className="spark-working-bar spark-working-bar-3"
-        />
-        <rect
-          x="13.6"
-          y="2"
-          width="2.4"
-          height="11"
-          rx="1.2"
-          className="spark-working-bar spark-working-bar-4"
-        />
-      </svg>
-      <span key={step} className="spark-working-copy">
-        {activePhrase}
+        {STILL_LOADING_LABEL}
       </span>
     </div>
   );

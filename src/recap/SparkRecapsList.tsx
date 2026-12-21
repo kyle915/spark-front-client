@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer, useEscapeClose } from "@/hooks/useEscapeClose";
 import { cleanEventName, formatRecapDisplayDate } from "@/utils/eventLabel";
+import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
 import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import {
   useMutation,
@@ -203,7 +204,7 @@ const SlaHours: React.FC<{ since: string }> = ({ since }) => {
   const label = hours < 24 ? `${Math.max(1, Math.round(hours))}h since event` : `${Math.round(days)}d since event`;
   const color = days > 9 ? "var(--spark-orange)" : hours > 3 ? "var(--spark-warn-ink, #f5c042)" : "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))";
   return (
-    <p className="mono text-[11px] mt-1" style={{ letterSpacing: "0.08em", color }} title="Time since the activation — 3h is the sell, not 9 days.">
+    <p className="mono text-xs mt-1" style={{ letterSpacing: "0.06em", color }} title="Time since the activation — 3h is the sell, not 9 days.">
       {label}
     </p>
   );
@@ -383,6 +384,12 @@ export const RecapCard: React.FC<{
     brandName !== undefined
       ? brandName
       : tenantDisplayName(authRequestUrlName, authTenantSlug) || null;
+  const displayTitleInfo = formatEventDisplayTitle({
+    rawName: recap.name,
+    state: recap.stateCode,
+    brandName: resolvedBrandName,
+    forClient: isClient,
+  });
   const displayTitle = isClient
     ? formatClientSafeRecapTitle(recap.name, {
         brandName: resolvedBrandName,
@@ -423,9 +430,9 @@ export const RecapCard: React.FC<{
   );
   const displayDate = formatRecapDisplayDate(recap.eventDate, recap.date);
   const dateKindLabel = recap.eventDate ? "Event" : "Filed";
-  const cardHeading = displayDate
+  const cardHeading = displayTitleInfo.title || (displayDate
     ? cleanEventName(displayTitle) || displayTitle
-    : displayTitle;
+    : displayTitle);
   const hideRedundantPhotoStatus =
     (isClient && status.tone === "done") ||
     (activePipeline === "needs_review" &&
@@ -558,7 +565,7 @@ export const RecapCard: React.FC<{
           style={
             recap.heroImage
               ? {
-                  fontSize: 11,
+                  fontSize: 12,
                   letterSpacing: "0.03em",
                   color: "rgba(255,255,255,0.95)",
                   background: "rgba(0,0,0,0.62)",
@@ -566,7 +573,7 @@ export const RecapCard: React.FC<{
                   borderRadius: 6,
                 }
               : {
-                  fontSize: 11,
+                  fontSize: 12,
                   letterSpacing: "0.03em",
                   color: "var(--spark-text-meta)",
                   background: "var(--spark-surface)",
@@ -621,7 +628,7 @@ export const RecapCard: React.FC<{
           {cardHeading}
         </p>
         <span
-          className="mono text-[11px] tab-num shrink-0 pt-0.5"
+          className="mono text-xs tab-num shrink-0 pt-0.5"
           style={{
             letterSpacing: "0.04em",
             color: "var(--spark-text-meta)",
@@ -633,7 +640,7 @@ export const RecapCard: React.FC<{
       <div className="mt-1 flex items-center justify-between gap-1.5 flex-wrap">
         {displayDate ? (
           <div
-            className="flex items-center gap-1.5 text-[11px] font-medium shrink-0 whitespace-nowrap tab-num"
+            className="flex items-center gap-1.5 text-xs font-medium shrink-0 whitespace-nowrap tab-num"
             style={{ color: "var(--spark-text-secondary)" }}
             data-testid="recap-card-event-date"
           >
@@ -643,7 +650,7 @@ export const RecapCard: React.FC<{
               className="shrink-0 opacity-75"
               aria-hidden
             />
-            <span className="mono text-[11px] uppercase tracking-[0.06em] opacity-75">
+            <span className="mono text-xs uppercase tracking-[0.06em] opacity-75">
               {dateKindLabel}
             </span>
             <span aria-hidden className="opacity-50">
@@ -654,7 +661,7 @@ export const RecapCard: React.FC<{
         ) : null}
         <span
           data-testid="recap-channel-badge"
-          className="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-[11px] font-medium leading-tight shrink-0 whitespace-nowrap"
+          className="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-xs font-medium leading-tight shrink-0 whitespace-nowrap"
           style={recapChannelBadgeStyle(channelBadge.tone)}
         >
           {channelBadge.label}
@@ -675,7 +682,7 @@ export const RecapCard: React.FC<{
         </div>
       ) : null}
       <div
-        className="text-[11px] mt-1 flex items-center gap-1 min-w-0"
+        className="text-xs mt-1 flex items-center gap-1 min-w-0"
         style={{
           color: "var(--spark-text-meta)",
         }}
@@ -701,7 +708,7 @@ export const RecapCard: React.FC<{
                   });
                 }}
                 title={`Open store profile for ${recap.retailerName}`}
-                className="relative z-20 underline underline-offset-2 cursor-pointer text-[11px]"
+                className="relative z-20 underline underline-offset-2 cursor-pointer text-xs"
                 style={{
                   color: "var(--spark-text-secondary)",
                   background: "none",
@@ -725,7 +732,7 @@ export const RecapCard: React.FC<{
       </div>
       {!isClient || !approved ? (
         <p
-          className="text-[11px] mt-0.5 tab-num truncate"
+          className="text-xs mt-0.5 tab-num truncate"
           style={{
             color: recap.approvalMeta ? "var(--spark-ok-ink)" : "var(--spark-text-meta)",
           }}
@@ -750,7 +757,7 @@ export const RecapCard: React.FC<{
             <div className="mt-1 flex items-center gap-1 flex-wrap">
               <span
                 data-testid="recap-merch-signal-pill"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
                 title={merchandisingSignals.map((s) => humanizeSnakeKeys(s.label)).join(" · ")}
                 style={{
                   background: "var(--spark-warn-bg, rgba(217, 119, 6, 0.12))",
@@ -783,7 +790,7 @@ export const RecapCard: React.FC<{
           </div>
         ) : (
           <span
-            className="text-[11px]"
+            className="text-xs"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Awaiting recap
@@ -2584,7 +2591,7 @@ export default function SparkRecapsList() {
             {!searchInput ? (
               <kbd
                 aria-hidden
-                className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono absolute right-2"
+                className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-xs font-mono absolute right-2"
                 style={{
                   color: "var(--spark-text-meta)",
                   border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -2843,7 +2850,7 @@ export default function SparkRecapsList() {
                     >
                       <span>{chip.label}</span>
                       {typeof chip.count === "number" ? (
-                        <span className="mono text-[11px] opacity-70 tab-num">
+                        <span className="mono text-xs opacity-70 tab-num">
                           {chip.count}
                         </span>
                       ) : null}
@@ -2940,9 +2947,9 @@ export default function SparkRecapsList() {
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className="mono text-[11px] uppercase"
+                      className="mono text-xs uppercase"
                       style={{
-                        letterSpacing: "0.12em",
+                        letterSpacing: "0.1em",
                         color: "var(--spark-text-meta)",
                       }}
                     >
@@ -2955,7 +2962,7 @@ export default function SparkRecapsList() {
                           setDateFrom("");
                           setDateTo("");
                         }}
-                        className="text-[11px] underline cursor-pointer"
+                        className="text-xs underline cursor-pointer"
                         style={{ color: "var(--spark-text-meta)", background: "transparent", border: 0 }}
                       >
                         Clear
@@ -3921,9 +3928,9 @@ export default function SparkRecapsList() {
         {meta.total > 0 && meta.loaded > 0 && (
           <div className="flex flex-col items-center gap-2 py-2">
             <p
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{
-                letterSpacing: "0.14em",
+                letterSpacing: "0.12em",
                 color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
               }}
             >

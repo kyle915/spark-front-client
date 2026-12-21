@@ -54,6 +54,7 @@ export const StaffingGlanceCard: React.FC = () => {
     return (
       <button
         type="button"
+        data-rail-card=""
         onClick={() => navigate("/schedule")}
         className="spark-card px-4 py-3.5 text-left w-full space-y-2.5 cursor-pointer transition hover:opacity-95"
         title="Open the Staffing Board"
@@ -89,6 +90,7 @@ export const StaffingGlanceCard: React.FC = () => {
   return (
     <section
       aria-label="Staffing at a glance"
+      data-rail-card=""
       className="spark-card spark-stat-band space-y-3.5"
     >
       <div className="flex items-center justify-between gap-2">
@@ -194,7 +196,7 @@ export const StaffingGlanceCard: React.FC = () => {
               }}
             >
               <span
-                className="block text-[11px] font-medium truncate"
+                className="block text-xs font-medium truncate"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {day.label}

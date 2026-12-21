@@ -108,7 +108,7 @@ describe("Wave 19: Data Credibility, Sub-Report Cohesion, Zero-Waterfall Speed &
     const snapSrc = readSrc(
       "src/components/pages/client-dashboard/ClientProgramSnapshot.tsx",
     );
-    expect(snapSrc).toContain("!hideDuplicateKpis || !embeddedInCard");
+    expect(snapSrc).toContain("if (hideDuplicateKpis && embeddedInCard)");
 
     const storeInsightsSrc = readSrc("src/components/ai/StoreInsightsCards.tsx");
     expect(storeInsightsSrc).not.toContain("borderRadius: 22");

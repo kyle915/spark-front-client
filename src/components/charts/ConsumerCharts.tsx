@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ChartBlock from "@/components/charts/ChartBlock";
 
-const LazyLineCanvas = lazy(() => import("@/components/charts/LazyLineCanvas"));
+const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
 import {
@@ -297,7 +297,7 @@ export const WeeklyPlot: React.FC<{
   }, [setHoveredIndexSafe]);
 
   const attachChartRef = useCallback(
-    (instance: ChartJS<"line", Array<number | null>, string> | null | undefined) => {
+    (instance: ChartJS<"bar", Array<number | null>, string> | null | undefined) => {
       canvasCleanupRef.current?.();
       canvasCleanupRef.current = null;
       const canvas = instance?.canvas;
@@ -382,27 +382,36 @@ export const WeeklyPlot: React.FC<{
     resetHover,
   ]);
 
-  const datasets = useMemo<ChartDataset<"line", Array<number | null>>[]>(() => {
+  const datasets = useMemo<ChartDataset<"bar" | "line", Array<number | null>>[]>(() => {
     void appearance;
+    const ink = chartInk();
+    const provisionalFill = colorWithAlpha(ink, 0.26);
+    const provisionalBorder = colorWithAlpha(ink, 0.55);
+    const isProvisionalBar = (i: number): boolean =>
+      provisionalIdx !== null && i >= provisionalIdx;
+
     if (!focusTypical || !spikeMeta) {
-      const baseMain = lineSeries({
+      const main: ChartDataset<"bar", Array<number | null>> = {
+        type: "bar",
         label: alignedPrior ? "This period" : axisCopy.measure,
         data: trend.values,
-        area: true,
-        provisionalFromIndex: provisionalIdx,
-      });
-      const main: ChartDataset<"line", Array<number | null>> = isSparseSeries
-        ? {
-            ...baseMain,
-            pointRadius: trend.values.map((v) =>
-              typeof v === "number" && Number.isFinite(v) && v > 0 ? 4.5 : 0,
-            ),
-            pointHoverRadius: 6,
-          }
-        : baseMain;
-      const out: ChartDataset<"line", Array<number | null>>[] = [main];
+        backgroundColor: trend.values.map((_, i) =>
+          isProvisionalBar(i) ? provisionalFill : ink,
+        ),
+        borderColor: trend.values.map((_, i) =>
+          isProvisionalBar(i) ? provisionalBorder : ink,
+        ),
+        borderWidth: trend.values.map((_, i) => (isProvisionalBar(i) ? 1 : 0)),
+        maxBarThickness: 28,
+        borderRadius: 4,
+        borderSkipped: "bottom",
+        categoryPercentage: 0.72,
+        barPercentage: 0.88,
+      };
+      const out: ChartDataset<"bar" | "line", Array<number | null>>[] = [main];
       if (alignedPrior) {
         out.push({
+          type: "line",
           ...lineSeries({
             label: formatPriorLegendLabel(priorShortLabel),
             data: alignedPrior,
@@ -414,6 +423,7 @@ export const WeeklyPlot: React.FC<{
       if (alignedOverlay) {
         const overlayStroke = seriesColor(0);
         out.push({
+          type: "line",
           label: alignedOverlay.label,
           data: alignedOverlay.values,
           yAxisID: "y1",
@@ -430,50 +440,36 @@ export const WeeklyPlot: React.FC<{
       }
       return out;
     }
-    const baseMain = lineSeries({
-      label: axisCopy.measure,
-      data: spikeMeta.typicalData,
-      area: true,
-      provisionalFromIndex: provisionalIdx,
-    });
-    const lastTypicalIdx = spikeMeta.typicalData.reduce<number>(
-      (acc, val, idx) => (val == null ? acc : idx),
-      -1,
+
+    const cappedValues = trend.values.map((v) =>
+      Math.min(v, spikeMeta.axisMax),
     );
-    const pointRadii = spikeMeta.typicalData.map((val, idx, arr) => {
-      if (val == null) return 0;
-      if (idx === lastTypicalIdx) return 4;
-      const isolated = arr[idx - 1] == null && arr[idx + 1] == null;
-      return isolated ? 3.5 : 0;
-    });
-
-    const mainDataset: ChartDataset<"line", Array<number | null>> = {
-      ...baseMain,
-      spanGaps: false,
-      pointRadius: pointRadii,
-    };
-
-    const connectorDataset: ChartDataset<"line", Array<number | null>> = {
+    const cappedMain: ChartDataset<"bar", Array<number | null>> = {
+      type: "bar",
       label: axisCopy.measure,
-      data: spikeMeta.connectorData,
-      borderColor: chartQuiet(),
-      backgroundColor: chartQuiet(),
-      borderWidth: 1.5,
-      borderDash: [4, 4],
-      tension: 0,
-      spanGaps: false,
-      fill: false,
-      pointRadius: 0,
-      pointHoverRadius: trend.values.map((v) =>
-        v > spikeMeta.axisMax ? 5 : 0,
+      data: cappedValues,
+      backgroundColor: trend.values.map((v, i) => {
+        if (isProvisionalBar(i)) return provisionalFill;
+        if (v > spikeMeta.axisMax) return colorWithAlpha(ink, 0.42);
+        return ink;
+      }),
+      borderColor: trend.values.map((v, i) =>
+        isProvisionalBar(i) || v > spikeMeta.axisMax ? provisionalBorder : ink,
       ),
+      borderWidth: trend.values.map((v, i) =>
+        isProvisionalBar(i) || v > spikeMeta.axisMax ? 1 : 0,
+      ),
+      maxBarThickness: 28,
+      borderRadius: 4,
+      borderSkipped: "bottom",
+      categoryPercentage: 0.72,
+      barPercentage: 0.88,
     };
 
-    return [mainDataset, connectorDataset];
+    return [cappedMain];
   }, [
     focusTypical,
     spikeMeta,
-    isSparseSeries,
     trend.values,
     provisionalIdx,
     alignedPrior,
@@ -483,7 +479,7 @@ export const WeeklyPlot: React.FC<{
     appearance,
   ]);
 
-  const cappedPeakPlugin = useMemo<Plugin<"line"> | null>(() => {
+  const cappedPeakPlugin = useMemo<Plugin<"bar"> | null>(() => {
     void appearance;
     if (!focusTypical || !spikeMeta) return null;
     const rawValues = trend.values;
@@ -491,15 +487,13 @@ export const WeeklyPlot: React.FC<{
     return {
       id: "sparkCappedPeakBadge",
       afterDatasetsDraw(chart) {
-        const meta = chart.getDatasetMeta(1)?.data?.length
-          ? chart.getDatasetMeta(1)
-          : chart.getDatasetMeta(0);
+        const meta = chart.getDatasetMeta(0);
         if (!meta?.data?.length) return;
         const { ctx, chartArea } = chart;
         const pillBg = chartInk();
         const pillFg = chartSurface();
         ctx.save();
-        ctx.font = "600 11px 'Space Grotesk', system-ui, sans-serif";
+        ctx.font = "600 12px 'Space Grotesk', system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
@@ -535,20 +529,27 @@ export const WeeklyPlot: React.FC<{
     };
   }, [focusTypical, spikeMeta, trend.values, appearance]);
 
-  const benchmarkAndPeakPlugin = useMemo<Plugin<"line"> | null>(() => {
+  const benchmarkAndPeakPlugin = useMemo<Plugin<"bar"> | null>(() => {
     void appearance;
     if (!showBenchmark) return null;
-    const nums = trend.values.filter(
-      (v): v is number => typeof v === "number" && Number.isFinite(v),
-    );
-    if (nums.length < 3) return null;
-    const avg = nums.reduce((s, n) => s + n, 0) / nums.length;
+    const completedEntries = trend.values
+      .map((v, idx) => ({ v, idx }))
+      .filter(
+        (entry) =>
+          typeof entry.v === "number" &&
+          Number.isFinite(entry.v) &&
+          (provisionalIdx === null || entry.idx < provisionalIdx),
+      );
+    if (completedEntries.length < 3) return null;
+    const avg =
+      completedEntries.reduce((s, entry) => s + entry.v, 0) /
+      completedEntries.length;
     if (avg <= 0) return null;
 
     let bestIdx = -1;
     let bestVal = -Infinity;
-    trend.values.forEach((v, idx) => {
-      if (typeof v === "number" && Number.isFinite(v) && v > bestVal) {
+    completedEntries.forEach(({ v, idx }) => {
+      if (v > bestVal) {
         bestVal = v;
         bestIdx = idx;
       }
@@ -580,10 +581,10 @@ export const WeeklyPlot: React.FC<{
           ctx.setLineDash([]);
 
           const avgText = `Avg ${count(Math.round(avg))}`;
-          ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
+          ctx.font = "600 12px 'JetBrains Mono', ui-monospace, monospace";
           const avgW = Math.ceil(ctx.measureText(avgText).width);
           const padX = 5;
-          const badgeH = 16;
+          const badgeH = 18;
           const badgeX = chartArea.right - avgW - padX * 2 - 2;
           const badgeY = Math.max(chartArea.top + 2, avgY - badgeH - 6);
           ctx.save();
@@ -602,19 +603,15 @@ export const WeeklyPlot: React.FC<{
           const pt = chart.getDatasetMeta(0)?.data?.[bestIdx];
           if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
             const label = `Peak ${count(bestVal)}`;
-            ctx.font = "600 10.5px 'Space Grotesk', system-ui, sans-serif";
+            ctx.font = "600 12px 'Space Grotesk', system-ui, sans-serif";
             const tw = Math.ceil(ctx.measureText(label).width);
             const pillW = tw + 12;
-            const pillH = 18;
+            const pillH = 20;
             const px = Math.min(
               Math.max(pt.x - pillW / 2, chartArea.left + 2),
               chartArea.right - pillW - 2,
             );
             const py = Math.max(chartArea.top + 2, pt.y - pillH - 8);
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
-            ctx.fillStyle = chartInk();
-            ctx.fill();
             ctx.beginPath();
             ctx.roundRect(px, py, pillW, pillH, 999);
             ctx.fillStyle = chartInk();
@@ -628,23 +625,38 @@ export const WeeklyPlot: React.FC<{
         ctx.restore();
       },
     };
-  }, [showBenchmark, trend.values, focusTypical, isSparseSeries, appearance]);
+  }, [showBenchmark, trend.values, provisionalIdx, focusTypical, isSparseSeries, appearance]);
 
-  const lineOptions = useMemo(() => {
+  const barOptions = useMemo(() => {
     void appearance;
     // WeeklyPlot renders our React <ChartHoverCard> directly above the plot;
     // keep Chart.js tooltip external as a no-op so hoverCrosshairPlugin stays active
     // without painting Chart.js's built-in #14160f canvas tooltip.
-    const base = chartOptions<"line">({
+    const base = chartOptions<"bar">({
       legend: Boolean((alignedPrior || alignedOverlay) && !focusTypical),
       externalTooltip: false,
     });
+    const baseXTicks =
+      base.scales?.x && "ticks" in base.scales.x ? base.scales.x.ticks : {};
+    const xAxisWithProvisional = {
+      ...base.scales?.x,
+      ticks: {
+        ...baseXTicks,
+        callback: (_val: string | number, index: number) => {
+          const lbl = trend.labels[index] ?? "";
+          if (provisionalIdx !== null && index >= provisionalIdx) {
+            return [lbl, "In progress"];
+          }
+          return lbl;
+        },
+      },
+    };
     const silentTooltip = {
       ...base.plugins?.tooltip,
       enabled: false,
       external: () => {},
     };
-    const onHover: ChartOptions<"line">["onHover"] = (event, elements, chart) => {
+    const onHover: ChartOptions<"bar">["onHover"] = (event, elements, chart) => {
       if (chart?.canvas) {
         chart.canvas.style.cursor = elements.length > 0 ? "pointer" : "default";
       }
@@ -666,7 +678,7 @@ export const WeeklyPlot: React.FC<{
           : ((idx + 0.5) / Math.max(1, trend.labels.length)) * 100;
       setHoveredIndexSafe(idx, xPct);
     };
-    const onClick: ChartOptions<"line">["onClick"] = (_event, elements) => {
+    const onClick: ChartOptions<"bar">["onClick"] = (_event, elements) => {
       const idx = elements[0]?.index;
       if (typeof idx === "number" && idx >= 0 && idx < trend.labels.length) {
         setSelectedWeekIndex(idx);
@@ -681,10 +693,11 @@ export const WeeklyPlot: React.FC<{
           ...base.plugins,
           tooltip: silentTooltip,
         },
-        ...(alignedOverlay
-          ? {
-              scales: {
-                ...base.scales,
+        scales: {
+          ...base.scales,
+          x: xAxisWithProvisional,
+          ...(alignedOverlay
+            ? {
                 y1: {
                   type: "linear",
                   display: true,
@@ -697,16 +710,16 @@ export const WeeklyPlot: React.FC<{
                     maxTicksLimit: 5,
                     font: {
                       family: "'JetBrains Mono', ui-monospace, monospace",
-                      size: 10.5,
+                      size: 12,
                     },
                     callback: (val) =>
                       alignedOverlay.isPercent ? `${val}%` : `${val}`,
                   },
                 },
-              },
-            }
-          : {}),
-      } as ChartOptions<"line">;
+              }
+            : {}),
+        },
+      } as ChartOptions<"bar">;
     }
     const tooltip = base.plugins?.tooltip;
     const baseYTicks =
@@ -726,14 +739,9 @@ export const WeeklyPlot: React.FC<{
         ...base.plugins,
         tooltip: {
           ...silentTooltip,
-          filter: (item: TooltipItem<"line">) => {
-            const isOutlier =
-              (trend.values[item.dataIndex] ?? 0) > spikeMeta.axisMax;
-            return isOutlier ? item.datasetIndex === 1 : item.datasetIndex === 0;
-          },
           callbacks: {
             ...tooltip?.callbacks,
-            label: (item: TooltipItem<"line">) => {
+            label: (item: TooltipItem<"bar">) => {
               const raw = trend.values[item.dataIndex] ?? item.parsed.y ?? 0;
               return raw > spikeMeta.axisMax
                 ? `${count(raw)} (peak week — above ${count(spikeMeta.axisMax)} scale)`
@@ -744,6 +752,7 @@ export const WeeklyPlot: React.FC<{
       },
       scales: {
         ...base.scales,
+        x: xAxisWithProvisional,
         y: {
           ...base.scales?.y,
           min: 0,
@@ -754,12 +763,13 @@ export const WeeklyPlot: React.FC<{
           },
         },
       },
-    } as ChartOptions<"line">;
+    } as ChartOptions<"bar">;
   }, [
     focusTypical,
     spikeMeta,
     trend.values,
-    trend.labels.length,
+    trend.labels,
+    provisionalIdx,
     alignedPrior,
     alignedOverlay,
     appearance,
@@ -942,7 +952,14 @@ export const WeeklyPlot: React.FC<{
   if (!trend.hasData) {
     return <Nothing title={axisCopy.title}>No approved recaps in these weeks yet.</Nothing>;
   }
-  const peakVal = Math.max(0, ...trend.values);
+  const completedPeakValues =
+    provisionalIdx !== null
+      ? trend.values.filter((_, idx) => idx < provisionalIdx)
+      : trend.values;
+  const peakVal = Math.max(
+    0,
+    ...(completedPeakValues.length > 0 ? completedPeakValues : trend.values),
+  );
   const tableRows = trend.labels.map((lbl, idx) => {
     const ovVal = alignedOverlay?.values[idx];
     const formattedOverlay =
@@ -1012,18 +1029,21 @@ export const WeeklyPlot: React.FC<{
           ) : null}
           <div className="relative h-full w-full max-sm:flex-1 max-sm:min-h-0">
             <Suspense fallback={null}>
-              <LazyLineCanvas
+              <LazyBarCanvas
                 ref={attachChartRef}
                 key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${overlayMetric}-${focusTypical ? "typical" : "full"}-${isSparseSeries ? "sparse" : "dense"}-${showBenchmark ? "bench" : "nobench"}`}
                 aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
                 data={{
                   labels: trend.labels,
-                  datasets,
+                  datasets: datasets as unknown as ChartDataset<
+                    "bar",
+                    Array<number | null>
+                  >[],
                 }}
-                options={lineOptions}
+                options={barOptions}
                 plugins={[
                   isSparseSeries ? nonZeroValues : lastValue,
-                  hoverCrosshairPlugin,
+                  hoverCrosshairPlugin as unknown as Plugin<"bar">,
                   ...(benchmarkAndPeakPlugin ? [benchmarkAndPeakPlugin] : []),
                   ...(cappedPeakPlugin ? [cappedPeakPlugin] : []),
                 ]}
@@ -1066,7 +1086,7 @@ export const WeeklyPlot: React.FC<{
               </span>
               {selectedWeekDetails.comparison.isProvisional ? (
                 <span
-                  className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                  className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
                   style={{
                     background: "var(--spark-surface-2)",
                     color: "var(--spark-text-secondary)",
@@ -1086,7 +1106,7 @@ export const WeeklyPlot: React.FC<{
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <div className="text-[11px] font-medium" style={META}>
+                <div className="text-xs font-medium" style={META}>
                   {axisCopy.measure}
                 </div>
                 <div
@@ -1120,7 +1140,7 @@ export const WeeklyPlot: React.FC<{
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <div className="text-[11px] font-medium" style={META}>
+                <div className="text-xs font-medium" style={META}>
                   {selectedWeekDetails.comparison.priorColumnLabel}
                 </div>
                 <div
@@ -1143,7 +1163,7 @@ export const WeeklyPlot: React.FC<{
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <div className="text-[11px] font-medium" style={META}>
+                <div className="text-xs font-medium" style={META}>
                   Approved recaps
                 </div>
                 <div
@@ -1165,7 +1185,7 @@ export const WeeklyPlot: React.FC<{
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium" style={META}>
+                  <div className="flex items-center gap-1.5 text-xs font-medium" style={META}>
                     <span
                       aria-hidden="true"
                       className="inline-block w-2 h-2 rounded-full shrink-0"
@@ -1193,7 +1213,7 @@ export const WeeklyPlot: React.FC<{
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <div className="text-[11px] font-medium" style={META}>
+                  <div className="text-xs font-medium" style={META}>
                     Consumers sampled
                   </div>
                   <div
@@ -1232,6 +1252,19 @@ export const WeeklyPlot: React.FC<{
         <p className="text-xs" style={META}>
           Y-axis zoomed to {count(spikeMeta.axisMax)} for typical weeks; peak week (
           {spikeMeta.peakLabel}: {count(spikeMeta.max)}) is badged at the top.
+        </p>
+      ) : null}
+      {provisionalIdx !== null && !note ? (
+        <p className="text-xs flex items-center gap-2 m-0" style={META}>
+          <span
+            aria-hidden="true"
+            className="inline-block w-2.5 h-2.5 rounded-[2px] shrink-0"
+            style={{
+              background: "rgba(var(--spark-ink-rgb), 0.26)",
+              border: "1px solid rgba(var(--spark-ink-rgb), 0.55)",
+            }}
+          />
+          <span>This week is in progress and excluded from the period average and peak.</span>
         </p>
       ) : null}
       {note ? (
@@ -1354,7 +1387,7 @@ export const ConsumersPerWeekTrend: React.FC<{ tenantId: string }> = ({ tenantId
     <ConsumersPerWeek
       tenantId={tenantId}
       {...window}
-      note={`Last ${TREND_WEEKS} completed weeks plus this week in progress (dashed), from approved recaps.`}
+      note={`Last ${TREND_WEEKS} completed weeks plus this week in progress (lighter bar, excluded from average and peak), from approved recaps.`}
     />
   );
 };
@@ -1632,7 +1665,7 @@ const StoreInner: React.FC<Window> = ({
                   autoGenerate: true,
                 })
               }
-              className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+              className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
               title={`Build a 1-click Buyer Pitch Pack for ${banner}`}
             >
               Build Buyer Pack
@@ -1701,7 +1734,7 @@ const StateInner: React.FC<
             onClick={() =>
               navigate(`/account-map?state=${encodeURIComponent(bar.label)}`)
             }
-            className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+            className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
             title={`Open ${bar.label} on Account Map`}
           >
             Map ↗
@@ -1756,7 +1789,7 @@ const ProductInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
                 skuFocus: [skuName],
               })
             }
-            className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+            className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
             title={`Build a SKU-focused Buyer Pack for ${skuName}`}
           >
             Build SKU Buyer Pack
@@ -1863,7 +1896,7 @@ const RetailerInner: React.FC<
                 autoGenerate: true,
               })
             }
-            className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+            className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
             title={`Build a 1-click Buyer Pitch Pack for ${bar.label}`}
           >
             Build Buyer Pack

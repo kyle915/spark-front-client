@@ -27,6 +27,8 @@ import {
   Users,
 } from "lucide-react";
 import { useAlertStore } from "@store/alertStore";
+import useSparkRole from "@/hooks/useSparkRole";
+import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 import { ImagePreviewModal } from "./components/ImagePreviewModal";
@@ -180,6 +182,7 @@ const RecapView = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const { isClient } = useSparkRole();
   const showAlert = useAlertStore((state) => state.showAlert);
 
   const [commitGeneratePdf, isExporting] =
@@ -612,6 +615,22 @@ const RecapView = () => {
     ? (imageSources[currentPreview.id] ?? currentPreview.file ?? "")
     : "";
 
+  const displayTitleInfo = formatEventDisplayTitle({
+    rawName: recap.name,
+    retailerName: recap.event?.request?.retailer?.name ?? null,
+    address: recap.event?.address ?? null,
+    brandName: recap.event?.tenant?.name ?? null,
+    forClient: isClient,
+  });
+  const displayRecapTitle = displayTitleInfo.title || recap.name;
+  const headerSupport = displayTitleInfo.subtitle
+    ? `Event Recap Summary · ${displayTitleInfo.subtitle}`
+    : "Event Recap Summary";
+  const showStoredNameLine =
+    !isClient &&
+    Boolean(displayTitleInfo.originalName) &&
+    displayTitleInfo.originalName !== displayRecapTitle;
+
   return (
     <Layout>
       <div className="spark-page spark-page-wide spark-fade-in spark-scale w-full space-y-5">
@@ -641,8 +660,8 @@ const RecapView = () => {
             }}
           >
             <SparkPageHeader
-              title={recap.name}
-              support="Event Recap Summary"
+              title={displayRecapTitle}
+              support={headerSupport}
               action={
                 <SparkGhostButton
                   className="!py-2 !px-4 !text-xs"
@@ -671,6 +690,15 @@ const RecapView = () => {
                 </SparkGhostButton>
               }
             />
+            {showStoredNameLine ? (
+              <p
+                className="text-xs m-0 -mt-2"
+                style={{ color: "var(--spark-text-meta)" }}
+                data-no-print=""
+              >
+                Stored name: {displayTitleInfo.originalName}
+              </p>
+            ) : null}
 
             {/* META INFO */}
             <div

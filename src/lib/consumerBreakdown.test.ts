@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   barLabel,
   barTitle,
+  completedWeekRows,
   contextIndexes,
+  isCurrentWeekStart,
   isCutOff,
   lastWeeksWindow,
   mondayOf,
@@ -194,6 +196,25 @@ describe("weekly trend", () => {
   it("has no data when every week is empty", () => {
     expect(weeklyTrend([{ weekStart: "2026-10-05", consumers: 0 }], today).hasData).toBe(false);
     expect(weeklyTrend([], today).hasData).toBe(false);
+  });
+
+  it("identifies and excludes the in-progress current week from completed-week summaries", () => {
+    expect(isCurrentWeekStart("2026-10-12", today)).toBe(true);
+    expect(isCurrentWeekStart("2026-10-05", today)).toBe(false);
+    expect(isCurrentWeekStart(null, today)).toBe(false);
+
+    const completed = completedWeekRows(
+      [
+        { weekStart: "2026-09-28", consumers: 300 },
+        { weekStart: "2026-10-05", consumers: 500 },
+        { weekStart: "2026-10-12", consumers: 40 },
+      ],
+      today,
+    );
+    expect(completed.map((w) => w.weekStart)).toEqual(["2026-09-28", "2026-10-05"]);
+    // Rows without weekStart are preserved for legacy callers.
+    const legacy: ReadonlyArray<{ weekStart?: string; consumers: number }> = [{ consumers: 10 }];
+    expect(completedWeekRows(legacy, today)).toEqual([{ consumers: 10 }]);
   });
 });
 

@@ -871,7 +871,6 @@ const Inner: React.FC<{
 
       {rows.length === 0 ? (
         <SparkEmptyState
-          illustration="calendar"
           title={
             isClient && scope.active && scope.summaryLabel
               ? `Nothing scheduled in ${scope.summaryLabel} in the next ${horizonDays} days`
@@ -879,65 +878,61 @@ const Inner: React.FC<{
           }
           body={
             isClient && scope.active
-              ? "Switch to All National to view upcoming activations outside your pinned territory."
+              ? "Your territory filter is hiding upcoming activations outside your pinned territory."
               : isClient
                 ? "Your requests show here once they're approved or waiting for approval."
                 : "Approved events and pending requests show here."
           }
           action={
-            <div className="flex flex-col items-center gap-3 w-full">
-              <div
-                data-testid="upcoming-empty-range-pills"
-                role="group"
-                aria-label="Quick upcoming date range"
-                className="inline-flex items-center gap-1.5 flex-wrap justify-center"
+            isClient && scope.active ? (
+              <button
+                type="button"
+                onClick={() => setMode("national")}
+                className="spark-btn-ghost"
               >
-                {UPCOMING_HORIZONS.map((opt) => {
-                  const active = horizonDays === opt.days;
-                  return (
-                    <button
-                      key={opt.days}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onHorizonChange(opt.days)}
-                      className="px-3 py-1.5 rounded-full text-xs font-semibold tab-num cursor-pointer transition"
-                      style={
-                        active
-                          ? {
-                              background: "var(--spark-text)",
-                              color: "var(--spark-surface)",
-                              border: "1px solid var(--spark-text)",
-                            }
-                          : {
-                              background: "var(--spark-surface)",
-                              color: "var(--spark-text-secondary)",
-                              border: "1px solid var(--spark-border)",
-                            }
-                      }
-                    >
-                      Next {opt.days} days
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-2 flex-wrap justify-center">
-                {isClient && scope.active ? (
-                  <button
-                    type="button"
-                    onClick={() => setMode("national")}
-                    className="spark-btn-ghost"
-                  >
-                    Switch to All National
-                  </button>
-                ) : null}
+                Switch to All National
+              </button>
+            ) : (
+              <div className="flex flex-col items-center gap-3 w-full">
+                <div
+                  data-testid="upcoming-empty-range-pills"
+                  role="group"
+                  aria-label="Quick upcoming date range"
+                  className="inline-flex items-center gap-1.5 flex-wrap justify-center"
+                >
+                  {UPCOMING_HORIZONS.map((opt) => {
+                    const active = horizonDays === opt.days;
+                    return (
+                      <button
+                        key={opt.days}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onHorizonChange(opt.days)}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold tab-num cursor-pointer transition"
+                        style={
+                          active
+                            ? {
+                                background: "var(--spark-text)",
+                                color: "var(--spark-surface)",
+                                border: "1px solid var(--spark-text)",
+                              }
+                            : {
+                                background: "var(--spark-surface)",
+                                color: "var(--spark-text-secondary)",
+                                border: "1px solid var(--spark-border)",
+                              }
+                        }
+                      >
+                        Next {opt.days} days
+                      </button>
+                    );
+                  })}
+                </div>
                 <Link to="/requests/create" className="spark-btn-primary">
                   Create Request
                 </Link>
-                <Link to="/requests/list" className="spark-btn-ghost">
-                  Open the tracker
-                </Link>
               </div>
-            </div>
+            )
           }
         />
       ) : visibleRows.length === 0 ? (

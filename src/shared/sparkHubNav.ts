@@ -10,7 +10,7 @@ export const SCHEDULE_HUB_TABS: readonly HubTabItem[] = [
   { label: "Upcoming", to: "/upcoming" },
   { label: "Calendar", to: "/calendar" },
   { label: "Staffing", to: "/schedule", adminOnly: true },
-  { label: "Live Clock", to: "/live-board", adminOnly: true },
+  { label: "Live board", to: "/live-board", adminOnly: true },
   { label: "Today", to: "/today" },
   { label: "Confirmations", to: "/event-confirmation", adminOnly: true },
 ];

@@ -33,7 +33,7 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
     expect(src).not.toContain("h-32 md:h-36");
   });
 
-  it("2. SparkRecapView & RecapCustomView strip raw Unicode glyphs, unify editorial-serif h1, remove duplicate status chips, and style checkboxes + tabular counts", () => {
+  it("2. SparkRecapView & RecapCustomView strip raw Unicode glyphs, unify spark-title h1, remove duplicate status chips, and style checkboxes + tabular counts", () => {
     const legacy = read("src/recap/SparkRecapView.tsx");
     const custom = read("src/recap/RecapCustomView.tsx");
 
@@ -44,8 +44,11 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
       expect(src, `${name} should drop raw Unicode UI glyphs`).not.toMatch(
         /[⬇↗⇄✎✓✕◉★◍]/u,
       );
-      expect(src, `${name} should use editorial-serif h1`).toContain(
-        "editorial-serif text-3xl font-medium",
+      expect(src, `${name} should use Spark app title font on h1`).toContain(
+        "spark-title text-2xl sm:text-[1.85rem] font-semibold",
+      );
+      expect(src, `${name} should not use editorial-serif on h1`).not.toContain(
+        "editorial-serif",
       );
       expect(src, `${name} must not mount RecapReviewerSummary`).not.toContain(
         "RecapReviewerSummary",

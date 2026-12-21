@@ -325,6 +325,34 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
           "sampled",
         ),
       ).toBeNull();
+
+      // Excludes the in-progress current week from avg, peak, aboveAvgCount, and totalWeeks.
+      const wed = new Date(2026, 10, 18); // Wednesday Nov 18, 2026 -> Monday Nov 16 is in progress
+      const excludingCurrent = computeWeeklyBenchmarkSummary(
+        byWeek,
+        "sampled",
+        priorByWeek,
+        wed,
+      );
+      expect(excludingCurrent).toMatchObject({
+        avg: 375,
+        peak: 450,
+        aboveAvgCount: 1,
+        totalWeeks: 2,
+        priorAvg: 300,
+        unitLabel: "sampled / wk",
+      });
+      expect(excludingCurrent?.noteText).toContain(
+        "Period benchmark: 375 sampled / wk (1 of 2 weeks at or above avg · Peak 450",
+      );
+      expect(
+        computeWeeklyBenchmarkSummary(
+          [{ weekStart: "2026-11-16", consumers: 90, recaps: 1 }],
+          "sampled",
+          undefined,
+          wed,
+        ),
+      ).toBeNull();
     });
 
     it("renders ProgramPerformanceStage cleanly with zero inline KPI sparklines, Ask Spark button, and Benchmark toggle", () => {

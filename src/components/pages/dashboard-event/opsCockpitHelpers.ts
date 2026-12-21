@@ -8,7 +8,7 @@ export const OPS_JUMP_SECTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: "ops-triage", label: "Ops Triage" },
-  { id: "live-clock", label: "Live Clock" },
+  { id: "live-clock", label: "Live board" },
   { id: "performance", label: "Program Analytics" },
 ];
 

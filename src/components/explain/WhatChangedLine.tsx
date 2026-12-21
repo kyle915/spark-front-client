@@ -1,4 +1,4 @@
-import { Suspense, useMemo } from "react";
+import { Suspense, useMemo, type ReactNode } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { TenantWhatChangedQuery } from "@/api/queries/TenantWhatChangedQuery";
@@ -10,11 +10,18 @@ import {
 
 type Window = { tenantId: string; startDate: string; endDate: string };
 
-const Inner: React.FC<Window & { className?: string }> = ({
+type WhatChangedLineProps = Window & {
+  className?: string;
+  /** Optional wrapper rendered only when `tenantWhatChanged.text` is non-empty. */
+  renderContainer?: (paragraph: ReactNode) => ReactNode;
+};
+
+const Inner: React.FC<WhatChangedLineProps> = ({
   tenantId,
   startDate,
   endDate,
   className,
+  renderContainer,
 }) => {
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
@@ -26,7 +33,7 @@ const Inner: React.FC<Window & { className?: string }> = ({
   const text = data.tenantWhatChanged?.text?.trim();
   // Too few approved recaps to compare: say nothing.
   if (!text) return null;
-  return (
+  const paragraph = (
     <p
       className={`text-sm leading-relaxed max-w-3xl ${className ?? ""}`}
       style={{ color: "var(--spark-text)" }}
@@ -34,6 +41,10 @@ const Inner: React.FC<Window & { className?: string }> = ({
       {text}
     </p>
   );
+  if (renderContainer) {
+    return <>{renderContainer(paragraph)}</>;
+  }
+  return paragraph;
 };
 
 /**
@@ -42,7 +53,7 @@ const Inner: React.FC<Window & { className?: string }> = ({
  * fails, or when there is too little data, so it can never take the
  * numbers above it down.
  */
-const WhatChangedLine: React.FC<Window & { className?: string }> = (props) => (
+const WhatChangedLine: React.FC<WhatChangedLineProps> = (props) => (
   <ErrorBoundary
     key={`${props.tenantId}|${props.startDate}|${props.endDate}`}
     fallback={null}

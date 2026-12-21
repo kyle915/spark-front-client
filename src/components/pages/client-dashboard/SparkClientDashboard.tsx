@@ -94,12 +94,14 @@ import {
 } from "@/components/charts/ProgramPerformanceStage";
 import { ArrowRight, Check, ChevronDown, Link2 } from "lucide-react";
 import {
+  CLIENT_HOME_PERIOD_OPTIONS,
   computeSnapshotHorizon,
   horizonComparisonShortLabel,
   lookaheadDaysForHorizon,
   retailerBarFillPct,
   SNAPSHOT_HORIZON_OPTIONS,
   type ClientAheadHorizon,
+  type ClientHomePeriodKey,
   type ClientSnapshotHorizon,
   type SnapshotHorizonWindow,
 } from "./clientSnapshotHelpers";
@@ -216,13 +218,6 @@ function parseClientHorizonParam(
 }
 
 type ExecDatePreset = "mtd" | "qtd" | "ytd" | "full";
-
-const EXEC_DATE_PRESETS: ReadonlyArray<{ key: ExecDatePreset; label: string }> = [
-  { key: "mtd", label: "MTD" },
-  { key: "qtd", label: "QTD" },
-  { key: "ytd", label: "YTD" },
-  { key: "full", label: "Full Program" },
-];
 
 function parseExecPresetParam(raw: string | null | undefined): ExecDatePreset | null {
   const clean = (raw ?? "").trim().toLowerCase();
@@ -1011,6 +1006,26 @@ const ClientInner: React.FC = () => {
     },
     [syncHorizonUrl, presetStorageKey],
   );
+  const handlePeriodChange = useCallback(
+    (next: ClientHomePeriodKey) => {
+      if (next === "30d" || next === "90d") {
+        handleHorizonChange(next);
+        return;
+      }
+      if (next === "ytd") {
+        handleHorizonChange("ytd");
+        return;
+      }
+      handleExecPresetChange(next);
+    },
+    [handleHorizonChange, handleExecPresetChange],
+  );
+  const activePeriod: ClientHomePeriodKey =
+    execPreset === "qtd" || execPreset === "ytd" || execPreset === "full"
+      ? execPreset
+      : execPreset === "mtd"
+        ? "30d"
+        : horizon;
   const handlePurchaseIntentChange = useCallback(
     (next: ClientPurchaseIntentSummary | null) => {
       setPurchaseIntentSummary((prev) => {
@@ -1222,7 +1237,7 @@ const ClientInner: React.FC = () => {
             type="button"
             aria-pressed={active}
             onClick={() => handleHorizonChange(opt.key)}
-            className="px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition border-0"
+            className="px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer transition border-0"
             style={
               active
                 ? {
@@ -1333,35 +1348,11 @@ const ClientInner: React.FC = () => {
                 >
                   <LeafTabs
                     ariaLabel="Program date horizon"
-                    value={horizon}
-                    onChange={handleHorizonChange}
-                    options={SNAPSHOT_HORIZON_OPTIONS}
+                    value={activePeriod}
+                    onChange={handlePeriodChange}
+                    options={CLIENT_HOME_PERIOD_OPTIONS}
+                    className="max-w-full overflow-x-auto spark-scroll-fade"
                   />
-                  <div
-                    role="group"
-                    aria-label="Saved date presets"
-                    data-testid="client-exec-date-presets"
-                    className="inline-flex flex-wrap items-center gap-1"
-                  >
-                    {EXEC_DATE_PRESETS.map((opt) => {
-                      const active = execPreset === opt.key;
-                      return (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => handleExecPresetChange(opt.key)}
-                          className={`px-2 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer whitespace-nowrap border ${
-                            active
-                              ? "bg-spark-surface-2 text-spark-text border-spark-text"
-                              : "bg-transparent text-spark-meta border-spark-hairline hover:text-spark-text hover:border-spark-border"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
                   <span className="text-xs font-medium tab-num text-spark-meta">
                     {execPreset
                       ? `${horizonWindow.heading} (${horizonWindow.startDate} – ${horizonWindow.endDate})`
@@ -1496,15 +1487,9 @@ const ClientInner: React.FC = () => {
               <div
                 className={`space-y-4 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
               >
-                {/* 01 · Scoreboard: Performance Metrics & Interactive Chart right at the top */}
+                {/* Performance Metrics & Interactive Chart right at the top */}
                 {tenantId ? (
-                  <div id="performance" className="scroll-mt-16 space-y-1.5">
-                    <p
-                      data-testid="client-step-scoreboard"
-                      className="text-[11px] font-semibold uppercase tracking-[0.14em] text-spark-meta m-0"
-                    >
-                      01 · Scoreboard
-                    </p>
+                  <div id="performance" className="scroll-mt-16">
                     <ProgramPerformanceStage
                       tenantId={tenantId}
                       startDate={horizonWindow.startDate}
@@ -1539,12 +1524,8 @@ const ClientInner: React.FC = () => {
                 >
                   <div className="min-w-0">
                     {tenantId ? (
-                      <div className="spark-card overflow-hidden">
-                        <Suspense
-                          fallback={
-                            <PanelSkeleton label="Loading executive takeaway" />
-                          }
-                        >
+                      <div className="spark-card overflow-hidden empty:hidden">
+                        <Suspense fallback={null}>
                           <ClientProgramSnapshot
                             tenantId={tenantId}
                             horizon={horizon}
@@ -1600,7 +1581,7 @@ const ClientInner: React.FC = () => {
                   ) : null}
                 </div>
 
-                {/* 02 · Next Actions: live shifts, OOS/reorder/competitor signals & store insights */}
+                {/* Next Actions: live shifts, OOS/reorder/competitor signals & store insights */}
                 {tenantId ? (
                   <section
                     id="recommended-actions"
@@ -1608,12 +1589,6 @@ const ClientInner: React.FC = () => {
                     aria-label="Recommended actions and field signals"
                     className="space-y-2.5 scroll-mt-16"
                   >
-                    <p
-                      data-testid="client-step-next-actions"
-                      className="text-[11px] font-semibold uppercase tracking-[0.14em] text-spark-meta m-0"
-                    >
-                      02 · Next Actions
-                    </p>
                     <div className="client-alert-slot-live empty:hidden">
                       <ErrorBoundary fallback={null}>
                         <Suspense fallback={null}>
@@ -1634,17 +1609,13 @@ const ClientInner: React.FC = () => {
                   </section>
                 ) : null}
 
-                {/* 03 · Approved Recaps: direct entry to client-visible approved recaps & field proof */}
+                {/* Approved Recaps: direct entry to client-visible approved recaps & field proof */}
                 {tenantId ? (
                   <section
                     id="approved-recaps"
                     data-testid="client-step-approved-recaps"
                     aria-label="Approved recaps"
-                    className="space-y-2"
                   >
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-spark-meta m-0">
-                      03 · Approved Recaps
-                    </p>
                     <div className="spark-card px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0">
                         <h2 className="text-sm font-semibold m-0 text-spark-text tracking-[-0.01em]">

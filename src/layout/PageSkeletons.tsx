@@ -2,12 +2,11 @@ import type { CSSProperties, ReactNode } from "react";
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 
 /**
- * Layout-shaped loading chrome with progressive status feedback.
+ * Layout-shaped loading skeletons with quiet accessible status announcements.
  *
- * Fast cached transitions (<280ms) stay quiet so nothing flickers; whenever a
- * rollup, map, or recap query takes a moment, `SparkWorkingIndicator` fades in
- * a 4-bar telemetry pulse + contextual copy ("One second — crunching the
- * numbers…") inside the fixed-height skeleton box (zero CLS).
+ * Skeletons render alone during normal loads; `SparkWorkingIndicator` announces
+ * loading to screen readers immediately and only reveals a quiet 12px
+ * "Still loading" label after 5 seconds.
  */
 
 const Block = ({
@@ -104,7 +103,7 @@ export function AppShellSkeleton({
 /**
  * Content-pane fallback for a lazy route inside the signed-in shell.
  * Hidden for the first ~150ms via `.spark-delayed-fallback`, then reveals the
- * page silhouette + route-aware working copy if the route takes a moment.
+ * page silhouette while keeping loading feedback quiet until 5 seconds.
  */
 export function RouteContentSkeleton() {
   return (
@@ -121,7 +120,7 @@ export function RouteContentSkeleton() {
         className="flex items-center justify-center px-4"
         style={{ height: 56 }}
       >
-        <SparkWorkingIndicator usePathname delayMs={180} />
+        <SparkWorkingIndicator label="Loading page" />
       </Block>
       <div className="space-y-3">
         {[0, 1, 2, 3].map((i) => (

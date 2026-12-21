@@ -9,8 +9,9 @@ describe("recap paper selected program chip", () => {
   const view = readFileSync(join(root, "src/recap/RecapCustomView.tsx"), "utf8");
   const css = readFileSync(join(root, "src/index.css"), "utf8");
 
-  it("marks the program title selected on the light paper", () => {
-    expect(view).toContain('className="chip recap-program-chip is-selected"');
+  it("omits the selected lime template chip on recap detail paper", () => {
+    expect(view).not.toContain('className="chip recap-program-chip is-selected"');
+    expect(view).not.toContain("formatTemplatePillName");
   });
 
   it("uses a green selected treatment scoped to recap paper", () => {

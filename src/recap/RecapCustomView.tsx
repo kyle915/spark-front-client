@@ -171,7 +171,7 @@ import useBaLabel from "@/hooks/useBaLabel";
 import { ClientTenantRecapBrand } from "@/recap/TenantBrandedRecap";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { clientRecapKpis } from "@/recap/clientRecapKpis";
-import { formatClientSafeRecapTitle } from "@/recap/clientRecapTitle";
+import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
 import {
   RecapChoiceChip,
   RecapFieldBlockLabel,
@@ -362,59 +362,6 @@ export function normalizePhotoWallFileId(
     /* non-base64 id — fall through */
   }
   return trimmed;
-}
-
-const HYPHEN_COMPOUNDS = new Set([
-  "in-store",
-  "on-premise",
-  "off-premise",
-  "on-site",
-  "off-site",
-  "pop-up",
-  "walk-up",
-  "drop-off",
-  "sign-off",
-  "check-in",
-  "check-out",
-  "follow-up",
-  "set-up",
-  "first-time",
-  "third-party",
-  "co-op",
-  "co-activation",
-  "non-alcoholic",
-  "pre-built",
-  "one-off",
-  "multi-pack",
-  "full-service",
-  "self-service",
-  "all-natural",
-  "mid-week",
-  "cross-sell",
-  "t-shirt",
-]);
-
-function formatTemplatePillName(raw: string): string {
-  return raw
-    .trim()
-    .replace(/(\S)\s*-\s*(\S)/g, (match, a: string, b: string) => {
-      if (/\s-|- /.test(match)) return `${a} - ${b}`;
-      return match;
-    })
-    .replace(
-      /\b([A-Za-z0-9]+)-([A-Z][A-Za-z]+)\b/g,
-      (match, left: string, right: string) => {
-        if (HYPHEN_COMPOUNDS.has(`${left}-${right}`.toLowerCase())) return match;
-        if (
-          /^(?:on|off|in|co|non|pre|re|sub|mid|self|pop|walk|drop|sign|check|follow|set|first|third|multi|full|half|high|low|all|cross|one|two|four|six|eight|twelve|t)$/i.test(
-            left,
-          )
-        ) {
-          return match;
-        }
-        return `${left} - ${right}`;
-      },
-    );
 }
 
 /**
@@ -696,7 +643,7 @@ function RecapVideoThumb({ src }: { src: string }) {
         style={{ color: "var(--spark-lime)" }}
       >
         <Video className="h-8 w-8" />
-        <span className="text-[11px] font-black uppercase tracking-wider">
+        <span className="text-xs font-black uppercase tracking-wider">
           Video
         </span>
       </div>
@@ -2019,18 +1966,25 @@ const RecapCustomViewInner = ({
     [authTenantMeta?.requestUrlName, authTenantSlug],
   );
 
-  const displayRecapName = useMemo(() => {
-    if (!recap) return "";
-    const raw = recap.name ?? "";
-    if (!isClient) return raw;
-    return (
-      formatClientSafeRecapTitle(raw, {
-        brandName: clientBrandName,
-        retailerName: recap.eventRetailer ?? recap.retailer?.name ?? null,
-        locationLabel: recap.eventVenue ?? recap.location?.name ?? null,
-      }) || raw
-    );
+  const displayTitleInfo = useMemo(() => {
+    if (!recap) {
+      return { title: "", subtitle: null as string | null, originalName: "" };
+    }
+    return formatEventDisplayTitle({
+      rawName: recap.name ?? "",
+      retailerName: recap.eventRetailer ?? recap.retailer?.name ?? null,
+      address: recap.eventAddress ?? null,
+      city: recap.eventCity ?? null,
+      state: recap.eventState ?? recap.state?.name ?? null,
+      brandName: clientBrandName,
+      forClient: isClient,
+    });
   }, [isClient, recap, clientBrandName]);
+  const displayRecapName = displayTitleInfo.title || (recap?.name ?? "");
+  const showStoredNameLine =
+    !isClient &&
+    Boolean(displayTitleInfo.originalName) &&
+    displayTitleInfo.originalName !== displayRecapName;
 
   const handleDownloadPhotos = useCallback(async () => {
     if (flatImages.length === 0) {
@@ -2295,7 +2249,7 @@ const RecapCustomViewInner = ({
                     </span>
                     {!isClient && approvalMeta ? (
                       <span
-                        className="mono text-[11px]"
+                        className="mono text-xs"
                         style={{
                           letterSpacing: "0.1em",
                           color: "rgba(var(--spark-ink-rgb),0.55)",
@@ -2687,32 +2641,14 @@ const RecapCustomViewInner = ({
           <div className="space-y-4">
           <div className="spark-card p-4 sm:p-5">
             <div className="flex items-start justify-between flex-wrap gap-3">
-              <div>
-                <p
-                  className="mono text-xs uppercase font-semibold mb-1.5 m-0"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--recap-muted, #5c6154)",
-                  }}
-                >
-                  Recap Detail
-                </p>
-                {((!isClient && recap.customRecapTemplate?.name) ||
-                  recap.late ||
+              <div className="min-w-0">
+                {(recap.late ||
                   recap.incomplete ||
                   recap.isThirdParty ||
                   (!isClient && recap.sourceLabel) ||
                   recap.coActivation?.brandNames?.length ||
                   (!isClient && lastEditedNote)) ? (
                   <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                    {!isClient && recap.customRecapTemplate?.name && (
-                      <span
-                        className="chip recap-program-chip is-selected"
-                        aria-current="true"
-                      >
-                        {formatTemplatePillName(recap.customRecapTemplate.name)}
-                      </span>
-                    )}
                     {recap.late && <span className="chip chip-orange">LATE</span>}
                     {recap.incomplete && (
                       <span className="chip chip-orange">INCOMPLETE</span>
@@ -2746,19 +2682,30 @@ const RecapCustomViewInner = ({
                   />
                 ) : (
                   <h1
-                    className="editorial-serif text-3xl font-medium"
-                    style={{ letterSpacing: "-0.02em" }}
+                    className="spark-title text-2xl sm:text-[1.85rem] font-semibold"
+                    style={{ letterSpacing: "-0.03em" }}
                   >
                     {displayRecapName}
                   </h1>
                 )}
                 <p className="mt-1 recap-doc-kicker">
-                  Field recap
-                  {" · "}
-                  {place || "—"}
-                  {" · "}
-                  {formatDate(recap.event?.date ?? recap.eventDate ?? null)}
+                  {[
+                    "Field recap",
+                    displayTitleInfo.subtitle ?? (place || null),
+                    formatDate(recap.event?.date ?? recap.eventDate ?? null),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
+                {showStoredNameLine ? (
+                  <p
+                    className="mt-1 text-xs m-0"
+                    style={{ color: "var(--recap-muted, #5c6154)" }}
+                    data-no-print=""
+                  >
+                    Stored name: {displayTitleInfo.originalName}
+                  </p>
+                ) : null}
               </div>
             </div>
           </div>
@@ -4315,7 +4262,7 @@ const RecapCustomViewInner = ({
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span
-                            className="mono text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                            className="mono text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
                             style={{
                               background: "#ffffff",
                               border: "1px solid var(--recap-border, #e2e4d8)",
@@ -4332,7 +4279,7 @@ const RecapCustomViewInner = ({
                                   recapPhotoItems.slice(0, 4).map((p) => p.key),
                                 )
                               }
-                              className="underline text-[11px] font-medium cursor-pointer bg-transparent border-0"
+                              className="underline text-xs font-medium cursor-pointer bg-transparent border-0"
                               style={{ color: "var(--recap-muted, #5c6154)" }}
                             >
                               Select first {Math.min(4, recapPhotoItems.length)}
@@ -4345,7 +4292,7 @@ const RecapCustomViewInner = ({
                                 setSelectedPhotoKeys([]);
                                 setAlbumComposerOpen(false);
                               }}
-                              className="underline text-[11px] font-medium cursor-pointer bg-transparent border-0"
+                              className="underline text-xs font-medium cursor-pointer bg-transparent border-0"
                               style={{ color: "var(--recap-muted, #5c6154)" }}
                             >
                               Clear
@@ -4392,7 +4339,7 @@ const RecapCustomViewInner = ({
                                 type="button"
                                 aria-pressed={collageAspect === "landscape"}
                                 onClick={() => setCollageAspect("landscape")}
-                                className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                                className="px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer"
                                 style={
                                   collageAspect === "landscape"
                                     ? {
@@ -4408,7 +4355,7 @@ const RecapCustomViewInner = ({
                                 type="button"
                                 aria-pressed={collageAspect === "square"}
                                 onClick={() => setCollageAspect("square")}
-                                className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                                className="px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer"
                                 style={
                                   collageAspect === "square"
                                     ? {
@@ -4485,7 +4432,7 @@ const RecapCustomViewInner = ({
                                 Share Curated Album
                               </span>
                               <span
-                                className="mono text-[10.5px] px-1.5 py-0.5 rounded-full tab-num"
+                                className="mono text-xs px-1.5 py-0.5 rounded-full tab-num"
                                 style={{
                                   background: "#f2f1ea",
                                   color: "var(--recap-muted, #5c6154)",
@@ -4553,7 +4500,7 @@ const RecapCustomViewInner = ({
                           </div>
                           <div className="flex items-center justify-between gap-2">
                             <span
-                              className="text-[11px] tab-num"
+                              className="text-xs tab-num"
                               style={{ color: "var(--recap-muted, #5c6154)" }}
                             >
                               {albumNote.length}/500 chars
@@ -4873,7 +4820,7 @@ const RecapCustomViewInner = ({
                                               }}
                                             >
                                               {isMovingThisFile ? (
-                                                <span className="text-[11px]">
+                                                <span className="text-xs">
                                                   …
                                                 </span>
                                               ) : (
@@ -4904,7 +4851,7 @@ const RecapCustomViewInner = ({
                                                 }}
                                               >
                                                 <div
-                                                  className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider"
+                                                  className="px-2 py-1 text-xs font-semibold uppercase tracking-wider"
                                                   style={{
                                                     color:
                                                       "var(--recap-muted, #5c6154)",
@@ -4958,7 +4905,7 @@ const RecapCustomViewInner = ({
                                                             {sectionName}
                                                           </span>
                                                           {isCurrent ? (
-                                                            <span className="inline-flex items-center gap-1 shrink-0 text-[11px] font-semibold">
+                                                            <span className="inline-flex items-center gap-1 shrink-0 text-xs font-semibold">
                                                               <Check
                                                                 size={11}
                                                                 strokeWidth={2.4}
@@ -5008,7 +4955,7 @@ const RecapCustomViewInner = ({
                                           >
                                             {isDeletingFile &&
                                             deletingFileId === file.id ? (
-                                              <span className="text-[11px]">…</span>
+                                              <span className="text-xs">…</span>
                                             ) : (
                                               <Trash2 className="h-3.5 w-3.5" />
                                             )}
@@ -5040,7 +4987,7 @@ const RecapCustomViewInner = ({
                                             style={faint}
                                           >
                                             <FileText className="h-8 w-8" />
-                                            <span className="text-[11px] font-semibold uppercase tracking-wider">
+                                            <span className="text-xs font-semibold uppercase tracking-wider">
                                               {isPdf
                                                 ? "PDF"
                                                 : (
@@ -5053,7 +5000,7 @@ const RecapCustomViewInner = ({
                                     </div>
                                     {showEditFilename ? (
                                       <span
-                                        className="truncate px-0.5 text-[11px] font-medium leading-tight"
+                                        className="truncate px-0.5 text-xs font-medium leading-tight"
                                         style={muted}
                                         title={file.name || ""}
                                       >
@@ -5357,7 +5304,7 @@ const RecapCustomViewInner = ({
           <div className="space-y-4">
             <div>
               <p
-                className="mono text-[11px] mb-1"
+                className="mono text-xs mb-1"
                 style={{ letterSpacing: "0.16em", color: "var(--spark-orange)" }}
               >
                 SEND BACK FOR RETAKE
@@ -5628,7 +5575,7 @@ const RecapCustomViewInner = ({
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <Link
               to={backToListUrl}
-              className="mono text-[11px] transition"
+              className="mono text-xs transition"
               style={{
                 letterSpacing: "0.14em",
                 color: "rgba(var(--spark-ink-rgb),0.45)",
@@ -5710,17 +5657,19 @@ const RecapCustomViewInner = ({
               </div>
             ) : null}
             <h1
-              className="editorial-serif text-3xl font-medium"
-              style={{ letterSpacing: "-0.02em" }}
+              className="spark-title text-2xl sm:text-[1.85rem] font-semibold"
+              style={{ letterSpacing: "-0.03em" }}
             >
               {displayRecapName}
             </h1>
             <p className="mt-1 recap-doc-kicker">
-              {recap.isThirdParty ? "3rd Party Recap" : "Field recap"}
-              {" · "}
-              {place || "—"}
-              {" · "}
-              {formatDate(recap.event?.date ?? recap.eventDate ?? null)}
+              {[
+                recap.isThirdParty ? "3rd Party Recap" : "Field recap",
+                displayTitleInfo.subtitle ?? (place || null),
+                formatDate(recap.event?.date ?? recap.eventDate ?? null),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           </div>
 
@@ -5743,7 +5692,7 @@ const RecapCustomViewInner = ({
               className="spark-card p-5 sm:p-6 order-1 w-full xl:order-2 xl:w-[min(42%,32rem)] xl:shrink-0 xl:sticky xl:top-4"
             >
               <p
-                className="mono text-[11px] mb-4"
+                className="mono text-xs mb-4"
                 style={{ letterSpacing: "0.18em", color: "var(--recap-muted, #5c6154)" }}
               >
                 PHOTOS · {flatImages.length}

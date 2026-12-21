@@ -255,8 +255,8 @@ describe("Wave 14 #1B & #2B: WeeklyPlot hover guard, sparse-series markers/label
     expect(src).toContain("if (lastHoveredIndexRef.current === next)");
     expect(src).toContain("Math.abs(xPct - lastHoveredXPctRef.current) >= 2");
     expect(src).toContain("nonZeroWeeks > 0 && nonZeroWeeks <= 3");
-    expect(src).toContain("pointRadius: trend.values.map");
-    expect(src).toContain("? 4.5 : 0");
+    expect(src).toContain('type: "bar"');
+    expect(src).toContain("isProvisionalBar(i) ? provisionalFill : ink");
     expect(src).toContain("isSparseSeries ? nonZeroValues : lastValue");
   });
 

@@ -778,7 +778,7 @@ export default function SparkNewClient() {
           <>
             {step === "basics" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>01 · Brand basics</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-text-secondary)" }}>Brand basics</p>
                 <div
                   className="rounded-lg p-4 space-y-2.5"
                   style={{
@@ -846,7 +846,7 @@ export default function SparkNewClient() {
 
             {step === "template" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>02 · Clone recap template</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-text-secondary)" }}>Clone recap template</p>
                 <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   Pick a donor tenant&apos;s recap form. Fields, photo buckets, and
                   location mode are cloned onto the new tenant. The donor is
@@ -879,7 +879,7 @@ export default function SparkNewClient() {
 
             {step === "catalog" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>03 · Product catalog</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-text-secondary)" }}>Product catalog</p>
                 <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   Paste a CSV (name, sku, image_url) or a Shopify collection
                   JSON. Imports are idempotent by SKU. Re-running adds
@@ -924,7 +924,7 @@ export default function SparkNewClient() {
 
             {step === "walkup" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>04 · Standing walk-up code</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-text-secondary)" }}>Standing walk-up code</p>
                 <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   One durable code, minted once at launch and never rotated.
                   If this slug already has a code, launch keeps it.
@@ -959,7 +959,7 @@ export default function SparkNewClient() {
 
             {step === "review" && (
               <div className="spark-card p-6 space-y-5">
-                <p className="text-xs font-semibold" style={{ color: "var(--spark-lime)" }}>05 · Preview &amp; launch</p>
+                <p className="text-xs font-semibold" style={{ color: "var(--spark-text-secondary)" }}>Preview &amp; launch</p>
                 {!preview ? (
                   <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
                     Render the check-in/recap form for {draft.name || "the new tenant"} before

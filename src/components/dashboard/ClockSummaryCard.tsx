@@ -73,7 +73,7 @@ const ClockFrame: React.FC<{
   onRefresh: () => void;
   children: React.ReactNode;
 }> = ({ tab, setTab, weekLabel, syncLabel, onRefresh, children }) => (
-  <div className="spark-card p-5">
+  <div data-rail-card="" className="spark-card p-5">
     <div className="flex items-start justify-between gap-3 flex-wrap">
       <div>
         <div className="flex items-center gap-2">
@@ -81,7 +81,7 @@ const ClockFrame: React.FC<{
             Check-in
           </p>
           <span
-            className="text-[11px] tab-num"
+            className="text-xs tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
             · Last synced {syncLabel}
@@ -89,7 +89,7 @@ const ClockFrame: React.FC<{
           <button
             type="button"
             onClick={onRefresh}
-            title="Refresh live clock & timesheet"
+            title="Refresh live board & timesheet"
             aria-label="Refresh check-ins"
             className="p-1 rounded-md cursor-pointer transition hover:opacity-100 opacity-70"
             style={{
@@ -381,7 +381,7 @@ const Row: React.FC<{
             e.stopPropagation();
             secondaryAction.onClick();
           }}
-          className="hidden sm:inline-flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer transition-opacity"
+          className="hidden sm:inline-flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer transition-opacity"
           style={{
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",

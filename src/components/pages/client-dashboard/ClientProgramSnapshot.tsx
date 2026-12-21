@@ -420,6 +420,125 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   const cardTiles = hideDuplicateKpis
     ? tiles.filter((t) => t.key !== "sold" && t.key !== "conversion")
     : tiles;
+  const showInlinePurchaseIntent = Boolean(
+    intent && !(hideDuplicateKpis && !includeKpiSnapshot && onPurchaseIntentChange),
+  );
+
+  if (hideDuplicateKpis && embeddedInCard) {
+    const takeawayHeading = (
+      <div className="flex items-baseline gap-2.5 flex-wrap">
+        <h2
+          className="display text-base sm:text-lg font-semibold m-0"
+          style={{ letterSpacing: "-0.02em" }}
+        >
+          Executive takeaway
+        </h2>
+        <span
+          className="text-xs font-medium tab-num"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          {heading}
+        </span>
+      </div>
+    );
+
+    if (!showInlinePurchaseIntent) {
+      return (
+        <WhatChangedLine
+          tenantId={tenantId}
+          startDate={startDate}
+          endDate={endDate}
+          renderContainer={(paragraph) => (
+            <section
+              className="p-4 sm:p-5"
+              aria-label={`Your program · ${heading}`}
+            >
+              {takeawayHeading}
+              <div
+                data-testid="client-snapshot-calm-brief"
+                className="mt-3 pt-3 space-y-2.5 border-t"
+                style={{
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                {paragraph}
+              </div>
+            </section>
+          )}
+        />
+      );
+    }
+
+    return (
+      <section
+        className="p-4 sm:p-5"
+        aria-label={`Your program · ${heading}`}
+      >
+        <WhatChangedLine
+          tenantId={tenantId}
+          startDate={startDate}
+          endDate={endDate}
+          renderContainer={(paragraph) => (
+            <div
+              className="mb-3 pb-3 space-y-2.5 border-b"
+              style={{
+                borderColor: "var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              {takeawayHeading}
+              <div
+                className="pt-3 border-t"
+                style={{
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                {paragraph}
+              </div>
+            </div>
+          )}
+        />
+        <div
+          data-testid="client-snapshot-calm-brief"
+          className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+        >
+          <div className="flex items-baseline flex-wrap gap-x-2 gap-y-1">
+            <span
+              className="text-xs font-medium"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Purchase intent
+            </span>
+            <span
+              className="text-base font-bold tab-num leading-none"
+              style={{
+                letterSpacing: "-0.02em",
+                color: "var(--spark-text)",
+              }}
+            >
+              {intent?.rate}
+            </span>
+            {intentDelta ? (
+              <span title={intentDelta.text}>
+                <KpiDeltaBadge
+                  direction={intentDelta.direction}
+                  label={splitDeltaLabel(intentDelta.text).figure}
+                />
+              </span>
+            ) : null}
+          </div>
+          <span
+            className="text-xs tab-num"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {intent?.asked ? formatAskedBasis(intent.asked) : "said they'd buy"}
+            {hasPriorActivity && priorIntentPct != null
+              ? ` · ${formatPriorRate(priorIntentPct)} ${priorLabel}`
+              : ""}
+          </span>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -429,25 +548,11 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-baseline gap-2.5 flex-wrap">
           <h2
-            className={
-              hideDuplicateKpis && embeddedInCard
-                ? "display text-base sm:text-lg font-semibold m-0"
-                : "text-xl sm:text-2xl font-semibold"
-            }
+            className="text-xl sm:text-2xl font-semibold"
             style={{ letterSpacing: "-0.02em" }}
           >
-            {hideDuplicateKpis && embeddedInCard
-              ? "Executive takeaway"
-              : heading}
+            {heading}
           </h2>
-          {hideDuplicateKpis && embeddedInCard ? (
-            <span
-              className="text-xs font-medium tab-num"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              {heading}
-            </span>
-          ) : null}
           {!isControlled ? (
             <>
               <LeafTabs
@@ -469,24 +574,22 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
           ) : null}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {!hideDuplicateKpis || !embeddedInCard ? (
-            <CopyBrandedCardButton
-              card={{
-                kind: "kpi-snapshot",
-                periodLabel: heading,
-                comparisonLabel: showComparisonSubtitle
-                  ? `vs ${priorLabel}${priorRangeDisplay ? ` (${priorRangeDisplay})` : ""}`
-                  : null,
-                tiles: cardTiles.map((t) => ({
-                  label: t.label,
-                  value: t.value,
-                  delta: t.delta ? splitDeltaLabel(t.delta.text).figure : null,
-                  direction: t.delta?.direction,
-                  sublabel: t.priorFigure ?? t.sub,
-                })),
-              }}
-            />
-          ) : null}
+          <CopyBrandedCardButton
+            card={{
+              kind: "kpi-snapshot",
+              periodLabel: heading,
+              comparisonLabel: showComparisonSubtitle
+                ? `vs ${priorLabel}${priorRangeDisplay ? ` (${priorRangeDisplay})` : ""}`
+                : null,
+              tiles: cardTiles.map((t) => ({
+                label: t.label,
+                value: t.value,
+                delta: t.delta ? splitDeltaLabel(t.delta.text).figure : null,
+                direction: t.delta?.direction,
+                sublabel: t.priorFigure ?? t.sub,
+              })),
+            }}
+          />
           {!hideDuplicateKpis ? (
             <Link
               to="/reports"
@@ -515,7 +618,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
             startDate={startDate}
             endDate={endDate}
           />
-          {intent && !(hideDuplicateKpis && !includeKpiSnapshot && onPurchaseIntentChange) ? (
+          {showInlinePurchaseIntent && intent ? (
             <div
               className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-2 border-t"
               style={{
