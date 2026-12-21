@@ -2583,7 +2583,6 @@ const MasterTrackerInner: React.FC<{
   const [endCursor, setEndCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const loadingMoreRef = useRef(false);
 
   useEffect(() => {
@@ -2635,19 +2634,6 @@ const MasterTrackerInner: React.FC<{
     search,
     serverFilters,
   ]);
-
-  useEffect(() => {
-    const el = loadMoreRef.current;
-    if (!el || !hasMore) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) void loadMore();
-      },
-      { rootMargin: "200px" },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [hasMore, loadMore, filterKey]);
 
   useEffect(() => {
     if (!onTypesChange) return;
@@ -2764,13 +2750,26 @@ const MasterTrackerInner: React.FC<{
         onNotesOpened={onNotesOpened}
       />
       {hasMore && (
-        <div ref={loadMoreRef} className="py-3 text-center">
-          <p
-            className="mono text-xs"
-            style={{ letterSpacing: "0.16em", color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))" }}
+        <div className="py-3 text-center flex items-center justify-center gap-3">
+          <span
+            className="text-xs tab-num"
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            {loadingMore ? "Loading more…" : "Scroll for more"}
-          </p>
+            {allRows.length.toLocaleString("en-US")} loaded
+          </span>
+          <button
+            type="button"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+            className="px-3.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer disabled:opacity-50"
+            style={{
+              background: "var(--spark-surface)",
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            {loadingMore ? "Loading…" : `Load ${TRACKER_PAGE_SIZE} more`}
+          </button>
         </div>
       )}
     </div>

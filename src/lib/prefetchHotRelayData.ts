@@ -196,26 +196,52 @@ export function prefetchHotRelayData(
   setWarmedHotRelayKey(key);
 
   const warm = () => {
-    warmRecapsListForTenant(environment, tenantId, isClient);
+    const pathname =
+      typeof window !== "undefined" ? window.location.pathname : "";
+    const onClientHome = pathname.startsWith("/client-dashboard");
+    const onRequests = pathname.startsWith("/requests");
+    const onRecaps = pathname.startsWith("/recaps");
+    const onApprovals = pathname.startsWith("/approvals") || pathname.startsWith("/my-approvals");
+
+    if (!onRecaps) {
+      warmRecapsListForTenant(environment, tenantId, isClient);
+    }
 
     // Exact default Master Tracker / My Requests variables (guaranteed cache hit).
-    void fetchQuery(
-      environment,
-      TrackerListQuery,
-      trackerDefaultPrefetchVariables(tenantId),
-    )
-      .toPromise()
-      .catch(() => {});
-
-    if (isClient) {
-      // Client Home 30-day schedule rollup + Program Reports 90-day rollups.
+    if (!onRequests) {
       void fetchQuery(
         environment,
-        TenantRequestsRollupQuery,
-        clientDashboardRollupVariables(tenantId),
+        TrackerListQuery,
+        trackerDefaultPrefetchVariables(tenantId),
       )
         .toPromise()
         .catch(() => {});
+    }
+
+    if (isClient) {
+      // Skip prefetching queries already owned by Client Home so we never race
+      // duplicate `currentBreakdown` (30d vs YTD/90d) or `tenantRequestsRollup`.
+      if (!onClientHome) {
+        void fetchQuery(
+          environment,
+          TenantRequestsRollupQuery,
+          clientDashboardRollupVariables(tenantId),
+        )
+          .toPromise()
+          .catch(() => {});
+
+        void fetchQuery(
+          environment,
+          ProgramPerformanceStageQuery,
+          programPerformanceStageVariables(
+            String(tenantId),
+            30,
+            readCurrentTerritoryFilterArgs(true),
+          ),
+        )
+          .toPromise()
+          .catch(() => {});
+      }
 
       void fetchQuery(
         environment,
@@ -232,30 +258,7 @@ export function prefetchHotRelayData(
       )
         .toPromise()
         .catch(() => {});
-
-      void fetchQuery(
-        environment,
-        ProgramPerformanceStageQuery,
-        programPerformanceStageVariables(
-          String(tenantId),
-          30,
-          readCurrentTerritoryFilterArgs(true),
-        ),
-      )
-        .toPromise()
-        .catch(() => {});
-
-      void fetchQuery(
-        environment,
-        TenantSkuScorecardQuery,
-        skuScorecardDefaultVariables(
-          String(tenantId),
-          readCurrentTerritoryFilterArgs(true),
-        ),
-      )
-        .toPromise()
-        .catch(() => {});
-    } else {
+    } else if (!onApprovals) {
       // Admin Approvals queue + recently decided (exact variable match).
       void fetchQuery(
         environment,
