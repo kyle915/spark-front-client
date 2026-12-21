@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s98",
+    date: "December 21, 2026",
+    title: "Cleaner recap lists, clearer weekly charts, and steadier loading",
+    items: [
+      "Recaps, event titles, and detail pages — Scan rows now line up in columns with photo, store name, city and state, date, ambassador, and result, and the whole row opens the recap. Event names and recap detail titles use cleaner store-first labels in the regular title font.",
+      "Weekly charts, date ranges, and photo search — Weekly totals now show as bars with the current week marked In progress and excluded from peaks and averages. Client home uses one date-range control, hides empty Executive takeaway sections, and photo search uses one search box with automatic fallback to plain filtering.",
+      "Quieter screens and layout fixes — Removed numbered section labels, rotating loading phrases, and decorative calendar pictures on empty trackers and plans. Loading screens show Still loading after five seconds, unused side columns collapse cleanly, and the live activity screen is now called Live board.",
+    ],
+  },
+  {
     id: "2026-12-21s97",
     date: "December 21, 2026",
     title: "Charts, CSV Export, Slide Bullets & Buyer Talking Points in Ask Spark",

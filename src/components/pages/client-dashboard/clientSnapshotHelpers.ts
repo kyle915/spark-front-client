@@ -2,6 +2,8 @@ import { computePriorDateWindow } from "@/components/pages/reports/programReport
 
 export type ClientSnapshotHorizon = "30d" | "90d" | "ytd";
 
+export type ClientHomePeriodKey = "30d" | "90d" | "qtd" | "ytd" | "full";
+
 export type ClientAheadHorizon = 30 | 90;
 
 export const SNAPSHOT_HORIZON_OPTIONS: ReadonlyArray<{
@@ -11,6 +13,17 @@ export const SNAPSHOT_HORIZON_OPTIONS: ReadonlyArray<{
   { key: "30d", label: "30d" },
   { key: "90d", label: "90d" },
   { key: "ytd", label: "YTD" },
+];
+
+export const CLIENT_HOME_PERIOD_OPTIONS: ReadonlyArray<{
+  key: ClientHomePeriodKey;
+  label: string;
+}> = [
+  { key: "30d", label: "30 days" },
+  { key: "90d", label: "90 days" },
+  { key: "qtd", label: "Quarter to date" },
+  { key: "ytd", label: "Year to date" },
+  { key: "full", label: "Full program" },
 ];
 
 /**

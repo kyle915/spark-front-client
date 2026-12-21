@@ -733,6 +733,7 @@ const TrackerTable: React.FC<{
   blockingOverlayOpen?: boolean;
   kbdHintsOpen?: boolean;
   hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
   onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onClone?: (row: Row) => void;
   onAssignBa?: (row: Row) => void;
@@ -752,6 +753,7 @@ const TrackerTable: React.FC<{
   blockingOverlayOpen = false,
   kbdHintsOpen = false,
   hasActiveFilters = false,
+  onClearFilters,
   onRowPatched,
   onClone,
   onAssignBa,
@@ -1094,20 +1096,29 @@ const TrackerTable: React.FC<{
       <div className="md:hidden">
         {rows.length === 0 ? (
           <SparkEmptyState
-            illustration="calendar"
             className="border-0 rounded-none"
-            title={hasActiveFilters ? "No events match" : "No scheduled requests yet"}
+            title={hasActiveFilters ? "No events match your filters" : "No scheduled requests yet"}
             body={
               hasActiveFilters
-                ? "Try clearing status, when, or market filters."
-                : "No scheduled requests yet in this workspace. Walk-ups live under Walk-ups."
+                ? "Your active status, date, search, or market filters are hiding results."
+                : "Requests you create appear here once saved. Walk-up check-ins live under Walk-ups."
             }
             action={
-              !hasActiveFilters ? (
-                <Link to="/walkups" className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold no-underline">
-                  Open Walk-ups
+              hasActiveFilters ? (
+                onClearFilters ? (
+                  <button
+                    type="button"
+                    onClick={onClearFilters}
+                    className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold cursor-pointer"
+                  >
+                    Clear filters
+                  </button>
+                ) : undefined
+              ) : (
+                <Link to="/requests/create" className="spark-btn-primary !px-3.5 !py-1.5 !text-xs font-semibold no-underline">
+                  Create Request
                 </Link>
-              ) : undefined
+              )
             }
           />
         ) : (
@@ -1453,20 +1464,29 @@ const TrackerTable: React.FC<{
               <tr>
                 <td colSpan={colCount} className="p-0">
                   <SparkEmptyState
-                    illustration="calendar"
                     className="border-0 rounded-none"
-                    title={hasActiveFilters ? "No events match" : "No scheduled requests yet"}
+                    title={hasActiveFilters ? "No events match your filters" : "No scheduled requests yet"}
                     body={
                       hasActiveFilters
-                        ? "Try clearing status, when, or market filters."
-                        : "No scheduled requests yet in this workspace. Walk-ups live under Walk-ups."
+                        ? "Your active status, date, search, or market filters are hiding results."
+                        : "Requests you create appear here once saved. Walk-up check-ins live under Walk-ups."
                     }
                     action={
-                      !hasActiveFilters ? (
-                        <Link to="/walkups" className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold no-underline">
-                          Open Walk-ups
+                      hasActiveFilters ? (
+                        onClearFilters ? (
+                          <button
+                            type="button"
+                            onClick={onClearFilters}
+                            className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold cursor-pointer"
+                          >
+                            Clear filters
+                          </button>
+                        ) : undefined
+                      ) : (
+                        <Link to="/requests/create" className="spark-btn-primary !px-3.5 !py-1.5 !text-xs font-semibold no-underline">
+                          Create Request
                         </Link>
-                      ) : undefined
+                      )
                     }
                   />
                 </td>
@@ -2412,6 +2432,7 @@ const MasterTrackerInner: React.FC<{
   selectionEnabled?: boolean;
   blockingOverlayOpen?: boolean;
   hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
   rowEdits?: Record<string, TrackerQuickEditPatch>;
   onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onNotesOpened?: () => void;
@@ -2445,6 +2466,7 @@ const MasterTrackerInner: React.FC<{
   selectionEnabled,
   blockingOverlayOpen = false,
   hasActiveFilters = false,
+  onClearFilters,
   rowEdits,
   onRowPatched,
   onNotesOpened,
@@ -2731,6 +2753,7 @@ const MasterTrackerInner: React.FC<{
         blockingOverlayOpen={blockingOverlayOpen}
         kbdHintsOpen={kbdHintsOpen}
         hasActiveFilters={hasActiveFilters}
+        onClearFilters={onClearFilters}
         onRowPatched={onRowPatched}
         onClone={onClone}
         onAssignBa={onAssignBa}
@@ -4460,6 +4483,32 @@ export default function MasterTracker() {
                     Boolean(search.trim()) ||
                     refineActiveCount > 0
                   }
+                  onClearFilters={() => {
+                    setSearchInput("");
+                    startFilterTransition(() => {
+                      setActiveStatus("all");
+                      setSearch("");
+                      setDateRange("all");
+                      setCustomRange(null);
+                      setMarketFilter("all");
+                      setSchedulingFilter("all");
+                      setRecapFilter("all");
+                      setRmmFilter("all");
+                      setTypeFilter("all");
+                      setSortMode("date-desc");
+                      setGroupBy("none");
+                      setPlanId(null);
+                    });
+                    setSearchParams(
+                      buildTrackerUrlParams(searchParams, {
+                        status: "all",
+                        dateRange: "all",
+                        market: "all",
+                        planId: null,
+                      }),
+                      { replace: true },
+                    );
+                  }}
                   blockingOverlayOpen={
                     sheetMenuOpen ||
                     editingSheet ||

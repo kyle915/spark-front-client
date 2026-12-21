@@ -98,9 +98,12 @@ describe("Anti-AI Design & Client/Buyer UX Upgrades", () => {
     expect(studio).toContain("STUDIO_MAT_BG");
     expect(studio).toContain("showAlphaGrid");
     expect(studio).toContain("Alpha grid");
-    expect(studio).toContain("Fig. 01 · Tasting Table Blueprint");
-    expect(studio).toContain("Fig. 02 · Buyer Cover Plate (16:9)");
-    expect(studio).toContain("Fig. 03 · Retail Fixture Schematic (16:9)");
+    expect(studio).toContain("Tasting Table Blueprint");
+    expect(studio).toContain("Buyer Cover Plate (16:9)");
+    expect(studio).toContain("Retail Fixture Schematic (16:9)");
+    expect(studio).not.toContain("Fig. 01 ·");
+    expect(studio).not.toContain("Fig. 02 ·");
+    expect(studio).not.toContain("Fig. 03 ·");
     expect(studio).toContain("studio-packshot-compare-slider");
     expect(studio).toContain("studio-batch-polish-panel");
     expect(studio).toContain("studio-pitch-cover-card");

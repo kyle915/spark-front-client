@@ -285,7 +285,7 @@ describe("Wave 13 — Track F2: 2×2 Photo Collage PNG, Custom Album Composer, R
 
       // Wave 12 editorial invariants preserved
       expect(recapSrc).not.toMatch(/[⬇↗⇄✎✓✕◉★◍]/u);
-      expect(recapSrc).toContain("editorial-serif text-3xl font-medium");
+      expect(recapSrc).toContain("spark-title text-2xl sm:text-[1.85rem] font-semibold");
       expect(recapSrc).toContain('aria-label="More recap actions"');
     });
   });

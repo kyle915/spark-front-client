@@ -423,7 +423,7 @@ describe("Wave 13 — Track F3: BA Upcoming Shifts + Calendar Feed, Staff Photo 
 
       // Wave 12 invariants strictly preserved
       expect(src).not.toMatch(/[⬇↗⇄✎✓✕◉★◍]/u);
-      expect(src).toContain("editorial-serif text-3xl font-medium");
+      expect(src).toContain("spark-title text-2xl sm:text-[1.85rem] font-semibold");
       expect(src).not.toContain("RecapReviewerSummary");
       const staffReviewIdx = src.indexOf('data-testid="recap-staff-review-toggle"');
       const docIdx = src.indexOf('<RecapDocument status={recap.approved ? "APPROVED" : "DRAFT"}>');

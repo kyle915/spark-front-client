@@ -36,7 +36,11 @@ import ChartBlock from "./ChartBlock";
 import { RankedBarList, RankedBarModeToggle } from "./RankedBarList";
 import type { RankedDisplayMode } from "./rankedBarListMath";
 import { FunnelConversionStrip } from "@/components/insights/FunnelConversionStrip";
-import { perEvent, weeksWindowWithCurrent } from "@/lib/consumerBreakdown";
+import {
+  completedWeekRows,
+  perEvent,
+  weeksWindowWithCurrent,
+} from "@/lib/consumerBreakdown";
 import {
   computePriorDateWindow,
   formatPercentDelta,
@@ -268,28 +272,42 @@ export interface WeeklyBenchmarkSummary {
 // eslint-disable-next-line react-refresh/only-export-components
 export function computeWeeklyBenchmarkSummary(
   byWeek:
-    | ReadonlyArray<{ readonly consumers: number; readonly recaps: number }>
+    | ReadonlyArray<{
+        readonly weekStart?: string;
+        readonly consumers: number;
+        readonly recaps: number;
+      }>
     | null
     | undefined,
   metric: ReportChartMetric,
   priorByWeek?:
-    | ReadonlyArray<{ readonly consumers: number; readonly recaps: number }>
+    | ReadonlyArray<{
+        readonly weekStart?: string;
+        readonly consumers: number;
+        readonly recaps: number;
+      }>
     | null,
+  today: Date = new Date(),
 ): WeeklyBenchmarkSummary | null {
   const extract = (
     rows:
-      | ReadonlyArray<{ readonly consumers: number; readonly recaps: number }>
+      | ReadonlyArray<{
+          readonly weekStart?: string;
+          readonly consumers: number;
+          readonly recaps: number;
+        }>
       | null
       | undefined,
   ): number[] => {
-    if (!rows || rows.length === 0) return [];
-    if (metric === "activations") return rows.map((w) => w.recaps);
+    const completed = completedWeekRows(rows ?? [], today);
+    if (completed.length === 0) return [];
+    if (metric === "activations") return completed.map((w) => w.recaps);
     if (metric === "avg") {
-      return rows.map((w) =>
+      return completed.map((w) =>
         w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0,
       );
     }
-    return rows.map((w) => w.consumers);
+    return completed.map((w) => w.consumers);
   };
 
   const values = extract(byWeek);
@@ -639,7 +657,7 @@ const SalesAndConversionStageBody: React.FC<{
                             autoGenerate: true,
                           })
                         }
-                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+                        className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
                         title={`Build a 1-click Buyer Pitch Pack for ${banner}`}
                       >
                         Build Buyer Pack
@@ -653,7 +671,7 @@ const SalesAndConversionStageBody: React.FC<{
           {sliced.totalNamedCount > DEFAULT_VISIBLE_BREAKDOWN_ROWS ? (
             <div className="flex items-center justify-between pt-1">
               <span
-                className="text-[11px] tab-num"
+                className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {showAllRows
@@ -710,7 +728,7 @@ const SalesAndConversionStageBody: React.FC<{
                 onClick={() =>
                   setSampledPanelOverride(!showSampledCompanion)
                 }
-                className="spark-btn-ghost !py-1 !px-2.5 !text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium cursor-pointer whitespace-nowrap"
               >
                 {showSampledCompanion
                   ? "Hide sampled SKUs"
@@ -750,14 +768,14 @@ const SalesAndConversionStageBody: React.FC<{
                 All sampled SKUs ({aggregated.byProductSampled.length.toLocaleString("en-US")})
               </h4>
               <p
-                className="text-[11px] m-0 mt-0.5"
+                className="text-xs m-0 mt-0.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Samples distributed per SKU in this window, including demos logged as a combined sales total
               </p>
             </div>
             <span
-              className="text-[11px] font-medium tab-num"
+              className="text-xs font-medium tab-num"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {aggregated.productSampledTotal.toLocaleString("en-US")} total samples
@@ -785,7 +803,7 @@ const SalesAndConversionStageBody: React.FC<{
           {sampledSlice.totalNamedCount > DEFAULT_VISIBLE_BREAKDOWN_ROWS ? (
             <div className="flex items-center justify-between pt-1">
               <span
-                className="text-[11px] tab-num"
+                className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {showAllSampledSkus
@@ -1200,7 +1218,7 @@ const ChannelFilteredBreakdownBlock: React.FC<{
         {sliced.totalNamedCount > DEFAULT_VISIBLE_BREAKDOWN_ROWS ? (
           <div className="flex items-center justify-between pt-1">
             <span
-              className="text-[11px] tab-num"
+              className="text-xs tab-num"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {showAll

@@ -143,7 +143,7 @@ import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { LikeBurst } from "@/motion/LikeBurst";
 import { tenantLogoCandidates } from "@/layout/tenantLogo";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
-import { formatClientSafeRecapTitle } from "@/recap/clientRecapTitle";
+import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
 import { checkinUrl, photoAlbumPublicUrl } from "@/utils/publicHosts";
 import {
   copyOrDownloadBrandedCard,
@@ -482,26 +482,27 @@ const SparkRecapInner: React.FC<{
         : null,
     [recap],
   );
+  const displayTitleInfo = useMemo(() => {
+    if (!recap) {
+      return { title: "", subtitle: null as string | null, originalName: "" };
+    }
+    return formatEventDisplayTitle({
+      rawName: recap.name ?? recap.event?.name ?? "Recap",
+      retailerName: recap.event?.request?.retailer?.name ?? null,
+      address: recap.event?.address ?? null,
+      brandName:
+        recap.event?.tenant?.name ||
+        tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
+        null,
+      forClient: isClient,
+    });
+  }, [recap, isClient, authTenantMeta?.requestUrlName, authTenantSlug]);
   const crumbTitle = useMemo(() => {
     if (!recap) return null;
-    const rawVenue =
-      recap.name ||
-      recap.event?.request?.retailer?.name ||
-      recap.event?.address ||
-      "Recap";
-    const venue = isClient
-      ? formatClientSafeRecapTitle(rawVenue, {
-          brandName:
-            recap.event?.tenant?.name ||
-            tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
-            null,
-          retailerName: recap.event?.request?.retailer?.name ?? null,
-          locationLabel: recap.event?.address ?? null,
-        }) || rawVenue
-      : rawVenue;
+    const venue = displayTitleInfo.title || "Recap";
     const date = fmtDate(recap.event?.date ?? recap.createdAt);
     return date && date !== "—" ? `${venue} · ${date}` : venue;
-  }, [recap, isClient, authTenantMeta?.requestUrlName, authTenantSlug]);
+  }, [recap, displayTitleInfo.title]);
   useRecapPageCrumb(crumbTitle);
   const [confirmDeleteRecap, setConfirmDeleteRecap] = useState(false);
   const [pendingRemoveFile, setPendingRemoveFile] = useState<{
@@ -592,18 +593,12 @@ const SparkRecapInner: React.FC<{
       )
     : allFiles;
   const visiblePhotoFiles = visibleFiles.filter(isVisibleImageRecapFile);
-  const recapHeaderBrandName =
-    event?.tenant?.name ||
-    tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
-    null;
   const rawRecapTitle = recap.name ?? event?.name ?? "Recap";
-  const displayTitle = isClient
-    ? formatClientSafeRecapTitle(rawRecapTitle, {
-        brandName: recapHeaderBrandName,
-        retailerName: event?.request?.retailer?.name ?? null,
-        locationLabel: event?.address ?? null,
-      }) || rawRecapTitle
-    : rawRecapTitle;
+  const displayTitle = displayTitleInfo.title || rawRecapTitle;
+  const showStoredNameLine =
+    !isClient &&
+    Boolean(displayTitleInfo.originalName) &&
+    displayTitleInfo.originalName !== displayTitle;
   const existingPdf = findExistingRecapPdf(allFiles);
   const existingPdfUrl = existingPdf
     ? recapFileUrl(existingPdf.displayUrl || existingPdf.file)
@@ -1221,7 +1216,7 @@ const SparkRecapInner: React.FC<{
               <div className="flex items-center gap-2 flex-wrap mb-2">
                 {approvalMeta ? (
                   <span
-                    className="mono text-[11px]"
+                    className="mono text-xs"
                     style={{
                       letterSpacing: "0.1em",
                       color: "rgba(92,97,84,0.9)",
@@ -1244,19 +1239,34 @@ const SparkRecapInner: React.FC<{
               </div>
             ) : null}
             <h1
-              className="editorial-serif text-3xl font-medium"
-              style={{ letterSpacing: "-0.02em" }}
+              className="spark-title text-2xl sm:text-[1.85rem] font-semibold"
+              style={{ letterSpacing: "-0.03em" }}
             >
               {displayTitle}
             </h1>
             <p className="mt-1 recap-doc-kicker">
-              Field recap
-              {" · "}
-              {event?.request?.retailer?.name ?? event?.address ?? "—"}
-              {" · "}
-              {fmtDate(fieldDate)}
-              {fieldTime ? ` · ${fieldTime}` : ""}
+              {[
+                "Field recap",
+                displayTitleInfo.subtitle ??
+                  (event?.request?.retailer?.name !== displayTitle
+                    ? event?.request?.retailer?.name
+                    : null) ??
+                  (event?.address !== displayTitle ? event?.address : null),
+                fmtDate(fieldDate),
+                fieldTime || null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
+            {showStoredNameLine ? (
+              <p
+                className="mt-1 text-xs m-0"
+                style={{ color: "rgba(92,97,84,0.9)" }}
+                data-no-print=""
+              >
+                Stored name: {displayTitleInfo.originalName}
+              </p>
+            ) : null}
           </div>
           {(() => {
             const repeatHref = buildRepeatDemoHref({
@@ -1744,7 +1754,7 @@ const SparkRecapInner: React.FC<{
           style={{ borderColor: "rgba(var(--spark-accent-rgb),0.3)" }}
         >
           <p
-            className="mono text-[11px]"
+            className="mono text-xs"
             style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
           >
             EDIT RECAP · ADMIN
@@ -1769,7 +1779,7 @@ const SparkRecapInner: React.FC<{
             ).map((f) => (
               <div key={f.key}>
                 <label
-                  className="mono text-[11px] block mb-1"
+                  className="mono text-xs block mb-1"
                   style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
                 >
                   {f.label.toUpperCase()}
@@ -1810,7 +1820,7 @@ const SparkRecapInner: React.FC<{
             ))}
           </div>
           <p
-            className="mono text-[11px] mt-2"
+            className="mono text-xs mt-2"
             style={{ color: "var(--recap-muted, #5c6154)" }}
           >
             * Products sold auto-fills from Cans + Packs. Type a value to
@@ -1844,7 +1854,7 @@ const SparkRecapInner: React.FC<{
               reassign. Saved together with the numbers on Save changes. */}
           <div className="mt-5">
             <label
-              className="mono text-[11px] block mb-1"
+              className="mono text-xs block mb-1"
               style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
             >
               ASSIGNED BA
@@ -1857,7 +1867,7 @@ const SparkRecapInner: React.FC<{
                   </span>
                   {pickedBa.id.startsWith(EXTERNAL_BA_ID_PREFIX) && (
                     <span
-                      className="mono text-[11px] ml-2 px-1.5 py-0.5 rounded"
+                      className="mono text-xs ml-2 px-1.5 py-0.5 rounded"
                       style={{
                         letterSpacing: "0.14em",
                         color: "var(--recap-muted, #5c6154)",
@@ -1871,7 +1881,7 @@ const SparkRecapInner: React.FC<{
                   <button
                     type="button"
                     onClick={() => setPickedBa(null)}
-                    className="mono text-[11px] ml-1"
+                    className="mono text-xs ml-1"
                     style={{ color: "var(--spark-orange)" }}
                   >
                     (undo)
@@ -1885,7 +1895,7 @@ const SparkRecapInner: React.FC<{
                 <>
                   {recap.externalBaName}
                   <span
-                    className="mono text-[11px] ml-2 px-1.5 py-0.5 rounded"
+                    className="mono text-xs ml-2 px-1.5 py-0.5 rounded"
                     style={{
                       letterSpacing: "0.14em",
                       color: "var(--recap-muted, #5c6154)",
@@ -1905,7 +1915,7 @@ const SparkRecapInner: React.FC<{
             <Suspense
               fallback={
                 <div
-                  className="mono text-[11px] py-2"
+                  className="mono text-xs py-2"
                   style={{ color: "var(--recap-muted, #5c6154)" }}
                 >
                   Loading BA search…
@@ -1926,7 +1936,7 @@ const SparkRecapInner: React.FC<{
           */}
           <div className="mt-6 pt-5" style={{ borderTop: "1px solid var(--spark-border)" }}>
             <p
-              className="mono text-[11px] mb-3"
+              className="mono text-xs mb-3"
               style={{ letterSpacing: "0.16em", color: "var(--recap-muted, #5c6154)" }}
             >
               FEEDBACK &amp; NOTES
@@ -1936,7 +1946,7 @@ const SparkRecapInner: React.FC<{
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label
-                  className="mono text-[11px] block mb-1"
+                  className="mono text-xs block mb-1"
                   style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
                 >
                   TRAFFIC DESCRIPTION
@@ -1957,7 +1967,7 @@ const SparkRecapInner: React.FC<{
               </div>
               <div>
                 <label
-                  className="mono text-[11px] block mb-1"
+                  className="mono text-xs block mb-1"
                   style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
                 >
                   COMPETITIVE PRESENCE
@@ -1980,7 +1990,7 @@ const SparkRecapInner: React.FC<{
 
             {/* Consumer feedback group */}
             <p
-              className="mono text-[11px] mt-5 mb-2"
+              className="mono text-xs mt-5 mb-2"
               style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
             >
               CONSUMER FEEDBACK
@@ -1994,7 +2004,7 @@ const SparkRecapInner: React.FC<{
               ].map(({ key, label, placeholder }) => (
                 <div key={key}>
                   <label
-                    className="mono text-[11px] block mb-1"
+                    className="mono text-xs block mb-1"
                     style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
                   >
                     {label}
@@ -2018,7 +2028,7 @@ const SparkRecapInner: React.FC<{
               ))}
               <div className="md:col-span-2">
                 <label
-                  className="mono text-[11px] block mb-1"
+                  className="mono text-xs block mb-1"
                   style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
                 >
                   DEMOGRAPHICS
@@ -2043,7 +2053,7 @@ const SparkRecapInner: React.FC<{
 
             {/* Account feedback group */}
             <p
-              className="mono text-[11px] mt-5 mb-2"
+              className="mono text-xs mt-5 mb-2"
               style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
             >
               ACCOUNT FEEDBACK
@@ -2051,7 +2061,7 @@ const SparkRecapInner: React.FC<{
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label
-                  className="mono text-[11px] block mb-1"
+                  className="mono text-xs block mb-1"
                   style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
                 >
                   ACCOUNT FEEDBACK
@@ -2074,7 +2084,7 @@ const SparkRecapInner: React.FC<{
               </div>
               <div>
                 <label
-                  className="mono text-[11px] block mb-1"
+                  className="mono text-xs block mb-1"
                   style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
                 >
                   THINGS TO DO DIFFERENTLY
@@ -2097,7 +2107,7 @@ const SparkRecapInner: React.FC<{
               </div>
               <div className="md:col-span-2">
                 <label
-                  className="mono text-[11px] block mb-1"
+                  className="mono text-xs block mb-1"
                   style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
                 >
                   CORPORATE CARD REFERENCE
@@ -2205,7 +2215,7 @@ const SparkRecapInner: React.FC<{
           <div className="flex items-center justify-between mb-4">
             <h3 className="display font-bold">Performance</h3>
             <span
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{
                 letterSpacing: "0.16em",
                 color: "var(--recap-muted, #5c6154)",
@@ -2296,7 +2306,7 @@ const SparkRecapInner: React.FC<{
           <div className="flex items-center justify-between">
             <h3 className="display font-bold">Consumer voice</h3>
             <p
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{
                 letterSpacing: "0.16em",
                 color: "var(--recap-muted, #5c6154)",
@@ -2308,7 +2318,7 @@ const SparkRecapInner: React.FC<{
           {consumerFeedback.quotes && (
             <div>
               <p
-                className="mono text-[11px] mb-2"
+                className="mono text-xs mb-2"
                 style={{
                   letterSpacing: "0.18em",
                   color: "var(--spark-lime)",
@@ -2331,7 +2341,7 @@ const SparkRecapInner: React.FC<{
             {consumerFeedback.feedback && (
               <div>
                 <p
-                  className="mono text-[11px] mb-2"
+                  className="mono text-xs mb-2"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-sky)",
@@ -2350,7 +2360,7 @@ const SparkRecapInner: React.FC<{
             {consumerFeedback.demographics && (
               <div>
                 <p
-                  className="mono text-[11px] mb-2"
+                  className="mono text-xs mb-2"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-sky)",
@@ -2369,7 +2379,7 @@ const SparkRecapInner: React.FC<{
             {consumerFeedback.positiveStories && (
               <div>
                 <p
-                  className="mono text-[11px] mb-2"
+                  className="mono text-xs mb-2"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-lime)",
@@ -2388,7 +2398,7 @@ const SparkRecapInner: React.FC<{
             {consumerFeedback.reasonsToDecline && (
               <div>
                 <p
-                  className="mono text-[11px] mb-2"
+                  className="mono text-xs mb-2"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-orange)",
@@ -2419,7 +2429,7 @@ const SparkRecapInner: React.FC<{
             {accountFeedback.feedback && (
               <div>
                 <p
-                  className="mono text-[11px] mb-2"
+                  className="mono text-xs mb-2"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-sky)",
@@ -2438,7 +2448,7 @@ const SparkRecapInner: React.FC<{
             {accountFeedback.doDifferentlyFeedback && (
               <div>
                 <p
-                  className="mono text-[11px] mb-2"
+                  className="mono text-xs mb-2"
                   style={{
                     letterSpacing: "0.18em",
                     color: "var(--spark-orange)",
@@ -2457,7 +2467,7 @@ const SparkRecapInner: React.FC<{
           </div>
           {accountFeedback.wasCorpoCardUsed !== null && (
             <p
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{
                 letterSpacing: "0.16em",
                 color: accountFeedback.wasCorpoCardUsed
@@ -2487,7 +2497,7 @@ const SparkRecapInner: React.FC<{
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div>
             <p
-              className="mono text-[11px]"
+              className="mono text-xs"
               style={{
                 letterSpacing: "0.18em",
                 color: "var(--spark-lime)",
@@ -2794,7 +2804,7 @@ const SparkRecapInner: React.FC<{
                     </button>
                   ) : (
                     <p
-                      className="mono text-[11px]"
+                      className="mono text-xs"
                       style={{
                         letterSpacing: "0.16em",
                         color: "var(--recap-muted, #5c6154)",
@@ -2820,7 +2830,7 @@ const SparkRecapInner: React.FC<{
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className="mono text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                        className="mono text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
                         style={{
                           background: "#ffffff",
                           border: "1px solid var(--recap-border, #e2e4d8)",
@@ -2835,7 +2845,7 @@ const SparkRecapInner: React.FC<{
                           onClick={() =>
                             setSelectedPhotoKeys(recapPhotoItems.slice(0, 4).map((p) => p.key))
                           }
-                          className="underline text-[11px] font-medium cursor-pointer bg-transparent border-0"
+                          className="underline text-xs font-medium cursor-pointer bg-transparent border-0"
                           style={{ color: "var(--recap-muted, #5c6154)" }}
                         >
                           Select first {Math.min(4, recapPhotoItems.length)}
@@ -2848,7 +2858,7 @@ const SparkRecapInner: React.FC<{
                             setSelectedPhotoKeys([]);
                             setAlbumComposerOpen(false);
                           }}
-                          className="underline text-[11px] font-medium cursor-pointer bg-transparent border-0"
+                          className="underline text-xs font-medium cursor-pointer bg-transparent border-0"
                           style={{ color: "var(--recap-muted, #5c6154)" }}
                         >
                           Clear
@@ -2891,7 +2901,7 @@ const SparkRecapInner: React.FC<{
                             type="button"
                             aria-pressed={collageAspect === "landscape"}
                             onClick={() => setCollageAspect("landscape")}
-                            className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                            className="px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer"
                             style={
                               collageAspect === "landscape"
                                 ? {
@@ -2907,7 +2917,7 @@ const SparkRecapInner: React.FC<{
                             type="button"
                             aria-pressed={collageAspect === "square"}
                             onClick={() => setCollageAspect("square")}
-                            className="px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                            className="px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer"
                             style={
                               collageAspect === "square"
                                 ? {
@@ -2978,7 +2988,7 @@ const SparkRecapInner: React.FC<{
                           <Link2 size={13.5} strokeWidth={2} aria-hidden />
                           <span className="font-semibold">Share Curated Album</span>
                           <span
-                            className="mono text-[10.5px] px-1.5 py-0.5 rounded-full tab-num"
+                            className="mono text-xs px-1.5 py-0.5 rounded-full tab-num"
                             style={{
                               background: "#f2f1ea",
                               color: "var(--recap-muted, #5c6154)",
@@ -3044,7 +3054,7 @@ const SparkRecapInner: React.FC<{
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="text-[11px] tab-num"
+                          className="text-xs tab-num"
                           style={{ color: "var(--recap-muted, #5c6154)" }}
                         >
                           {albumNote.length}/500 chars
@@ -3320,7 +3330,7 @@ const SparkRecapInner: React.FC<{
         })()}
         {visibleFiles.length > 36 ? (
           <p
-            className="mt-3 mono text-[11px]"
+            className="mt-3 mono text-xs"
             style={{
               letterSpacing: "0.16em",
               color: "var(--recap-muted, #5c6154)",
@@ -3339,7 +3349,7 @@ const SparkRecapInner: React.FC<{
           {recap.trafficDescription && (
             <div className="spark-card p-6">
               <p
-                className="mono text-[11px] mb-3"
+                className="mono text-xs mb-3"
                 style={{
                   letterSpacing: "0.18em",
                   color: "var(--spark-sky)",
@@ -3358,7 +3368,7 @@ const SparkRecapInner: React.FC<{
           {recap.competitivePresence && (
             <div className="spark-card p-6">
               <p
-                className="mono text-[11px] mb-3"
+                className="mono text-xs mb-3"
                 style={{
                   letterSpacing: "0.18em",
                   color: "var(--spark-orange)",
@@ -3402,7 +3412,7 @@ const SparkRecapInner: React.FC<{
                     <div className="flex items-center gap-3">
                       {s?.typeOfGood?.name && (
                         <span
-                          className="mono text-[11px]"
+                          className="mono text-xs"
                           style={{
                             letterSpacing: "0.14em",
                             color: "var(--recap-muted, #5c6154)",
@@ -3439,7 +3449,7 @@ const SparkRecapInner: React.FC<{
               </blockquote>
               {ambassadors[0]?.user ? (
                 <p
-                  className="mono text-[11px] mt-3"
+                  className="mono text-xs mt-3"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--recap-muted, #5c6154)",
@@ -3452,7 +3462,7 @@ const SparkRecapInner: React.FC<{
                 </p>
               ) : recap.externalBaName ? (
                 <p
-                  className="mono text-[11px] mt-3"
+                  className="mono text-xs mt-3"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--recap-muted, #5c6154)",
@@ -3493,7 +3503,7 @@ const SparkRecapInner: React.FC<{
                     {baLabel(recap.externalBaName)}
                   </p>
                   <p
-                    className="mono text-[11px] mt-0.5 inline-block px-1.5 py-0.5 rounded"
+                    className="mono text-xs mt-0.5 inline-block px-1.5 py-0.5 rounded"
                     style={{
                       letterSpacing: "0.14em",
                       color: "var(--recap-muted, #5c6154)",
@@ -3539,7 +3549,7 @@ const SparkRecapInner: React.FC<{
                           {fullName || "Ambassador"}
                         </p>
                         <p
-                          className="mono text-[11px] tab-num"
+                          className="mono text-xs tab-num"
                           style={{ color: "var(--recap-muted, #5c6154)" }}
                         >
                           {shownRating != null && shownRating > 0 ? (
@@ -3556,7 +3566,7 @@ const SparkRecapInner: React.FC<{
                     {baId && (
                       <div className="mt-2">
                         <p
-                          className="mono text-[11px] mb-1"
+                          className="mono text-xs mb-1"
                           style={{
                             letterSpacing: "0.12em",
                             color: "var(--recap-faint, #7a7f70)",

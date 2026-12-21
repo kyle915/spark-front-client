@@ -1642,24 +1642,25 @@ a.spark-upcoming-row:focus-visible {
 .spark-dash > * {
   min-width: 0;
 }
-.spark-dash-rail:empty {
+.spark-dash-rail:empty,
+.spark-dash-rail:not(:has([data-rail-card])) {
   display: none;
 }
 @media (min-width: 1280px) {
   .spark-dash {
     max-width: none;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-areas:
-      "top rail"
-      "rest rest";
-    column-gap: 1.5rem;
-    align-items: start;
-  }
-  .spark-dash:not(:has(.spark-dash-rail)) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "top"
       "rest";
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+  .spark-dash:has(.spark-dash-rail [data-rail-card]) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-areas:
+      "top rail"
+      "rest rest";
   }
   .spark-dash-top {
     grid-area: top;
@@ -1674,7 +1675,7 @@ a.spark-upcoming-row:focus-visible {
   }
 }
 @media (min-width: 1600px) {
-  .spark-dash {
+  .spark-dash:has(.spark-dash-rail [data-rail-card]) {
     grid-template-columns: minmax(0, 1fr) 380px;
   }
 }

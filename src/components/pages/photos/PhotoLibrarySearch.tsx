@@ -73,8 +73,8 @@ function formatPhotoShortDate(iso: string): string {
 
 /**
  * Unified compact photo search & filter bar: typing instantly filters local
- * store/address in gallery mode, while pressing Enter / clicking Search /
- * toggling Semantic AI runs server-interpreted AI library search.
+ * store/address in gallery mode, while submitting runs smart library search
+ * and automatically falls back to plain filtering if smart search fails.
  */
 export const LibrarySearchBar: React.FC<{
   tenantId: string;
@@ -138,10 +138,9 @@ export const LibrarySearchBar: React.FC<{
     }
   }, [libraryActive, filters.text, storeDraft]);
 
-  const runAiSearch = async (words: string, semanticFlag?: boolean) => {
+  const runSmartSearch = async (words: string) => {
     const cleaned = words.trim();
     if (!cleaned || busy) return;
-    const useSemantic = semanticFlag ?? Boolean(filters.semantic);
     setBusy(true);
     setNote("");
     onStoreDraftChange?.("");
@@ -151,15 +150,14 @@ export const LibrarySearchBar: React.FC<{
         text: cleaned,
       }).toPromise();
       const result = data?.interpretPhotoSearch;
-      if (!result) {
-        onFilters({ ...filters, text: cleaned, semantic: useSemantic });
-        setNote("Searched your words as typed.");
+      if (!result || !result.ok) {
+        onFilters({ ...filters, text: cleaned, semantic: false });
+        setNote(result?.reason || "Searched your words as typed.");
         return;
       }
-      onFilters({ ...fromInterpretation(result.filters), semantic: useSemantic });
-      if (!result.ok && result.reason) setNote(result.reason);
+      onFilters({ ...fromInterpretation(result.filters), semantic: true });
     } catch {
-      onFilters({ ...filters, text: cleaned, semantic: useSemantic });
+      onFilters({ ...filters, text: cleaned, semantic: false });
       setNote("Searched your words as typed.");
     } finally {
       setBusy(false);
@@ -168,7 +166,7 @@ export const LibrarySearchBar: React.FC<{
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await runAiSearch(draft);
+    await runSmartSearch(draft);
   };
 
   const clear = () => {
@@ -190,8 +188,8 @@ export const LibrarySearchBar: React.FC<{
           <input
             ref={searchInputRef}
             type="search"
-            aria-label="Search photos, store, or address"
-            placeholder="Filter store, address, or press Enter for AI search (/)"
+            aria-label="Search photos"
+            placeholder="Search photos, e.g. customers at the table"
             style={{ ...fieldStyle, flex: "1 1 200px", minWidth: 150 }}
             value={draft}
             onChange={(e) => {
@@ -202,28 +200,6 @@ export const LibrarySearchBar: React.FC<{
               }
             }}
           />
-          <button
-            type="button"
-            aria-pressed={Boolean(filters.semantic)}
-            onClick={() => {
-              const nextSemantic = !filters.semantic;
-              if (nextSemantic && !libraryActive && draft.trim()) {
-                void runAiSearch(draft, true);
-              } else {
-                onFilters({ ...filters, semantic: nextSemantic });
-              }
-            }}
-            title="Rank matching photos semantically by concept, mood, and scene"
-            className="px-2.5 py-1.5 rounded-[8px] font-semibold text-xs cursor-pointer transition whitespace-nowrap shrink-0"
-            style={{
-              minHeight: 34,
-              background: filters.semantic ? "var(--spark-lime)" : "var(--spark-surface-2)",
-              color: filters.semantic ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
-              border: `1px solid ${filters.semantic ? "var(--spark-lime)" : "var(--spark-border)"}`,
-            }}
-          >
-            Semantic AI
-          </button>
           <button
             type="submit"
             disabled={busy || !draft.trim()}
@@ -446,7 +422,16 @@ export const LibraryGrid: React.FC<{
             {notTagged > 0 ? ` · ${notTagged.toLocaleString("en-US")} not tagged yet` : ""}
           </span>
           {lib.semanticUsed ? (
-            <span className="chip chip-sm chip-lime">Semantic AI ranked</span>
+            <span
+              className="text-xs px-2 py-0.5 rounded-full"
+              style={{
+                background: "var(--spark-surface-2)",
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              Sorted by relevance
+            </span>
           ) : null}
         </span>
         <button
@@ -566,14 +551,14 @@ export const LibraryGrid: React.FC<{
                 </p>
                 {dateLabel ? (
                   <span
-                    className="shrink-0 text-[11px] tab-num whitespace-nowrap"
+                    className="shrink-0 text-xs tab-num whitespace-nowrap"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {dateLabel}
                   </span>
                 ) : null}
               </div>
-              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-[11px] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-xs opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                 <span
                   className="truncate px-1.5 py-0.5 rounded"
                   style={{

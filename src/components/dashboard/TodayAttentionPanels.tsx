@@ -75,9 +75,14 @@ const Panel: React.FC<{
   title: string;
   count: number;
   link?: { to: string; label: string };
+  railCard?: boolean;
   children: React.ReactNode;
-}> = ({ title, count, link, children }) => (
-  <section className="spark-card spark-panel" aria-label={title}>
+}> = ({ title, count, link, railCard = false, children }) => (
+  <section
+    className="spark-card spark-panel"
+    aria-label={title}
+    data-rail-card={railCard ? "" : undefined}
+  >
     <div className="spark-panel-head">
       <h2 className="spark-panel-title">
         {title}
@@ -177,7 +182,7 @@ const StartsToday: React.FC<{
                           type="button"
                           onClick={() => onAssignEvent?.(eventUuid)}
                           title="Assign an ambassador right from the dashboard"
-                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-0.5 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                           style={quickActionLimeStyle}
                         >
                           <UserPlus size={11} strokeWidth={2} />
@@ -194,7 +199,7 @@ const StartsToday: React.FC<{
                             )
                           }
                           title="Open 1:1 DM thread with this ambassador"
-                          className="px-2 py-0.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-0.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                           style={quickActionBtnStyle}
                         >
                           <MessageSquare size={11} strokeWidth={1.9} />
@@ -206,7 +211,7 @@ const StartsToday: React.FC<{
                           type="button"
                           onClick={() => onPeekEvent?.(eventUuid)}
                           title="Peek shift details without leaving the dashboard"
-                          className="px-2 py-0.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-0.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                           style={quickActionBtnStyle}
                         >
                           <Eye size={11} strokeWidth={1.9} />
@@ -294,7 +299,7 @@ const AttentionRowItem: React.FC<{
                 type="button"
                 onClick={() => onNudgeBa?.(r.ambassadorUuid!, r.subject)}
                 title="Open 1:1 DM thread to nudge this ambassador"
-                className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-2 py-0.5 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                 style={quickActionBtnStyle}
               >
                 <MessageSquare size={11} strokeWidth={1.9} />
@@ -306,7 +311,7 @@ const AttentionRowItem: React.FC<{
                 type="button"
                 onClick={() => onAssignEvent?.(r.eventUuid!)}
                 title="Assign an ambassador right from the dashboard"
-                className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-2 py-0.5 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                 style={quickActionLimeStyle}
               >
                 <UserPlus size={11} strokeWidth={2} />
@@ -318,7 +323,7 @@ const AttentionRowItem: React.FC<{
                 type="button"
                 onClick={() => onPeekEvent?.(r.eventUuid!)}
                 title="Peek shift details"
-                className="px-2 py-0.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                className="px-2 py-0.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                 style={quickActionBtnStyle}
               >
                 <Eye size={11} strokeWidth={1.9} />
@@ -486,7 +491,7 @@ const OnTheSheetsBody: React.FC<{ tenantId: string | null }> = ({
   const SHEET_SHOWN = 8;
   const shownRows = expanded ? rows : rows.slice(0, SHEET_SHOWN);
   return (
-    <Panel title="On the sheets today" count={rows.length}>
+    <Panel title="On the sheets today" count={rows.length} railCard>
       {shownRows.map((r) => (
         <a
           key={r.key}

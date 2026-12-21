@@ -1,3 +1,5 @@
+import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
+
 export type GalleryPhoto = {
   id: string;
   url: string;
@@ -66,8 +68,15 @@ export const storeLabel = (store: string): string =>
   store.trim().replace(/^\d{1,2}\/\d{1,2}\/\d{2,4}\s*[-–—]\s*/, "");
 
 /** "Costco · Highland, CA · Oct 11, 2026" — only the parts that exist. */
-export const photoCaption = (p: GalleryPhoto): string =>
-  [storeLabel(p.store), p.state.trim(), fmtDate(p.eventDate)].filter(Boolean).join(" · ");
+export const photoCaption = (p: GalleryPhoto): string => {
+  const display = formatEventDisplayTitle({
+    rawName: p.store,
+    state: p.state,
+  });
+  return [display.title, display.subtitle, fmtDate(p.eventDate)]
+    .filter(Boolean)
+    .join(" · ");
+};
 
 /** A safe, sortable file name for the zip: date, store, category, index. */
 export const photoFileName = (p: GalleryPhoto, index: number): string => {

@@ -861,7 +861,6 @@ const PortfolioInner: React.FC<{
   if (allPlans.length === 0) {
     return (
       <SparkEmptyState
-        illustration="calendar"
         title="No campaign plans yet"
         body="Plan retail demos, event activations, field sampling, and product seeding / case drops in one shared campaign hub."
         presets={
@@ -1082,29 +1081,21 @@ const PortfolioInner: React.FC<{
       </SparkFilterBar>
 
       {filtered.length === 0 ? (
-        (() => {
-          const meta =
-            channelFilter !== "all" ? PLAN_CHANNELS[channelFilter] : null;
-          return (
-            <SparkEmptyState
-              illustration={meta ? meta.illustration : "calendar"}
-              illustrationSize="sm"
-              title="No plans match these filters"
-              body="Clear your search or channel filter to view all campaign plans."
-              action={
-                <SparkGhostButton
-                  onClick={() => {
-                    setSearch("");
-                    setChannelFilter("all");
-                    setWindowFilter("all");
-                  }}
-                >
-                  Reset filters
-                </SparkGhostButton>
-              }
-            />
-          );
-        })()
+        <SparkEmptyState
+          title="No plans match these filters"
+          body="Your search, channel, or window filters are hiding all campaign plans."
+          action={
+            <SparkGhostButton
+              onClick={() => {
+                setSearch("");
+                setChannelFilter("all");
+                setWindowFilter("all");
+              }}
+            >
+              Reset filters
+            </SparkGhostButton>
+          }
+        />
       ) : viewMode === "cards" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filtered.map((plan) => (
@@ -1341,7 +1332,7 @@ const PortfolioInner: React.FC<{
                       </span>
                       {stageKey !== "active" ? (
                         <span
-                          className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                          className="text-xs font-semibold px-2 py-0.5 rounded-full"
                           style={{
                             background: stageMeta.bg,
                             color: stageMeta.color,
@@ -1373,7 +1364,7 @@ const PortfolioInner: React.FC<{
                   <div className="grid grid-cols-3 gap-2 rounded-lg p-2.5 bg-spark-surface-2 border border-spark-hairline tab-num">
                     <div>
                       <span
-                        className="block text-[11px]"
+                        className="block text-xs"
                         style={{ color: "var(--plan-faint)" }}
                       >
                         Planned
@@ -1395,7 +1386,7 @@ const PortfolioInner: React.FC<{
                     </div>
                     <div>
                       <span
-                        className="block text-[11px]"
+                        className="block text-xs"
                         style={{ color: "var(--plan-faint)" }}
                       >
                         Ready
@@ -1406,7 +1397,7 @@ const PortfolioInner: React.FC<{
                       >
                         {plan.pipeline.staffed}
                         <span
-                          className="block text-[11px] font-normal"
+                          className="block text-xs font-normal"
                           style={{ color: "var(--plan-faint)" }}
                         >
                           {rowStaffedPct}%
@@ -1415,7 +1406,7 @@ const PortfolioInner: React.FC<{
                     </div>
                     <div>
                       <span
-                        className="block text-[11px]"
+                        className="block text-xs"
                         style={{ color: "var(--plan-faint)" }}
                       >
                         Verified
@@ -1426,7 +1417,7 @@ const PortfolioInner: React.FC<{
                       >
                         {plan.pipeline.verified}
                         <span
-                          className="block text-[11px] font-normal"
+                          className="block text-xs font-normal"
                           style={{ color: "var(--plan-faint)" }}
                         >
                           {rowVerifiedPct}%

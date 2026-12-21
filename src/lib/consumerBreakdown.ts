@@ -181,6 +181,23 @@ export function findProvisionalWeekIndex(labels: readonly string[]): number | nu
   return idx >= 0 ? idx : null;
 }
 
+/** Returns true when `weekStart` (YYYY-MM-DD) is the Monday of `today`'s in-progress week. */
+export function isCurrentWeekStart(
+  weekStart: string | null | undefined,
+  today: Date = new Date(),
+): boolean {
+  if (!weekStart) return false;
+  return weekStart === ymd(mondayOf(today));
+}
+
+/** Excludes rows belonging to `today`'s in-progress week so stats reflect completed weeks only. */
+export function completedWeekRows<
+  T extends { readonly weekStart?: string | null },
+>(rows: ReadonlyArray<T>, today: Date = new Date()): T[] {
+  const current = ymd(mondayOf(today));
+  return rows.filter((row) => !row.weekStart || row.weekStart !== current);
+}
+
 /**
  * Labels and values for the weekly trend. A week is named by the day it
  * starts ("Oct 5"); the week still in progress is named "This week" so its

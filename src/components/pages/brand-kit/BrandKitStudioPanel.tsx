@@ -208,7 +208,7 @@ const StudioSpecimenPlate: React.FC<{
           className={`w-full h-full object-cover ${objectPosition} block`}
         />
         <span
-          className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full mono text-[11px] font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
+          className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full mono text-xs font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
           style={{ border: "1px solid rgba(255,255,255,0.18)" }}
         >
           Example specimen
@@ -217,7 +217,7 @@ const StudioSpecimenPlate: React.FC<{
       <figcaption className={compact ? "p-2.5 space-y-0.5" : "p-3 flex flex-wrap items-center justify-between gap-2"}>
         <div className="flex-1 min-w-[160px] space-y-0.5">
           <span
-            className="block mono text-[11px] tab-num"
+            className="block mono text-xs tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {figLabel}
@@ -929,7 +929,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                             : "Choose a phone photo of this bottle or can"}
                       </p>
                       <p
-                        className="text-[11px] m-0 mt-0.5"
+                        className="text-xs m-0 mt-0.5"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         JPG, PNG, or WebP · up to 10 MB
@@ -981,7 +981,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         type="button"
                         onClick={() => setShowAlphaGrid((v) => !v)}
                         aria-pressed={showAlphaGrid}
-                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer"
+                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer"
                       >
                         {showAlphaGrid ? "Studio mat" : "Alpha grid"}
                       </button>
@@ -990,7 +990,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                           type="button"
                           disabled={revertingPackshot}
                           onClick={() => void handleRevertPackshot()}
-                          className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="spark-btn-ghost px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <RotateCcw size={12} />
                           {revertingPackshot
@@ -1043,7 +1043,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                       }}
                     />
                     <span
-                      className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[11px] font-semibold"
+                      className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-xs font-semibold"
                       style={{
                         background: "rgba(20,22,15,0.75)",
                         color: "#ffffff",
@@ -1052,7 +1052,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                       Before
                     </span>
                     <span
-                      className="absolute top-2 right-2 px-2 py-0.5 rounded-md text-[11px] font-semibold"
+                      className="absolute top-2 right-2 px-2 py-0.5 rounded-md text-xs font-semibold"
                       style={{
                         background: "rgba(20,22,15,0.75)",
                         color: "#ffffff",
@@ -1088,7 +1088,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     }}
                   >
                     <span
-                      className="block text-[11px] font-medium"
+                      className="block text-xs font-medium"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {pickedPreviewUrl ? "Uploaded source" : "Current SKU photo"}
@@ -1140,7 +1140,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="text-[11px] font-medium"
+                        className="text-xs font-medium"
                         style={{
                           color: packshotResult?.imageUrl
                             ? "var(--spark-ok-ink)"
@@ -1155,7 +1155,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         type="button"
                         onClick={() => setShowAlphaGrid((v) => !v)}
                         aria-pressed={showAlphaGrid}
-                        className="text-[11px] font-medium underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                        className="text-xs font-medium underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         {showAlphaGrid ? "Studio mat" : "Alpha grid"}
@@ -1190,12 +1190,12 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                             className="w-full h-full object-cover object-[50%_58%] opacity-90"
                           />
                           <span
-                            className="absolute top-2 left-2 px-2 py-0.5 rounded-full mono text-[11px] font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
+                            className="absolute top-2 left-2 px-2 py-0.5 rounded-full mono text-xs font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
                             style={{ border: "1px solid rgba(255,255,255,0.18)" }}
                           >
                             Example specimen
                           </span>
-                          <span className="absolute bottom-2 left-2 right-2 px-2 py-1 rounded-md text-[11px] leading-tight bg-[rgba(10,13,9,0.78)] text-white">
+                          <span className="absolute bottom-2 left-2 right-2 px-2 py-1 rounded-md text-xs leading-tight bg-[rgba(10,13,9,0.78)] text-white">
                             640×640 RGBA cutout saves straight onto the SKU
                           </span>
                         </>
@@ -1269,7 +1269,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         onClick={() => {
                           batchStopRef.current = true;
                         }}
-                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Square size={11} />
                         Stop after current
@@ -1279,7 +1279,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         type="button"
                         disabled={!status?.available || generatingPackshot}
                         onClick={() => void handlePolishAllSkus()}
-                        className="spark-btn-ghost px-3 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="spark-btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Layers size={12} strokeWidth={1.65} />
                         Polish All {polishableSkus.length} SKUs
@@ -1287,7 +1287,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     )}
                   </div>
                   <p
-                    className="text-[11px] m-0"
+                    className="text-xs m-0"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Runs sequentially with automatic daily budget protection and per-SKU undo history.
@@ -1395,10 +1395,10 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
               <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex-1 min-w-[180px] space-y-0.5">
                   <span
-                    className="block mono text-[11px] tab-num"
+                    className="block mono text-xs tab-num"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
-                    Fig. 01 · Tasting Table Blueprint
+                    Tasting Table Blueprint
                   </span>
                   <p
                     className="text-xs m-0 leading-snug"
@@ -1557,10 +1557,10 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex-1 min-w-[180px] space-y-0.5">
                       <span
-                        className="block mono text-[11px] tab-num"
+                        className="block mono text-xs tab-num"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
-                        Fig. 02 · Buyer Cover Plate (16:9)
+                        Buyer Cover Plate (16:9)
                       </span>
                       <p
                         className="text-xs m-0 leading-snug"
@@ -1574,7 +1574,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleCopyCoverUrl(currentPitchCoverUrl)}
-                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Copy size={12} />
                         {copiedCoverUrl ? "Copied URL" : "Copy URL"}
@@ -1738,10 +1738,10 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex-1 min-w-[180px] space-y-0.5">
                       <span
-                        className="block mono text-[11px] tab-num"
+                        className="block mono text-xs tab-num"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
-                        Fig. 03 · Retail Fixture Schematic (16:9)
+                        Retail Fixture Schematic (16:9)
                       </span>
                       <p
                         className="text-xs m-0 leading-snug"
@@ -1755,7 +1755,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleCopyShelfUrl(currentShelfConceptUrl)}
-                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Copy size={12} />
                         {copiedShelfUrl ? "Copied URL" : "Copy URL"}
@@ -1821,7 +1821,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   style={FIELD_STYLE}
                 />
                 <p
-                  className="text-[11px] m-0"
+                  className="text-xs m-0"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Guides fixture materials and lighting only — never prints
