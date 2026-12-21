@@ -152,7 +152,7 @@ describe("Part 1 — Design, Look/Feel & IA Craft", () => {
 
     expect(clientDash).toContain("space-y-4 w-full");
     expect(clientDash).not.toContain("max-w-[1600px]");
-    expect(clientDash).toContain("hasLiveProgram={hasLiveProgram}");
+    expect(clientDash).not.toContain("BrandOnboardingProgressCard");
     expect(clientDash).not.toContain("hover:bg-base-300/40");
     expect(welcomeBanner).toContain("if (!isClient || dismissed || hasLiveProgram) return null;");
     expect(insights).toContain("space-y-4 lg:space-y-5 w-full");

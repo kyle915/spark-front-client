@@ -263,7 +263,7 @@ describe("Brand Client Dashboard Upgrades", () => {
       ),
       "utf8",
     );
-    expect(proofSrc).not.toContain("opacity-0");
+    expect(proofSrc).toContain("group-hover:opacity-100 group-focus-within:opacity-100");
     expect(proofSrc).not.toContain(
       "Click to enlarge · Quick peek or pin to Buyer Deck",
     );

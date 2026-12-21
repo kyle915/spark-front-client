@@ -42,7 +42,7 @@ describe("Studio Design Wave — Public co-branding, Client Home rhythm, Photo B
     const dash = read(
       "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
     );
-    const triageIdx = dash.indexOf('aria-label="Items needing your attention"');
+    const triageIdx = dash.indexOf('aria-label="Needs your decision"');
     const snapshotIdx = dash.indexOf("<ClientProgramSnapshot");
     expect(triageIdx).toBeGreaterThan(0);
     expect(snapshotIdx).toBeGreaterThan(triageIdx);

@@ -19,15 +19,8 @@ describe("client home stays slim", () => {
     expect(dash).not.toContain('title="Today"');
     expect(dash).toContain('title="Home"');
     expect(dash).toContain("<WeekAheadPanel");
-    // Weekly summary sits beside the program card on desktop (right column),
-    // not below photos/recaps on Overview.
-    expect(dash).toContain("client-weekly-slot");
-    expect(dash).toContain(
-      "xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]",
-    );
-    expect(dash).toContain("<WeeklySummaryCard");
-    expect(dash).toContain("forClient");
-    expect(dash).toContain("xl:sticky");
+    expect(dash).toContain('layout="showcase"');
+    expect(dash).not.toContain("<WeeklySummaryCard");
     expect(dash).not.toContain("WeeklyNarrationCard");
     expect(dash).toContain("<ClientApprovalsBody");
     expect(dash).not.toContain("tenantWeeklySummary");
@@ -41,7 +34,7 @@ describe("client home stays slim", () => {
     // The Quick links card repeated the sidebar and was removed (Nov 2026).
     expect(dash).not.toContain(">Quick links<");
     expect(dash).toContain("<SparkSheet");
-    expect(dash).toContain("omitStage");
+    expect(dash).toContain("hideHeaderActions");
     expect(dash).toContain("initialRange={horizon}");
     expect(dash).not.toContain('label: "Performance"');
     expect(dash).toContain('label: "Program Report"');

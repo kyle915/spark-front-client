@@ -76,8 +76,8 @@ describe("Wave 22 — All 8 Front-End Design System & Visual Craft Upgrades", ()
     const clientDashSrc = readSrc(
       "components/pages/client-dashboard/SparkClientDashboard.tsx",
     );
-    expect(clientDashSrc).toContain('data-testid="client-home-deeper-insights-disclosure"');
-    expect(clientDashSrc).toContain("Deeper performance breakdown");
+    expect(clientDashSrc).not.toContain('data-testid="client-home-deeper-insights-disclosure"');
+    expect(clientDashSrc).not.toContain("Deeper performance breakdown");
 
     const proofStripSrc = readSrc(
       "components/pages/client-dashboard/ClientFieldProofStrip.tsx",

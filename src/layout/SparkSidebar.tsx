@@ -1089,12 +1089,6 @@ const SidebarNav: React.FC<{
           text: String(counts.recapsNeedsReview),
           tone: "gold",
         };
-      if (it.to === "/recaps/list" && isClient && counts.recapsDue > 0)
-        chip = {
-          text: String(counts.recapsDue),
-          label: `${counts.recapsDue} recaps due`,
-          tone: "orange",
-        };
       if (it.to === "/recaps/missing" && counts.recapsDue > 0)
         chip = {
           text: String(counts.recapsDue),

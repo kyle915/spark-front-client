@@ -9,7 +9,7 @@ import {
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { Link, useNavigate } from "react-router";
-import { Eye, Maximize2, Pin, Share2 } from "lucide-react";
+import { Eye, Maximize2, MoreHorizontal, Pin, Share2 } from "lucide-react";
 import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
 import { PinnedPhotoRefsQuery } from "@/api/queries/PinnedPhotoRefsQuery";
@@ -35,7 +35,8 @@ import {
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
-import { cleanEventName, formatEventDate } from "@/utils/eventLabel";
+import { formatEventDate } from "@/utils/eventLabel";
+import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
 import { pickFieldPhoto } from "@/utils/fieldPhoto";
 import { directThumbUrl, thumbSources } from "@/utils/thumb";
 import {
@@ -57,6 +58,7 @@ type ProofFrame = {
   retailerName: string;
   stateCode: string | null;
   storeLabel: string;
+  cityState: string | null;
   rawDate: string;
   dateLabel: string;
   categoryLabel: string;
@@ -95,8 +97,8 @@ export interface ClientFieldProofStripProps {
   endDate?: string;
   /** Fallback horizon when rendered standalone without explicit startDate/endDate. */
   horizon?: ClientSnapshotHorizon;
-  /** Compact 2x2 grid for Client Home's above-the-fold right rail vs full-width 4-up strip. */
-  layout?: "strip4" | "grid2x2";
+  /** Compact 2x2 grid, full-width 4-up strip, or large Client Home showcase with hover/focus/touch-menu actions. */
+  layout?: "strip4" | "grid2x2" | "showcase";
 }
 
 /**
@@ -152,9 +154,16 @@ export function ClientFieldProofStrip({
         (f) => f?.displayUrl === src || f?.url === src,
       );
       const rawCat = matchedFile?.fileRecapCategory?.name?.trim() ?? "";
-      const cleanStore = cleanEventName(node.eventRetailer);
+      const display = formatEventDisplayTitle({
+        rawName: node.eventRetailer,
+        retailerName: node.eventRetailer,
+        address: node.eventAddress,
+        state: node.eventState,
+        forClient: true,
+      });
+      const cleanStore = display.title || "";
       const storeLabel =
-        [cleanStore, node.eventState].filter(Boolean).join(", ") ||
+        [cleanStore, display.subtitle].filter(Boolean).join(" · ") ||
         "Field activation";
       candidates.push({
         recapId: String(node.id),
@@ -164,6 +173,7 @@ export function ClientFieldProofStrip({
         retailerName: cleanStore || "Field activation",
         stateCode: node.eventState ?? null,
         storeLabel,
+        cityState: display.subtitle || null,
         rawDate: node.eventDate ?? "",
         dateLabel: formatEventDate(node.eventDate),
         categoryLabel: rawCat && !/receipt|expense/i.test(rawCat) ? rawCat : "",
@@ -188,6 +198,7 @@ export function ClientFieldProofStrip({
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
+  const [openMenuUuid, setOpenMenuUuid] = useState<string | null>(null);
   const [peekMounted, setPeekMounted] = useState(false);
   useEffect(() => {
     if (peekIndex !== null) setPeekMounted(true);
@@ -402,11 +413,13 @@ export function ClientFieldProofStrip({
     <>
       <section
         className={
-          layout === "grid2x2"
-            ? "spark-card p-4 sm:p-5"
-            : "spark-card p-5 sm:p-6"
+          layout === "showcase"
+            ? "space-y-3"
+            : layout === "grid2x2"
+              ? "spark-card p-4 sm:p-5"
+              : "spark-card p-5 sm:p-6"
         }
-        aria-label="Recent field proof"
+        aria-label={layout === "showcase" ? "Recent photos" : "Recent field proof"}
       >
         <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3.5">
           <div className="flex items-baseline gap-2.5 flex-wrap">
@@ -414,11 +427,11 @@ export function ClientFieldProofStrip({
               className="text-base font-semibold m-0"
               style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
             >
-              Recent field proof
+              {layout === "showcase" ? "Recent photos" : "Recent field proof"}
             </h2>
             {hasLocalOnlyPin ? (
               <span
-                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-full"
                 style={{
                   background: "var(--spark-surface-2)",
                   color: "var(--spark-text-meta)",
@@ -429,41 +442,47 @@ export function ClientFieldProofStrip({
               </span>
             ) : null}
           </div>
-          <div className="flex items-center gap-3.5 text-xs font-medium">
-            <Link
-              to="/photos"
-              className="no-underline hover:underline"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              Photo wall
-            </Link>
-            <Link
-              to="/recaps/list"
-              className="no-underline hover:underline"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              All recaps
-            </Link>
-          </div>
+          {layout === "showcase" ? null : (
+            <div className="flex items-center gap-3.5 text-xs font-medium">
+              <Link
+                to="/photos"
+                className="no-underline hover:underline"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                Photo wall
+              </Link>
+              <Link
+                to="/recaps/list"
+                className="no-underline hover:underline"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                All recaps
+              </Link>
+            </div>
+          )}
         </div>
 
         <div
           className={
-            layout === "grid2x2"
-              ? "grid grid-cols-2 gap-2.5 sm:gap-3"
-              : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            layout === "showcase"
+              ? "grid grid-cols-1 sm:grid-cols-2 gap-4"
+              : layout === "grid2x2"
+                ? "grid grid-cols-2 gap-2.5 sm:gap-3"
+                : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
           }
         >
           {frames.map((frame, idx) => {
             const pinned = isFramePinned(frame);
             const isGrid = layout === "grid2x2";
+            const isShowcase = layout === "showcase";
+            const menuOpen = openMenuUuid === frame.uuid;
             return (
               <article
                 key={frame.uuid}
-                className={`group flex flex-col min-w-0 ${isGrid ? "gap-1.5" : "gap-2.5"}`}
+                className={`group flex flex-col min-w-0 ${isGrid ? "gap-1.5" : isShowcase ? "gap-2" : "gap-2.5"}`}
               >
                 <div
-                  className="relative w-full overflow-hidden rounded-[8px]"
+                  className={`relative w-full overflow-hidden ${isShowcase ? "rounded-[14px]" : "rounded-[8px]"}`}
                   style={{
                     aspectRatio: "4 / 3",
                     background: "var(--spark-surface-2)",
@@ -480,9 +499,114 @@ export function ClientFieldProofStrip({
                     <SparkThumb
                       sources={thumbSources(frame.original, 800)}
                       alt={`${frame.storeLabel}${frame.dateLabel ? ` on ${frame.dateLabel}` : ""}`}
-                      className="transition-transform duration-300 ease-out group-hover:scale-[1.025]"
+                      className="transition-transform duration-300 ease-out group-hover:scale-[1.02]"
                     />
                   </button>
+                  {isShowcase ? (
+                    <>
+                      <div
+                        className="hidden sm:flex items-center gap-1.5 absolute top-3 right-3 z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150"
+                        role="group"
+                        aria-label={`Actions for ${frame.storeLabel}`}
+                      >
+                        <LikeBurst active={pinned}>
+                          <button
+                            type="button"
+                            aria-pressed={pinned}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void togglePinFrame(frame);
+                            }}
+                            className="h-8 px-2.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer border-0"
+                            style={{
+                              background: pinned
+                                ? "var(--spark-lime)"
+                                : "rgba(15, 19, 16, 0.78)",
+                              color: pinned
+                                ? "var(--spark-on-accent)"
+                                : "#f6f6f2",
+                            }}
+                          >
+                            <Pin size={12.5} strokeWidth={2} aria-hidden />
+                            <span>{pinned ? "Pinned" : "Pin"}</span>
+                          </button>
+                        </LikeBurst>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void shareFrameRecap(frame, idx);
+                          }}
+                          className="h-8 px-2.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer border-0"
+                          style={{
+                            background: "rgba(15, 19, 16, 0.78)",
+                            color: "#f6f6f2",
+                          }}
+                        >
+                          <Share2 size={12.5} strokeWidth={2} aria-hidden />
+                          <span>Share</span>
+                        </button>
+                      </div>
+                      <div className="sm:hidden absolute top-2.5 right-2.5 z-20">
+                        <button
+                          type="button"
+                          aria-haspopup="menu"
+                          aria-expanded={menuOpen}
+                          aria-label={`Photo actions for ${frame.storeLabel}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuUuid((cur) => (cur === frame.uuid ? null : frame.uuid));
+                          }}
+                          className="h-8 w-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer border-0"
+                          style={{
+                            background: "rgba(15, 19, 16, 0.78)",
+                            color: "#f6f6f2",
+                          }}
+                        >
+                          <MoreHorizontal size={16} strokeWidth={2} aria-hidden />
+                        </button>
+                        {menuOpen ? (
+                          <div
+                            role="menu"
+                            className="absolute right-0 mt-1.5 w-36 rounded-[8px] py-1 shadow-lg"
+                            style={{
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuUuid(null);
+                                void togglePinFrame(frame);
+                              }}
+                              className="w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2 bg-transparent border-0 cursor-pointer"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              <Pin size={12.5} strokeWidth={2} aria-hidden />
+                              <span>{pinned ? "Unpin" : "Pin"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuUuid(null);
+                                void shareFrameRecap(frame, idx);
+                              }}
+                              className="w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2 bg-transparent border-0 cursor-pointer"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              <Share2 size={12.5} strokeWidth={2} aria-hidden />
+                              <span>Share</span>
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : null}
                   {isGrid ? (
                     <button
                       type="button"
@@ -515,7 +639,39 @@ export function ClientFieldProofStrip({
                   ) : null}
                 </div>
 
-                {isGrid ? (
+                {isShowcase ? (
+                  <button
+                    type="button"
+                    onClick={() => setPeekIndex(idx)}
+                    className="flex items-start justify-between gap-2 min-w-0 w-full text-left bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className="block text-sm font-medium truncate hover:underline"
+                        style={{
+                          color: "var(--spark-text)",
+                          textUnderlineOffset: "3px",
+                        }}
+                      >
+                        {frame.retailerName}
+                      </span>
+                      {frame.cityState ? (
+                        <span
+                          className="block text-xs truncate mt-0.5"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {frame.cityState}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span
+                      className="text-xs tab-num shrink-0 whitespace-nowrap mt-0.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {frame.dateLabel || "Approved"}
+                    </span>
+                  </button>
+                ) : isGrid ? (
                   <div className="flex flex-col gap-1.5 min-w-0 px-0.5">
                     <button
                       type="button"

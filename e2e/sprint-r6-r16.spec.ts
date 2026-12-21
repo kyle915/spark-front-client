@@ -211,11 +211,11 @@ test.describe("F18: R6b WebP thumbnails & /api/public/img/thumb Edge CDN fallbac
     });
 
     await page.goto("/client-dashboard", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Recent field proof")).toBeVisible({
+    await expect(page.getByText("Recent photos")).toBeVisible({
       timeout: 20_000,
     });
 
-    const strip = page.getByRole("region", { name: "Recent field proof" });
+    const strip = page.getByRole("region", { name: "Recent photos" });
     await expect(strip).toBeVisible();
     const imgs = strip.locator("img");
     await expect(imgs).toHaveCount(2);
@@ -342,82 +342,37 @@ test.describe("F19: R7 Client sidebar declutter, + New Request CTA & tab consoli
   });
 });
 
-/* ───────────────────────── F20: R8 Program Pacing Bar ──────────── */
+/* ───────────────────────── F20: R8 Program Pacing Bar (removed in PR 2) ── */
 
-test.describe("F20: R8 Program commitment pacing bar & boundaries", () => {
-  test("renders active pacing bar, 84% vs 85% milestone boundary, fully-committed & no-plan states", async ({
+test.describe("F20: R8 Program commitment pacing bar removed from Client Home Overview", () => {
+  test("suppresses pacing bar across active and no-plan states on Client Home Overview", async ({
     page,
   }) => {
     const guards = attachCrashGuards(page);
 
-    // 1. Active (>= 85%)
-    await openR6Route(page, {
-      path: "/client-dashboard",
-      readyText: "Home",
-      persona: "client-single",
-      mocks: { pacingMode: "active" },
-    });
-    const activeSection = page.getByRole("region", {
-      name: "Program commitment pacing",
-    });
-    await expect(activeSection).toBeVisible();
-    await expect(activeSection).toContainText("85%+ committed");
-    await expect(
-      activeSection.getByRole("link", { name: /Book remaining 8/i }),
-    ).toHaveAttribute("href", "/account-map?planWave=1&count=8");
-
-    // 2. Boundary 84% -> hides 85%+ milestone badge, still shows Book remaining 16
-    await openR6Route(page, {
-      path: "/client-dashboard",
-      readyText: "Home",
-      persona: "client-single",
-      mocks: { pacingMode: "boundary-84" },
-    });
-    await expect(activeSection).toBeVisible();
-    await expect(activeSection).not.toContainText("85%+ committed");
-    await expect(
-      activeSection.getByRole("link", { name: /Book remaining 16/i }),
-    ).toHaveAttribute("href", "/account-map?planWave=1&count=16");
-
-    // 3. Fully committed (remaining === 0) -> hides Book remaining CTA, shows Fully committed
-    await openR6Route(page, {
-      path: "/client-dashboard",
-      readyText: "Home",
-      persona: "client-single",
-      mocks: { pacingMode: "fully-committed" },
-    });
-    await expect(activeSection).toContainText("Fully committed");
-    await expect(
-      activeSection.getByRole("link", { name: /Book remaining/i }),
-    ).toHaveCount(0);
-
-    // 4. No active plan (target === 0) -> setup prompt without fake numbers & Dismiss works
-    await openR6Route(page, {
-      path: "/client-dashboard",
-      readyText: "Home",
-      persona: "client-single",
-      mocks: { pacingMode: "no-plan" },
-    });
-    const promptSection = page.getByRole("region", {
-      name: "Program pacing target",
-    });
-    await expect(promptSection).toBeVisible();
-    await expect(promptSection).toContainText(
-      "Set a wave or quarterly demo target to track pacing.",
-    );
-    await promptSection
-      .getByRole("button", { name: "Dismiss target prompt" })
-      .click();
-    await expect(promptSection).toHaveCount(0);
+    for (const pacingMode of ["active", "no-plan"] as const) {
+      await openR6Route(page, {
+        path: "/client-dashboard",
+        readyText: "Home",
+        persona: "client-single",
+        mocks: { pacingMode },
+      });
+      await expect(
+        page.getByRole("region", { name: "Program commitment pacing" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("region", { name: "Program pacing target" }),
+      ).toHaveCount(0);
+    }
 
     assertNoCrashes(guards);
   });
 });
 
-/* ───────────────────────── F21: R9 Happening Today ─────────────── */
+/* ───────────────────────── F21: R9 Happening Today (removed in PR 2) ───── */
 
-test.describe("F21: R9 Happening Today live banner, map/feed & strict BA privacy", () => {
-  test("renders live buckets + slide-over map/feed with zero BA PII and suppresses banner when totalToday === 0", async ({
+test.describe("F21: R9 Happening Today removed from Client Home Overview with strict BA privacy", () => {
+  test("suppresses Happening Today banner on Client Home Overview and never leaks BA PII", async ({
     page,
   }) => {
     const guards = attachCrashGuards(page);
@@ -429,22 +384,7 @@ test.describe("F21: R9 Happening Today live banner, map/feed & strict BA privacy
       persona: "client-single",
       mocks: { liveMode: "all-buckets" },
     });
-    const banner = page.getByTestId("happening-today-banner");
-    await expect(banner).toBeVisible();
-    await expect(banner).toContainText("3 activations today across 3 states");
-    await expect(banner).toContainText("1 live on floor");
-    await expect(banner).toContainText("1 starting soon");
-    await expect(banner).toContainText("1 wrapped");
-
-    await banner.click();
-    const sheet = page.getByRole("dialog");
-    await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText("Store feed (3)");
-    await expect(sheet).toContainText("On floor since 10:58 AM");
-    await expect(sheet).toContainText("Starting at 2:00 PM");
-    await expect(sheet).toContainText("Wrapped · Recap ready");
-    await expect(sheet).toContainText("Today's live field map");
-    await expect(page.locator(".leaflet-container")).toHaveCount(0);
+    await expect(page.getByTestId("happening-today-banner")).toHaveCount(0);
 
     // Canary BA PII must NEVER reach the client DOM
     const domText = await page.locator("body").innerText();
@@ -453,10 +393,7 @@ test.describe("F21: R9 Happening Today live banner, map/feed & strict BA privacy
     expect(domText).not.toContain("canary.ba@sparkdemo.example");
     expect(domText).not.toContain("$42.50/hr");
 
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-
-    // 2. Quiet day (totalToday === 0): zero-noise suppression
+    // 2. Quiet day (totalToday === 0): also suppressed
     await openR6Route(page, {
       path: "/client-dashboard",
       readyText: "Home",
@@ -746,8 +683,12 @@ test.describe("F25: R13 Co-branded 2x canvas card copy, CORS fallback & PNG down
       persona: "client-single",
     });
 
+    const exportBtn = page.getByRole("button", { name: /^Export$/i }).first();
+    await expect(exportBtn).toBeVisible();
+    await exportBtn.click();
+
     const copyBtn = page
-      .getByRole("button", { name: /Copy card/i })
+      .getByRole("menuitem", { name: /Copy card/i })
       .first();
     await expect(copyBtn).toBeVisible();
     await copyBtn.click();

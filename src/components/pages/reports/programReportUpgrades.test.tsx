@@ -229,7 +229,7 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     expect(kpiSection).toContain('background: "var(--spark-surface-2)"');
     expect(kpiSection).toContain("PeriodUnitsSoldHeadline");
     expect(kpiSection).toContain("PeriodConversionSupport");
-    expect(kpiSection).toContain("grid-cols-2 md:grid-cols-4");
+    expect(kpiSection).toContain('eventsOnlyProgram ? "md:grid-cols-3" : "md:grid-cols-4"');
 
     // Duplicate pre-KPI ShotsCard removed from ReportEvidenceStrip
     const evidenceSrc = readRel("./ReportEvidenceStrip.tsx");

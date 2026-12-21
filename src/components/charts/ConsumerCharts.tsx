@@ -184,6 +184,8 @@ type Window = {
   weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>;
   /** Whether to draw the canvas Avg benchmark line and Peak callout pill (default true). */
   showBenchmark?: boolean;
+  /** Suppress the inline "Ask about this chart" trigger (e.g. Client Home). */
+  hideAskAboutChart?: boolean;
 };
 
 /** Keeps one chart's failed or slow query from taking the page with it. */
@@ -238,6 +240,8 @@ export const WeeklyPlot: React.FC<{
   weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>;
   /** Draw the dashed period Avg line and Peak callout pill on the canvas (default true). */
   showBenchmark?: boolean;
+  /** Suppress the inline "Ask about this chart" trigger (e.g. Client Home). */
+  hideAskAboutChart?: boolean;
   /** Optional initial hovered week index (useful for deterministic previews/tests). */
   initialHoveredIndex?: number | null;
   /** Optional initial selected week index opening the Week Drill-Down sheet. */
@@ -256,6 +260,7 @@ export const WeeklyPlot: React.FC<{
   overlayMetric = "none",
   weeklyUnitsSeries,
   showBenchmark = true,
+  hideAskAboutChart = false,
   initialHoveredIndex = null,
   initialSelectedWeekIndex = null,
 }) => {
@@ -1272,13 +1277,15 @@ export const WeeklyPlot: React.FC<{
           {note}
         </p>
       ) : null}
-      <AskAboutChart
-        tenantId={tenantId}
-        chart="consumers_by_week"
-        startDate={startDate}
-        endDate={endDate}
-        title={axisCopy.title}
-      />
+      {hideAskAboutChart ? null : (
+        <AskAboutChart
+          tenantId={tenantId}
+          chart="consumers_by_week"
+          startDate={startDate}
+          endDate={endDate}
+          title={axisCopy.title}
+        />
+      )}
     </div>
   );
 };
@@ -1294,6 +1301,7 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
   overlayMetric,
   weeklyUnitsSeries,
   showBenchmark = true,
+  hideAskAboutChart = false,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   return (
@@ -1309,6 +1317,7 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
       overlayMetric={overlayMetric}
       weeklyUnitsSeries={weeklyUnitsSeries}
       showBenchmark={showBenchmark}
+      hideAskAboutChart={hideAskAboutChart}
     />
   );
 };
@@ -1329,6 +1338,7 @@ const WeeklyCompared: React.FC<
   overlayMetric,
   weeklyUnitsSeries,
   showBenchmark = true,
+  hideAskAboutChart = false,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const priorBreakdown = useConsumerBreakdown(tenantId, priorStartDate, priorEndDate);
@@ -1347,6 +1357,7 @@ const WeeklyCompared: React.FC<
       overlayMetric={overlayMetric}
       weeklyUnitsSeries={weeklyUnitsSeries}
       showBenchmark={showBenchmark}
+      hideAskAboutChart={hideAskAboutChart}
     />
   );
 };
