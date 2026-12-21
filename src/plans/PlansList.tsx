@@ -61,6 +61,8 @@ import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
 import { LeafTabs } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { requestsHubTabsFor } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -1624,6 +1626,12 @@ export default function PlansList() {
   return (
     <Layout>
       <div className="plans-shell spark-fade-in">
+        {!isClient ? (
+          <SparkHubTabs
+            tabs={requestsHubTabsFor(torch)}
+            ariaLabel="Requests sections"
+          />
+        ) : null}
         <SparkPageHeader
           title="Plans"
           support="Retail demos, event activations, field sampling, and product seeding / case drops in one campaign hub."

@@ -32,7 +32,10 @@ import {
   subscribeRequestApprovalChanged,
 } from "@/requests/requestApprovalSync";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkHubTabs from "@/shared/SparkHubTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import { isTorchTenant } from "@/field/torch";
+import { requestsHubTabsFor } from "@/shared/sparkHubNav";
 import StatusChip from "@/shared/StatusChip";
 import KeyboardShortcutsSheet, { type ShortcutLegendItem } from "@/shared/KeyboardShortcutsSheet";
 import { useOpsQueueKeyboard } from "@/shared/useOpsQueueKeyboard";
@@ -3355,8 +3358,9 @@ const AdminApprovalsOverviewHydrator: React.FC<{
 };
 
 export const ApprovalsBody: React.FC = () => {
-  const { tenantId } = useAuthStore();
+  const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const { isAdmin } = useSparkRole();
+  const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const [queueActions, setQueueActions] = useState<{
     copyBrief: () => Promise<void>;
     exportCsv: () => void;
@@ -3406,6 +3410,10 @@ export const ApprovalsBody: React.FC = () => {
 
   return (
     <div className="space-y-6 w-full max-w-[1600px] spark-fade-in spark-scale">
+        <SparkHubTabs
+          tabs={requestsHubTabsFor(torch)}
+          ariaLabel="Requests sections"
+        />
         <SparkPageHeader
           eyebrow="Pending approvals"
           title="Review & approve"

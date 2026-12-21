@@ -19,6 +19,9 @@ import { useAuthStore } from "@/store/authStore";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { isTorchTenant } from "@/field/torch";
+import { requestsHubTabsFor } from "@/shared/sparkHubNav";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import KeyboardShortcutsSheet, { type ShortcutLegendItem } from "@/shared/KeyboardShortcutsSheet";
 import { useOpsQueueKeyboard } from "@/shared/useOpsQueueKeyboard";
@@ -1263,6 +1266,8 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
 };
 
 export default function SparkWalkups() {
+  const { tenantSlug, tenantMeta } = useAuthStore();
+  const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = (searchParams.get("tab") ?? "").toLowerCase();
   const initialTab: WalkupsTab =
@@ -1289,6 +1294,12 @@ export default function SparkWalkups() {
 
   return (
     <div className="w-full max-w-[1600px] mx-auto">
+      <div className="mb-4">
+        <SparkHubTabs
+          tabs={requestsHubTabsFor(torch)}
+          ariaLabel="Requests sections"
+        />
+      </div>
       <SparkPageHeader
         className="mb-4"
         eyebrow="Walk-ups"

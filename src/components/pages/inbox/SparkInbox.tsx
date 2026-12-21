@@ -31,6 +31,8 @@ import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { COMMUNICATION_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import {
@@ -1436,6 +1438,12 @@ const Inner: React.FC = () => {
           <SidebarUnreadSync onUnread={setSidebarUnread} />
         </Suspense>
       </ErrorBoundary>
+      {!isClient ? (
+        <SparkHubTabs
+          tabs={COMMUNICATION_HUB_TABS}
+          ariaLabel="Inbox sections"
+        />
+      ) : null}
       <SparkPageHeader
         eyebrow={
           effectiveActivityUnread > 0

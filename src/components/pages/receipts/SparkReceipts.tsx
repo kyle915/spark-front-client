@@ -30,6 +30,8 @@ import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { toSafeExternalHref, toSafeHref } from "@/utils/safeUrl";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PAYROLL_HUB_TABS } from "@/shared/sparkHubNav";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
@@ -3526,6 +3528,7 @@ export default function SparkReceipts() {
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px]">
+        <SparkHubTabs tabs={PAYROLL_HUB_TABS} ariaLabel="Payroll sections" />
         <SparkPageHeader
           eyebrow={`Rebate program · ${meta.total} campaign${meta.total === 1 ? "" : "s"}`}
           title="Receipt campaigns."

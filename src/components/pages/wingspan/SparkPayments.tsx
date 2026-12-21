@@ -13,6 +13,8 @@ import { useSearchParams } from "react-router";
 import { ArrowUpRight, Clock, Copy, Download, ExternalLink } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PAYROLL_HUB_TABS } from "@/shared/sparkHubNav";
 import { SparkGhostLink } from "@/shared/SparkGhostButton";
 import LeafTabs from "@/motion/LeafTabs";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
@@ -240,6 +242,7 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
 
   return (
     <div className="spark-scale space-y-5 w-full max-w-[1600px]">
+      <SparkHubTabs tabs={PAYROLL_HUB_TABS} ariaLabel="Payroll sections" />
       <SparkPageHeader
         eyebrow="Payments · Wingspan"
         title={headline}

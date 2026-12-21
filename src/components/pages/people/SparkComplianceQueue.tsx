@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PEOPLE_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkOverlay from "@/shared/SparkOverlay";
@@ -1201,11 +1203,14 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   const body = (
     <div className={`space-y-5 ${selectedVisibleIds.length > 0 ? "pb-28 md:pb-20" : ""}`}>
       {!embedded ? (
-        <SparkPageHeader
-          eyebrow="People & talent"
-          title="Compliance Review Queue"
-          support="Verify uploaded TABC/TIPS, food handler, and ID credentials across all ambassadors, spot expiring certificates, and archive invalid uploads."
-        />
+        <>
+          <SparkHubTabs tabs={PEOPLE_HUB_TABS} ariaLabel="People sections" />
+          <SparkPageHeader
+            eyebrow="People & talent"
+            title="Compliance Review Queue"
+            support="Verify uploaded TABC/TIPS, food handler, and ID credentials across all ambassadors, spot expiring certificates, and archive invalid uploads."
+          />
+        </>
       ) : null}
 
       {/* Fused clickable KPI + status filter strip */}

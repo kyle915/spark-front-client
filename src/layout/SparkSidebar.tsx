@@ -140,6 +140,34 @@ type NavSection = {
   clientTitle?: string;
 };
 
+const ADMIN_SETTINGS_ITEM: NavItem = {
+  label: "Settings",
+  Icon: Settings,
+  to: "/settings",
+};
+
+const ADMIN_NAV_SECTIONS: NavSection[] = [
+  {
+    title: "Navigation",
+    pinned: true,
+    items: [
+      { label: "Dashboard", Icon: LayoutDashboard, to: "/" },
+      { label: "Inbox", Icon: Inbox, to: "/inbox" },
+      { label: "Schedule", Icon: CalendarRange, to: "/upcoming" },
+      { label: "Requests", Icon: ListChecks, to: "/requests/list" },
+      { label: "Recaps", Icon: FileText, to: "/recaps/list" },
+      { label: "People", Icon: UsersRound, to: "/people" },
+      { label: "Reports", Icon: BarChart3, to: "/reports" },
+      { label: "Payroll", Icon: Clock, to: "/payroll" },
+    ],
+  },
+];
+
+const ADMIN_ALL_NAV_SECTIONS: NavSection[] = [
+  ...ADMIN_NAV_SECTIONS,
+  { title: "Settings", pinned: true, items: [ADMIN_SETTINGS_ITEM] },
+];
+
 // Daily core loop stays pinned open at top; low-frequency workspace/setup,
 // admin ops, build, catalog, and system groups collapse into clean disclosure
 // drawers (persisted in localStorage, auto-opening when an inner route is active).
@@ -795,6 +823,7 @@ const CollapsibleNavSection: React.FC<{
   activeInSection: boolean;
   collapsedRail?: boolean;
   defaultOpen?: boolean;
+  hideHeader?: boolean;
   onStub: (label: string) => void;
   isClient?: boolean;
 }> = ({
@@ -803,6 +832,7 @@ const CollapsibleNavSection: React.FC<{
   activeInSection,
   collapsedRail = false,
   defaultOpen = false,
+  hideHeader = false,
   onStub,
   isClient,
 }) => {
@@ -840,9 +870,11 @@ const CollapsibleNavSection: React.FC<{
   if (section.pinned) {
     return (
       <div className="spark-rail-section">
-        <div className="nav-section select-none" aria-hidden="true">
-          <span>{title}</span>
-        </div>
+        {!hideHeader ? (
+          <div className="nav-section select-none" aria-hidden="true">
+            <span>{title}</span>
+          </div>
+        ) : null}
         <div className="spark-rail-section-items space-y-0.5 px-1">
           {section.items.map((item) => (
             <NavRow
@@ -938,7 +970,7 @@ const NavRow: React.FC<{
         <span className="block truncate">{label}</span>
         {item.hint ? (
           <span
-            className="block truncate text-[10.5px] font-normal leading-tight mt-0.5"
+            className="block truncate text-xs font-normal leading-tight mt-0.5"
             style={{ color: "rgba(242, 243, 238, 0.5)" }}
           >
             {item.hint}
@@ -1047,9 +1079,19 @@ const SidebarNav: React.FC<{
   sections: NavSection[];
   pathname: string;
   isClient: boolean;
+  missingRecapsOn: boolean;
+  activePathOverride?: string | null;
   complianceAttentionCount?: number;
   onStub: (label: string) => void;
-}> = ({ sections, pathname, isClient, complianceAttentionCount = 0, onStub }) => {
+}> = ({
+  sections,
+  pathname,
+  isClient,
+  missingRecapsOn,
+  activePathOverride,
+  complianceAttentionCount = 0,
+  onStub,
+}) => {
   const { collapsed } = useMobileNav();
   const counts = useSidebarCounts();
   // Chat unread is on its own polled hook (60s) so it can refresh
@@ -1066,15 +1108,36 @@ const SidebarNav: React.FC<{
           tone: "lime",
         };
       }
-      if (it.to === "/requests/list" && counts.tracker > 0) {
-        // Catalog size, not a queue. Quiet text so it does not sit next to
-        // the orange pills that need a person.
-        chip = {
-          text: counts.tracker.toLocaleString("en-US"),
-          tone: "muted",
-          quiet: true,
-          label: `${counts.tracker.toLocaleString("en-US")} tracker requests`,
-        };
+      if (it.to === "/requests/list") {
+        if (!isClient) {
+          const actionable = counts.approvals + counts.pendingWalkups;
+          if (actionable > 0) {
+            chip = {
+              text: actionable > 99 ? "99+" : String(actionable),
+              tone: counts.approvalsSlaBreach > 0 ? "orange" : "gold",
+              label:
+                counts.pendingWalkups > 0
+                  ? `${counts.approvals} pending approvals and ${counts.pendingWalkups} walk-ups to review`
+                  : `${counts.approvals} pending approvals`,
+            };
+          } else if (counts.tracker > 0) {
+            chip = {
+              text: counts.tracker.toLocaleString("en-US"),
+              tone: "muted",
+              quiet: true,
+              label: `${counts.tracker.toLocaleString("en-US")} tracker requests`,
+            };
+          }
+        } else if (counts.tracker > 0) {
+          // Catalog size, not a queue. Quiet text so it does not sit next to
+          // the orange pills that need a person.
+          chip = {
+            text: counts.tracker.toLocaleString("en-US"),
+            tone: "muted",
+            quiet: true,
+            label: `${counts.tracker.toLocaleString("en-US")} tracker requests`,
+          };
+        }
       }
       if (it.to === "/approvals" && counts.approvals > 0)
         chip = {
@@ -1084,11 +1147,20 @@ const SidebarNav: React.FC<{
           text: String(counts.approvals),
           tone: counts.approvalsSlaBreach > 0 ? "orange" : "gold",
         };
-      if (it.to === "/recaps/list" && !isClient && counts.recapsNeedsReview > 0)
-        chip = {
-          text: String(counts.recapsNeedsReview),
-          tone: "gold",
-        };
+      if (it.to === "/recaps/list" && !isClient) {
+        const dueCount = missingRecapsOn ? counts.recapsDue : 0;
+        const totalRecaps = counts.recapsNeedsReview + dueCount;
+        if (totalRecaps > 0) {
+          chip = {
+            text: totalRecaps > 99 ? "99+" : String(totalRecaps),
+            tone: dueCount > 0 ? "orange" : "gold",
+            label:
+              dueCount > 0
+                ? `${counts.recapsNeedsReview} recaps to review and ${dueCount} missing`
+                : `${counts.recapsNeedsReview} recaps need review`,
+          };
+        }
+      }
       if (it.to === "/recaps/missing" && counts.recapsDue > 0)
         chip = {
           text: String(counts.recapsDue),
@@ -1102,13 +1174,30 @@ const SidebarNav: React.FC<{
           text: String(counts.pendingWalkups),
           tone: "gold",
         };
-      if (it.to === "/inbox" && counts.alertsUnread > 0)
+      if (it.to === "/inbox" && counts.alertsUnread > 0) {
+        const combined = isClient
+          ? counts.alertsUnread
+          : counts.alertsUnread + chatUnread;
         chip = {
-          text: counts.alertsUnread > 99 ? "99+" : String(counts.alertsUnread),
+          text: combined > 99 ? "99+" : String(combined),
           tone: "orange",
-          label: `${counts.alertsUnread} unread in Inbox & Activity`,
+          label:
+            !isClient && chatUnread > 0
+              ? `${counts.alertsUnread} unread alerts and ${chatUnread} unread chat messages`
+              : `${counts.alertsUnread} unread in Inbox & Activity`,
         };
-      if (it.to === "/people/compliance" && !isClient && complianceAttentionCount > 0)
+      } else if (it.to === "/inbox" && !isClient && chatUnread > 0) {
+        chip = {
+          text: chatUnread > 99 ? "99+" : String(chatUnread),
+          tone: "lime",
+          label: `${chatUnread} unread chat messages`,
+        };
+      }
+      if (
+        (it.to === "/people/compliance" || it.to === "/people") &&
+        !isClient &&
+        complianceAttentionCount > 0
+      )
         chip = {
           text:
             complianceAttentionCount > 99
@@ -1121,7 +1210,10 @@ const SidebarNav: React.FC<{
     }),
   }));
 
-  const activePath = pickActivePath(withChips, pathname, isClient);
+  const activePath =
+    activePathOverride !== undefined
+      ? activePathOverride
+      : pickActivePath(withChips, pathname, isClient);
   const pinnedSections = withChips.filter((s) => s.pinned);
   const secondarySections = withChips.filter((s) => !s.pinned);
   const { hideTip } = useContext(RailTipContext);
@@ -1142,6 +1234,7 @@ const SidebarNav: React.FC<{
           activeInSection={hasActiveItemInSection(section, pathname, isClient)}
           collapsedRail={collapsed}
           defaultOpen
+          hideHeader={!isClient}
           onStub={onStub}
           isClient={isClient}
         />
@@ -1430,9 +1523,14 @@ export const SparkSidebar: React.FC = () => {
   // fallback (while the counts query loads) AND as the ErrorBoundary
   // fallback below — so if the counts query ever throws, the nav stays
   // fully usable (just no badge numbers) instead of blanking the app.
-  const activePath = pickActivePath(visibleSections, pathname, isClient);
-  const pinnedFallback = visibleSections.filter((s) => s.pinned);
-  const secondaryFallback = visibleSections.filter((s) => !s.pinned);
+  const navSections = isClient ? visibleSections : ADMIN_NAV_SECTIONS;
+  const activePath = pickActivePath(
+    isClient ? visibleSections : ADMIN_ALL_NAV_SECTIONS,
+    pathname,
+    isClient,
+  );
+  const pinnedFallback = navSections.filter((s) => s.pinned);
+  const secondaryFallback = navSections.filter((s) => !s.pinned);
   const navFallback = (
     <nav
       className="spark-rail-nav flex-1 min-h-0 overflow-y-auto px-2 pt-1.5 pb-4 hide-scroll"
@@ -1446,6 +1544,7 @@ export const SparkSidebar: React.FC = () => {
           activeInSection={hasActiveItemInSection(section, pathname, isClient)}
           collapsedRail={collapsed}
           defaultOpen
+          hideHeader={!isClient}
           onStub={onStub}
           isClient={isClient}
         />
@@ -1672,14 +1771,31 @@ export const SparkSidebar: React.FC = () => {
         <ErrorBoundary fallback={navFallback}>
           <Suspense fallback={navFallback}>
             <SidebarNav
-              sections={visibleSections}
+              sections={navSections}
               pathname={pathname}
               isClient={isClient}
+              missingRecapsOn={missingRecapsOn}
+              activePathOverride={isClient ? undefined : activePath}
               complianceAttentionCount={complianceAttentionCount}
               onStub={onStub}
             />
           </Suspense>
         </ErrorBoundary>
+
+        {!isClient ? (
+          <div
+            className="px-3 py-2 shrink-0"
+            style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
+          >
+            <NavRow
+              item={ADMIN_SETTINGS_ITEM}
+              activePath={activePath}
+              collapsedRail={collapsed}
+              onStub={onStub}
+              isClient={false}
+            />
+          </div>
+        ) : null}
 
         {/* Footer — hidden on desktop when expanded so the top-right account
             menu stays the single account trigger (also gives Workspace extra

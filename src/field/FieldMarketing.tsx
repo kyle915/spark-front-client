@@ -16,6 +16,8 @@ import { LeafTabs } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { requestsHubTabsFor } from "@/shared/sparkHubNav";
 import type { SparkIllustrationKind } from "@/shared/sparkIllustrationRegistry";
 import { useAuthStore } from "@/store/authStore";
 import {
@@ -38,6 +40,7 @@ import {
   fieldMarketingCsvFilename,
   isPreviewRecord,
   isStrictTorchTenant,
+  isTorchTenant,
   TORCH_FALLBACK_MANAGERS,
 } from "./torch";
 import {
@@ -1372,6 +1375,14 @@ export default function FieldMarketing() {
   return (
     <Layout>
       <div className="space-y-5 w-full spark-fade-in">
+        {!isClient ? (
+          <SparkHubTabs
+            tabs={requestsHubTabsFor(
+              isTorchTenant(tenantSlug, tenantMeta?.requestUrlName),
+            )}
+            ariaLabel="Requests sections"
+          />
+        ) : null}
         <SparkPageHeader
           eyebrow="Torch THC · Plans"
           title="Plans"

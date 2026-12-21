@@ -3,6 +3,8 @@ import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useS
 import { Link, useSearchParams } from "react-router";
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Copy, Download, RefreshCw, Search, X } from "lucide-react";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PAYROLL_HUB_TABS } from "@/shared/sparkHubNav";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
@@ -1583,6 +1585,9 @@ export default function SparkPayroll() {
 
   return (
     <div className="p-5 md:p-8">
+      <div className="mb-4">
+        <SparkHubTabs tabs={PAYROLL_HUB_TABS} ariaLabel="Payroll sections" />
+      </div>
       <ErrorBoundary>
         <Suspense
           fallback={

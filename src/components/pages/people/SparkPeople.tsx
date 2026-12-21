@@ -21,6 +21,8 @@ import environment from "@/api/relay/environment";
 import { Link, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PEOPLE_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { InkSwitch } from "@/motion/InkSwitch";
@@ -2155,6 +2157,7 @@ export default function SparkPeople() {
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px] spark-fade-in">
+        <SparkHubTabs tabs={PEOPLE_HUB_TABS} ariaLabel="People sections" />
         <SparkPageHeader
           eyebrow="People · Workspace"
           title="Team"

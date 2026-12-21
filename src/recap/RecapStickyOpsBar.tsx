@@ -14,7 +14,6 @@ import {
   useEscapeClose,
 } from "@/hooks/useEscapeClose";
 import {
-  orderInlineActions,
   orderMenuActions,
   type RecapStickyAction,
 } from "./recapStickyActions";
@@ -45,10 +44,10 @@ const menuItems = (menu: HTMLElement | null): HTMLButtonElement[] =>
  * reachable while scrolling photo-first content. Dark Spark ops chrome.
  * Do not mount on client detail or public `/r/:token`.
  *
- * Always one row. `children` are the primary actions (Approve) and stay in
- * the bar at every width; `actions` are secondary and collapse into a single
- * "More" menu below the `xl` breakpoint. If a very long label still does not
- * fit, the row scrolls sideways rather than wrapping over the page.
+ * Always one row. `children` are the primary actions (Send back / Approve) and
+ * stay in the bar at every width; `actions` are secondary and always live in
+ * the single "More" menu at every breakpoint. If a very long label still does
+ * not fit, the row scrolls sideways rather than wrapping over the page.
  */
 export function RecapStickyOpsBar({
   children,
@@ -171,7 +170,6 @@ export function RecapStickyOpsBar({
       : tone === "active"
         ? " recap-sticky-ops-active"
         : "";
-  const inlineActions = orderInlineActions(actions);
   const menuActions = orderMenuActions(actions);
   const firstDangerKey = menuActions.find((a) => a.tone === "danger")?.key;
 
@@ -191,6 +189,7 @@ export function RecapStickyOpsBar({
           role="menu"
           aria-label="More recap actions"
           className="recap-sticky-ops-menu"
+          style={{ display: "block" }}
           onKeyDown={onMenuKeyDown}
         >
           {menuActions.map((a) => (
@@ -260,24 +259,6 @@ export function RecapStickyOpsBar({
             </button>
           </div>
         )}
-        {inlineActions.length > 0 ? (
-          <div className="recap-sticky-ops-inline items-center gap-1.5 shrink-0">
-            {inlineActions.map((a) => (
-              <button
-                key={a.key}
-                type="button"
-                disabled={a.disabled}
-                title={a.title}
-                onClick={a.onClick}
-                className={`recap-sticky-ops-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap${toneClass(
-                  a.tone,
-                )}`}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
         {menuActions.length > 0 ? (
           <button
             ref={triggerRef}
@@ -292,8 +273,9 @@ export function RecapStickyOpsBar({
                 setMenuOpen(true);
               }
             }}
-            className="recap-sticky-ops-btn recap-sticky-ops-more px-3 sm:px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap shrink-0"
-            title="Share, edit, archive or delete this recap"
+            style={{ display: "inline-flex" }}
+            className="recap-sticky-ops-btn recap-sticky-ops-more items-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap shrink-0"
+            title="Edit, share, archive or delete this recap"
           >
             More
           </button>

@@ -6,6 +6,8 @@ import { Check, Copy, Download, Link2, Trash2, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PEOPLE_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { JobsQuery } from "@/api/queries/JobsQuery";
@@ -779,6 +781,7 @@ export default function SparkJobs() {
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px]">
+        <SparkHubTabs tabs={PEOPLE_HUB_TABS} ariaLabel="People sections" />
         <SparkPageHeader
           eyebrow="People & talent"
           title="Job board"

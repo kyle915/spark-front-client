@@ -5,6 +5,8 @@ import { Link, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { COMMUNICATION_HUB_TABS } from "@/shared/sparkHubNav";
 import useSparkRole from "@/hooks/useSparkRole";
 import { ChatThreadsQuery } from "@/api/queries/ChatThreadsQuery";
 import type { ChatThreadsQuery as ChatThreadsQueryType } from "@api/queries/__generated__/ChatThreadsQuery.graphql";
@@ -341,6 +343,12 @@ const SparkChatPage: React.FC = () => {
   return (
     <Layout>
       <div className="max-w-6xl">
+        <div className="mb-4">
+          <SparkHubTabs
+            tabs={COMMUNICATION_HUB_TABS}
+            ariaLabel="Inbox sections"
+          />
+        </div>
         <SparkPageHeader
           className="mb-4"
           eyebrow="Communications"

@@ -14,6 +14,8 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { RECAPS_HUB_TABS } from "@/shared/sparkHubNav";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { escapeCsvCell } from "@/lib/sparkChart";
 import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
@@ -1407,6 +1409,7 @@ export default function SparkRecapsMissing() {
   return (
     <Layout>
       <div className="w-full max-w-[1400px] mx-auto space-y-5 spark-scale">
+        <SparkHubTabs tabs={RECAPS_HUB_TABS} ariaLabel="Recaps sections" />
         <SparkPageHeader
           eyebrow="Recaps · Missing"
           title="Shifts still owing a recap"

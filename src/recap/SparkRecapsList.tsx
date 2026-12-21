@@ -62,6 +62,8 @@ import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import useBaLabel from "@/hooks/useBaLabel";
 import useSparkRole from "@/hooks/useSparkRole";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { recapsHubTabsFor } from "@/shared/sparkHubNav";
 import SidebarTabCount from "@/shared/SidebarTabCount";
 import { recapRowStatus } from "./recapRowStatus";
 import { recapFileUrl } from "@/utils/recapFileUrl";
@@ -2527,6 +2529,12 @@ export default function SparkRecapsList() {
   return (
     <Layout>
       <div className="space-y-2.5 w-full max-w-[1600px] pb-24 md:pb-8 spark-fade-in spark-scale">
+        {!isClient ? (
+          <SparkHubTabs
+            tabs={recapsHubTabsFor(missingRecapsOn)}
+            ariaLabel="Recaps sections"
+          />
+        ) : null}
         <SparkPageHeader
           title="Recaps"
           support={

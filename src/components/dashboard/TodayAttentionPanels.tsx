@@ -123,16 +123,18 @@ const quickActionLimeStyle: React.CSSProperties = {
 
 const StartsToday: React.FC<{
   rows: StartsTodayRow[];
+  railCard?: boolean;
   onNudgeBa?: (ambassadorUuid: string, name?: string) => void;
   onAssignEvent?: (eventUuid: string) => void;
   onPeekEvent?: (eventUuid: string) => void;
-}> = ({ rows, onNudgeBa, onAssignEvent, onPeekEvent }) => {
+}> = ({ rows, railCard = false, onNudgeBa, onAssignEvent, onPeekEvent }) => {
   const navigate = useNavigate();
   return (
     <Panel
       title="Starts today"
       count={rows.length}
       link={{ to: "/today", label: "Open Today" }}
+      railCard={railCard}
     >
       {rows.length === 0 ? (
         <p className="spark-panel-empty">
@@ -174,7 +176,7 @@ const StartsToday: React.FC<{
                 <span className="inline-flex items-center justify-end gap-1.5">
                   {(canAssign || canNudge || canPeek) && (
                     <span
-                      className="hidden sm:inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
+                      className="hidden sm:group-hover:inline-flex sm:group-focus-within:inline-flex items-center gap-1"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {canAssign ? (
@@ -525,6 +527,128 @@ const OnTheSheetsBody: React.FC<{ tenantId: string | null }> = ({
         </button>
       ) : null}
     </Panel>
+  );
+};
+
+const StartsTodayPanelBody: React.FC<{ tenantId: string | null }> = ({
+  tenantId,
+}) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [nudgeTarget, setNudgeTarget] = useState<{
+    uuid: string;
+    name?: string;
+  } | null>(null);
+  const [peekEventUuid, setPeekEventUuid] = useState<string | null>(null);
+  const [assignTarget, setAssignTarget] = useState<EventPeekDetail | null>(
+    null,
+  );
+
+  const todayData = useLazyLoadQuery<LiveShiftBoardQueryType>(
+    LiveShiftBoardQuery,
+    { tenantId },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: refreshKey,
+    },
+  );
+  const today = useMemo(() => toShifts(todayData), [todayData]);
+  const starts = useMemo(
+    () => startsTodayRows(today, { showBrand: !tenantId }),
+    [today, tenantId],
+  );
+
+  const openAssignByEventUuid = useCallback(
+    async (eventUuid: string) => {
+      try {
+        const detail = await fetchEventPeekDetail(eventUuid);
+        if (!detail) {
+          showAlert("Couldn't load shift details for assignment.", "error");
+          return;
+        }
+        setAssignTarget(detail);
+      } catch {
+        showAlert("Couldn't load shift details for assignment.", "error");
+      }
+    },
+    [showAlert],
+  );
+
+  const peekShift = useMemo(
+    () =>
+      peekEventUuid
+        ? (today.find((s) => s.eventUuid === peekEventUuid) ?? null)
+        : null,
+    [today, peekEventUuid],
+  );
+
+  if (starts.length === 0) return null;
+
+  return (
+    <>
+      <StartsToday
+        rows={starts}
+        railCard
+        onNudgeBa={(uuid, name) => setNudgeTarget({ uuid, name })}
+        onAssignEvent={(uuid) => void openAssignByEventUuid(uuid)}
+        onPeekEvent={(uuid) => setPeekEventUuid(uuid)}
+      />
+
+      {peekEventUuid !== null ? (
+        <Suspense fallback={null}>
+          <EventQuickPeekSheet
+            open={peekEventUuid !== null}
+            onOpenChange={(next) => {
+              if (!next) setPeekEventUuid(null);
+            }}
+            shift={peekShift}
+            eventUuid={peekEventUuid}
+            onNudgeBa={(uuid, name) => setNudgeTarget({ uuid, name })}
+            onAssignBa={(detail) => {
+              setPeekEventUuid(null);
+              setAssignTarget(detail);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {assignTarget ? (
+        <Suspense fallback={null}>
+          <InviteBAModal
+            eventId={assignTarget.id}
+            eventDate={assignTarget.date}
+            eventAddress={assignTarget.address}
+            onClose={() => setAssignTarget(null)}
+            onInvited={() => {
+              setRefreshKey((k) => k + 1);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {nudgeTarget ? (
+        <Suspense fallback={null}>
+          <BAProfileModal
+            ambassadorUuid={nudgeTarget.uuid}
+            fallbackName={nudgeTarget.name}
+            autoOpenDm
+            onClose={() => setNudgeTarget(null)}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  );
+};
+
+export const StartsTodayPanel: React.FC<{ tenantId: string | null }> = ({
+  tenantId,
+}) => {
+  const user = useAuthStore((s) => s.user);
+  if (!user) return null;
+  return (
+    <ErrorBoundary fallback={null}>
+      <StartsTodayPanelBody tenantId={tenantId} />
+    </ErrorBoundary>
   );
 };
 

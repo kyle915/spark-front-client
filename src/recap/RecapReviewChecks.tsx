@@ -2,10 +2,12 @@ import {
   Component,
   Suspense,
   useEffect,
+  useId,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { ChevronDown } from "lucide-react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { RecapReviewChecksQuery } from "@/api/queries/RecapReviewChecksQuery";
 import type { RecapReviewChecksQuery as RecapReviewChecksQueryType } from "@api/queries/__generated__/RecapReviewChecksQuery.graphql";
@@ -91,66 +93,63 @@ const Inner: React.FC<{
   const conv = recapConversionChip(conversion);
   const convTint = reviewCheckTint(conv.status);
   const flagged = counts.flagged + (conv.status === "flag" ? 1 : 0);
-  return (
-    <div
-      className="rounded-2xl px-3.5 py-2"
-      style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)" }}
-      aria-label="Review checks"
+  const flaggedChecks = useMemo(
+    () => visible.filter((c) => c.flagged),
+    [visible],
+  );
+  const passingChecks = useMemo(
+    () => visible.filter((c) => !c.flagged),
+    [visible],
+  );
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  useEffect(() => {
+    setExpanded(false);
+  }, [recapId]);
+
+  const conversionChip = (
+    <span
+      className="text-xs px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5"
+      style={{
+        color: convTint.color,
+        background: convTint.background,
+        border: `1px solid ${convTint.border}`,
+      }}
     >
-      <div className="flex items-center gap-2 flex-wrap">
-        <span
-          className="mono text-[11px]"
-          style={{ letterSpacing: "0.14em", color: "var(--spark-lime)" }}
-        >
-          REVIEW CHECKS
-        </span>
-        <span
-          className="text-[12px]"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          {flagged > 0
-            ? `${flagged} to look at · advisory only`
-            : "Nothing flagged · advisory only"}
-        </span>
-      </div>
-      <QuietBoundary>
-        <Suspense fallback={null}>
-          <WhyFlagged recapId={recapId} isCustom={isCustom} />
-        </Suspense>
-      </QuietBoundary>
-      <div className="flex flex-wrap gap-1.5 mt-1.5">
-        <span
-          className="text-[12px] px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5"
-          style={{
-            color: convTint.color,
-            background: convTint.background,
-            border: `1px solid ${convTint.border}`,
-          }}
-        >
-          <span aria-hidden="true">{convTint.mark}</span>
-          {conv.label}
-        </span>
-        {visible.map((check) => {
-          const status: ReviewCheckStatus = check.flagged ? "flag" : "pass";
-          const tint = reviewCheckTint(status);
-          const cleanLabel = humanizeSnakeKeys(check.label);
-          const cleanDetail = humanizeSnakeKeys(check.detail);
-          return (
-            <span
-              key={check.code}
-              className="text-[12px] px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5"
-              style={{
-                color: tint.color,
-                background: tint.background,
-                border: `1px solid ${tint.border}`,
-              }}
-              title={cleanDetail || cleanLabel}
-            >
-              <span aria-hidden="true">{tint.mark}</span>
-              {cleanLabel}
-            </span>
-          );
-        })}
+      <span aria-hidden="true">{convTint.mark}</span>
+      {conv.label}
+    </span>
+  );
+
+  const renderCheckChip = (check: (typeof visible)[number]) => {
+    const status: ReviewCheckStatus = check.flagged ? "flag" : "pass";
+    const tint = reviewCheckTint(status);
+    const cleanLabel = humanizeSnakeKeys(check.label);
+    const cleanDetail = humanizeSnakeKeys(check.detail);
+    return (
+      <span
+        key={check.code}
+        className="text-xs px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5"
+        style={{
+          color: tint.color,
+          background: tint.background,
+          border: `1px solid ${tint.border}`,
+        }}
+        title={cleanDetail || cleanLabel}
+      >
+        <span aria-hidden="true">{tint.mark}</span>
+        {cleanLabel}
+      </span>
+    );
+  };
+
+  const checksBody = (
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        {conv.status === "flag" ? conversionChip : null}
+        {flaggedChecks.map(renderCheckChip)}
+        {conv.status !== "flag" ? conversionChip : null}
+        {passingChecks.map(renderCheckChip)}
       </div>
       {askedAtSubmit.length > 0 ? (
         <div
@@ -159,7 +158,7 @@ const Inner: React.FC<{
           aria-label="Asked at submit"
         >
           <p
-            className="text-[12px] font-semibold"
+            className="text-xs font-semibold"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             Asked at submit
@@ -172,7 +171,7 @@ const Inner: React.FC<{
                 </p>
                 {c.detail ? (
                   <p
-                    className="text-[12px]"
+                    className="text-xs"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     {humanizeSnakeKeys(c.detail)}
@@ -190,7 +189,7 @@ const Inner: React.FC<{
             .map((c) => (
               <p
                 key={`${c.code}-detail`}
-                className="text-[11px]"
+                className="text-xs"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {humanizeSnakeKeys(c.detail)}
@@ -198,6 +197,94 @@ const Inner: React.FC<{
             ))}
         </div>
       ) : null}
+    </>
+  );
+
+  if (flagged === 0) {
+    return (
+      <div
+        className="rounded-2xl px-3.5 py-2"
+        style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)" }}
+        aria-label="Review checks"
+      >
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={expanded ? detailsId : undefined}
+          onClick={() => setExpanded((open) => !open)}
+          className="w-full flex items-center justify-between gap-2 text-left bg-transparent border-0 p-0 cursor-pointer transition hover:opacity-90"
+          style={{ color: "var(--spark-text)" }}
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <span
+              className="text-xs font-semibold shrink-0"
+              style={{ color: "var(--spark-lime)" }}
+              aria-hidden="true"
+            >
+              ✓
+            </span>
+            <span className="text-xs font-semibold shrink-0">
+              No issues found
+            </span>
+            <span
+              className="text-xs truncate"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Review checks · advisory only
+            </span>
+          </span>
+          <span
+            className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            <span>{expanded ? "Hide" : "Details"}</span>
+            <ChevronDown
+              size={14}
+              strokeWidth={2}
+              className={`transition-transform duration-150 ${expanded ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+        {expanded ? (
+          <div
+            id={detailsId}
+            className="mt-2 pt-2 border-t"
+            style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+          >
+            {checksBody}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="rounded-2xl px-3.5 py-2"
+      style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)" }}
+      aria-label="Review checks"
+    >
+      <div className="flex items-center gap-2 flex-wrap">
+        <span
+          className="text-xs font-semibold"
+          style={{ color: "var(--spark-lime)" }}
+        >
+          Review checks
+        </span>
+        <span
+          className="text-xs"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          {flagged} to look at · advisory only
+        </span>
+      </div>
+      <QuietBoundary>
+        <Suspense fallback={null}>
+          <WhyFlagged recapId={recapId} isCustom={isCustom} />
+        </Suspense>
+      </QuietBoundary>
+      <div className="mt-1.5">{checksBody}</div>
     </div>
   );
 };
