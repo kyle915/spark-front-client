@@ -1213,42 +1213,45 @@ const ClientInner: React.FC = () => {
 
   return (
     <div className="space-y-4 w-full spark-fade-in spark-scale">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2 border-b border-spark-hairline">
-        <SparkPageHeader
-          eyebrow={isClient ? undefined : brandLabel || "Your program"}
-          title="Home"
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          {scope.active ? (
-            <TerritoryScopeBadge
-              scope={scope}
-              onResetToNational={() => setTerritoryMode("national")}
-            />
-          ) : null}
-          <BrandViewSwitch
-            tenantId={tenantId}
-            view={brandView}
-            onChange={chooseBrandView}
+      <div className="space-y-2 border-b border-spark-hairline">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <SparkPageHeader
+            eyebrow={isClient ? undefined : brandLabel || "Your program"}
+            title="Home"
           />
-          {torch && brandView !== "compare" ? (
-            <DashboardProgramSwitch program={program} onChange={choose} />
-          ) : null}
-          {brandView !== "compare" ? (
-            <div
-              className="max-w-full overflow-x-auto spark-scroll-fade"
-              onPointerEnter={() => warmHubTab("program-report")}
-              onFocus={() => warmHubTab("program-report")}
-            >
-              <LeafTabs
-                ariaLabel="Dashboard views"
-                size="sm"
-                value={activeTab}
-                onChange={switchTab}
-                options={CLIENT_HOME_TABS}
+          <div className="flex flex-wrap items-center gap-2">
+            {scope.active ? (
+              <TerritoryScopeBadge
+                scope={scope}
+                onResetToNational={() => setTerritoryMode("national")}
               />
-            </div>
-          ) : null}
+            ) : null}
+            <BrandViewSwitch
+              tenantId={tenantId}
+              view={brandView}
+              onChange={chooseBrandView}
+            />
+            {torch && brandView !== "compare" ? (
+              <DashboardProgramSwitch program={program} onChange={choose} />
+            ) : null}
+          </div>
         </div>
+        {brandView !== "compare" ? (
+          <div
+            className="max-w-full overflow-x-auto spark-scroll-fade -mb-px"
+            onPointerEnter={() => warmHubTab("program-report")}
+            onFocus={() => warmHubTab("program-report")}
+          >
+            <LeafTabs
+              ariaLabel="Dashboard views"
+              variant="underline"
+              size="md"
+              value={activeTab}
+              onChange={switchTab}
+              options={CLIENT_HOME_TABS}
+            />
+          </div>
+        ) : null}
       </div>
 
       {brandView === "compare" && tenantId ? (

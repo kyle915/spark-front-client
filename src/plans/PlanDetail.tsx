@@ -3753,7 +3753,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 Open in Master Tracker
               </Link>
 
-              {isAdmin ? (
+              {isAdmin || isClient ? (
                 <>
                   <div
                     className="my-1"

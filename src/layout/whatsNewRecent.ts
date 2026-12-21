@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s104o",
+    date: "December 21, 2026",
+    title: "Full Admin sidebar restored and engagement-led KPI fallback",
+    staffOnly: true,
+    items: [
+      "Full Admin sidebar restored — Put Walk-ups, Missing Recaps, and Weekly Summaries back in the Admin sidebar alongside Account Map, Approvals, Plans, Photos, Inbox & Activity, and Reports & ROI.",
+      "Engagement-led KPI fallback — Added fallback counting for people approached, interacted, or uniquely served when a brand has no sampled field, fixing empty dashboards for Luckin Coffee, Dude Wipes, Brand Revolution, Bastion Buntin, Breakaway, and Sipli without double-counting.",
+    ],
+  },
+  {
     id: "2026-12-21s103o",
     date: "December 21, 2026",
     title: "Restored key pages to the Admin sidebar",
@@ -196,6 +206,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s104",
+  "2026-12-21s104o",
   "2026-12-21s103o",
   "2026-12-21s102",
   "2026-12-21s102o",

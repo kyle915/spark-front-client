@@ -158,18 +158,16 @@ const ADMIN_NAV_SECTIONS: NavSection[] = [
       { label: "Requests", Icon: ListChecks, to: "/requests/list" },
       { label: "Approvals", Icon: CheckCircle2, to: "/approvals" },
       { label: "Plans", Icon: Compass, to: "/plans" },
+      { label: "Walk-ups", Icon: QrCode, to: "/walkups" },
       { label: "Recaps", Icon: FileText, to: "/recaps/list" },
       { label: "Photos", Icon: Images, to: "/photos" },
+      { label: "Missing Recaps", Icon: FileText, to: "/recaps/missing" },
       { label: "People", Icon: UsersRound, to: "/people" },
       { label: "Reports & ROI", Icon: BarChart3, to: "/reports" },
+      { label: "Weekly Summaries", Icon: FileText, to: "/weekly-summaries" },
       { label: "Payroll", Icon: Clock, to: "/payroll" },
     ],
   },
-];
-
-const ADMIN_ALL_NAV_SECTIONS: NavSection[] = [
-  ...ADMIN_NAV_SECTIONS,
-  { title: "Settings", pinned: true, items: [ADMIN_SETTINGS_ITEM] },
 ];
 
 // Daily core loop stays pinned open at top; low-frequency workspace/setup,
@@ -298,13 +296,6 @@ const SECTIONS: NavSection[] = [
         Icon: Package,
         to: "/sample-stock",
         clientLabel: "Sample Stock",
-        clientOnly: true,
-      },
-      {
-        label: "Billing & Invoices",
-        Icon: DollarSign,
-        to: "/billing",
-        clientLabel: "Billing & Invoices",
         clientOnly: true,
       },
       {
@@ -1113,27 +1104,9 @@ const SidebarNav: React.FC<{
         };
       }
       if (it.to === "/requests/list") {
-        if (!isClient) {
-          if (counts.pendingWalkups > 0) {
-            chip = {
-              text:
-                counts.pendingWalkups > 99
-                  ? "99+"
-                  : String(counts.pendingWalkups),
-              tone: "gold",
-              label: `${counts.pendingWalkups} walk-ups to review`,
-            };
-          } else if (counts.tracker > 0) {
-            chip = {
-              text: counts.tracker.toLocaleString("en-US"),
-              tone: "muted",
-              quiet: true,
-              label: `${counts.tracker.toLocaleString("en-US")} tracker requests`,
-            };
-          }
-        } else if (counts.tracker > 0) {
-          // Catalog size, not a queue. Quiet text so it does not sit next to
-          // the orange pills that need a person.
+        if (counts.tracker > 0) {
+          // Catalog size, not a queue. Approvals and Walk-ups carry their own
+          // actionable badges right beneath Requests so counts never duplicate.
           chip = {
             text: counts.tracker.toLocaleString("en-US"),
             tone: "muted",
@@ -1526,17 +1499,18 @@ export const SparkSidebar: React.FC = () => {
   // fallback (while the counts query loads) AND as the ErrorBoundary
   // fallback below — so if the counts query ever throws, the nav stays
   // fully usable (just no badge numbers) instead of blanking the app.
-  const adminNavSections: NavSection[] = torch
-    ? ADMIN_NAV_SECTIONS.map((s) => ({
-        ...s,
-        items: s.items.map((it) =>
-          it.to === "/plans" ? { ...it, to: "/field-marketing" } : it,
-        ),
-      }))
-    : ADMIN_NAV_SECTIONS;
-  const adminAllNavSections: NavSection[] = torch
-    ? [...adminNavSections, { title: "Settings", pinned: true, items: [ADMIN_SETTINGS_ITEM] }]
-    : ADMIN_ALL_NAV_SECTIONS;
+  const adminNavSections: NavSection[] = ADMIN_NAV_SECTIONS.map((s) => ({
+    ...s,
+    items: s.items
+      .filter((it) => missingRecapsOn || it.to !== "/recaps/missing")
+      .map((it) =>
+        torch && it.to === "/plans" ? { ...it, to: "/field-marketing" } : it,
+      ),
+  }));
+  const adminAllNavSections: NavSection[] = [
+    ...adminNavSections,
+    { title: "Settings", pinned: true, items: [ADMIN_SETTINGS_ITEM] },
+  ];
   const navSections = isClient ? visibleSections : adminNavSections;
   const activePath = pickActivePath(
     isClient ? visibleSections : adminAllNavSections,

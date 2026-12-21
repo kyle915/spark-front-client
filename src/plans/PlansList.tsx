@@ -5,7 +5,7 @@
 
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
+import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import {
   CalendarDays,
@@ -19,6 +19,7 @@ import {
   Package,
   Plus,
   Store,
+  Trash2,
   Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -30,9 +31,12 @@ import PreviewDataBadge from "@/shared/PreviewDataBadge";
 import useSparkRole from "@/hooks/useSparkRole";
 import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
 import type { ActivationPlansQuery as ActivationPlansQueryType } from "@api/queries/__generated__/ActivationPlansQuery.graphql";
+import { DeleteActivationPlanMutation } from "@/api/mutations/DeleteActivationPlanMutation";
+import type { DeleteActivationPlanMutation as DeleteActivationPlanMutationType } from "@api/mutations/__generated__/DeleteActivationPlanMutation.graphql";
 import ActivationPlanPipelineStrip from "@/plans/ActivationPlanPipelineStrip";
 
 const PlanFormSheet = lazy(() => import("@/plans/PlanFormSheet"));
+const SparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 import {
   PLAN_TEMPLATE_PRESETS,
   parseNewPlanPrefillParams,
@@ -374,7 +378,10 @@ export function formatActivationPlansPortfolioBrief(
   return lines.join("\n");
 }
 
-const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
+const PlanCard: React.FC<{
+  plan: PlanRow;
+  onRequestDelete?: (plan: PlanRow) => void;
+}> = ({ plan, onRequestDelete }) => {
   const channels = planChannelKeys(plan);
   const health = planHealthForChannels(plan.pipeline, channels, plan.stage);
   const windowKind = planWindowKind(plan.startDate, plan.endDate);
@@ -582,12 +589,29 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
             </span>
           )}
         </div>
-        <span
-          className="font-semibold shrink-0"
-          style={{ color: "var(--spark-ok-ink, #00795c)" }}
-        >
-          Open →
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          {onRequestDelete ? (
+            <button
+              type="button"
+              aria-label={`Delete plan ${plan.name}`}
+              title="Delete plan"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onRequestDelete(plan);
+              }}
+              className="p-1.5 rounded-[8px] border-0 bg-transparent cursor-pointer text-spark-meta transition hover:bg-spark-surface-2 hover:text-spark-danger"
+            >
+              <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          ) : null}
+          <span
+            className="font-semibold shrink-0"
+            style={{ color: "var(--spark-ok-ink, #00795c)" }}
+          >
+            Open →
+          </span>
+        </div>
       </div>
     </Link>
   );
@@ -596,8 +620,9 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
 const PortfolioInner: React.FC<{
   refreshKey: number;
   canCreatePlan: boolean;
+  onDeleted: () => void;
   onStartPreset?: (values: PlanFormInitialValues) => void;
-}> = ({ refreshKey, canCreatePlan, onStartPreset }) => {
+}> = ({ refreshKey, canCreatePlan, onDeleted, onStartPreset }) => {
   const { tenantId } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -605,6 +630,30 @@ const PortfolioInner: React.FC<{
   const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const [briefCopied, setBriefCopied] = useState(false);
   const briefCopyTimerRef = useRef<number | null>(null);
+  const [planToDelete, setPlanToDelete] = useState<PlanRow | null>(null);
+  const [commitDeletePlan, deletingPlan] =
+    useMutation<DeleteActivationPlanMutationType>(DeleteActivationPlanMutation);
+
+  const executeDeletePlan = () => {
+    const target = planToDelete;
+    if (!target) return;
+    setPlanToDelete(null);
+    commitDeletePlan({
+      variables: { input: { id: target.id } },
+      onCompleted: (resp) => {
+        if (!resp.deleteActivationPlan?.success) {
+          showAlert(
+            resp.deleteActivationPlan?.message || "Delete failed",
+            "error",
+          );
+          return;
+        }
+        showAlert("Plan deleted", "success");
+        onDeleted();
+      },
+      onError: (err) => showAlert(err.message || "Delete failed", "error"),
+    });
+  };
 
   useEffect(() => {
     return () => {
@@ -1101,7 +1150,11 @@ const PortfolioInner: React.FC<{
       ) : viewMode === "cards" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filtered.map((plan) => (
-            <PlanCard key={plan.id} plan={plan} />
+            <PlanCard
+              key={plan.id}
+              plan={plan}
+              onRequestDelete={canCreatePlan ? setPlanToDelete : undefined}
+            />
           ))}
         </div>
       ) : (
@@ -1249,13 +1302,27 @@ const PortfolioInner: React.FC<{
                             : "—"}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <Link
-                          to={`/plans/${plan.uuid}`}
-                          className="text-sm font-medium hover:underline"
-                          style={{ color: "var(--spark-ok-ink, #00795c)" }}
-                        >
-                          Open →
-                        </Link>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {canCreatePlan ? (
+                            <button
+                              type="button"
+                              aria-label={`Delete plan ${plan.name}`}
+                              title="Delete plan"
+                              disabled={deletingPlan}
+                              onClick={() => setPlanToDelete(plan)}
+                              className="p-1.5 rounded-[8px] border-0 bg-transparent cursor-pointer text-spark-meta transition hover:bg-spark-surface-2 hover:text-spark-danger"
+                            >
+                              <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+                          ) : null}
+                          <Link
+                            to={`/plans/${plan.uuid}`}
+                            className="text-sm font-medium hover:underline"
+                            style={{ color: "var(--spark-ok-ink, #00795c)" }}
+                          >
+                            Open →
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1433,13 +1500,27 @@ const PortfolioInner: React.FC<{
                     <span style={{ color: "var(--plan-muted)" }}>
                       {outcomesSummary}
                     </span>
-                    <Link
-                      to={`/plans/${plan.uuid}`}
-                      className="text-sm font-medium hover:underline shrink-0"
-                      style={{ color: "var(--spark-ok-ink, #00795c)" }}
-                    >
-                      Open →
-                    </Link>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {canCreatePlan ? (
+                        <button
+                          type="button"
+                          aria-label={`Delete plan ${plan.name}`}
+                          title="Delete plan"
+                          disabled={deletingPlan}
+                          onClick={() => setPlanToDelete(plan)}
+                          className="p-1.5 rounded-[8px] border-0 bg-transparent cursor-pointer text-spark-meta transition hover:bg-spark-surface-2 hover:text-spark-danger"
+                        >
+                          <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      ) : null}
+                      <Link
+                        to={`/plans/${plan.uuid}`}
+                        className="text-sm font-medium hover:underline shrink-0"
+                        style={{ color: "var(--spark-ok-ink, #00795c)" }}
+                      >
+                        Open →
+                      </Link>
+                    </div>
                   </div>
                 </div>
               );
@@ -1447,6 +1528,21 @@ const PortfolioInner: React.FC<{
           </div>
         </div>
       )}
+
+      {planToDelete ? (
+        <Suspense fallback={null}>
+          <SparkConfirm
+            tone="danger"
+            kicker="Delete plan"
+            title={`Delete plan "${planToDelete.name}"?`}
+            body="Requests stay in the Master Tracker; they are only detached from this plan."
+            confirmLabel="Delete plan"
+            busy={deletingPlan}
+            onConfirm={executeDeletePlan}
+            onCancel={() => setPlanToDelete(null)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };
@@ -1723,6 +1819,7 @@ export default function PlansList() {
             <PortfolioInner
               refreshKey={refreshKey}
               canCreatePlan={canCreatePlan}
+              onDeleted={bump}
               onStartPreset={openFromPreset}
             />
           </Suspense>

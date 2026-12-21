@@ -48,13 +48,19 @@ describe("Phase 2 Frontend — Client Loop, Billing, and Field PWA Hardening", (
     expect(peek).toContain("Request changes");
   });
 
-  it("exposes read-only Billing & Invoices to brand clients without admin mutation controls", () => {
+  it("removes Billing & Invoices from client sidebar while keeping the /billing route intact for admins", () => {
     const routes = read("src/routes/AppRoutes.tsx");
     expect(routes).toMatch(/path:\s*"\/billing",\s*component:\s*<SparkBilling \/>/);
 
     const sidebar = read("src/layout/SparkSidebar.tsx");
-    expect(sidebar).toContain('label: "Billing & Invoices"');
-    expect(sidebar).toContain("clientOnly: true");
+    const brandAccountStart = sidebar.indexOf('title: "Brand & Account"');
+    const brandAccountEnd = sidebar.indexOf('title: "Workspace"', brandAccountStart);
+    const brandAccountBlock = sidebar.slice(brandAccountStart, brandAccountEnd);
+    expect(brandAccountBlock).not.toContain('label: "Billing & Invoices"');
+    expect(brandAccountBlock).not.toContain('to: "/billing"');
+
+    const palette = read("src/layout/CommandPalette.tsx");
+    expect(palette).toMatch(/id:\s*"billing"[\s\S]*?adminOnly:\s*true/);
 
     const billing = read("src/components/pages/billing/SparkBilling.tsx");
     expect(billing).toContain("useSparkRole");

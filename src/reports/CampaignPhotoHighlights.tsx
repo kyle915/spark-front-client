@@ -32,13 +32,9 @@ const frameStyle: React.CSSProperties = {
 
 const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p
-    className="mono"
+    className="text-xs font-medium"
     style={{
-      fontSize: 12.5,
-      fontWeight: 600,
-      letterSpacing: "0.14em",
-      textTransform: "uppercase",
-      color: C.faint,
+      color: C.muted,
       margin: 0,
     }}
   >
@@ -115,7 +111,7 @@ const CampaignPhotoHighlights: React.FC<{
       {photos.length === 1 ? (
         <figure
           style={{ ...frameStyle, margin: 0, padding: 0, overflow: "hidden" }}
-          className="group editorial-photo-frame"
+          className="group editorial-photo-frame max-w-[560px] w-full"
         >
           <button
             type="button"
@@ -123,13 +119,13 @@ const CampaignPhotoHighlights: React.FC<{
             aria-label={
               hero.caption ? `Enlarge photo: ${hero.caption}` : "Enlarge photo 1"
             }
-            className="relative block w-full p-0 border-0 bg-transparent cursor-pointer overflow-hidden aspect-[16/10] max-h-[420px]"
+            className="relative block w-full p-0 border-0 bg-transparent cursor-pointer overflow-hidden aspect-[4/3]"
           >
             <div className="absolute inset-0 w-full h-full">
               <SparkThumb
                 sources={thumbSources(hero.url, 800)}
                 alt={hero.caption || "Activation photo 1"}
-                className="object-[center_30%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+                className="object-[center_22%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
               />
             </div>
           </button>
@@ -146,6 +142,46 @@ const CampaignPhotoHighlights: React.FC<{
             </figcaption>
           ) : null}
         </figure>
+      ) : photos.length === 2 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-[920px]">
+          {photos.map((p, idx) => (
+            <figure
+              key={`${p.url}-${idx}`}
+              style={{ ...frameStyle, margin: 0, padding: 0, overflow: "hidden" }}
+              className="group flex flex-col editorial-photo-frame"
+            >
+              <button
+                type="button"
+                onClick={() => setOpenIndex(idx)}
+                aria-label={
+                  p.caption ? `Enlarge photo: ${p.caption}` : `Enlarge photo ${idx + 1}`
+                }
+                className="relative block w-full aspect-[4/3] p-0 border-0 bg-transparent cursor-pointer overflow-hidden"
+              >
+                <div className="absolute inset-0 w-full h-full">
+                  <SparkThumb
+                    sources={thumbSources(p.url, 800)}
+                    alt={p.caption || `Activation photo ${idx + 1}`}
+                    className="object-[center_22%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+                  />
+                </div>
+              </button>
+              {p.caption ? (
+                <figcaption
+                  className="truncate shrink-0"
+                  style={{
+                    padding: "0.55rem 0.8rem",
+                    fontSize: 12,
+                    color: C.muted,
+                    borderTop: `1px solid ${C.border}`,
+                  }}
+                >
+                  {p.caption}
+                </figcaption>
+              ) : null}
+            </figure>
+          ))}
+        </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[1.32fr_1fr] gap-3 items-stretch">
           {/* Lead editorial hero shot: on desktop, absolute-fill keeps tall portrait

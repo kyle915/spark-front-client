@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s104",
+    date: "December 21, 2026",
+    title: "Complete program dashboards, clearer tabs, and plan management",
+    items: [
+      "Complete program dashboards — Engagement-led activations now populate Program performance, weekly charts, and event totals across every brand.",
+      "Clearer Home tabs & highlight photos — Moved Overview and Program Report into a clear underline tab bar right under Home, and kept single and paired highlight photos properly framed without wide cropping.",
+      "Delete plans & cleaner navigation — Delete plans directly from the Plans list or plan page with confirmation (linked requests remain safely in your tracker). Billing & Invoices has been removed from the client menu.",
+    ],
+  },
+  {
     id: "2026-12-21s102",
     date: "December 21, 2026",
     title: "Compact photo carousel and easier-to-read labels",
