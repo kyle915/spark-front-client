@@ -7,7 +7,7 @@ import {
 import { auditPage, formatViolationsReport } from "./helpers/auditPage";
 
 test.describe("M3c Client Experience (R7–R11)", () => {
-  test("client sidebar hides multi-agency links, pins + New Request, shows Brand Kit, redirects #approvals, and renders Pacing Bar & Happening Today", async ({
+  test("client sidebar hides multi-agency links, pins + New Request, shows Brand Kit, redirects #approvals, and renders focused PR 2 Client Home", async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -55,22 +55,12 @@ test.describe("M3c Client Experience (R7–R11)", () => {
     await expect(tablist.getByRole("tab", { name: /Approvals/i })).toHaveCount(0);
     await expect(tablist.getByRole("tab", { name: /Account map/i })).toHaveCount(0);
 
-    // R8 Program Pacing Bar
-    const pacingSection = page.getByRole("region", {
-      name: "Program commitment pacing",
-    });
-    await expect(pacingSection).toBeVisible();
-    await expect(pacingSection.getByText(/85%\+ committed/i)).toBeVisible();
+    // PR 2 Client Home removes Program Pacing Bar and Happening Today banner from Overview
     await expect(
-      pacingSection.getByRole("link", { name: /Book remaining 8/i }),
-    ).toHaveAttribute("href", "/account-map?planWave=1&count=8");
-
-    // R9 Happening Today banner + privacy-safe slide-over
-    const liveBanner = page.getByTestId("happening-today-banner");
-    await expect(liveBanner).toBeVisible();
-    await expect(liveBanner).toContainText("2 activations today across 2 states");
-    await expect(liveBanner).toContainText("1 live on floor");
-    await expect(liveBanner).toContainText("1 starting soon");
+      page.getByRole("region", { name: "Program commitment pacing" }),
+    ).toHaveCount(0);
+    await expect(page.getByTestId("happening-today-banner")).toHaveCount(0);
+    await expect(page.getByTestId("client-home-plain-summary")).toBeVisible();
 
     const homeReport = await auditPage(page, {
       route: "/client-dashboard",
@@ -79,14 +69,6 @@ test.describe("M3c Client Experience (R7–R11)", () => {
     });
     expect(homeReport.contrastViolations, formatViolationsReport(homeReport)).toEqual([]);
     expect(homeReport.horizontalOverflowPx).toBeLessThanOrEqual(1);
-
-    // Open slide-over sheet
-    await liveBanner.click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Store feed (2)")).toBeVisible();
-    await expect(dialog.getByText("Whole Foods #104")).toBeVisible();
-    await expect(dialog.getByText("On floor since 10:58 AM")).toBeVisible();
-    await expect(dialog.getByText("Today's live field map")).toBeVisible();
 
     expect(pageErrors).toEqual([]);
   });

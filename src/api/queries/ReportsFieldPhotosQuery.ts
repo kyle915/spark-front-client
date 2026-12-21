@@ -13,6 +13,7 @@ export const ReportsFieldPhotosQuery = graphql`
           id
           uuid
           eventDate
+          eventAddress
           eventRetailer
           eventState
           # Files with their category so receipts / product-spend photos can

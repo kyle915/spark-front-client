@@ -191,6 +191,7 @@ export const ClientHomeOverviewQuery = graphql`
           id
           uuid
           eventDate
+          eventAddress
           eventRetailer
           eventState
           customRecapFiles {

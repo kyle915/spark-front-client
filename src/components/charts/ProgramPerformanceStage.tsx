@@ -399,6 +399,22 @@ export interface ProgramStagePurchaseIntent {
   priorText?: string | null;
 }
 
+export interface ProgramStageSummary {
+  readonly totalEvents: number;
+  readonly stateCount: number;
+  readonly totalSampled: number;
+  readonly sold: number;
+  readonly convPct: number | null;
+  readonly avgPerEvent: number | null;
+  readonly eventsOnly: boolean;
+  readonly sellingApplies: boolean;
+  readonly friendlyDates: string;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly copyBrief: () => Promise<void>;
+  readonly exportCsv: () => void;
+}
+
 export interface ProgramPerformanceStageProps {
   tenantId: string;
   startDate: string;
@@ -413,6 +429,10 @@ export interface ProgramPerformanceStageProps {
   purchaseIntent?: ProgramStagePurchaseIntent | null;
   /** When true and totalEvents === 0, collapse the empty stage behind a disclosure (new brand workspaces). */
   collapseWhenEmpty?: boolean;
+  /** Client Home mode: hides header Copy brief / CSV / Ask Spark buttons and secondary funnel strip. */
+  hideHeaderActions?: boolean;
+  /** Publishes real approved metrics & export callbacks to Client Home for the plain sentence and Export menu. */
+  onSummaryChange?: (summary: ProgramStageSummary) => void;
 }
 
 interface SalesExportSnapshot {
@@ -1251,6 +1271,8 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   headerControls,
   purchaseIntent,
   collapseWhenEmpty = false,
+  hideHeaderActions = false,
+  onSummaryChange,
 }) => {
   const activeChannel = useChannelLensStore((s) => s.lens);
   const setLens = useChannelLensStore((s) => s.setLens);
@@ -1323,7 +1345,19 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     ).tenantChannelSplit ?? null;
 
   const isFieldLens = activeChannel === "field";
-  const effectiveKpi: StageKpiTabKey = isFieldLens
+  const eventsOnly = Boolean(
+    channelSplit &&
+      channelSplit.fieldRecaps > 0 &&
+      channelSplit.retailRecaps === 0 &&
+      channelSplit.onpremRecaps === 0,
+  );
+  const sellingApplies = !eventsOnly && (
+    channelSplit == null ||
+    channelSplit.retailRecaps + channelSplit.onpremRecaps > 0 ||
+    (conv?.sold ?? 0) > 0
+  );
+  const hideSalesMetrics = isFieldLens || eventsOnly;
+  const effectiveKpi: StageKpiTabKey = hideSalesMetrics
     ? activeKpi === "sold" || activeKpi === "conversion"
       ? "sampled"
       : activeKpi
@@ -1504,7 +1538,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   );
 
   const kpiTabs = useMemo<FusedKpiTabItem[]>(() => {
-    if (isFieldLens) {
+    if (hideSalesMetrics) {
       const fieldPeopleEngaged =
         channelSplit?.fieldPeopleEngaged ?? totalSampled;
       const samplesPerHr = channelSplit?.fieldSamplesPerHour ?? null;
@@ -1611,15 +1645,17 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     const onpremSpend = channelSplit?.onpremAccountSpend ?? 0;
     const onpremAccounts = channelSplit?.onpremAccountsHit ?? 0;
     const unitsSoldNote =
-      activeChannel === "onprem" && onpremSpend > 0
-        ? `$${Math.round(onpremSpend).toLocaleString("en-US")} tab spend${onpremAccounts > 0 ? ` · ${onpremAccounts.toLocaleString("en-US")} ${onpremAccounts === 1 ? "account" : "accounts"}` : ""}`
-        : activeChannel === "store" && onpremSpend > 0
-          ? `$${Math.round(onpremSpend).toLocaleString("en-US")} tab spend · retail & on-prem`
-          : activeChannel === "retail"
-            ? "in-store retail recaps"
-            : activeChannel === "onprem"
-              ? "on-premise recaps"
-              : "retail & on-premise recaps";
+      sold <= 0
+        ? "No units sold recorded in approved recaps"
+        : activeChannel === "onprem" && onpremSpend > 0
+          ? `$${Math.round(onpremSpend).toLocaleString("en-US")} tab spend${onpremAccounts > 0 ? ` · ${onpremAccounts.toLocaleString("en-US")} ${onpremAccounts === 1 ? "account" : "accounts"}` : ""}`
+          : activeChannel === "store" && onpremSpend > 0
+            ? `$${Math.round(onpremSpend).toLocaleString("en-US")} tab spend · retail & on-prem`
+            : activeChannel === "retail"
+              ? "in-store retail recaps"
+              : activeChannel === "onprem"
+                ? "on-premise recaps"
+                : "retail & on-premise recaps";
 
     return [
       {
@@ -1642,51 +1678,58 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           />
         ),
       },
-      {
-        key: "sold",
-        label: "Units sold",
-        figure: sold > 0 ? <CountReel value={sold} /> : "—",
-        delta: toUniformBandDelta(
-          formatPercentDelta(sold, conv?.previousSold, priorLabel),
-          uniformSublabel,
-        ),
-        note: unitsSoldNote,
-        title: "Inspect units sold by product and retailer",
-        infoTip: STAGE_KPI_INFO_TIPS.sold,
-        explainSlot: (
-          <StageKpiSourceTrigger
-            tenantId={tenantId}
-            metric="products_sold"
-            year={explainYear}
-            label="Units sold"
-          />
-        ),
-      },
-      {
-        key: "conversion",
-        label: "Conversion %",
-        figure: convPct != null ? `${convPct.toFixed(1)}%` : "—",
-        delta: toUniformBandDelta(
-          formatPointDelta(convPct, conv?.previousPct, priorLabel),
-          uniformSublabel,
-        ),
-        note: conversionBase.exclusionNote ? (
-          <span
-            data-testid="conversion-eligible-base-note"
-            title={`${conversionBase.tileNote} · ${conversionBase.exclusionNote}`}
-            className="block leading-tight space-y-0.5"
-          >
-            <span className="block">{conversionBase.tileNote}</span>
-            <span className="block opacity-85">{conversionBase.exclusionNote}</span>
-          </span>
-        ) : (
-          conversionBase.tileNote
-        ),
-        title: conversionBase.exclusionNote
-          ? `Inspect sample-to-sale conversion (${conversionBase.exclusionNote})`
-          : "Inspect sample-to-sale conversion by product and retailer",
-        infoTip: STAGE_KPI_INFO_TIPS.conversion,
-      },
+      ...(sellingApplies
+        ? [
+            {
+              key: "sold" as const,
+              label: "Units sold",
+              figure: sold > 0 ? <CountReel value={sold} /> : "—",
+              delta: toUniformBandDelta(
+                formatPercentDelta(sold, conv?.previousSold, priorLabel),
+                uniformSublabel,
+              ),
+              note: unitsSoldNote,
+              title: "Inspect units sold by product and retailer",
+              infoTip: STAGE_KPI_INFO_TIPS.sold,
+              explainSlot: (
+                <StageKpiSourceTrigger
+                  tenantId={tenantId}
+                  metric="products_sold"
+                  year={explainYear}
+                  label="Units sold"
+                />
+              ),
+            },
+            {
+              key: "conversion" as const,
+              label: "Conversion %",
+              figure: convPct != null ? `${convPct.toFixed(1)}%` : "—",
+              delta: toUniformBandDelta(
+                formatPointDelta(convPct, conv?.previousPct, priorLabel),
+                uniformSublabel,
+              ),
+              note:
+                sold <= 0
+                  ? "Waiting on units sold"
+                  : conversionBase.exclusionNote ? (
+                    <span
+                      data-testid="conversion-eligible-base-note"
+                      title={`${conversionBase.tileNote} · ${conversionBase.exclusionNote}`}
+                      className="block leading-tight space-y-0.5"
+                    >
+                      <span className="block">{conversionBase.tileNote}</span>
+                      <span className="block opacity-85">{conversionBase.exclusionNote}</span>
+                    </span>
+                  ) : (
+                    conversionBase.tileNote
+                  ),
+              title: conversionBase.exclusionNote
+                ? `Inspect sample-to-sale conversion (${conversionBase.exclusionNote})`
+                : "Inspect sample-to-sale conversion by product and retailer",
+              infoTip: STAGE_KPI_INFO_TIPS.conversion,
+            },
+          ]
+        : []),
       {
         key: "activations",
         label: "Events run",
@@ -1724,7 +1767,8 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       },
     ];
   }, [
-    isFieldLens,
+    hideSalesMetrics,
+    sellingApplies,
     activeChannel,
     channelSplit,
     tenantId,
@@ -2021,6 +2065,50 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     });
   };
 
+  const copyBriefRef = useRef(handleCopyBrief);
+  const exportCsvRef = useRef(handleExportCsv);
+  useEffect(() => {
+    copyBriefRef.current = handleCopyBrief;
+    exportCsvRef.current = handleExportCsv;
+  });
+  const stateCount = useMemo(
+    () =>
+      (breakdown?.byState ?? []).filter((s) => (s.consumers ?? 0) > 0 || (s.recaps ?? 0) > 0)
+        .length,
+    [breakdown?.byState],
+  );
+  useEffect(() => {
+    if (!onSummaryChange) return;
+    onSummaryChange({
+      totalEvents,
+      stateCount,
+      totalSampled,
+      sold,
+      convPct,
+      avgPerEvent,
+      eventsOnly,
+      sellingApplies,
+      friendlyDates,
+      startDate,
+      endDate,
+      copyBrief: () => copyBriefRef.current(),
+      exportCsv: () => exportCsvRef.current(),
+    });
+  }, [
+    onSummaryChange,
+    totalEvents,
+    stateCount,
+    totalSampled,
+    sold,
+    convPct,
+    avgPerEvent,
+    eventsOnly,
+    sellingApplies,
+    friendlyDates,
+    startDate,
+    endDate,
+  ]);
+
   const shouldCollapseEmpty = collapseWhenEmpty && totalEvents === 0;
 
   const stageSection = (
@@ -2089,60 +2177,64 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                 ) : null}
               </div>
             ) : null}
-            <button
-              type="button"
-              data-testid="stage-copy-brief-btn"
-              onClick={() => void handleCopyBrief()}
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
-              style={{
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-hairline, var(--spark-border))",
-                background: "transparent",
-              }}
-              title="Copy a plain-text executive brief for this date window"
-            >
-              {briefCopied ? (
-                <>
-                  <Check size={12.5} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy size={12.5} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Copy brief</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              data-testid="stage-export-csv-btn"
-              onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
-              style={{
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-hairline, var(--spark-border))",
-                background: "transparent",
-              }}
-              title="Download active breakdown as CSV"
-            >
-              <Download size={12.5} strokeWidth={1.75} aria-hidden="true" />
-              <span>CSV</span>
-            </button>
-            <button
-              type="button"
-              data-testid="stage-ask-spark-btn"
-              onClick={handleAskSpark}
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
-              style={{
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-hairline, var(--spark-border))",
-                background: "transparent",
-              }}
-              title="Ask Spark about the active KPI and date window"
-            >
-              <MessageSquare size={12.5} strokeWidth={1.75} aria-hidden="true" />
-              <span>Ask Spark</span>
-            </button>
+            {hideHeaderActions ? null : (
+              <>
+                <button
+                  type="button"
+                  data-testid="stage-copy-brief-btn"
+                  onClick={() => void handleCopyBrief()}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+                  style={{
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-hairline, var(--spark-border))",
+                    background: "transparent",
+                  }}
+                  title="Copy a plain-text executive brief for this date window"
+                >
+                  {briefCopied ? (
+                    <>
+                      <Check size={12.5} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={12.5} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Copy brief</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  data-testid="stage-export-csv-btn"
+                  onClick={handleExportCsv}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+                  style={{
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-hairline, var(--spark-border))",
+                    background: "transparent",
+                  }}
+                  title="Download active breakdown as CSV"
+                >
+                  <Download size={12.5} strokeWidth={1.75} aria-hidden="true" />
+                  <span>CSV</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="stage-ask-spark-btn"
+                  onClick={handleAskSpark}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+                  style={{
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-hairline, var(--spark-border))",
+                    background: "transparent",
+                  }}
+                  title="Ask Spark about the active KPI and date window"
+                >
+                  <MessageSquare size={12.5} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Ask Spark</span>
+                </button>
+              </>
+            )}
             {headerControls}
           </div>
         </div>
@@ -2385,6 +2477,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   metric={reportMetric}
                   showBenchmark={showBenchmark}
                   hideRestingHeadline
+                  hideAskAboutChart={hideHeaderActions}
                   height={256}
                 />
               ) : (
@@ -2396,6 +2489,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   comparePrior={comparePrior}
                   showBenchmark={showBenchmark}
                   hideRestingHeadline
+                  hideAskAboutChart={hideHeaderActions}
                   height={256}
                 />
               )
@@ -2555,7 +2649,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           </div>
         )}
 
-        {!isFieldLens && sold > 0 ? (
+        {!hideHeaderActions && !isFieldLens && sold > 0 ? (
           <div
             className="pt-4"
             style={{

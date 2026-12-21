@@ -15,7 +15,6 @@ import ClientProgramSnapshot, {
   type ClientPurchaseIntentSummary,
 } from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
-import ProgramPacingBar from "./ProgramPacingBar";
 import {
   readClientDashboardTabFromHash,
   resolveClientDashboardLegacyHash,
@@ -41,7 +40,6 @@ import Layout from "@/layout/Layout";
 import {
   DashboardSkeleton,
   PanelSkeleton,
-  RecommendedActionsSkeleton,
 } from "@/layout/PageSkeletons";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -56,7 +54,6 @@ import {
   WeeklySummaryLiveProbe,
 } from "./LiveActivityProbes";
 
-import WeeklySummaryCard from "@/components/ai/WeeklySummaryCard";
 import { requestDateKey } from "@/lib/requestDateKey";
 import type { RankedRetailer } from "@/components/pages/client-dashboard/topRetailers";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -91,8 +88,11 @@ import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
 import {
   ProgramPerformanceStage,
+  type ProgramStageSummary,
 } from "@/components/charts/ProgramPerformanceStage";
-import { ArrowRight, Check, ChevronDown, Link2 } from "lucide-react";
+import { Check, ChevronDown, Copy, Download, Image as ImageIcon, Link2, MonitorPlay } from "lucide-react";
+import { togglePresentMode } from "@/shared/presentMode";
+import { copyOrDownloadBrandedCard } from "@/shared/copyBrandedCard";
 import {
   CLIENT_HOME_PERIOD_OPTIONS,
   computeSnapshotHorizon,
@@ -106,8 +106,6 @@ import {
   type SnapshotHorizonWindow,
 } from "./clientSnapshotHelpers";
 
-const loadInsightsModule = () =>
-  import("@/components/pages/insights/SparkInsights");
 const loadProgramReportModule = () =>
   import("@/components/pages/reports/SparkReports");
 const loadClientApprovalsModule = () =>
@@ -115,19 +113,6 @@ const loadClientApprovalsModule = () =>
 const loadSparkSheet = () => import("@/shared/SparkSheet");
 
 const SparkSheet = lazy(loadSparkSheet);
-const BrandOnboardingProgressCard = lazy(
-  () => import("./BrandOnboardingProgressCard"),
-);
-const HappeningTodayBanner = lazy(() => import("./HappeningTodayBanner"));
-const ClientRecommendedActionsWorkbench = lazy(
-  () => import("./ClientRecommendedActionsWorkbench"),
-);
-
-const InsightsBody = lazy(() =>
-  loadInsightsModule().then((m) => ({
-    default: m.InsightsBody,
-  })),
-);
 
 const ProgramReportBody = lazy(() =>
   loadProgramReportModule().then((m) => ({
@@ -462,33 +447,8 @@ const WeekAheadPanel: React.FC<{
   const hasTopRetailers = topRetailers.length > 0;
   const maxRetailerCount = Math.max(1, ...topRetailers.map((r) => r.count));
 
-  if (totalThisWeek === 0 && !hasTopRetailers) {
-    return (
-      <div
-        data-testid="week-ahead-empty-bar"
-        className="spark-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
-      >
-        <p className="spark-kpi-label m-0">
-          Coming up in the next {horizonDays} days · 0 events
-        </p>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => navigate("/requests/create")}
-            className="text-xs font-semibold px-2.5 py-1 rounded-[8px] transition cursor-pointer hover:opacity-90 bg-spark-surface-2 text-spark-text border border-spark-border"
-          >
-            Request activation
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate(`/requests/list?when=${trackerWhen}`)}
-            className="text-xs font-medium px-2.5 py-1 rounded-[8px] transition cursor-pointer hover:opacity-80 text-spark-secondary border border-spark-hairline bg-transparent"
-          >
-            Open tracker
-          </button>
-        </div>
-      </div>
-    );
+  if (totalThisWeek === 0) {
+    return null;
   }
 
   return (
@@ -781,8 +741,6 @@ const ClientInner: React.FC = () => {
       (location.hash || (typeof window !== "undefined" ? window.location.hash : "")).toLowerCase() ===
       "#performance",
   );
-  const [deeperInsightsOpen, setDeeperInsightsOpen] = useState(false);
-  const [hasOpenedDeeperInsights, setHasOpenedDeeperInsights] = useState(false);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const [approvalsMounted, setApprovalsMounted] = useState(false);
   useEffect(() => {
@@ -1172,6 +1130,79 @@ const ClientInner: React.FC = () => {
     }
   }, [horizon, execPreset]);
 
+  const [stageSummary, setStageSummary] = useState<ProgramStageSummary | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExportOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [exportOpen]);
+  const handleCopySummaryCard = useCallback(() => {
+    setExportOpen(false);
+    const s = stageSummary;
+    const tiles = s
+      ? [
+          { label: "Consumers sampled", value: s.totalSampled.toLocaleString("en-US") },
+          ...(s.sellingApplies
+            ? [{ label: "Units sold", value: s.sold > 0 ? s.sold.toLocaleString("en-US") : "—" }]
+            : []),
+          { label: "Events run", value: s.totalEvents.toLocaleString("en-US") },
+          { label: "States", value: s.stateCount.toLocaleString("en-US") },
+        ]
+      : [];
+    void copyOrDownloadBrandedCard({
+      kind: "kpi-snapshot",
+      brandName: brandLabel || "Program",
+      periodLabel: s?.friendlyDates || horizonWindow.heading,
+      tiles,
+      footerNote: "Compiled from approved recaps on Spark by Ignite Productions",
+    }).then((res) => {
+      useAlertStore
+        .getState()
+        .showAlert(
+          res.outcome === "copied"
+            ? "Co-branded card copied to clipboard."
+            : "Saved co-branded PNG card.",
+          res.outcome === "copied" ? "success" : "info",
+        );
+    }).catch(() => {
+      useAlertStore.getState().showAlert("Couldn't copy card right now.", "warning");
+    });
+  }, [stageSummary, brandLabel, horizonWindow.heading]);
+  const summarySentence = useMemo(() => {
+    if (!stageSummary) return null;
+    if (stageSummary.totalEvents === 0) {
+      return `No approved events in ${horizonWindow.heading.toLowerCase()} yet.`;
+    }
+    const ev = `${stageSummary.totalEvents.toLocaleString("en-US")} ${stageSummary.totalEvents === 1 ? "event" : "events"}`;
+    const st =
+      stageSummary.stateCount > 0
+        ? ` in ${stageSummary.stateCount.toLocaleString("en-US")} ${stageSummary.stateCount === 1 ? "state" : "states"}`
+        : "";
+    const parts = [
+      `${ev}${st}`,
+      `${stageSummary.totalSampled.toLocaleString("en-US")} consumers sampled`,
+    ];
+    if (stageSummary.sellingApplies && stageSummary.sold > 0) {
+      parts.push(`${stageSummary.sold.toLocaleString("en-US")} units sold`);
+    }
+    return `${parts.join(", ")}.`;
+  }, [stageSummary, horizonWindow.heading]);
+  const hasClientActions = counts.approvals > 0 || counts.alertsUnread > 0;
+
   const handleCopyExecutiveSummary = useCallback(async () => {
     const title = brandLabel || "Program";
     const lines: string[] = [
@@ -1191,19 +1222,8 @@ const ClientInner: React.FC = () => {
         `Purchase intent: ${activePurchaseIntent.rate}${activePurchaseIntent.asked ? ` (${activePurchaseIntent.asked})` : ""}`,
       );
     }
-    if (typeof document !== "undefined") {
-      const takeawayBand = document.querySelector(
-        '[data-testid="client-home-executive-takeaway-band"]',
-      );
-      const summaryParagraphs = takeawayBand
-        ? Array.from(takeawayBand.querySelectorAll("p"))
-            .map((p) => p.textContent?.trim() ?? "")
-            .filter((t) => t.length >= 24 && !/^compiled from/i.test(t))
-            .slice(0, 3)
-        : [];
-      if (summaryParagraphs.length > 0) {
-        lines.push("", ...summaryParagraphs);
-      }
+    if (summarySentence) {
+      lines.push("", summarySentence);
     }
     if (counts.upcoming > 0) {
       lines.push(
@@ -1221,7 +1241,7 @@ const ClientInner: React.FC = () => {
         .getState()
         .showAlert("Couldn't copy executive summary right now.", "error");
     }
-  }, [brandLabel, horizonWindow, scope, activePurchaseIntent, counts.upcoming]);
+  }, [brandLabel, horizonWindow, scope, activePurchaseIntent, summarySentence, counts.upcoming]);
 
   const presentHorizonControls = (
     <div
@@ -1303,21 +1323,6 @@ const ClientInner: React.FC = () => {
         </Suspense>
       ) : (<>
 
-      {/* For brand-new workspaces with zero live data, surface unified onboarding + quick-start links at top. */}
-      {!hasLiveProgram ? (
-        <div data-present-hide="true">
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <BrandOnboardingProgressCard
-                tenantId={tenantId ? String(tenantId) : null}
-                brandName={brandLabel}
-                hasLiveProgram={false}
-              />
-            </Suspense>
-          </ErrorBoundary>
-        </div>
-      ) : null}
-
       {/* Tab content */}
       {activeTab === "overview" && torch && program === "field" ? (
         <div data-testid="client-home-field-marketing">
@@ -1340,9 +1345,10 @@ const ClientInner: React.FC = () => {
         (() => {
           const overviewContent = (
             <>
+              {/* 1. Date range + single Export menu */}
               <div className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div
-                  className="flex flex-wrap items-center gap-2.5"
+                  className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full"
                   role="region"
                   aria-label="Overview date horizon"
                 >
@@ -1353,29 +1359,140 @@ const ClientInner: React.FC = () => {
                     options={CLIENT_HOME_PERIOD_OPTIONS}
                     className="max-w-full overflow-x-auto spark-scroll-fade"
                   />
-                  <span className="text-xs font-medium tab-num text-spark-meta">
+                  <span className="hidden sm:inline text-xs font-medium tab-num text-spark-meta">
                     {execPreset
                       ? `${horizonWindow.heading} (${horizonWindow.startDate} – ${horizonWindow.endDate})`
                       : horizonComparisonShortLabel(horizon)}
-                    {!execPreset && horizonWindow.priorRangeDisplay ? (
-                      <span className="hidden sm:inline">
-                        {" "}
-                        ({horizonWindow.priorRangeDisplay})
-                      </span>
-                    ) : null}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {counts.approvals > 0 ||
-                  counts.recapsDue > 0 ||
-                  counts.alertsUnread > 0 ? (
+                <div className="relative shrink-0" ref={exportMenuRef}>
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={exportOpen}
+                    onClick={() => setExportOpen((cur) => !cur)}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:bg-spark-surface-2 bg-spark-surface text-spark-text border border-spark-border whitespace-nowrap"
+                  >
+                    <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Export</span>
+                    <ChevronDown size={13} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                  {exportOpen ? (
                     <div
-                      data-present-hide="true"
-                      role="region"
-                      aria-label="Items needing your attention"
-                      className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm"
+                      role="menu"
+                      aria-label="Export options"
+                      className="absolute right-0 mt-1.5 w-56 rounded-[8px] py-1 shadow-lg z-30"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                      }}
                     >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportOpen(false);
+                          void (stageSummary ? stageSummary.copyBrief() : handleCopyExecutiveSummary());
+                        }}
+                        className="w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2 bg-transparent border-0 cursor-pointer hover:bg-spark-surface-2 text-spark-text"
+                      >
+                        <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Copy brief</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!stageSummary}
+                        onClick={() => {
+                          setExportOpen(false);
+                          stageSummary?.exportCsv();
+                        }}
+                        className="w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2 bg-transparent border-0 cursor-pointer hover:bg-spark-surface-2 text-spark-text disabled:opacity-50"
+                      >
+                        <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>CSV</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="share-executive-snapshot-btn"
+                        onClick={() => {
+                          setExportOpen(false);
+                          void handleShareExecutiveSnapshot();
+                        }}
+                        className="w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2 bg-transparent border-0 cursor-pointer hover:bg-spark-surface-2 text-spark-text"
+                      >
+                        {snapshotShared ? (
+                          <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                        ) : (
+                          <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                        <span>Share executive snapshot</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportOpen(false);
+                          togglePresentMode();
+                        }}
+                        className="w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2 bg-transparent border-0 cursor-pointer hover:bg-spark-surface-2 text-spark-text"
+                      >
+                        <MonitorPlay size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Present</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleCopySummaryCard}
+                        className="w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2 bg-transparent border-0 cursor-pointer hover:bg-spark-surface-2 text-spark-text"
+                      >
+                        <ImageIcon size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Copy card</span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="sr-only" aria-hidden="true">
+                <PresentModeControl
+                  extraControls={presentHorizonControls}
+                  onCopySummary={handleCopyExecutiveSummary}
+                  copyLabel="Copy executive summary"
+                />
+              </div>
+
+              <div
+                className={`space-y-5 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
+              >
+                {/* 2. One plain sentence built strictly from approved numbers */}
+                <section aria-label="Program summary" className="pt-1">
+                  {summarySentence ? (
+                    <p
+                      data-testid="client-home-plain-summary"
+                      className="text-xl sm:text-2xl font-semibold leading-snug tracking-[-0.02em] m-0 tab-num text-spark-text"
+                    >
+                      {summarySentence}
+                    </p>
+                  ) : (
+                    <div className="skeleton-block h-7 w-72 max-w-full rounded" />
+                  )}
+                </section>
+
+                {/* 3. Needs your decision (hidden when empty; excludes Ignite's internal overdue recaps) */}
+                {hasClientActions ? (
+                  <section
+                    data-present-hide="true"
+                    data-testid="client-home-needs-decision"
+                    aria-label="Needs your decision"
+                    className="spark-card px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <h2 className="text-sm font-semibold m-0 text-spark-text">
+                      Needs your decision
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
                       {counts.approvals > 0 ? (
                         <button
                           type="button"
@@ -1388,7 +1505,7 @@ const ClientInner: React.FC = () => {
                             void loadClientApprovalsModule().catch(() => {});
                           }}
                           onClick={() => setApprovalsOpen(true)}
-                          className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
+                          className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded-[8px] cursor-pointer bg-transparent border border-spark-border text-left transition hover:bg-spark-surface-2"
                         >
                           <span
                             aria-hidden="true"
@@ -1400,94 +1517,50 @@ const ClientInner: React.FC = () => {
                           <span className="text-spark-secondary">
                             approval{counts.approvals === 1 ? "" : "s"} waiting
                           </span>
-                          <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
+                          <span className="text-xs font-medium ml-1 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text text-spark-text">
                             Review
                           </span>
                         </button>
-                      ) : null}
-                      {counts.approvals > 0 &&
-                      (counts.recapsDue > 0 || counts.alertsUnread > 0) ? (
-                        <span
-                          aria-hidden="true"
-                          className="hidden sm:inline-block h-3.5 w-px shrink-0 bg-spark-hairline"
-                        />
-                      ) : null}
-                      {/* recapsDue is server-side (missing_recap_events): past/wrapped
-                          only — upcoming scheduled activations are excluded. */}
-                      {counts.recapsDue > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => navigate("/recaps/list")}
-                          className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="w-1.5 h-1.5 rounded-full shrink-0 bg-spark-orange"
-                          />
-                          <span className="font-semibold tab-num text-spark-text">
-                            <CountReel value={counts.recapsDue} />
-                          </span>
-                          <span className="text-spark-secondary">
-                            recap{counts.recapsDue === 1 ? "" : "s"} due
-                          </span>
-                          <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
-                            Open
-                          </span>
-                        </button>
-                      ) : null}
-                      {counts.recapsDue > 0 && counts.alertsUnread > 0 ? (
-                        <span
-                          aria-hidden="true"
-                          className="hidden sm:inline-block h-3.5 w-px shrink-0 bg-spark-hairline"
-                        />
                       ) : null}
                       {counts.alertsUnread > 0 ? (
                         <button
                           type="button"
                           onClick={() => navigate("/inbox")}
-                          className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-[8px] cursor-pointer bg-transparent border-0 text-left transition hover:bg-spark-surface-2 active:scale-[0.98]"
+                          className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded-[8px] cursor-pointer bg-transparent border border-spark-hairline text-left transition hover:bg-spark-surface-2"
                         >
                           <span className="font-semibold tab-num text-spark-text">
                             <CountReel value={counts.alertsUnread} />
                           </span>
                           <span className="text-spark-secondary">
-                            unread in inbox
+                            unread message{counts.alertsUnread === 1 ? "" : "s"}
                           </span>
-                          <span className="text-xs font-medium ml-0.5 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text transition-colors text-spark-text">
+                          <span className="text-xs font-medium ml-1 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text text-spark-text">
                             Open
                           </span>
                         </button>
                       ) : null}
                     </div>
-                  ) : null}
-                  <button
-                    type="button"
-                    data-testid="share-executive-snapshot-btn"
-                    onClick={() => void handleShareExecutiveSnapshot()}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:bg-spark-surface-2 bg-transparent text-spark-secondary border border-spark-border whitespace-nowrap"
-                    title="Copy a link to this filtered dashboard view"
-                  >
-                    {snapshotShared ? (
-                      <Check size={13} strokeWidth={1.75} aria-hidden="true" />
-                    ) : (
-                      <Link2 size={13} strokeWidth={1.75} aria-hidden="true" />
-                    )}
-                    <span>
-                      {snapshotShared ? "Snapshot copied" : "Share executive snapshot"}
-                    </span>
-                  </button>
-                  <PresentModeControl
-                    extraControls={presentHorizonControls}
-                    onCopySummary={handleCopyExecutiveSummary}
-                    copyLabel="Copy executive summary"
-                  />
-                </div>
-              </div>
+                  </section>
+                ) : null}
 
-              <div
-                className={`space-y-4 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
-              >
-                {/* Performance Metrics & Interactive Chart right at the top */}
+                {/* 4. Large recent photos */}
+                {tenantId ? (
+                  <div className="empty:hidden">
+                    <ErrorBoundary fallback={null}>
+                      <Suspense fallback={null}>
+                        <ClientFieldProofStrip
+                          tenantId={tenantId}
+                          startDate={horizonWindow.startDate}
+                          endDate={horizonWindow.endDate}
+                          horizon={horizon}
+                          layout="showcase"
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
+                  </div>
+                ) : null}
+
+                {/* 5. Only metrics that apply to this brand, then one chart */}
                 {tenantId ? (
                   <div id="performance" className="scroll-mt-16">
                     <ProgramPerformanceStage
@@ -1499,163 +1572,36 @@ const ClientInner: React.FC = () => {
                       sectionTitle="Program performance"
                       purchaseIntent={activePurchaseIntent}
                       collapseWhenEmpty={!hasLiveProgram && !forceExpandPerformance}
-                      headerControls={
-                        <button
-                          type="button"
-                          onClick={() => switchTab("program-report")}
-                          className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 text-spark-secondary border border-spark-border bg-transparent"
-                        >
-                          <span>Program report</span>
-                          <ArrowRight
-                            size={12.5}
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                        </button>
-                      }
+                      hideHeaderActions
+                      onSummaryChange={setStageSummary}
                     />
                   </div>
                 ) : null}
 
-                {/* 3. Executive Takeaway beside Recent Field Photography (2-column desktop layout) */}
-                <div
-                  data-testid="client-home-executive-takeaway-band"
-                  className="grid grid-cols-1 gap-4 items-start lg:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]"
-                >
-                  <div className="min-w-0">
-                    {tenantId ? (
-                      <div className="spark-card overflow-hidden empty:hidden">
-                        <Suspense fallback={null}>
-                          <ClientProgramSnapshot
-                            tenantId={tenantId}
-                            horizon={horizon}
-                            onHorizonChange={handleHorizonChange}
-                            embeddedInCard
-                            hideDuplicateKpis
-                            onPurchaseIntentChange={handlePurchaseIntentChange}
-                          />
-                        </Suspense>
-                        <WeeklySummaryCard
-                          tenantId={tenantId}
-                          forClient
-                          embeddedInCard
-                        />
-                      </div>
-                    ) : null}
+                {/* Keep purchase-intent telemetry hook mounted without rendering empty prose */}
+                {tenantId ? (
+                  <div className="sr-only" aria-hidden="true">
+                    <Suspense fallback={null}>
+                      <ClientProgramSnapshot
+                        tenantId={tenantId}
+                        horizon={horizon}
+                        onHorizonChange={handleHorizonChange}
+                        embeddedInCard
+                        hideDuplicateKpis
+                        onPurchaseIntentChange={handlePurchaseIntentChange}
+                      />
+                    </Suspense>
                   </div>
-                  {tenantId ? (
-                    <div className="client-weekly-slot min-w-0 xl:sticky xl:top-16 self-start empty:hidden">
-                      <ErrorBoundary fallback={null}>
-                        <Suspense
-                          fallback={
-                            <section
-                              aria-busy="true"
-                              aria-label="Loading recent field proof"
-                              className="spark-card p-4 sm:p-5"
-                            >
-                              <div className="flex items-baseline justify-between gap-3 mb-3.5">
-                                <div className="skeleton-block h-4 w-32 rounded" />
-                                <div className="skeleton-block h-3 w-20 rounded" />
-                              </div>
-                              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                                {[0, 1, 2, 3].map((idx) => (
-                                  <div key={idx} className="space-y-1.5">
-                                    <div className="skeleton-block w-full aspect-[4/3] rounded-[8px]" />
-                                    <div className="skeleton-block h-3 w-3/4 rounded" />
-                                  </div>
-                                ))}
-                              </div>
-                            </section>
-                          }
-                        >
-                          <ClientFieldProofStrip
-                            tenantId={tenantId}
-                            startDate={horizonWindow.startDate}
-                            endDate={horizonWindow.endDate}
-                            horizon={horizon}
-                            layout="grid2x2"
-                          />
-                        </Suspense>
-                      </ErrorBoundary>
-                    </div>
-                  ) : null}
-                </div>
-
-                {/* Next Actions: live shifts, OOS/reorder/competitor signals & store insights */}
-                {tenantId ? (
-                  <section
-                    id="recommended-actions"
-                    data-testid="client-home-recommended-actions"
-                    aria-label="Recommended actions and field signals"
-                    className="space-y-2.5 scroll-mt-16"
-                  >
-                    <div className="client-alert-slot-live empty:hidden">
-                      <ErrorBoundary fallback={null}>
-                        <Suspense fallback={null}>
-                          <HappeningTodayBanner tenantId={tenantId} />
-                        </Suspense>
-                      </ErrorBoundary>
-                    </div>
-                    <ErrorBoundary fallback={null}>
-                      <Suspense fallback={<RecommendedActionsSkeleton />}>
-                        <ClientRecommendedActionsWorkbench
-                          tenantId={tenantId}
-                          brandName={brandLabel}
-                          startDate={horizonWindow.startDate}
-                          endDate={horizonWindow.endDate}
-                        />
-                      </Suspense>
-                    </ErrorBoundary>
-                  </section>
                 ) : null}
 
-                {/* Approved Recaps: direct entry to client-visible approved recaps & field proof */}
-                {tenantId ? (
+                {/* 6. Coming up (hidden when no events exist) */}
+                {program === "field" ? null : (
                   <section
-                    id="approved-recaps"
-                    data-testid="client-step-approved-recaps"
-                    aria-label="Approved recaps"
+                    data-testid="client-home-upcoming-and-pacing"
+                    aria-label="Coming up"
+                    className="empty:hidden"
                   >
-                    <div className="spark-card px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <h2 className="text-sm font-semibold m-0 text-spark-text tracking-[-0.01em]">
-                          Approved Recaps &amp; Field Proof
-                        </h2>
-                        <p className="text-xs mt-0.5 m-0 text-spark-meta">
-                          Verified visit recaps and photography ready to share with buyers and leadership.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => navigate("/recaps/list?approved=true")}
-                          className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-85 bg-spark-surface-2 text-spark-text border border-spark-border"
-                        >
-                          <span>View approved recaps</span>
-                          <ArrowRight size={12.5} strokeWidth={1.75} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => navigate("/photos")}
-                          className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 bg-transparent text-spark-secondary border border-spark-hairline"
-                        >
-                          <span>Photo gallery</span>
-                        </button>
-                      </div>
-                    </div>
-                  </section>
-                ) : null}
-
-                {/* 5. Upcoming Activations & Program Pacing */}
-                <section
-                  data-testid="client-home-upcoming-and-pacing"
-                  aria-label="Upcoming activations and program pacing"
-                  className="space-y-3.5"
-                >
-                  {program === "field" ? null : (
-                    <Suspense
-                      fallback={<PanelSkeleton label="Loading the month ahead" />}
-                    >
+                    <Suspense fallback={null}>
                       <WeekAheadPanel
                         tenantId={tenantId ?? null}
                         horizonDays={horizonDays}
@@ -1663,127 +1609,8 @@ const ClientInner: React.FC = () => {
                         torch={torch}
                       />
                     </Suspense>
-                  )}
-                  {tenantId ? (
-                    <div className="empty:hidden">
-                      <ErrorBoundary fallback={null}>
-                        <Suspense fallback={null}>
-                          <ProgramPacingBar tenantId={tenantId} hideTerritoryBadge />
-                        </Suspense>
-                      </ErrorBoundary>
-                    </div>
-                  ) : null}
-                </section>
-
-                {/* 6. Merged Performance Insights & Expandable Detail (collapsed by default so Home stays focused) */}
-                {tenantId ? (
-                  <section
-                    id="client-performance"
-                    data-testid="client-home-performance-detail"
-                    aria-label="Performance insights and breakdown"
-                  >
-                    <div
-                      data-testid="client-home-deeper-insights-disclosure"
-                      data-present-hide={!deeperInsightsOpen ? "true" : undefined}
-                      className="spark-card px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <h2 className="text-sm font-semibold m-0 text-spark-text tracking-[-0.01em]">
-                          Deeper performance breakdown
-                        </h2>
-                        <p className="text-xs mt-0.5 m-0 text-spark-meta">
-                          Goal pace, regional velocity, and store-level drivers
-                          synced to {horizonWindow.heading.toLowerCase()}.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          aria-expanded={deeperInsightsOpen}
-                          aria-controls="client-deeper-insights-panel"
-                          onPointerEnter={() => {
-                            void loadInsightsModule().catch(() => {});
-                          }}
-                          onFocus={() => {
-                            void loadInsightsModule().catch(() => {});
-                          }}
-                          onClick={() => {
-                            setDeeperInsightsOpen((prev) => {
-                              const next = !prev;
-                              if (next) setHasOpenedDeeperInsights(true);
-                              return next;
-                            });
-                          }}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-85 bg-spark-surface-2 text-spark-text border border-spark-border"
-                        >
-                          <span>
-                            {deeperInsightsOpen
-                              ? "Collapse inline insights"
-                              : "Expand inline insights"}
-                          </span>
-                          <ChevronDown
-                            size={13}
-                            strokeWidth={1.75}
-                            className={`transition-transform duration-150 ${deeperInsightsOpen ? "rotate-180" : ""}`}
-                            aria-hidden="true"
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onPointerEnter={() => warmHubTab("program-report")}
-                          onFocus={() => warmHubTab("program-report")}
-                          onClick={() => switchTab("program-report")}
-                          className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 bg-transparent text-spark-secondary border border-spark-hairline"
-                        >
-                          <span>Open full Program Report →</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div
-                      id="client-deeper-insights-panel"
-                      aria-hidden={!deeperInsightsOpen}
-                      className={`spark-disclosure-grid${deeperInsightsOpen ? " is-open" : ""}`}
-                    >
-                      <div className="spark-disclosure-inner">
-                        {hasOpenedDeeperInsights ? (
-                          <div className="pt-4">
-                            <ErrorBoundary fallback={null}>
-                              <Suspense
-                                fallback={
-                                  <PanelSkeleton label="Loading performance insights" />
-                                }
-                              >
-                                <InsightsBody
-                                  embedded
-                                  omitNarration
-                                  omitStage
-                                  omitTakeawayText
-                                  initialRange={horizon}
-                                />
-                              </Suspense>
-                            </ErrorBoundary>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
                   </section>
-                ) : null}
-
-                {/* 7. Compact Onboarding Strip (auto-collapsed once brand has active reporting) */}
-                {hasLiveProgram ? (
-                  <div data-present-hide="true">
-                    <ErrorBoundary fallback={null}>
-                      <Suspense fallback={null}>
-                        <BrandOnboardingProgressCard
-                          tenantId={tenantId ? String(tenantId) : null}
-                          brandName={brandLabel}
-                          hasLiveProgram={hasLiveProgram}
-                        />
-                      </Suspense>
-                    </ErrorBoundary>
-                  </div>
-                ) : null}
+                )}
               </div>
             </>
           );

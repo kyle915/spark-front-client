@@ -116,10 +116,9 @@ describe("Wave 30 — All 8 Clean-Tech Design & Look/Feel Upgrades", () => {
     const dashSrc = readRepo(
       "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
     );
-    expect(dashSrc).toContain("RecommendedActionsSkeleton");
-    expect(dashSrc).toContain("spark-disclosure-grid");
-    expect(dashSrc).toContain("hasOpenedDeeperInsights");
-    expect(dashSrc).toContain('id="client-deeper-insights-panel"');
+    expect(dashSrc).not.toContain("RecommendedActionsSkeleton");
+    expect(dashSrc).not.toContain("hasOpenedDeeperInsights");
+    expect(dashSrc).not.toContain('id="client-deeper-insights-panel"');
 
     const css = readRepo("src/index.css");
     expect(css).toContain(".spark-disclosure-grid");

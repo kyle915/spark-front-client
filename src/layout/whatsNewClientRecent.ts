@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s99",
+    date: "December 21, 2026",
+    title: "Simpler client home and clearer program metrics",
+    items: [
+      "Focused home layout — Home now shows one date-range control, a single Export menu (Copy brief, CSV, Share executive snapshot, Present, and Copy card), one plain summary sentence from approved numbers, a Needs your decision bar when actions wait, large recent photos, applicable metrics with one chart, and upcoming events when scheduled.",
+      "Only metrics that fit your program — Events-only brands no longer see Units sold or Conversion on Home or Program report headline figures. When retail sales apply with no units recorded yet, Spark explains why. Internal overdue recap counts no longer appear on client home or in the client navigation.",
+      "Cleaner photo captions — Recent photos now display store name, city and state, and date beneath each frame, with Pin and Share appearing on hover, focus, or in a menu on touch screens.",
+    ],
+  },
+  {
     id: "2026-12-21s98",
     date: "December 21, 2026",
     title: "Cleaner recap lists, clearer weekly charts, and steadier loading",

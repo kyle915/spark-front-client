@@ -263,8 +263,7 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       const dash = readSrc(
         "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
       );
-      expect(dash).toContain("<InsightsBody");
-      expect(dash).toContain("omitStage");
+      expect(dash).not.toContain("<InsightsBody");
       expect(dash).toContain("initialRange={horizon}");
       expect(dash).not.toContain('label: "Performance"');
       expect(dash).toContain(
@@ -477,48 +476,25 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       const overviewBlock = dash.slice(overviewStart, reportTabStart);
 
       const idxTopBar = overviewBlock.indexOf('aria-label="Overview date horizon"');
-      const idxAttention = overviewBlock.indexOf('aria-label="Items needing your attention"');
-      const idxStage = overviewBlock.indexOf("<ProgramPerformanceStage");
-      const idxTakeaway = overviewBlock.indexOf('data-testid="client-home-executive-takeaway-band"');
-      const idxSnapshot = overviewBlock.indexOf("<ClientProgramSnapshot");
-      const idxWeekly = overviewBlock.indexOf("<WeeklySummaryCard");
+      const idxSummary = overviewBlock.indexOf('data-testid="client-home-plain-summary"');
+      const idxDecision = overviewBlock.indexOf('data-testid="client-home-needs-decision"');
       const idxProof = overviewBlock.indexOf("<ClientFieldProofStrip");
-      const idxActions = overviewBlock.indexOf('data-testid="client-home-recommended-actions"');
-      const idxHappening = overviewBlock.indexOf("<HappeningTodayBanner");
-      const idxWorkbench = overviewBlock.indexOf("<ClientRecommendedActionsWorkbench");
-      const idxUpcoming = overviewBlock.indexOf('data-testid="client-home-upcoming-and-pacing"');
+      const idxStage = overviewBlock.indexOf("<ProgramPerformanceStage");
       const idxWeekAhead = overviewBlock.indexOf("<WeekAheadPanel");
-      const idxPacing = overviewBlock.indexOf("<ProgramPacingBar");
-      const idxCompactOnboarding = overviewBlock.indexOf("<BrandOnboardingProgressCard");
 
       expect(idxTopBar).toBeGreaterThan(0);
-      expect(idxAttention).toBeGreaterThan(idxTopBar);
-      // 2. ProgramPerformanceStage right after Top Bar (before Executive Takeaway)
-      expect(idxStage).toBeGreaterThan(idxAttention);
-      // 3. Executive Takeaway + Weekly Summary beside Recent Field Photography
-      expect(idxTakeaway).toBeGreaterThan(idxStage);
-      expect(idxSnapshot).toBeGreaterThan(idxTakeaway);
-      expect(idxWeekly).toBeGreaterThan(idxSnapshot);
-      expect(idxProof).toBeGreaterThan(idxWeekly);
-      // 4. Recommended Actions (HappeningToday + unified ClientRecommendedActionsWorkbench)
-      expect(idxActions).toBeGreaterThan(idxProof);
-      expect(idxHappening).toBeGreaterThan(idxActions);
-      expect(idxWorkbench).toBeGreaterThan(idxHappening);
-      // 5. Upcoming Activations & Program Pacing
-      expect(idxUpcoming).toBeGreaterThan(idxWorkbench);
-      expect(idxWeekAhead).toBeGreaterThan(idxUpcoming);
-      expect(idxPacing).toBeGreaterThan(idxWeekAhead);
-      // 6. Compact Onboarding Strip at the bottom once brand has live reporting
-      expect(idxCompactOnboarding).toBeGreaterThan(idxPacing);
-      expect(overviewBlock.slice(idxCompactOnboarding)).toContain(
-        "hasLiveProgram={hasLiveProgram}",
-      );
-
-      // And for brand-new workspaces (!hasLiveProgram), onboarding sits prominently before Overview
-      const beforeOverview = dash.slice(0, overviewStart);
-      expect(beforeOverview).toContain("!hasLiveProgram ?");
-      expect(beforeOverview).toContain("<BrandOnboardingProgressCard");
-      expect(beforeOverview).toContain("hasLiveProgram={false}");
+      expect(idxSummary).toBeGreaterThan(idxTopBar);
+      expect(idxDecision).toBeGreaterThan(idxSummary);
+      expect(idxProof).toBeGreaterThan(idxDecision);
+      expect(idxStage).toBeGreaterThan(idxProof);
+      expect(idxWeekAhead).toBeGreaterThan(idxStage);
+      expect(overviewBlock).not.toContain("ClientRecommendedActionsWorkbench");
+      expect(overviewBlock).not.toContain("BrandOnboardingProgressCard");
+      expect(overviewBlock).not.toContain("WeeklySummaryCard");
+      expect(overviewBlock).not.toContain("ProgramPacingBar");
+      expect(overviewBlock).not.toContain("HappeningTodayBanner");
+      expect(overviewBlock).not.toContain("counts.recapsDue");
+      expect(dash).not.toContain("BrandOnboardingProgressCard");
     });
   });
 });

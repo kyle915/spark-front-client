@@ -1338,7 +1338,7 @@ const PeriodUnitsSoldHeadline: React.FC<{
       label="Units sold"
       figure={sold > 0 ? sold.toLocaleString() : "—"}
       delta={soldDelta}
-      note="retail and on-premise recaps"
+      note={sold > 0 ? "retail and on-premise recaps" : "No units sold recorded in approved recaps"}
       infoTip="Retail and on-premise units sold across approved recaps in this window (excludes Event Activations)."
       explainSlot={
         <KpiExplainTrigger
@@ -1400,7 +1400,7 @@ const PeriodConversionSupport: React.FC<{
     ) : sold > 0 || sampled > 0 ? (
       `${sold.toLocaleString()} ÷ ${sampled.toLocaleString()} sampled`
     ) : (
-      "retail and on-premise only"
+      "No units sold recorded in approved recaps"
     );
   return (
     <SummaryItem
@@ -2131,6 +2131,12 @@ function ProgramReportBodyInner({
         readonly tenantChannelSplit?: TenantChannelSplitData | null;
       }
     ).tenantChannelSplit ?? null;
+  const eventsOnlyProgram = Boolean(
+    channelSplit &&
+      channelSplit.fieldRecaps > 0 &&
+      channelSplit.retailRecaps === 0 &&
+      channelSplit.onpremRecaps === 0,
+  );
   const showAlert = useAlertStore((st) => st.showAlert);
   const selectedDayRange: DateRange | undefined = useMemo(() => {
     const from = parseYmdLocal(customFrom);
@@ -3241,8 +3247,12 @@ function ProgramReportBodyInner({
                 border: "1px solid var(--spark-hairline, var(--spark-border))",
               }}
             >
-              <dl className="m-0 grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-0">
-                <div className="sm:pr-6 min-w-0">
+              <dl
+                className={`m-0 grid grid-cols-1 gap-5 sm:gap-0 ${
+                  eventsOnlyProgram ? "" : "sm:grid-cols-2"
+                }`}
+              >
+                <div className={eventsOnlyProgram ? "min-w-0" : "sm:pr-6 min-w-0"}>
                   {tenantId ? (
                     <ErrorBoundary
                       key={`${tenantId}|${startYmd}|${endYmd}`}
@@ -3279,19 +3289,75 @@ function ProgramReportBodyInner({
                   )}
                 </div>
 
+                {eventsOnlyProgram ? null : (
+                  <div
+                    className="pt-4 border-t sm:pt-0 sm:border-t-0 sm:pl-6 sm:border-l border-spark-hairline min-w-0"
+                  >
+                    {tenantId ? (
+                      <ErrorBoundary
+                        key={`sold|${tenantId}|${startYmd}|${endYmd}`}
+                        fallback={
+                          <SummaryItem
+                            tier="headline"
+                            label="Units sold"
+                            figure="—"
+                            note="No units sold recorded in approved recaps"
+                            infoTip="Retail and on-premise units sold across approved recaps in this window (excludes Event Activations)."
+                          />
+                        }
+                      >
+                        <Suspense
+                          fallback={
+                            <StudioKpiSkeleton
+                              variant="inline"
+                              label="Units sold"
+                            />
+                          }
+                        >
+                          <PeriodUnitsSoldHeadline
+                            tenantId={tenantId}
+                            startDate={startYmd}
+                            endDate={endYmd}
+                            comparePrior={comparePrior}
+                            explainYear={explainYear}
+                            onLoaded={handleConversionLoaded}
+                          />
+                        </Suspense>
+                      </ErrorBoundary>
+                    ) : (
+                      <SummaryItem
+                        tier="headline"
+                        label="Units sold"
+                        figure="—"
+                        note="No units sold recorded in approved recaps"
+                        infoTip="Retail and on-premise units sold across approved recaps in this window (excludes Event Activations)."
+                      />
+                    )}
+                  </div>
+                )}
+              </dl>
+            </div>
+
+            {/* Tier 2: Hairline-divided supporting metrics */}
+            <dl
+              className={`m-0 mt-4 pt-4 grid grid-cols-2 border-t border-spark-hairline ${
+                eventsOnlyProgram ? "md:grid-cols-3" : "md:grid-cols-4"
+              }`}
+            >
+              {eventsOnlyProgram ? null : (
                 <div
-                  className="pt-4 border-t sm:pt-0 sm:border-t-0 sm:pl-6 sm:border-l border-spark-hairline min-w-0"
+                  className="pr-4 pb-3.5 md:p-0 md:pr-5 border-spark-hairline min-w-0"
                 >
                   {tenantId ? (
                     <ErrorBoundary
-                      key={`sold|${tenantId}|${startYmd}|${endYmd}`}
+                      key={`conv|${tenantId}|${startYmd}|${endYmd}`}
                       fallback={
                         <SummaryItem
-                          tier="headline"
-                          label="Units sold"
+                          tier="supporting"
+                          label="Conversion"
                           figure="—"
-                          note="retail and on-premise recaps"
-                          infoTip="Retail and on-premise units sold across approved recaps in this window (excludes Event Activations)."
+                          note="No units sold recorded in approved recaps"
+                          infoTip="Formula: Units sold ÷ Consumers sampled across Retail and On-Premise approved recaps only (Event Activations excluded)."
                         />
                       }
                     >
@@ -3299,80 +3365,30 @@ function ProgramReportBodyInner({
                         fallback={
                           <StudioKpiSkeleton
                             variant="inline"
-                            label="Units sold"
+                            label="Conversion"
                           />
                         }
                       >
-                        <PeriodUnitsSoldHeadline
+                        <PeriodConversionSupport
                           tenantId={tenantId}
                           startDate={startYmd}
                           endDate={endYmd}
                           comparePrior={comparePrior}
-                          explainYear={explainYear}
-                          onLoaded={handleConversionLoaded}
+                          totalSampled={loadedConsumers?.total ?? m.consumersSampled}
                         />
                       </Suspense>
                     </ErrorBoundary>
                   ) : (
                     <SummaryItem
-                      tier="headline"
-                      label="Units sold"
+                      tier="supporting"
+                      label="Conversion"
                       figure="—"
-                      note="retail and on-premise recaps"
-                      infoTip="Retail and on-premise units sold across approved recaps in this window (excludes Event Activations)."
+                      note="No units sold recorded in approved recaps"
+                      infoTip="Formula: Units sold ÷ Consumers sampled across Retail and On-Premise approved recaps only (Event Activations excluded)."
                     />
                   )}
                 </div>
-              </dl>
-            </div>
-
-            {/* Tier 2: Hairline-divided supporting metrics */}
-            <dl
-              className="m-0 mt-4 pt-4 grid grid-cols-2 md:grid-cols-4 border-t border-spark-hairline"
-            >
-              <div
-                className="pr-4 pb-3.5 md:p-0 md:pr-5 border-spark-hairline min-w-0"
-              >
-                {tenantId ? (
-                  <ErrorBoundary
-                    key={`conv|${tenantId}|${startYmd}|${endYmd}`}
-                    fallback={
-                      <SummaryItem
-                        tier="supporting"
-                        label="Conversion"
-                        figure="—"
-                        note="retail and on-premise only"
-                        infoTip="Formula: Units sold ÷ Consumers sampled across Retail and On-Premise approved recaps only (Event Activations excluded)."
-                      />
-                    }
-                  >
-                    <Suspense
-                      fallback={
-                        <StudioKpiSkeleton
-                          variant="inline"
-                          label="Conversion"
-                        />
-                      }
-                    >
-                      <PeriodConversionSupport
-                        tenantId={tenantId}
-                        startDate={startYmd}
-                        endDate={endYmd}
-                        comparePrior={comparePrior}
-                        totalSampled={loadedConsumers?.total ?? m.consumersSampled}
-                      />
-                    </Suspense>
-                  </ErrorBoundary>
-                ) : (
-                  <SummaryItem
-                    tier="supporting"
-                    label="Conversion"
-                    figure="—"
-                    note="retail and on-premise only"
-                    infoTip="Formula: Units sold ÷ Consumers sampled across Retail and On-Premise approved recaps only (Event Activations excluded)."
-                  />
-                )}
-              </div>
+              )}
 
               <div
                 className="pl-4 pb-3.5 border-l md:p-0 md:px-5 md:border-l border-spark-hairline min-w-0"

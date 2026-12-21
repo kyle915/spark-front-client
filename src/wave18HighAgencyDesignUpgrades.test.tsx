@@ -270,7 +270,7 @@ describe("Wave 18 — High-Agency Studio Polish & Visual Audit Fixes", () => {
         "src/components/pages/dashboard-event/DashboardEvent.tsx",
       );
 
-      expect(dashSrc).toContain("omitTakeawayText");
+      expect(dashSrc).not.toContain("<InsightsBody");
       expect(insightsSrc).toContain("omitTakeawayText = false");
       expect(adminDashSrc).toContain('data-testid="ops-clear-inline-strip"');
     });
@@ -289,8 +289,8 @@ describe("Wave 18 — High-Agency Studio Polish & Visual Audit Fixes", () => {
       expect(css).toContain(".spark-sticky-horizon");
       expect(css).toContain("border-bottom: 1px solid var(--spark-hairline, var(--spark-border));");
       expect(css).toContain("margin-inline: -1.25rem;");
-      expect(dashSrc).toContain('data-testid="week-ahead-empty-bar"');
-      expect(dashSrc).toContain("Request activation");
+      expect(dashSrc).toContain("if (totalThisWeek === 0) {");
+      expect(dashSrc).not.toContain('data-testid="week-ahead-empty-bar"');
       expect(pacingSrc).toContain('className="spark-card px-4 py-2.5"');
     });
   });
