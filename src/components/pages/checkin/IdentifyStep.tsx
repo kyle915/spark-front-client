@@ -38,6 +38,7 @@ import {
   todayISO,
   writeIdentity,
 } from "./checkinHelpers";
+import { ClearSavedInfoButton, SavedPersonRow } from "./SavedPersonRow";
 import { timedFetch } from "./timedFetch";
 import type {
   EventTypeOption,
@@ -362,6 +363,11 @@ export default function IdentifyStep({
   const [lastName, setLastName] = useState(saved.lastName);
   const [phone, setPhone] = useState(saved.phone);
   const [email, setEmail] = useState(saved.email);
+  // Someone this phone already knows gets one line instead of four fields.
+  // Only when nothing required is missing, so no error can point at a hidden box.
+  const [editingPerson, setEditingPerson] = useState(
+    () => !saved.firstName.trim() || (!recapOnly && !isUsCellPhone(saved.phone)),
+  );
   const [storeName, setStoreName] = useState("");
   const [address, setAddress] = useState("");
   const [storeSuggestField, setStoreSuggestField] = useState<"address" | "name" | null>(null);
@@ -489,7 +495,7 @@ export default function IdentifyStep({
   const [planGigMissing, setPlanGigMissing] = useState(false);
   const planGigRef = useRef<HTMLDivElement>(null);
   const pickedGig = pickedPlanGig(planGigs, planGigAnswer);
-  // Gigs list per program, so a multi-program link waits for Step 1.
+  // Gigs list per program, so a multi-program link waits for the event type.
   const planGigProgram = hasPrograms ? eventTypeId : "";
   const planGigReady =
     needsEventDetails && Boolean(eventDate) && (!hasPrograms || Boolean(eventTypeId));
@@ -1306,16 +1312,20 @@ export default function IdentifyStep({
           </button>
         </div>
       ) : null}
-      <h2 style={h2}>
-        {pastRecap ? "File a past-day recap" : recapOnly ? "Your name" : "Who's working?"}
-      </h2>
-      <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
-        {pastRecap
-          ? FORGOT_PAST_RECAP_HINT
-          : recapOnly
-            ? "Your name on this recap. Phone is optional."
-            : "Tell us who you are so your lead can confirm your hours. Already checked in? Use the same phone number to pick up your shift."}
-      </p>
+      {pastRecap || editingPerson ? (
+        <>
+          <h2 style={h2}>
+            {pastRecap ? "File a past-day recap" : recapOnly ? "Your name" : "Who's working?"}
+          </h2>
+          <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
+            {pastRecap
+              ? FORGOT_PAST_RECAP_HINT
+              : recapOnly
+                ? "Your name on this recap. Phone is optional."
+                : "Tell us who you are so your lead can confirm your hours. Already checked in? Use the same phone number to pick up your shift."}
+          </p>
+        </>
+      ) : null}
       {onPreviewRecap && !hasPrograms && !activeOpenShift && !pastRecap ? (
         <div style={{ margin: "0 0 14px" }}>
           <RecapPreviewButton onClick={() => onPreviewRecap(null)} />
@@ -1325,6 +1335,8 @@ export default function IdentifyStep({
       {!activeOpenShift && needsEventDetails && (pastRecap || recapOnly) ? (
         <div style={{ marginBottom: 14 }}>{dateFieldSection}</div>
       ) : null}
+      {editingPerson ? (
+        <>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 140px", minWidth: 0 }}>
           <label htmlFor="checkin-first-name" style={label}>First name</label>
@@ -1339,6 +1351,17 @@ export default function IdentifyStep({
         {recapOnly ? "Mobile phone (optional)" : "Mobile phone (10 digits)"}
       </label>
       <input id="checkin-phone" ref={phoneRef} style={{ ...input, marginTop: 0 }} placeholder={recapOnly ? "Mobile phone (optional)" : "Mobile phone (10 digits)"} inputMode="tel" autoComplete="tel-national" value={phone} onChange={(e) => { setPhone(e.target.value); setIdentityAsk(null); setStartingNewStoreShift(false); }} />
+        </>
+      ) : (
+        <SavedPersonRow
+          firstName={firstName}
+          lastName={lastName}
+          onChange={() => {
+            setEditingPerson(true);
+            window.setTimeout(() => firstNameRef.current?.focus(), 30);
+          }}
+        />
+      )}
       {recapOnly ? null : (
         <p style={{ fontSize: 12, lineHeight: 1.45, margin: "6px 0 0", color: "#57534e" }}>
           Ignite may text this number about your shift and recap. Msg frequency varies; msg &amp; data rates may
@@ -1353,34 +1376,24 @@ export default function IdentifyStep({
           .
         </p>
       )}
+      {editingPerson ? (
+        <>
       <label htmlFor="checkin-email" style={{ ...label, marginTop: 12 }}>Email (optional)</label>
       <input id="checkin-email" style={{ ...input, marginTop: 0 }} placeholder="Email (optional)" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       {(firstName || lastName || phone || email) ? (
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6 }}>
-          <button
-            type="button"
-            onClick={() => {
-              clearIdentity(code);
-              setFirstName("");
-              setLastName("");
-              setPhone("");
-              setEmail("");
-              setIdentityAsk(null);
-            }}
-            style={{
-              background: "transparent",
-              border: "none",
-              padding: "6px 2px",
-              fontSize: 12,
-              fontWeight: 600,
-              color: "#57534e",
-              textDecoration: "underline",
-              cursor: "pointer",
-            }}
-          >
-            Clear saved info
-          </button>
-        </div>
+        <ClearSavedInfoButton
+          onClear={() => {
+            clearIdentity(code);
+            setFirstName("");
+            setLastName("");
+            setPhone("");
+            setEmail("");
+            setIdentityAsk(null);
+            firstNameRef.current?.focus();
+          }}
+        />
+      ) : null}
+        </>
       ) : null}
 
       {activeOpenShift ? (
@@ -1596,7 +1609,6 @@ export default function IdentifyStep({
           {pickedGig ? null : !skipWorkLocation ? (
             <>
           <h2 style={{ ...h2, marginTop: 22 }}>
-            {hasPrograms ? "Step 2 · " : ""}
             {typedStore ? "Which store?" : atVenue ? "Where's the event?" : "Where are you working?"}
           </h2>
 
@@ -1886,7 +1898,7 @@ export default function IdentifyStep({
                 Still need a recap
               </p>
               <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "0 0 8px" }}>
-                You already clocked these days. Tap one to file it — even if it
+                You already checked in on these days. Tap one to file it — even if it
                 was Friday.
               </p>
               {unfiled.map((s) => (
@@ -1963,6 +1975,7 @@ export default function IdentifyStep({
               const hint = identityAsk.hint;
               setIdentityAsk(null);
               setPhone("");
+              setEditingPerson(true);
               setErr(`Type your full cell number — the one ending in ${hint}.`);
               window.setTimeout(() => phoneRef.current?.focus(), 30);
             }}

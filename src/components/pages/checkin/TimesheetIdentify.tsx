@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import LocationPermissionModal from "@/shared/LocationPermissionModal";
-import { apiOrigin, fmtDay, readIdentity, todayISO, writeIdentity } from "./checkinHelpers";
+import { apiOrigin, clearIdentity, fmtDay, readIdentity, todayISO, writeIdentity } from "./checkinHelpers";
+import { ClearSavedInfoButton, SavedPersonRow } from "./SavedPersonRow";
 import { timedFetch } from "./timedFetch";
+import { isUsCellPhone } from "./checkinSession";
 import type { EventTypeOption } from "./checkinTypes";
 import { card, errText, h2, helperText, input, label, primaryBtn, secondaryBtn } from "./checkinStyles";
 import {
@@ -44,6 +46,11 @@ export default function TimesheetIdentify({
   const [firstName, setFirstName] = useState(saved.firstName);
   const [lastName, setLastName] = useState(saved.lastName);
   const [phone, setPhone] = useState(saved.phone);
+  // One line for someone this phone knows; the fields when anything is missing.
+  const [editingPerson, setEditingPerson] = useState(
+    () => !saved.firstName.trim() || !saved.lastName.trim() || !isUsCellPhone(saved.phone),
+  );
+  const firstNameRef = useRef<HTMLInputElement>(null);
   const [location, setLocation] = useState("");
   const [locating, setLocating] = useState(false);
   const [locationNote, setLocationNote] = useState<string | null>(null);
@@ -173,6 +180,8 @@ export default function TimesheetIdentify({
 
   return (
     <div style={card}>
+      {editingPerson ? (
+        <>
       <h2 style={h2}>Who's working?</h2>
       <p style={{ ...helperText, margin: "4px 0 14px" }}>
         {photosOnly
@@ -184,6 +193,7 @@ export default function TimesheetIdentify({
           <label htmlFor="timesheet-first-name" style={label}>First name</label>
           <input
             id="timesheet-first-name"
+            ref={firstNameRef}
             style={{ ...input, marginTop: 0 }}
             placeholder="First name"
             autoComplete="given-name"
@@ -213,6 +223,28 @@ export default function TimesheetIdentify({
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
       />
+      {saved.firstName && (firstName || lastName || phone) ? (
+        <ClearSavedInfoButton
+          onClear={() => {
+            clearIdentity(code);
+            setFirstName("");
+            setLastName("");
+            setPhone("");
+            firstNameRef.current?.focus();
+          }}
+        />
+      ) : null}
+        </>
+      ) : (
+        <SavedPersonRow
+          firstName={firstName}
+          lastName={lastName}
+          onChange={() => {
+            setEditingPerson(true);
+            window.setTimeout(() => firstNameRef.current?.focus(), 30);
+          }}
+        />
+      )}
       <p style={{ fontSize: 12, lineHeight: 1.4, margin: "6px 0 0", color: "#57534e" }}>
         Ignite may text this number about your shift. Msg frequency varies; msg &amp; data rates may
         apply. Reply STOP to opt out, HELP for help. By continuing you agree to the{" "}

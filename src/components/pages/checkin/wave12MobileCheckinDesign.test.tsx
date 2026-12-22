@@ -262,10 +262,9 @@ describe("Wave 12 — Mobile BA Check-In & Recap Form Design Polish", () => {
     expect(html).toContain('class="spark-checkin-photo-grid"');
     expect(html).toContain('class="spark-checkin-photo-remove"');
 
-    // Compact corner check pill leaves the photo visible
+    // Compact corner pill names the state and leaves the photo visible
     expect(html).toContain('data-testid="photo-status-pill"');
-    expect(html).toContain('aria-label="Uploaded"');
-    expect(html).not.toContain("✓ Uploaded");
+    expect(html).toContain(">Saved</span>");
 
     // Warning cards are hoisted full-width AFTER photo-thumbnail-grid (not trapped inside a grid cell)
     const gridIdx = html.indexOf('data-testid="photo-thumbnail-grid"');
