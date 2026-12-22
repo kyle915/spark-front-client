@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s114o",
+    date: "December 21, 2026",
+    title: "Plans show what needs doing next",
+    staffOnly: true,
+    items: [
+      "Next steps lists missing recaps, stops to approve, stops to staff and recaps to review, each with a button.",
+      "A staffed plan that has not started no longer says it needs recaps. Plans now count missing recaps the same way the Missing Recaps page does.",
+      "A plan that ended under its goal says so, where it used to say Complete.",
+    ],
+  },
+  {
     id: "2026-12-21s112o",
     date: "December 21, 2026",
     title: "Chart notes, and cost rates that wait for pay",
@@ -277,6 +288,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s114o",
+  "2026-12-21s114",
   "2026-12-21s113",
   "2026-12-21s112o",
   "2026-12-21s112",

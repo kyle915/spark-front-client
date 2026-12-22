@@ -1,6 +1,6 @@
 /**
  * Dedicated "Results & Proof" tab scoped to a single Activation Plan:
- * Executive Plan Readout (on-demand grounded AI brief), Copy Plan Brief &
+ * Written summary (on-demand grounded AI brief), Copy results &
  * Export CSV actions, Fused KPI header band, budget & unit economics, channel
  * breakdown, weekly velocity, sortable market/venue/SKU tables with inline
  * proportional micro-bars, photo wall & shopper quotes.
@@ -33,7 +33,8 @@ import SharedPhotoGallerySheet, {
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
-import { PLAN_CHANNELS, isPlanChannelKey } from "./planChannels";
+import { localDayKey,
+  PLAN_CHANNELS, isPlanChannelKey } from "./planChannels";
 import { isPureCaseDropChannels } from "./planHealth";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { formatCalendarDate } from "@/utils/calendarDate";
@@ -325,7 +326,7 @@ export const PlanResultsTab: React.FC<{
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
 
-  // On-demand Executive Plan Readout state
+  // On-demand Written summary state
   const [aiBrief, setAiBrief] = useState<PlanAiBrief | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -412,65 +413,44 @@ export const PlanResultsTab: React.FC<{
   const outcomeKpis = useMemo<FusedKpiTabItem[]>(() => {
     if (!results) return [];
     const { kpis } = results;
-    const spendBasis =
-      kpis.actualSpend > 0 ? kpis.actualSpend : targets.budgetDollars ?? 0;
-
-    return [
+    // Totals against goals sit in Progress above, so this adds what is not there.
+    const items: FusedKpiTabItem[] = [
       {
         key: "verified",
-        label: pureDrop ? "Delivered drops" : "Verified stops",
-        figure: `${fmtInt(kpis.verifiedCount)} / ${fmtInt(targets.targetCount ?? kpis.plannedCount)}`,
-        note: pureDrop
-          ? `${fmtInt(kpis.plannedCount)} scheduled drops`
-          : `${fmtInt(kpis.plannedCount)} scheduled · ${fmtInt(kpis.executedCount)} recapped`,
-      },
-      {
-        key: "sampled",
-        label: "Consumers sampled",
-        figure: fmtInt(kpis.consumersSampled),
-        note: targets.targetSamples
-          ? `${pctOf(kpis.consumersSampled, targets.targetSamples)}% of ${fmtInt(targets.targetSamples)} goal`
-          : kpis.firstTimeConsumers > 0
-            ? `${fmtInt(kpis.firstTimeConsumers)} first-time tasters`
-            : "Across verified recaps",
-      },
-      {
-        key: "sold",
-        label: "Units sold",
-        figure: fmtInt(kpis.unitsSold),
-        note:
-          kpis.conversionPct != null
-            ? `${kpis.conversionPct}% sample-to-sale`
-            : targets.targetUnitsSold
-              ? `Goal: ${fmtInt(targets.targetUnitsSold)}`
-              : "Retail velocity",
-      },
-      {
-        key: "cases",
-        label: "Cases dropped",
-        figure: fmtInt(kpis.casesCommitted),
-        note: targets.targetCases
-          ? `${pctOf(kpis.casesCommitted, targets.targetCases)}% of ${fmtInt(targets.targetCases)} target`
-          : "Seeded & allocated cases",
-      },
-      {
-        key: "economics",
-        label: "Unit economics",
-        figure:
-          kpis.costPerSample != null
-            ? fmtMoney(kpis.costPerSample)
-            : spendBasis > 0
-              ? fmtMoney(spendBasis)
-              : "—",
-        note:
-          kpis.costPerSample != null
-            ? `per sample${kpis.costPerUnit != null ? ` · ${fmtMoney(kpis.costPerUnit)}/unit` : ""}`
-            : targets.budgetDollars
-              ? `Budget ${fmtMoney(targets.budgetDollars)}`
-              : "Add budget to track ROI",
+        label: pureDrop ? "Drops delivered" : "Recaps approved",
+        figure: fmtInt(kpis.verifiedCount),
+        note: `Of ${fmtInt(kpis.plannedCount)} scheduled`,
       },
     ];
-  }, [results, targets, pureDrop]);
+    if (kpis.conversionPct != null) {
+      items.push({
+        key: "conversion",
+        label: "Sold per 100 sampled",
+        figure: String(kpis.conversionPct),
+        note: `${fmtInt(kpis.unitsSold)} sold, ${fmtInt(kpis.consumersSampled)} sampled`,
+      });
+    }
+    if (kpis.firstTimeConsumers > 0) {
+      items.push({
+        key: "first-time",
+        label: "First-time shoppers",
+        figure: fmtInt(kpis.firstTimeConsumers),
+        note: "From approved recaps",
+      });
+    }
+    if (kpis.costPerSample != null) {
+      items.push({
+        key: "economics",
+        label: "Logged spend per sample",
+        figure: fmtMoney(kpis.costPerSample),
+        note:
+          kpis.costPerUnit != null
+            ? `${fmtMoney(kpis.costPerUnit)} per unit sold`
+            : "Spend logged on this plan",
+      });
+    }
+    return items;
+  }, [results, pureDrop]);
 
   const sortedMarkets = useMemo(() => {
     const raw = results?.byMarket ?? [];
@@ -591,7 +571,7 @@ export const PlanResultsTab: React.FC<{
       .replace(/^-|-$/g, "");
     const csv = buildPlanResultsCsv(results);
     downloadCsvFile(
-      `${slug || "plan"}-results-${new Date().toISOString().slice(0, 10)}.csv`,
+      `${slug || "plan"}-results-${localDayKey()}.csv`,
       csv,
       { trailingNewline: true },
     );
@@ -640,7 +620,7 @@ export const PlanResultsTab: React.FC<{
 
   const maxWeekSamples = Math.max(
     1,
-    ...weekly.map((w) => Math.max(w.samples, w.planned * 25)),
+    ...weekly.map((w) => w.samples),
   );
   const aiBullets = (aiBrief?.bullets ?? []).filter((b) => b.trim());
   const canExportCsv =
@@ -648,11 +628,11 @@ export const PlanResultsTab: React.FC<{
 
   return (
     <div className="space-y-6 spark-fade-in">
-      {/* 0. Plan Results Header Actions + On-Demand Executive Plan Readout */}
+      {/* 0. Plan Results Header Actions + On-Demand Written summary */}
       <section
         className="spark-card spark-data-card rounded-xl p-5 sm:p-6"
         data-testid="plan-ai-readout-card"
-        aria-label="Executive Plan Readout"
+        aria-label="Written summary"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
@@ -672,15 +652,13 @@ export const PlanResultsTab: React.FC<{
                 className="display text-base sm:text-lg font-bold m-0"
                 style={{ letterSpacing: "-0.02em", color: "var(--spark-text)" }}
               >
-                Executive Plan Readout
+                Written summary
               </h3>
               <p
                 className="text-xs mt-0.5 m-0"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                {aiBrief?.ok
-                  ? "Grounded in approved plan actuals"
-                  : "On-demand synthesis grounded in approved plan actuals"}
+                Uses approved recaps only
               </p>
             </div>
           </div>
@@ -722,7 +700,7 @@ export const PlanResultsTab: React.FC<{
               >
                 <FileText size={13} strokeWidth={2} aria-hidden="true" />
                 <span>
-                  {aiLoading ? "Generating readout…" : "Generate Plan Readout"}
+                  {aiLoading ? "Writing…" : "Write summary"}
                 </span>
               </button>
             )}
@@ -744,7 +722,7 @@ export const PlanResultsTab: React.FC<{
               ) : (
                 <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
               )}
-              <span>{copiedBrief ? "Copied Brief" : "Copy Plan Brief"}</span>
+              <span>{copiedBrief ? "Copied" : "Copy results"}</span>
             </button>
 
             <button
@@ -829,7 +807,7 @@ export const PlanResultsTab: React.FC<{
                     border: "1px solid var(--spark-ok-border, rgba(0, 121, 92, 0.24))",
                   }}
                 >
-                  Grounded in approved plan actuals
+                  Uses approved recaps only
                 </span>
                 {aiBrief.generatedAt ? (
                   <span
@@ -856,7 +834,7 @@ export const PlanResultsTab: React.FC<{
               role="status"
             >
               {aiBrief.reason?.trim() ||
-                "Not enough approved plan actuals to generate an executive readout yet."}
+                "There are not enough approved recaps to write a summary yet."}
             </div>
           )
         ) : (
@@ -864,9 +842,7 @@ export const PlanResultsTab: React.FC<{
             className="text-sm mt-3 m-0 max-w-2xl leading-relaxed"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            Generate an executive headline, concise summary, and action bullets
-            grounded strictly in verified stops, sampling volume, and retail
-            velocity on this plan.
+            A short write-up of how this plan is doing, ready to send on.
           </p>
         )}
 
@@ -890,9 +866,9 @@ export const PlanResultsTab: React.FC<{
       </div>
 
       {/* 2. Channel Breakdown */}
-      {byChannel.length > 0 ? (
+      {byChannel.length > 1 ? (
         <div className="spark-card p-5 sm:p-6 space-y-4">
-          <h3 className="font-semibold text-base">Performance by channel</h3>
+          <h3 className="font-semibold text-base">By channel</h3>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {byChannel.map((row) => {
               const meta = isPlanChannelKey(row.channel)
@@ -925,7 +901,7 @@ export const PlanResultsTab: React.FC<{
                       >
                         {row.channel === "product_seeding"
                           ? "Delivered"
-                          : "Verified"}
+                          : "Recaps approved"}
                       </span>
                       <strong className="text-sm">
                         {row.verified} / {row.planned}
@@ -996,15 +972,16 @@ export const PlanResultsTab: React.FC<{
         {weekly.length > 0 ? (
           <div className="spark-card p-5 sm:p-6 space-y-4">
             <h3 className="font-semibold text-base">
-              Weekly cadence &amp; velocity
+              Week by week
             </h3>
             <div className="space-y-3">
               {weekly.map((w) => {
-                const metric = w.samples > 0 ? w.samples : w.planned * 25;
-                const widthPct = Math.max(
-                  6,
-                  Math.round((metric / maxWeekSamples) * 100),
-                );
+                // Real results only: a week with none yet keeps an empty bar.
+                const widthPct = pureDrop
+                  ? w.planned > 0
+                    ? (w.completed / w.planned) * 100
+                    : 0
+                  : (w.samples / maxWeekSamples) * 100;
                 return (
                   <div key={w.weekStart} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs tab-num">
@@ -1030,10 +1007,7 @@ export const PlanResultsTab: React.FC<{
                         className="h-full rounded-full"
                         style={{
                           width: `${widthPct}%`,
-                          background:
-                            w.completed > 0
-                              ? "var(--spark-lime)"
-                              : "rgba(var(--spark-accent-rgb), 0.45)",
+                          background: "var(--spark-text)",
                         }}
                       />
                     </div>
@@ -1301,7 +1275,7 @@ export const PlanResultsTab: React.FC<{
         {sortedVenues.length > 0 ? (
           <div className="spark-card p-5 sm:p-6 lg:col-span-2 space-y-4">
             <h3 className="font-semibold text-base">
-              Top venues, events &amp; case drop accounts
+              Top stores and venues
             </h3>
             <div className="spark-table-scroll max-h-[460px] overflow-y-auto">
               <table
@@ -1626,7 +1600,7 @@ export const PlanResultsTab: React.FC<{
 
         {skus.length > 0 ? (
           <div className="spark-card p-5 sm:p-6 space-y-4">
-            <h3 className="font-semibold text-base">SKUs featured</h3>
+            <h3 className="font-semibold text-base">Products</h3>
             <div className="spark-table-scroll max-h-[460px] overflow-y-auto">
               <table
                 className="w-full text-left text-sm"
@@ -1775,7 +1749,7 @@ export const PlanResultsTab: React.FC<{
         <div className="spark-card p-5 sm:p-6 space-y-4">
           <h3 className="font-semibold text-base inline-flex items-center gap-2">
             <Quote size={16} aria-hidden="true" />
-            Field notes &amp; shopper feedback
+            What shoppers said
           </h3>
           <div className="grid sm:grid-cols-2 gap-3.5">
             {quotes.map((q, idx) => (

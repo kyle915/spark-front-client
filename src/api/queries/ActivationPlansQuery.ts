@@ -29,6 +29,7 @@ export const ActivationPlansQuery = graphql`
         staffed
         executed
         verified
+        recapsDue
       }
       outcomes {
         consumersSampled

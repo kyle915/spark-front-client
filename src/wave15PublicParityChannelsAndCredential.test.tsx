@@ -285,11 +285,10 @@ describe("Wave 15 Item #9 — Public Parity, Channel Miniatures, BA Credential &
 
     const plansListSrc = read("src/plans/PlansList.tsx");
     expect(plansListSrc).not.toContain("SparkIllustration");
-    expect(plansListSrc).toContain('data-testid="plans-channel-overview"');
+    expect(plansListSrc).toContain('data-testid="plans-channel-filter"');
 
     const planDetailSrc = read("src/plans/PlanDetail.tsx");
-    expect(planDetailSrc).toContain("SparkIllustration");
-    expect(planDetailSrc).toContain("PLAN_CHANNELS[primaryChannel].illustration");
+    expect(planDetailSrc).not.toContain("SparkIllustration");
     expect(planDetailSrc).toContain("SparkEmptyState");
 
     const fieldSrc = read("src/field/FieldMarketing.tsx");

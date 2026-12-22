@@ -249,6 +249,8 @@ export interface PlanRunRateCallout {
   headline: string;
   detail: string;
   tone: "ok" | "warn" | "neutral";
+  /** Stops to book each week to reach the goal by the end date. */
+  perWeek?: number;
 }
 
 function parseIsoDayMs(iso?: string | null): number | null {
@@ -257,6 +259,12 @@ function parseIsoDayMs(iso?: string | null): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
   const ms = Date.parse(`${clean}T12:00:00Z`);
   return Number.isFinite(ms) ? ms : null;
+}
+
+/** Today where the viewer is, as YYYY-MM-DD. The UTC day flips in the afternoon out west. */
+export function localDayKey(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 export function computePlanRunRateCallout(args: {
@@ -286,7 +294,7 @@ export function computePlanRunRateCallout(args: {
   const remainingToSchedule = Math.max(0, target - planned);
   const todayMs =
     parseIsoDayMs(args.todayIso) ??
-    parseIsoDayMs(new Date().toISOString().slice(0, 10)) ??
+    parseIsoDayMs(localDayKey()) ??
     Date.now();
   const endMs = parseIsoDayMs(args.endDate);
   const dayMs = 86_400_000;
@@ -322,6 +330,7 @@ export function computePlanRunRateCallout(args: {
       headline: `Need ${perWeek}/wk over the next ${weeksLeft} wk${weeksLeft === 1 ? "" : "s"} to hit ${target} ${unit}`,
       detail: `${planned} scheduled (${verified} verified) · ${remainingToSchedule} more to book before ${args.endDate?.slice(0, 10)}.`,
       tone: behind ? "warn" : "neutral",
+      perWeek,
     };
   }
 

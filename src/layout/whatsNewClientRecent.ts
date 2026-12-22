@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s114",
+    date: "December 21, 2026",
+    title: "Plans are easier to read",
+    items: [
+      "Each plan is one row with its dates, progress and next step, grouped by what is in progress, upcoming and past. A timeline view shows them on the calendar.",
+      "A plan's page starts with progress against each goal and what is left to do. The brief has its own tab.",
+      "On a phone, stops are a simple list with the same actions as on a computer.",
+    ],
+  },
+  {
     id: "2026-12-21s113",
     date: "December 21, 2026",
     title: "Home and Program Report are now one page",

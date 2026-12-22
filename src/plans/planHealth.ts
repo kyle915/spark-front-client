@@ -3,12 +3,16 @@
  * Uses only trusted counts: planned / staffed / executed / verified.
  */
 
+import { computePlanRunRateCallout, localDayKey } from "./planChannels";
+
 export type PlanPipeline = {
   planned: number;
   approved: number;
   staffed: number;
   executed: number;
   verified: number;
+  /** Stops that wrapped with no recap filed. */
+  recapsDue?: number;
 };
 
 export type PlanHealthKind =
@@ -77,7 +81,7 @@ export function isPureCaseDropChannels(
 
 export function pipelineLabelsForChannels(
   channels?: readonly string[] | null,
-): Array<{ key: keyof PlanPipeline; label: string }> {
+): Array<{ key: Exclude<keyof PlanPipeline, "recapsDue">; label: string }> {
   if (isPureCaseDropChannels(channels)) {
     return [
       { key: "planned", label: "Planned" },
@@ -91,8 +95,8 @@ export function pipelineLabelsForChannels(
     { key: "planned", label: "Planned" },
     { key: "approved", label: "Approved" },
     { key: "staffed", label: "Staffed" },
-    { key: "executed", label: "Executed" },
-    { key: "verified", label: "Verified" },
+    { key: "executed", label: "Recapped" },
+    { key: "verified", label: "Reviewed" },
   ];
 }
 
@@ -169,6 +173,165 @@ export function planHealthForChannels(
   return base;
 }
 
+export type PlanStatus = {
+  kind: PlanHealthKind;
+  label: string;
+  /** Someone has to do something before this plan can move on. */
+  needsAction: boolean;
+};
+
+export type PlanStep = {
+  key: "recaps" | "approve" | "staff" | "review" | "schedule";
+  label: string;
+  detail: string;
+  needsAction: boolean;
+};
+
+export type PlanStatusInput = {
+  pipeline: PlanPipeline;
+  startDate?: string | null;
+  endDate?: string | null;
+  targetCount?: number | null;
+  outcomes?: { pendingApprovalCount?: number | null } | null;
+};
+
+type PlanStatusOptions = { today?: Date; isClient?: boolean };
+
+const plural = (n: number, one: string, many = `${one}s`) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/**
+ * A client counts a recap once it is approved. Until then it is still on its
+ * way, whether the ambassador or the reviewer has it.
+ */
+export function pipelineForViewer<P extends PlanPipeline>(
+  pipeline: P,
+  isClient: boolean,
+  channels?: readonly string[] | null,
+): P {
+  if (!isClient || isPureCaseDropChannels(channels)) return pipeline;
+  const { executed, verified, recapsDue = 0 } = pipeline;
+  return {
+    ...pipeline,
+    executed: verified,
+    recapsDue: recapsDue + Math.max(0, executed - verified),
+  };
+}
+
+/**
+ * Everything left to do on a plan, most pressing first. Recaps only count as
+ * missing once the stop has wrapped. Staffing and recaps are Ignite's job, so
+ * a client is never shown them as a task.
+ */
+export function planNextSteps(
+  plan: PlanStatusInput,
+  channels?: readonly string[] | null,
+  { today = new Date(), isClient = false }: PlanStatusOptions = {},
+): PlanStep[] {
+  const { planned, approved, staffed, executed, verified, recapsDue = 0 } =
+    plan.pipeline;
+  const drop = isPureCaseDropChannels(channels);
+  const over = planWindowKind(plan.startDate, plan.endDate, today) === "past";
+  const pending = plan.outcomes?.pendingApprovalCount ?? 0;
+  const short = Math.max(0, (plan.targetCount ?? 0) - planned);
+  const steps: PlanStep[] = [];
+
+  if (recapsDue > 0 && !isClient) {
+    steps.push({
+      key: "recaps",
+      label: `${plural(recapsDue, "recap")} missing`,
+      detail: "These stops have wrapped and no recap is in.",
+      needsAction: true,
+    });
+  }
+  if (pending > 0 && !over) {
+    steps.push({
+      key: "approve",
+      label: `${pending} to approve`,
+      detail: "Stops are booked once they are approved.",
+      needsAction: true,
+    });
+  }
+  if (!drop && !isClient && !over && approved > staffed) {
+    steps.push({
+      key: "staff",
+      label: `${approved - staffed} to staff`,
+      detail: "Approved stops with no ambassador booked.",
+      needsAction: true,
+    });
+  }
+  if (!drop && !isClient && executed > verified) {
+    steps.push({
+      key: "review",
+      label: `${plural(executed - verified, "recap")} to review`,
+      detail: "Results count once a recap is approved.",
+      needsAction: true,
+    });
+  }
+  if (planned > 0 && short > 0 && !over) {
+    const pace = computePlanRunRateCallout({
+      planned,
+      verified,
+      targetCount: plan.targetCount,
+      startDate: plan.startDate,
+      endDate: plan.endDate,
+      todayIso: localDayKey(today),
+    });
+    steps.push({
+      key: "schedule",
+      label: `${short} left to schedule`,
+      detail: pace?.perWeek
+        ? `About ${pace.perWeek} a week to finish by ${shortPlanDate(plan.endDate!, today)}.`
+        : "Add an end date to see the weekly pace.",
+      needsAction: pace?.tone === "warn",
+    });
+  }
+  return steps;
+}
+
+/** The one thing to know about a plan in a list: its next step, or where it stands. */
+export function planStatus(
+  plan: PlanStatusInput,
+  channels?: readonly string[] | null,
+  options: PlanStatusOptions = {},
+): PlanStatus {
+  const { today = new Date(), isClient = false } = options;
+  const { planned, approved, staffed, verified, recapsDue = 0 } = plan.pipeline;
+  const drop = isPureCaseDropChannels(channels);
+  const calm = (kind: PlanHealthKind, label: string): PlanStatus => ({
+    kind,
+    label,
+    needsAction: false,
+  });
+
+  if (planned <= 0) return calm("empty", drop ? "No drops yet" : "No stops yet");
+
+  const steps = planNextSteps(plan, channels, options);
+  const next = steps.find((s) => s.needsAction);
+  if (next) {
+    const kind: PlanHealthKind =
+      next.key === "recaps" || next.key === "review"
+        ? "needs_recaps"
+        : next.key === "schedule"
+          ? "on_track"
+          : "needs_staffing";
+    return { kind, label: next.label, needsAction: true };
+  }
+
+  const when = planWindowKind(plan.startDate, plan.endDate, today);
+  const short = Math.max(0, (plan.targetCount ?? 0) - planned);
+  if (isClient && recapsDue > 0) return calm("on_track", "Recaps coming in");
+  if (when === "past") {
+    return calm("done", short > 0 ? `Ended ${short} short of goal` : "Complete");
+  }
+  if (isClient && !drop && approved > staffed) {
+    return calm("on_track", `${approved - staffed} being staffed`);
+  }
+  if (verified >= planned && short === 0) return calm("done", "Complete");
+  if (steps[0]) return calm("on_track", steps[0].label);
+  return calm("on_track", when === "active" ? "On track" : "Ready");
+}
+
 /** Execution rate: verified / planned (0–1). */
 export function planVerifiedRate(pipeline: PlanPipeline): number {
   if (pipeline.planned <= 0) return 0;
@@ -213,4 +376,33 @@ export function formatPlanWindow(
   if (startDate && endDate) return `${fmt(startDate)} → ${fmt(endDate)}`;
   if (startDate) return `From ${fmt(startDate)}`;
   return `Through ${fmt(endDate!)}`;
+}
+
+/** "Jan 5", with the year only when it is not this one. */
+export function shortPlanDate(iso: string, today = new Date()): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(y === today.getFullYear() ? {} : { year: "numeric" }),
+  });
+}
+
+/** Short dates for a row: "Jan 5 – Feb 5". */
+export function shortPlanWindow(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+  today = new Date(),
+): string {
+  if (startDate && endDate) {
+    // The year goes at the end once, unless the plan crosses into a new one.
+    const sameYear = startDate.slice(0, 4) === endDate.slice(0, 4);
+    const from = shortPlanDate(
+      startDate,
+      sameYear ? new Date(Number(startDate.slice(0, 4)), 0, 1) : today,
+    );
+    return `${from} – ${shortPlanDate(endDate, today)}`;
+  }
+  if (startDate) return `From ${shortPlanDate(startDate, today)}`;
+  return endDate ? `Through ${shortPlanDate(endDate, today)}` : "No dates";
 }
