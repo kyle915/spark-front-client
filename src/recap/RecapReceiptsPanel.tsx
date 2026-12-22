@@ -262,7 +262,7 @@ const RecapReceiptsView: React.FC<{
 
   return (
     <section
-      className="rounded-2xl px-4 py-3 mt-3"
+      className="rounded-2xl px-4 py-3"
       style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)" }}
       aria-label="Receipts and staff checks"
     >
@@ -293,12 +293,8 @@ const RecapReceiptsView: React.FC<{
             className="text-[12px] font-medium px-2.5 py-1 rounded-lg transition"
             style={{
               border: "1px solid var(--spark-border)",
-              background:
-                waitingCount > 0 ? "var(--spark-lime)" : "transparent",
-              color:
-                waitingCount > 0
-                  ? "var(--spark-on-accent)"
-                  : "var(--spark-text)",
+              background: "transparent",
+              color: "var(--spark-text)",
               opacity: isRechecking ? 0.55 : 1,
               cursor: isRechecking ? "not-allowed" : "pointer",
             }}

@@ -1,4 +1,4 @@
-import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
+import { storePlace, type StorePlace } from "@/recap/storePlace";
 
 export type GalleryPhoto = {
   id: string;
@@ -51,7 +51,8 @@ export const deckPages = <T>(photos: readonly T[], perPage: DeckLayout): T[][] =
 export const deckColumns = (perPage: DeckLayout): number =>
   perPage === 1 ? 1 : perPage === 4 ? 2 : 3;
 
-const fmtDate = (iso: string): string => {
+/** "Oct 11, 2026", or "" when there is no date. */
+export const formatPhotoDate = (iso: string): string => {
   if (!iso) return "";
   const [y, m, d] = iso.split("-").map(Number);
   if (!y || !m || !d) return iso;
@@ -67,15 +68,17 @@ const fmtDate = (iso: string): string => {
 export const storeLabel = (store: string): string =>
   store.trim().replace(/^\d{1,2}\/\d{1,2}\/\d{2,4}\s*[-–—]\s*/, "");
 
+/** The store and place of a photo. Pass the workspace brand, so its name in
+ *  brackets after an address is not read as the store. */
+export const photoStore = (
+  p: Pick<GalleryPhoto, "store" | "state">,
+  brandName?: string | null,
+): StorePlace => storePlace({ title: p.store, state: p.state, brandName });
+
 /** "Costco · Highland, CA · Oct 11, 2026" — only the parts that exist. */
-export const photoCaption = (p: GalleryPhoto): string => {
-  const display = formatEventDisplayTitle({
-    rawName: p.store,
-    state: p.state,
-  });
-  return [display.title, display.subtitle, fmtDate(p.eventDate)]
-    .filter(Boolean)
-    .join(" · ");
+export const photoCaption = (p: GalleryPhoto, brandName?: string | null): string => {
+  const { name, place } = photoStore(p, brandName);
+  return [name, place, formatPhotoDate(p.eventDate)].filter(Boolean).join(" · ");
 };
 
 /** A safe, sortable file name for the zip: date, store, category, index. */
@@ -206,12 +209,12 @@ export const summarizeDeckSelection = (
   dates.sort();
   let dateWindowLabel = "";
   if (dates.length === 1) {
-    dateWindowLabel = fmtDate(dates[0]);
+    dateWindowLabel = formatPhotoDate(dates[0]);
   } else if (dates.length > 1) {
     const first = dates[0];
     const last = dates[dates.length - 1];
     dateWindowLabel =
-      first === last ? fmtDate(first) : `${fmtDate(first)} – ${fmtDate(last)}`;
+      first === last ? formatPhotoDate(first) : `${formatPhotoDate(first)} – ${formatPhotoDate(last)}`;
   }
   return {
     photoCount,

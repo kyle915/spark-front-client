@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { commitMutation, fetchQuery } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link } from "react-router";
-import { Check, Maximize2 } from "lucide-react";
+import { Check, Maximize2, SlidersHorizontal } from "lucide-react";
 import environment from "@/api/relay/environment";
 import { InterpretPhotoSearchQuery, PhotoLibraryQuery } from "@/api/queries/PhotoLibraryQuery";
 import type { PhotoLibraryQuery as LibraryQueryType } from "@api/queries/__generated__/PhotoLibraryQuery.graphql";
@@ -14,7 +14,11 @@ import { UpdateClientRecapDraftMutation } from "@/api/mutations/ClientRecapDraft
 import type { ClientRecapDraftMutationsUpdateMutation as UpdateType } from "@api/mutations/__generated__/ClientRecapDraftMutationsUpdateMutation.graphql";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { SparkIllustration } from "@/shared/SparkIllustration";
-import { photoCaption, storeLabel, type GalleryPhoto } from "./photoGallery";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import { useAuthStore } from "@/store/authStore";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import { photoCaption, type GalleryPhoto } from "./photoGallery";
+import { PhotoTileCaption } from "./PhotoTileCaption";
 import {
   EMPTY_LIBRARY_FILTERS,
   filterChips,
@@ -44,37 +48,10 @@ const fieldStyle: React.CSSProperties = {
   minHeight: 34,
 };
 
-/** Compact editorial baseline label: "Whole Foods #104, TX". */
-function formatPhotoStoreState(
-  p: Pick<GalleryPhoto, "store" | "state">,
-): string {
-  const store = storeLabel(p.store);
-  const state = p.state.trim();
-  if (store && state) {
-    const escaped = state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(?:,|\\s)${escaped}$`, "i").test(store)
-      ? store
-      : `${store}, ${state}`;
-  }
-  return store || state;
-}
-
-/** Tabular calendar date label for photo captions: "Oct 4, 2026". */
-function formatPhotoShortDate(iso: string): string {
-  if (!iso) return "";
-  const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 /**
- * Unified compact photo search & filter bar: typing instantly filters local
- * store/address in gallery mode, while submitting runs smart library search
- * and automatically falls back to plain filtering if smart search fails.
+ * One row: search, date range, a Filters menu and saved views. Typing filters
+ * by store at once; Enter runs the smart search, which falls back to the
+ * words as typed.
  */
 export const LibrarySearchBar: React.FC<{
   tenantId: string;
@@ -84,8 +61,12 @@ export const LibrarySearchBar: React.FC<{
   storeDraft?: string;
   onStoreDraftChange?: (next: string) => void;
   leadingSlot?: ReactNode;
-  inlineFiltersSlot?: ReactNode;
-  extraRowSlot?: ReactNode;
+  rangeSlot?: ReactNode;
+  savedViewsSlot?: ReactNode;
+  /** Page filters shown at the top of the Filters menu. */
+  extraFilters?: ReactNode;
+  extraFilterCount?: number;
+  onClearExtraFilters?: () => void;
   statusNote?: string | null;
 }> = ({
   tenantId,
@@ -95,8 +76,11 @@ export const LibrarySearchBar: React.FC<{
   storeDraft,
   onStoreDraftChange,
   leadingSlot,
-  inlineFiltersSlot,
-  extraRowSlot,
+  rangeSlot,
+  savedViewsSlot,
+  extraFilters,
+  extraFilterCount = 0,
+  onClearExtraFilters,
   statusNote,
 }) => {
   const libraryActive = isSearching(filters);
@@ -106,6 +90,16 @@ export const LibrarySearchBar: React.FC<{
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
+  const filterCount =
+    extraFilterCount +
+    filters.shows.length +
+    Number(filters.hideIssues) +
+    Number(Boolean(filters.sort));
   const chips = useMemo(() => filterChips(filters, options), [filters, options]);
 
   useEffect(() => {
@@ -189,6 +183,8 @@ export const LibrarySearchBar: React.FC<{
             ref={searchInputRef}
             type="search"
             aria-label="Search photos"
+            aria-busy={busy}
+            enterKeyHint="search"
             placeholder="Search photos, e.g. customers at the table"
             style={{ ...fieldStyle, flex: "1 1 200px", minWidth: 150 }}
             value={draft}
@@ -200,21 +196,103 @@ export const LibrarySearchBar: React.FC<{
               }
             }}
           />
-          <button
-            type="submit"
-            disabled={busy || !draft.trim()}
-            className="px-2.5 py-1.5 rounded-[8px] font-semibold text-xs cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-            style={{
-              minHeight: 34,
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
-          >
-            {busy ? "Searching…" : "Search"}
-          </button>
         </form>
 
-        {inlineFiltersSlot}
+        {rangeSlot}
+
+        <div ref={menuRef} className="sm:relative">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+            className={`pill-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              menuOpen || filterCount > 0 ? "on" : ""
+            }`}
+          >
+            <SlidersHorizontal size={12} strokeWidth={1.75} aria-hidden />
+            <span>Filters{filterCount > 0 ? ` (${filterCount})` : ""}</span>
+          </button>
+          {menuOpen ? (
+            <div
+              role="dialog"
+              aria-label="Photo filters"
+              className="absolute z-40 inset-x-2.5 sm:left-auto sm:right-0 sm:w-[340px] mt-2 p-3.5 space-y-3"
+              style={{
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+                borderRadius: "var(--spark-radius-card, 14px)",
+                boxShadow: "var(--spark-elev-2)",
+              }}
+            >
+              {extraFilters}
+              <div
+                className="flex items-center gap-1.5 flex-wrap"
+                role="group"
+                aria-label="What the photo shows"
+              >
+                {QUICK_SHOWS.map((key) => {
+                  const on = filters.shows.includes(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        onFilters({ ...filters, shows: toggleKey(filters.shows, key) })
+                      }
+                      className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap ${on ? "on" : ""}`}
+                    >
+                      {options.shows.get(key) ?? key}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  aria-pressed={filters.hideIssues}
+                  onClick={() => onFilters({ ...filters, hideIssues: !filters.hideIssues })}
+                  className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap ${filters.hideIssues ? "on" : ""}`}
+                >
+                  Hide blurry or dark
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-1.5 text-xs">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Sort</span>
+                  <select
+                    aria-label="Sort photos"
+                    style={{ ...fieldStyle, fontSize: 12 }}
+                    value={filters.sort}
+                    onChange={(e) => onFilters({ ...filters, sort: e.target.value })}
+                  >
+                    <option value="">{filters.text ? "Best match" : "Best quality"}</option>
+                    {Object.entries(SORT_LABELS).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {onClearExtraFilters ? (
+                  <button
+                    type="button"
+                    onClick={onClearExtraFilters}
+                    className="text-xs underline px-1 cursor-pointer"
+                    style={{
+                      color: "var(--spark-text-secondary)",
+                      background: "none",
+                      border: 0,
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {savedViewsSlot}
 
         {libraryActive ? (
           <button
@@ -230,53 +308,6 @@ export const LibrarySearchBar: React.FC<{
             Clear search
           </button>
         ) : null}
-      </div>
-
-      <div
-        className="flex items-center gap-1.5 flex-wrap pt-2 border-t"
-        style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
-        role="group"
-        aria-label="Photo types"
-      >
-        {QUICK_SHOWS.map((key) => {
-          const on = filters.shows.includes(key);
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onFilters({ ...filters, shows: toggleKey(filters.shows, key) })}
-              className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap ${on ? "on" : ""}`}
-            >
-              {options.shows.get(key) ?? key}
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          aria-pressed={filters.hideIssues}
-          onClick={() => onFilters({ ...filters, hideIssues: !filters.hideIssues })}
-          className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap ${filters.hideIssues ? "on" : ""}`}
-        >
-          Hide blurry or dark
-        </button>
-        {extraRowSlot}
-        <label className="inline-flex items-center gap-1.5 text-xs ml-auto">
-          <span style={{ color: "var(--spark-text-meta)" }}>Sort</span>
-          <select
-            aria-label="Sort photos"
-            style={{ ...fieldStyle, minHeight: 28, padding: "2px 8px", fontSize: 12 }}
-            value={filters.sort}
-            onChange={(e) => onFilters({ ...filters, sort: e.target.value })}
-          >
-            <option value="">{filters.text ? "Best match" : "Best quality"}</option>
-            {Object.entries(SORT_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {chips.length > 0 ? (
@@ -306,17 +337,17 @@ export const LibrarySearchBar: React.FC<{
           ))}
         </ul>
       ) : null}
-      {note || statusNote ? (
-        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-          {note || statusNote}
+      {busy || note || statusNote ? (
+        <p role="status" className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+          {busy ? "Searching…" : note || statusNote}
         </p>
       ) : null}
     </div>
   );
 };
 
-/** Search results. Same tiles and selection as the gallery, plus what
- *  Spark saw in each photo. */
+/** Search results. Same tiles and selection as the gallery; what Spark saw
+ *  in each photo is in the tile's hover title. */
 export const LibraryGrid: React.FC<{
   tenantId: string;
   filters: LibraryFilters;
@@ -352,6 +383,9 @@ export const LibraryGrid: React.FC<{
   onSelectMany,
   onPreview,
 }) => {
+  const brandName = useAuthStore((a) =>
+    tenantDisplayName(a.tenantMeta?.requestUrlName, a.tenantSlug),
+  );
   const data = useLazyLoadQuery<LibraryQueryType>(
     PhotoLibraryQuery,
     {
@@ -451,12 +485,14 @@ export const LibraryGrid: React.FC<{
             .filter(Boolean)
             .join(" · ");
           const quality = qualityWord(p.qualityScore);
-          const storeState = formatPhotoStoreState(g);
-          const dateLabel = formatPhotoShortDate(g.eventDate);
-          const metaPill = [tags || p.category || "Field photo", quality]
-            .filter(Boolean)
-            .join(" · ");
-          const fullTitle = [p.caption, tags, quality, ...p.products, photoCaption(g)]
+          const caption = photoCaption(g, brandName);
+          const fullTitle = [
+            p.caption,
+            tags || p.category,
+            quality,
+            ...p.products,
+            caption,
+          ]
             .filter(Boolean)
             .join(" · ");
           return (
@@ -485,7 +521,7 @@ export const LibraryGrid: React.FC<{
                     eager={i < 12}
                     alt={p.caption || tags || "Field photo"}
                     className="w-full aspect-[4/3]"
-                    imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
+                    imgClassName="absolute inset-0 transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                   <span
                     aria-hidden
@@ -516,7 +552,7 @@ export const LibraryGrid: React.FC<{
                     type="checkbox"
                     checked={on}
                     onChange={() => onToggle(g)}
-                    aria-label={`Select photo: ${p.caption || tags || "field photo"}, ${photoCaption(g)}`}
+                    aria-label={`Select photo: ${p.caption || tags || "field photo"}, ${caption}`}
                     className="sr-only"
                   />
                   {on ? (
@@ -541,42 +577,7 @@ export const LibraryGrid: React.FC<{
                   </span>
                 ) : null}
               </div>
-              <div className="mt-1.5 flex items-baseline justify-between gap-2 min-w-0">
-                <p
-                  className="text-xs font-medium truncate m-0"
-                  style={{ color: "var(--spark-text)" }}
-                  title={fullTitle}
-                >
-                  {storeState || p.caption || tags || p.category || "Field photo"}
-                </p>
-                {dateLabel ? (
-                  <span
-                    className="shrink-0 text-xs tab-num whitespace-nowrap"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {dateLabel}
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-xs opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-                <span
-                  className="truncate px-1.5 py-0.5 rounded"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    color: "var(--spark-text-meta)",
-                  }}
-                  title={fullTitle}
-                >
-                  {metaPill}
-                </span>
-                <Link
-                  to={`/recap/view-custom/${p.recapUuid}`}
-                  style={{ color: "var(--spark-text-secondary)" }}
-                  className="shrink-0 hover:underline whitespace-nowrap"
-                >
-                  Open recap
-                </Link>
-              </div>
+              <PhotoTileCaption photo={g} brandName={brandName} title={fullTitle} />
             </li>
           );
         })}

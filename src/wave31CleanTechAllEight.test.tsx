@@ -187,7 +187,8 @@ describe("Wave 31 — All 8 Clean-Tech Design & Product Workflow Upgrades", () =
     expect(recapsSrc).toContain("buildRecapViewShareUrl");
 
     const gallerySrc = readRepo("src/components/pages/photos/SparkPhotoGallery.tsx");
-    expect(gallerySrc).toContain("showInlineChips");
+    // Saved views sit in the one filter row, in their own menu.
+    expect(gallerySrc).toContain("savedViewsSlot={");
     expect(gallerySrc).toContain("InkSwitch");
     expect(gallerySrc).toContain("fallbackPrefsKey=");
   });

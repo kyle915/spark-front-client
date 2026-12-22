@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { useAlertStore } from "@store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
+import { storePlace } from "@/recap/storePlace";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 import { ImagePreviewModal } from "./components/ImagePreviewModal";
@@ -615,21 +615,12 @@ const RecapView = () => {
     ? (imageSources[currentPreview.id] ?? currentPreview.file ?? "")
     : "";
 
-  const displayTitleInfo = formatEventDisplayTitle({
-    rawName: recap.name,
-    retailerName: recap.event?.request?.retailer?.name ?? null,
-    address: recap.event?.address ?? null,
-    brandName: recap.event?.tenant?.name ?? null,
-    forClient: isClient,
+  const { name: displayRecapTitle, place } = storePlace({
+    title: recap.name,
+    retailerName: recap.event?.request?.retailer?.name,
+    address: recap.event?.address,
+    brandName: recap.event?.tenant?.name,
   });
-  const displayRecapTitle = displayTitleInfo.title || recap.name;
-  const headerSupport = displayTitleInfo.subtitle
-    ? `Event Recap Summary · ${displayTitleInfo.subtitle}`
-    : "Event Recap Summary";
-  const showStoredNameLine =
-    !isClient &&
-    Boolean(displayTitleInfo.originalName) &&
-    displayTitleInfo.originalName !== displayRecapTitle;
 
   return (
     <Layout>
@@ -648,12 +639,20 @@ const RecapView = () => {
           </SparkGhostLink>
         </div>
 
-        <RecapDocument status={statusLabel}>
+        <RecapDocument
+          status={statusLabel}
+          className={
+            isClient
+              ? undefined
+              : "[@media_screen]:[&_.recap-doc-header]:hidden!"
+          }
+        >
           {/* ======================================================
           HEADER
       ====================================================== */}
           <div
             className="spark-card p-5 md:p-6 mb-6 space-y-4"
+            title={isClient ? undefined : recap.name}
             style={{
               background: "var(--spark-surface)",
               border: "1px solid var(--spark-border)",
@@ -661,7 +660,7 @@ const RecapView = () => {
           >
             <SparkPageHeader
               title={displayRecapTitle}
-              support={headerSupport}
+              support={["Event recap", place].filter(Boolean).join(" · ")}
               action={
                 <SparkGhostButton
                   className="!py-2 !px-4 !text-xs"
@@ -690,15 +689,6 @@ const RecapView = () => {
                 </SparkGhostButton>
               }
             />
-            {showStoredNameLine ? (
-              <p
-                className="text-xs m-0 -mt-2"
-                style={{ color: "var(--spark-text-meta)" }}
-                data-no-print=""
-              >
-                Stored name: {displayTitleInfo.originalName}
-              </p>
-            ) : null}
 
             {/* META INFO */}
             <div

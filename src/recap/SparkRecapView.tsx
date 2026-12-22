@@ -13,7 +13,7 @@ import {
   MoreHorizontal,
   Pin,
   Share2,
-  ShieldCheck,
+  FileText,
   Star,
   X,
 } from "lucide-react";
@@ -143,7 +143,9 @@ import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { LikeBurst } from "@/motion/LikeBurst";
 import { tenantLogoCandidates } from "@/layout/tenantLogo";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
-import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
+import { RecapPhotoLead } from "@/recap/RecapPhotoLead";
+import { storePlace } from "@/recap/storePlace";
+import { PAPER_FLAG_INK } from "@/recap/paperFlagInk";
 import { checkinUrl, photoAlbumPublicUrl } from "@/utils/publicHosts";
 import {
   copyOrDownloadBrandedCard,
@@ -177,6 +179,7 @@ import {
 
 const RecapQualityPanel = lazy(() => import("./RecapQualityPanel"));
 const RecapReviewChecks = lazy(() => import("./RecapReviewChecks"));
+const PhotoLightbox = lazy(() => import("@/shared/PhotoLightbox"));
 const SparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 
 /**
@@ -306,6 +309,8 @@ const SparkRecapInner: React.FC<{
     name: string;
   } | null>(null);
   const [detailTab, setDetailTab] = useState<RecapDetailTab>("overview");
+  const [reviewFlagCount, setReviewFlagCount] = useState(0);
+  const [leadPhotoIndex, setLeadPhotoIndex] = useState<number | null>(null);
   // Admin-only inline number editor. `editingNumbers` toggles the panel;
   // `draft` holds the in-progress string values keyed by field.
   const [editingNumbers, setEditingNumbers] = useState(false);
@@ -482,27 +487,24 @@ const SparkRecapInner: React.FC<{
         : null,
     [recap],
   );
-  const displayTitleInfo = useMemo(() => {
-    if (!recap) {
-      return { title: "", subtitle: null as string | null, originalName: "" };
-    }
-    return formatEventDisplayTitle({
-      rawName: recap.name ?? recap.event?.name ?? "Recap",
-      retailerName: recap.event?.request?.retailer?.name ?? null,
-      address: recap.event?.address ?? null,
-      brandName:
-        recap.event?.tenant?.name ||
-        tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
-        null,
-      forClient: isClient,
-    });
-  }, [recap, isClient, authTenantMeta?.requestUrlName, authTenantSlug]);
+  const reviewStore = useMemo(
+    () =>
+      storePlace({
+        title: recap?.name || recap?.event?.name,
+        retailerName: recap?.event?.request?.retailer?.name,
+        address: recap?.event?.address,
+        brandName:
+          recap?.event?.tenant?.name ||
+          tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug),
+      }),
+    [recap, authTenantMeta?.requestUrlName, authTenantSlug],
+  );
   const crumbTitle = useMemo(() => {
     if (!recap) return null;
-    const venue = displayTitleInfo.title || "Recap";
+    const venue = reviewStore.name || "Recap";
     const date = fmtDate(recap.event?.date ?? recap.createdAt);
     return date && date !== "—" ? `${venue} · ${date}` : venue;
-  }, [recap, displayTitleInfo.title]);
+  }, [recap, reviewStore.name]);
   useRecapPageCrumb(crumbTitle);
   const [confirmDeleteRecap, setConfirmDeleteRecap] = useState(false);
   const [pendingRemoveFile, setPendingRemoveFile] = useState<{
@@ -594,11 +596,7 @@ const SparkRecapInner: React.FC<{
     : allFiles;
   const visiblePhotoFiles = visibleFiles.filter(isVisibleImageRecapFile);
   const rawRecapTitle = recap.name ?? event?.name ?? "Recap";
-  const displayTitle = displayTitleInfo.title || rawRecapTitle;
-  const showStoredNameLine =
-    !isClient &&
-    Boolean(displayTitleInfo.originalName) &&
-    displayTitleInfo.originalName !== displayTitle;
+  const displayTitle = reviewStore.name || rawRecapTitle;
   const existingPdf = findExistingRecapPdf(allFiles);
   const existingPdfUrl = existingPdf
     ? recapFileUrl(existingPdf.displayUrl || existingPdf.file)
@@ -1186,10 +1184,68 @@ const SparkRecapInner: React.FC<{
     }
   };
 
+  const reviewConversion = {
+    requestType: null,
+    recapType: recapTypeForRow(recap.recapType, null),
+    engagements: recap.totalEngagements,
+    consumersSampled: null,
+    productsSold: recap.productsSold,
+  };
+  const photosBeside =
+    !isClient &&
+    !editingNumbers &&
+    detailTab !== "photos" &&
+    visiblePhotoFiles.length > 0;
+  const leadPhotos = visiblePhotoFiles.map((f, i) => ({
+    key: String(f?.uuid ?? f?.id ?? i),
+    displayUrl: recapFileUrlFresh(recapDisplayUrl(f?.displayUrl || f?.file)),
+    rawUrl: recapFileUrl(f?.file),
+    alt: f?.fileRecapCategory?.name || "Recap photo",
+  }));
+
+  // Beside the checks when one is flagged, otherwise a quiet line at the end.
+  const staffReview = (
+    <details
+      data-testid="legacy-recap-staff-review-accordion"
+      data-no-print=""
+      className="group print:hidden"
+    >
+      <summary
+        className="list-none [&::-webkit-details-marker]:hidden inline-flex items-center gap-1 py-1 text-xs font-medium cursor-pointer hover:underline"
+        style={{ color: "var(--spark-text-secondary)" }}
+      >
+        <span>Staff review</span>
+        <ChevronDown
+          size={14}
+          strokeWidth={2}
+          className="group-open:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <div className="spark-card mt-2 p-4 space-y-4">
+        <Suspense fallback={null}>
+          <RecapReviewChecks
+            recapId={recap.id}
+            isCustom={false}
+            conversion={reviewConversion}
+            showWhenClear
+          />
+        </Suspense>
+        <Suspense fallback={null}>
+          <RecapQualityPanel recapId={recap.id} isCustom={false} />
+        </Suspense>
+        <RecapPhotoReusePanel recapId={recap.id} isCustom={false} />
+      </div>
+    </details>
+  );
+
   return (
     <div
       className={`space-y-3 max-w-7xl recap-min-type${
-        !isClient ? " pb-6" : ""
+        // The title card shows the status; the logo header is for print.
+        !isClient
+          ? " pb-6 [@media_screen]:[&_.recap-doc-header]:hidden!"
+          : ""
       }`}
     >
       <RecapDetailBackLink onClick={() => navigate(backToListUrl)}>
@@ -1212,8 +1268,16 @@ const SparkRecapInner: React.FC<{
       <div className="spark-card p-4 sm:p-5">
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div className="min-w-0">
-            {(approvalMeta || (!isClient && lastEditedNote)) ? (
+            {(approvalMeta || !isClient) ? (
               <div className="flex items-center gap-2 flex-wrap mb-2">
+                {!isClient ? (
+                  <span
+                    className={`chip ${recap.approved ? "chip-lime" : "chip-orange"}`}
+                    data-no-print=""
+                  >
+                    {recap.approved ? "Approved" : "Needs review"}
+                  </span>
+                ) : null}
                 {approvalMeta ? (
                   <span
                     className="mono text-xs"
@@ -1241,32 +1305,20 @@ const SparkRecapInner: React.FC<{
             <h1
               className="spark-title text-2xl sm:text-[1.85rem] font-semibold"
               style={{ letterSpacing: "-0.03em" }}
+              title={isClient ? undefined : rawRecapTitle}
             >
               {displayTitle}
             </h1>
             <p className="mt-1 recap-doc-kicker">
               {[
                 "Field recap",
-                displayTitleInfo.subtitle ??
-                  (event?.request?.retailer?.name !== displayTitle
-                    ? event?.request?.retailer?.name
-                    : null) ??
-                  (event?.address !== displayTitle ? event?.address : null),
+                reviewStore.place,
                 fmtDate(fieldDate),
                 fieldTime || null,
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
-            {showStoredNameLine ? (
-              <p
-                className="mt-1 text-xs m-0"
-                style={{ color: "rgba(92,97,84,0.9)" }}
-                data-no-print=""
-              >
-                Stored name: {displayTitleInfo.originalName}
-              </p>
-            ) : null}
           </div>
           {(() => {
             const repeatHref = buildRepeatDemoHref({
@@ -1308,6 +1360,37 @@ const SparkRecapInner: React.FC<{
               } finally {
                 setIsZipping(false);
               }
+            };
+            const handlePdf = () => {
+              // Always generate-on-demand — backend reuses only when the
+              // GCS blob still exists (avoids NoSuchKey on stale rows).
+              commitPdf({
+                variables: { input: { id: recap.id } },
+                onCompleted: (res) => {
+                  if (res.generateRecapPdf?.success) {
+                    const file = res.generateRecapPdf.recapFile?.file;
+                    const safePdfUrl = file ? toSafeHref(recapFileUrl(file)) : null;
+                    if (safePdfUrl) {
+                      window.open(safePdfUrl, "_blank", "noopener,noreferrer");
+                    }
+                    setPdfDoneCount((c) => c + 1);
+                    showAlert("PDF ready.", "success");
+                  } else {
+                    showAlert(
+                      res.generateRecapPdf?.message ??
+                        "PDF generation failed.",
+                      "error",
+                    );
+                  }
+                },
+                onError: (err) => {
+                  console.error("Recap PDF failed", err);
+                  showAlert(
+                    "We couldn't build the PDF. Please try again in a moment.",
+                    "error",
+                  );
+                },
+              });
             };
             const handleCopyRecapBrief = async () => {
               const lines = buildRecapBriefLines({
@@ -1356,51 +1439,23 @@ const SparkRecapInner: React.FC<{
                   </Link>
                 ) : null}
 
-                <DownloadRingButton
-                  busy={isPdfRunning}
-                  idleLabel={existingPdfUrl ? "Download PDF" : "PDF"}
-                  busyLabel="Generating…"
-                  doneLabel="PDF ready"
-                  successCount={pdfDoneCount}
-                  onClick={() => {
-                    // Always generate-on-demand — backend reuses only when the
-                    // GCS blob still exists (avoids NoSuchKey on stale rows).
-                    commitPdf({
-                      variables: { input: { id: recap.id } },
-                      onCompleted: (res) => {
-                        if (res.generateRecapPdf?.success) {
-                          const file = res.generateRecapPdf.recapFile?.file;
-                          const safePdfUrl = file ? toSafeHref(recapFileUrl(file)) : null;
-                          if (safePdfUrl) {
-                            window.open(safePdfUrl, "_blank", "noopener,noreferrer");
-                          }
-                          setPdfDoneCount((c) => c + 1);
-                          showAlert("PDF ready.", "success");
-                        } else {
-                          showAlert(
-                            res.generateRecapPdf?.message ??
-                              "PDF generation failed.",
-                            "error",
-                          );
-                        }
-                      },
-                      onError: (err) => {
-                        console.error("Recap PDF failed", err);
-                        showAlert(
-                          "We couldn't build the PDF. Please try again in a moment.",
-                          "error",
-                        );
-                      },
-                    });
-                  }}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer"
-                  style={{
-                    background: "var(--recap-text, #14160f)",
-                    color: "#f6f6f2",
-                    border: "1px solid var(--recap-text, #14160f)",
-                    opacity: isPdfRunning ? 0.5 : 1,
-                  }}
-                />
+                {isClient ? (
+                  <DownloadRingButton
+                    busy={isPdfRunning}
+                    idleLabel={existingPdfUrl ? "Download PDF" : "PDF"}
+                    busyLabel="Generating…"
+                    doneLabel="PDF ready"
+                    successCount={pdfDoneCount}
+                    onClick={handlePdf}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer"
+                    style={{
+                      background: "var(--recap-text, #14160f)",
+                      color: "#f6f6f2",
+                      border: "1px solid var(--recap-text, #14160f)",
+                      opacity: isPdfRunning ? 0.5 : 1,
+                    }}
+                  />
+                ) : null}
 
                 <div ref={moreActionsRef} className="relative">
                   <button
@@ -1417,7 +1472,13 @@ const SparkRecapInner: React.FC<{
                     }}
                   >
                     <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden />
-                    <span className="hidden sm:inline">More</span>
+                    <span className={isClient ? "hidden sm:inline" : undefined}>
+                      {isClient
+                        ? "More"
+                        : isPdfRunning
+                          ? "Generating PDF…"
+                          : "Export & more"}
+                    </span>
                   </button>
                   {moreActionsOpen ? (
                     <div
@@ -1430,6 +1491,22 @@ const SparkRecapInner: React.FC<{
                         boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
                       }}
                     >
+                      {!isClient ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={isPdfRunning}
+                          onClick={() => {
+                            setMoreActionsOpen(false);
+                            handlePdf();
+                          }}
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-45"
+                          style={{ color: "var(--recap-text, #14160f)" }}
+                        >
+                          <FileText size={14} strokeWidth={1.85} aria-hidden />
+                          <span>{existingPdfUrl ? "Download PDF" : "PDF"}</span>
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         role="menuitem"
@@ -1534,21 +1611,37 @@ const SparkRecapInner: React.FC<{
         </div>
       </div>
 
+      <div
+        className={
+          photosBeside
+            ? "grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start print:block"
+            : undefined
+        }
+      >
+      {photosBeside ? (
+        <div className="lg:sticky lg:top-4">
+          <RecapPhotoLead
+            photos={leadPhotos}
+            onOpen={setLeadPhotoIndex}
+            onSeeAll={() => setDetailTab("photos")}
+          />
+        </div>
+      ) : null}
+      <div
+        className="@container min-w-0 space-y-4"
+        style={isClient ? undefined : PAPER_FLAG_INK}
+      >
       {!isClient && (
         <Suspense fallback={null}>
           <RecapReviewChecks
             recapId={recap.id}
             isCustom={false}
-            conversion={{
-              requestType: null,
-              recapType: recapTypeForRow(recap.recapType, null),
-              engagements: recap.totalEngagements,
-              consumersSampled: null,
-              productsSold: recap.productsSold,
-            }}
+            conversion={reviewConversion}
+            onFlagCount={setReviewFlagCount}
           />
         </Suspense>
       )}
+      {reviewFlagCount > 0 ? staffReview : null}
 
       <RecapDetailChrome>
         <RecapDetailTabs
@@ -1582,60 +1675,6 @@ const SparkRecapInner: React.FC<{
           approved={Boolean(recap.approved)}
         />
       ) : null}
-      {!isClient && (
-        <details
-          data-testid="legacy-recap-staff-review-accordion"
-          data-no-print=""
-          className="group spark-card overflow-hidden print:hidden"
-        >
-          <summary
-            className="list-none [&::-webkit-details-marker]:hidden w-full flex items-center justify-between gap-3 px-4 py-2 text-left cursor-pointer transition hover:opacity-90"
-            style={{ color: "var(--spark-text)" }}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <ShieldCheck
-                size={14}
-                strokeWidth={1.85}
-                style={{ color: "var(--spark-text-meta)" }}
-                aria-hidden
-              />
-              <p className="text-xs sm:text-sm font-semibold m-0 shrink-0">Staff Review</p>
-              <span
-                className="text-xs truncate hidden sm:inline"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                · Quality checks &amp; photo reuse
-              </span>
-            </div>
-            <span
-              className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              <span className="group-open:hidden">Inspect</span>
-              <span className="hidden group-open:inline">Hide</span>
-              <ChevronDown
-                size={14}
-                strokeWidth={2}
-                className="transition-transform duration-150 group-open:rotate-180"
-                aria-hidden
-              />
-            </span>
-          </summary>
-          <div
-            className="divide-y border-t"
-            style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
-          >
-            <div className="p-4">
-              <Suspense fallback={null}>
-                <RecapQualityPanel recapId={recap.id} isCustom={false} />
-              </Suspense>
-            </div>
-            <div className="p-4">
-              <RecapPhotoReusePanel recapId={recap.id} isCustom={false} />
-            </div>
-          </div>
-        </details>
-      )}
       {!isClient && recap.clientSignoffStatus ? (
         <RecapClientSignoff
           existingStatus={recap.clientSignoffStatus}
@@ -1729,11 +1768,14 @@ const SparkRecapInner: React.FC<{
             >
               Products sampled
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <ul
+              className="list-none m-0 mt-3 p-0 space-y-0.5 text-sm"
+              style={{ color: "var(--recap-text, #14160f)" }}
+            >
               {(recap.productSamples ?? [])
                 .filter((s): s is NonNullable<typeof s> => Boolean(s))
                 .map((s) => (
-                  <span key={s.id} className="recap-choice-chip">
+                  <li key={s.id}>
                     {s.product?.name
                       ? `${formatRecapProductName(s.product.name)}${
                           s.quantity != null
@@ -1741,9 +1783,9 @@ const SparkRecapInner: React.FC<{
                             : ""
                         }`
                       : "Product"}
-                  </span>
+                  </li>
                 ))}
-            </div>
+            </ul>
           </div>
         )}
 
@@ -2228,7 +2270,7 @@ const SparkRecapInner: React.FC<{
               recap shows just the numbers it logged instead of "—" cards.
               The section header above is already gated on at least one of
               these being present. */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-6">
             {recap.totalCansSold != null && (
               <div>
                 <p className="label-mini">CANS SOLD</p>
@@ -2337,7 +2379,7 @@ const SparkRecapInner: React.FC<{
               </blockquote>
             </div>
           )}
-          <div className="grid lg:grid-cols-2 gap-5">
+          <div className="grid @3xl:grid-cols-2 gap-5">
             {consumerFeedback.feedback && (
               <div>
                 <p
@@ -2425,7 +2467,7 @@ const SparkRecapInner: React.FC<{
           accountFeedback.wasCorpoCardUsed) ? (
         <div className="spark-card p-6 space-y-4">
           <h3 className="display font-bold">Account feedback</h3>
-          <div className="grid lg:grid-cols-2 gap-5">
+          <div className="grid @3xl:grid-cols-2 gap-5">
             {accountFeedback.feedback && (
               <div>
                 <p
@@ -2604,12 +2646,10 @@ const SparkRecapInner: React.FC<{
             event?.tenant?.name ||
             tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
             "Brand Partner";
-          const recapCollageTitle = isClient
-            ? displayTitle
-            : recap.name || event?.request?.retailer?.name || event?.name || "Field Activation";
+          const recapCollageTitle = displayTitle;
           const recapCollageSubtitle =
             [
-              event?.request?.retailer?.name ?? event?.address ?? null,
+              reviewStore.place,
               fmtDate(fieldDate) !== "—" ? fmtDate(fieldDate) : null,
             ]
               .filter(Boolean)
@@ -3345,7 +3385,7 @@ const SparkRecapInner: React.FC<{
       <RecapDetailPanel active={isRecapBodyTab(detailTab)}>
       {/* Field intelligence — traffic + competitive presence */}
       {(recap.trafficDescription || recap.competitivePresence) && (
-        <div className="grid lg:grid-cols-2 gap-5">
+        <div className="grid @3xl:grid-cols-2 gap-5">
           {recap.trafficDescription && (
             <div className="spark-card p-6">
               <p
@@ -3388,7 +3428,7 @@ const SparkRecapInner: React.FC<{
       )}
 
       {/* Two-col: SKU + Notes | Team */}
-      <div className="grid lg:grid-cols-[1fr_300px] gap-5">
+      <div className="grid @3xl:grid-cols-[1fr_300px] gap-5">
         <div className="space-y-5">
           {/* SKU breakdown */}
           {sales.length > 0 && (
@@ -3596,6 +3636,9 @@ const SparkRecapInner: React.FC<{
       </div>
       </RecapDetailPanel>
       </div>
+      </div>
+      {!isClient && reviewFlagCount === 0 ? staffReview : null}
+      </div>
       </RecapDocument>
 
       {/* Ops-only sticky Approve / Share / Edit / Archive / Delete — single
@@ -3785,6 +3828,20 @@ const SparkRecapInner: React.FC<{
             ))}
         </RecapStickyOpsBar>
       )}
+      {leadPhotoIndex !== null && leadPhotos[leadPhotoIndex] ? (
+        <Suspense fallback={null}>
+          <PhotoLightbox
+            photos={leadPhotos.map((p) => ({
+              url: p.displayUrl,
+              rawUrl: p.rawUrl,
+              caption: [p.alt, displayTitle].filter(Boolean).join(" · "),
+            }))}
+            index={leadPhotoIndex}
+            onClose={() => setLeadPhotoIndex(null)}
+            onStep={setLeadPhotoIndex}
+          />
+        </Suspense>
+      ) : null}
       {declineModalOpen && !isClient && isAdmin ? (
         <Suspense fallback={null}>
           <SparkOverlay
