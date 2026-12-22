@@ -12,7 +12,19 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "2026-12-21s106o",
+    id: "2026-12-21s109o",
+    date: "December 21, 2026",
+    title: "Faster recap review",
+    staffOnly: true,
+    items: [
+      "Fixed decision bar — Approve and Send back stay in view at the bottom while you scroll, on computers and phones.",
+      "Checks only when something needs a look — Review checks show when one is flagged. When all pass, open Staff review at the end of the recap to see them.",
+      "Engaged and Sold columns — The Recaps table lists each number in its own column, lined up on the right.",
+      "PDF moved — Download the PDF from Export & more.",
+    ],
+  },
+  {
+    id: "2026-12-21s107o",
     date: "December 21, 2026",
     title: "View as Client matches the client, and cleaner admin lists",
     staffOnly: true,
@@ -229,7 +241,11 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
-  "2026-12-21s106o",
+  "2026-12-21s109o",
+  "2026-12-21s109",
+  "2026-12-21s108",
+  "2026-12-21s107o",
+  "2026-12-21s107",
   "2026-12-21s106",
   "2026-12-21s105o",
   "2026-12-21s104",

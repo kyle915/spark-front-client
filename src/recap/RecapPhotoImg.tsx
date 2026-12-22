@@ -50,7 +50,6 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
     src,
     loaded,
     instant,
-    resolving,
     failed,
     handleLoad,
     handleError,
@@ -128,16 +127,10 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
     >
       {!loaded && (
         <div
-          aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center spark-skeleton-bar"
+          className="absolute inset-0 spark-skeleton-bar"
           style={{ position: "absolute" }}
         >
-          <span
-            className="text-xs font-medium"
-            style={{ color: metaColor, opacity: 0.7 }}
-          >
-            Loading photo…
-          </span>
+          <span className="sr-only">Loading photo</span>
         </div>
       )}
       {src ? (
@@ -154,13 +147,6 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
           style={imgStyle}
           className={`block w-full h-full ${fitClass} ${opacityClass} ${imgClassName}`.trim()}
         />
-      ) : resolving ? (
-        <div
-          className="absolute inset-0 flex items-center justify-center text-xs mono"
-          style={{ color: metaColor, letterSpacing: "0.08em" }}
-        >
-          LOADING…
-        </div>
       ) : null}
     </div>
   );

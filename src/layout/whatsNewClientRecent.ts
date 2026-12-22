@@ -14,7 +14,27 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "2026-12-21s106",
+    id: "2026-12-21s109",
+    date: "December 21, 2026",
+    title: "Easier recaps and photos",
+    items: [
+      "Photos beside the answers — Open a recap on a computer and the photos are on the left with the results on the right, so you can check one against the other without scrolling.",
+      "Store names you can read — Lists, recaps and photos show the store first and the city under it, such as Total Wine over Madison, WI. Hover over the name for the full address.",
+      "Totals you can trust — The totals above the recap list appear once every matching recap has loaded, so they are never a partial sum.",
+      "One row of photo filters — Search, dates and a Filters menu sit on one line above the photos, and photos fill their tiles.",
+    ],
+  },
+  {
+    id: "2026-12-21s108",
+    date: "December 21, 2026",
+    title: "Cleaner and more private shared recap pages",
+    items: [
+      "Removed the retail buyer inquiry form from shared client recap links so each recap focuses purely on event results, photos, and client sign-off.",
+      "Ambassador names on shared client recaps now show first name and last initial only.",
+    ],
+  },
+  {
+    id: "2026-12-21s107",
     date: "December 21, 2026",
     title: "Store-by-store numbers and simpler report tabs",
     items: [
@@ -24,6 +44,16 @@ export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
       "Four report tabs — Results, Stores, Products, and Budget, with the pages for each right underneath.",
       "What to do at each store — A new chart shows samples against conversion for every store, with advice to rebook, restock, fix, or pause. A store needs 30 samples before it gets advice, and one click plans next month at the stores worth rebooking.",
       "Home shows what matters — Units sold per demo replaces average samples per event, and your yearly goal shows progress and the projected finish once a target is set.",
+    ],
+  },
+  {
+    id: "2026-12-21s106",
+    date: "December 21, 2026",
+    title: "Client-safe Excel export with clickable photo links",
+    items: [
+      "One-click Excel export on Recaps — Download a spreadsheet of every approved recap matching your active brand, date range, and filters, instead of only the current page.",
+      "Clickable photo links in every row — Each recap includes separate Photo 1, Photo 2, and recap share links ready to open in Excel or Google Sheets, plus a Summary tab with live totals.",
+      "Client-safe by default — Ambassador names, GPS coordinates, internal notes, and receipt files are automatically omitted from client-safe Excel downloads.",
     ],
   },
   {

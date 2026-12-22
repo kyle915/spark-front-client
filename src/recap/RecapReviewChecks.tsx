@@ -2,12 +2,10 @@ import {
   Component,
   Suspense,
   useEffect,
-  useId,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
-import { ChevronDown } from "lucide-react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { RecapReviewChecksQuery } from "@/api/queries/RecapReviewChecksQuery";
 import type { RecapReviewChecksQuery as RecapReviewChecksQueryType } from "@api/queries/__generated__/RecapReviewChecksQuery.graphql";
@@ -64,7 +62,9 @@ const Inner: React.FC<{
   recapId: string;
   isCustom: boolean;
   conversion: RecapKpiRow;
-}> = ({ recapId, isCustom, conversion }) => {
+  showWhenClear?: boolean;
+  onFlagCount?: (count: number) => void;
+}> = ({ recapId, isCustom, conversion, showWhenClear, onFlagCount }) => {
   const data = useLazyLoadQuery<RecapReviewChecksQueryType>(
     RecapReviewChecksQuery,
     { recapId, isCustom },
@@ -101,11 +101,10 @@ const Inner: React.FC<{
     () => visible.filter((c) => !c.flagged),
     [visible],
   );
-  const [expanded, setExpanded] = useState(false);
-  const detailsId = useId();
   useEffect(() => {
-    setExpanded(false);
-  }, [recapId]);
+    onFlagCount?.(flagged);
+    return () => onFlagCount?.(0);
+  }, [flagged, recapId, onFlagCount]);
 
   const conversionChip = (
     <span
@@ -201,63 +200,17 @@ const Inner: React.FC<{
   );
 
   if (flagged === 0) {
+    if (!showWhenClear) return null;
     return (
-      <div
-        className="rounded-2xl px-3.5 py-2"
-        style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)" }}
-        aria-label="Review checks"
-      >
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={expanded ? detailsId : undefined}
-          onClick={() => setExpanded((open) => !open)}
-          className="w-full flex items-center justify-between gap-2 text-left bg-transparent border-0 p-0 cursor-pointer transition hover:opacity-90"
-          style={{ color: "var(--spark-text)" }}
-        >
-          <span className="inline-flex items-center gap-2 min-w-0">
-            <span
-              className="text-xs font-semibold shrink-0"
-              style={{ color: "var(--spark-lime)" }}
-              aria-hidden="true"
-            >
-              ✓
-            </span>
-            <span className="text-xs font-semibold shrink-0">
-              No issues found
-            </span>
-            <span
-              className="text-xs truncate"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              Review checks · advisory only
-            </span>
-          </span>
-          <span
-            className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            <span>{expanded ? "Hide" : "Details"}</span>
-            <ChevronDown
-              size={14}
-              strokeWidth={2}
-              className={`transition-transform duration-150 ${expanded ? "rotate-180" : ""}`}
-              aria-hidden="true"
-            />
-          </span>
-        </button>
-        {expanded ? (
-          <div
-            id={detailsId}
-            className="mt-2 pt-2 border-t"
-            style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
-          >
-            {checksBody}
-          </div>
-        ) : null}
+      <div aria-label="Review checks">
+        <p className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+          No issues found
+        </p>
+        <div className="mt-1.5">{checksBody}</div>
       </div>
     );
   }
+  if (showWhenClear) return null;
 
   return (
     <div
@@ -307,7 +260,11 @@ const RecapReviewChecks: React.FC<{
   recapId: string;
   isCustom: boolean;
   conversion: RecapKpiRow;
-}> = ({ recapId, isCustom, conversion }) => {
+  /** Show the passed checks instead: nothing here unless every check passed. */
+  showWhenClear?: boolean;
+  /** Told how many checks flagged; 0 while they load or if they fail to. */
+  onFlagCount?: (count: number) => void;
+}> = (props) => {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let idleId: number | undefined;
@@ -326,7 +283,7 @@ const RecapReviewChecks: React.FC<{
   if (!ready) return null;
   return (
     <QuietBoundary>
-      <Inner recapId={recapId} isCustom={isCustom} conversion={conversion} />
+      <Inner {...props} />
     </QuietBoundary>
   );
 };
