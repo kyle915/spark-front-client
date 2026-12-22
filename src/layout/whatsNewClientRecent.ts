@@ -24,6 +24,16 @@ export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
     ],
   },
   {
+    id: "2026-12-21s113",
+    date: "December 21, 2026",
+    title: "Home and Program Report are now one page",
+    items: [
+      "Home now holds the whole report: results, stores and products, repeat visits, map, best times, shoppers, shelf, every recap number and photos.",
+      "One date control drives everything on the page, and the links along the top jump to each section.",
+      "Links you saved to the old Program Report tab still work and open at the right section.",
+    ],
+  },
+  {
     id: "2026-12-21s112",
     date: "December 21, 2026",
     title: "Launches and price changes on your weekly chart",

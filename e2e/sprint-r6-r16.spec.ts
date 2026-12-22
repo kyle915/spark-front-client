@@ -292,21 +292,14 @@ test.describe("F19: R7 Client sidebar declutter, + New Request CTA & tab consoli
     await expect(requestDemosCta).toHaveAttribute("title", "Create Request");
     await sidebar.getByRole("button", { name: /Expand sidebar/i }).click();
 
-    // Dashboard tabs only contain Overview (merged with Performance) & Program Report
-    const tablist = page.getByRole("tablist", { name: "Dashboard views" });
-    await expect(tablist.getByRole("tab", { name: "Overview" })).toBeVisible();
-    await expect(
-      tablist.getByRole("tab", { name: "Program Report" }),
-    ).toBeVisible();
-    await expect(
-      tablist.getByRole("tab", { name: "Performance" }),
-    ).toHaveCount(0);
-    await expect(tablist.getByRole("tab", { name: /Approvals/i })).toHaveCount(
-      0,
+    // One page: section links instead of Overview and Program Report tabs
+    await expect(page.getByRole("tablist", { name: "Dashboard views" })).toHaveCount(0);
+    const sections = page.getByRole("navigation", { name: "Report sections" });
+    await expect(sections.getByRole("link", { name: "Results" })).toBeVisible();
+    await expect(sections.getByRole("link", { name: "Photos" })).toHaveAttribute(
+      "href",
+      "#report-photos",
     );
-    await expect(
-      tablist.getByRole("tab", { name: /Account map/i }),
-    ).toHaveCount(0);
 
     await assertNoHorizontalOverflow(page);
 

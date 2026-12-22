@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  readClientDashboardTabFromHash,
+  isReportHash,
   resolveClientDashboardLegacyHash,
 } from "./clientDashboardNav";
 
@@ -13,15 +13,12 @@ describe("clientDashboardNav (R7 tab consolidation & legacy hash redirects)", ()
     expect(resolveClientDashboardLegacyHash("")).toBeNull();
   });
 
-  it("resolves active tab between overview (including legacy #performance) and program-report", () => {
-    expect(readClientDashboardTabFromHash("")).toBe("overview");
-    expect(readClientDashboardTabFromHash("#overview")).toBe("overview");
-    expect(readClientDashboardTabFromHash("#performance")).toBe("overview");
-    expect(readClientDashboardTabFromHash("#PERFORMANCE")).toBe("overview");
-    expect(readClientDashboardTabFromHash("#program-report")).toBe("program-report");
-    expect(readClientDashboardTabFromHash("#PROGRAM-REPORT")).toBe("program-report");
-    expect(readClientDashboardTabFromHash("#report")).toBe("program-report");
-    expect(readClientDashboardTabFromHash("#report-velocity")).toBe("program-report");
-    expect(readClientDashboardTabFromHash("#unknown")).toBe("overview");
+  it("knows which links point into the report, including the old tab", () => {
+    for (const hash of ["#program-report", "#PROGRAM-REPORT", "#report", "#report-velocity"]) {
+      expect(isReportHash(hash)).toBe(true);
+    }
+    for (const hash of ["", "#overview", "#performance", "#reporting"]) {
+      expect(isReportHash(hash)).toBe(false);
+    }
   });
 });

@@ -290,6 +290,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
   "2026-12-21s114o",
   "2026-12-21s114",
+  "2026-12-21s113",
   "2026-12-21s112o",
   "2026-12-21s112",
   "2026-12-21s111o",

@@ -550,7 +550,7 @@ afterEach(() => {
 });
 
 describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers, Heatmap & BA Benchmark", () => {
-  it("1. replaces 4× full EventDashboardQuery calls with ONE slim ProgramReportHeaderQuery and defers ReportEvidenceStrip + SampledQuestionNote with shimmer fallbacks", () => {
+  it("1. replaces 4× full EventDashboardQuery calls with ONE slim ProgramReportHeaderQuery and defers SampledQuestionNote with shimmer fallbacks", () => {
     const headerQuery = readSrc("src/api/queries/ProgramReportHeaderQuery.ts");
     expect(headerQuery).toContain("query ProgramReportHeaderQuery");
     expect(headerQuery).toContain("eventDashboard(filters: $filters)");
@@ -581,19 +581,6 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
     expect(reportsSrc).toContain("ProgramReportHeaderQuery");
     expect(reportsSrc).not.toContain("useEventDashboardData");
     expect(reportsSrc).not.toContain("PriorProgramMetricDelta");
-
-    // ReportEvidenceStrip is wrapped inside DeferredReportBand with shimmer skeleton
-    const evidenceIdx = reportsSrc.indexOf("<ReportEvidenceStrip");
-    expect(evidenceIdx).toBeGreaterThan(0);
-    const evidenceWindow = reportsSrc.slice(evidenceIdx - 420, evidenceIdx + 120);
-    expect(evidenceWindow).toContain("<DeferredReportBand");
-    expect(evidenceWindow).toContain("spark-skeleton-bar rounded-[12px]");
-
-    const evidenceStripSrc = readSrc(
-      "src/components/pages/reports/ReportEvidenceStrip.tsx",
-    );
-    expect(evidenceStripSrc).toContain("spark-skeleton-bar rounded-[12px]");
-    expect(evidenceStripSrc).not.toContain("<Suspense fallback={null}>");
 
     // SampledQuestionNote is gated behind explicit toggle (no eager TenantRecapFieldTotalsQuery on mount)
     const sampledIdx = reportsSrc.indexOf("<SampledQuestionNote");

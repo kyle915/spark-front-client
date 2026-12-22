@@ -1,13 +1,7 @@
 export type ReportRangeKey = "30" | "90" | "180" | "ytd" | "custom";
-export type ReportLens = "overview" | "stores" | "shelf" | "photos";
+/** Links saved while the report had tabs. Each now opens at its section. */
+export type ReportLens = "stores" | "shelf" | "photos";
 export type ReportPhotosMode = "best" | "all";
-
-export const REPORT_LENSES: ReadonlyArray<{ value: ReportLens; label: string }> = [
-  { value: "overview", label: "Overview" },
-  { value: "stores", label: "Stores & Velocity" },
-  { value: "shelf", label: "Shopper & Shelf" },
-  { value: "photos", label: "Photos & Proof" },
-];
 
 export interface ReportsUrlPatch {
   range?: ReportRangeKey;
@@ -22,14 +16,16 @@ export interface ReportsUrlPatch {
 }
 
 const VALID_RANGES = new Set<string>(["30", "90", "180", "ytd", "custom"]);
-const VALID_LENSES = new Set<string>(["overview", "stores", "shelf", "photos"]);
+const LENS_SECTION: Record<ReportLens, string> = {
+  stores: "report-velocity",
+  shelf: "report-themes",
+  photos: "report-photos",
+};
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Unknown lenses are dropped; links saved with the retired "all" open Overview. */
-export function normalizeReportLens(raw: string | null | undefined): ReportLens | null {
-  const value = (raw || "").trim().toLowerCase();
-  if (value === "all") return "overview";
-  return VALID_LENSES.has(value) ? (value as ReportLens) : null;
+/** The section an old `?lens=` link pointed at, or null for the top of the page. */
+export function sectionForLens(lens: ReportLens | undefined): string | null {
+  return lens ? LENS_SECTION[lens] : null;
 }
 
 export function parseReportsUrlParams(search: string): ReportsUrlPatch {
@@ -54,8 +50,8 @@ export function parseReportsUrlParams(search: string): ReportsUrlPatch {
   const rawPhotos = (params.get("photos") || "").trim().toLowerCase();
   if (rawPhotos === "best" || rawPhotos === "all") out.photos = rawPhotos;
 
-  const lens = normalizeReportLens(params.get("lens"));
-  if (lens) out.lens = lens;
+  const lens = (params.get("lens") || "").trim().toLowerCase();
+  if (Object.hasOwn(LENS_SECTION, lens)) out.lens = lens as ReportLens;
 
   const rawChain = (params.get("chain") || "").trim();
   if (rawChain) out.chain = rawChain.slice(0, 80);
@@ -76,7 +72,6 @@ export function buildReportsUrlParams(state: {
   to: string;
   comparePrior: boolean;
   photos: ReportPhotosMode;
-  lens: ReportLens;
   chain: string;
   stateCode: string;
 }): URLSearchParams {
@@ -90,17 +85,7 @@ export function buildReportsUrlParams(state: {
   }
   if (state.comparePrior) params.set("compare", "1");
   if (state.photos !== "best") params.set("photos", state.photos);
-  if (state.lens !== "overview") params.set("lens", state.lens);
   if (state.chain.trim()) params.set("chain", state.chain.trim());
   if (state.stateCode.trim()) params.set("state", state.stateCode.trim().toUpperCase());
   return params;
-}
-
-export type ReportSectionBand = "overview" | "stores" | "shelf" | "photos";
-
-export function isBandVisibleInLens(
-  band: ReportSectionBand,
-  lens: ReportLens,
-): boolean {
-  return band === lens;
 }
