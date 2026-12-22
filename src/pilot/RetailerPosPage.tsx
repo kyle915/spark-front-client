@@ -43,7 +43,6 @@ import {
 import { useAppearance } from "@/theme/appearance";
 import {
   REPORTS_HUB_TABS,
-  STORE_BUYER_SUBTABS,
   type HubTabItem,
 } from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
@@ -2306,23 +2305,11 @@ export const RetailerPosPage: React.FC = () => {
       ),
     [range, customStart, customEnd],
   );
-  const subTabs = useMemo(
-    () =>
-      withPosPeriodQuery(
-        STORE_BUYER_SUBTABS,
-        "/retailer-pos",
-        range,
-        customStart,
-        customEnd,
-      ),
-    [range, customStart, customEnd],
-  );
 
   return (
     <div className="space-y-5 w-full spark-scale">
       <div className="flex flex-wrap items-center gap-2">
         <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
-        <SparkHubTabs tabs={subTabs} ariaLabel="Store & buyer views" />
       </div>
       <SparkPageHeader
         eyebrow={`Permissioned store × SKU × week sales · ${tenantName}`}

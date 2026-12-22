@@ -38,7 +38,6 @@ import { SparkInfoTip } from "@/shared/SparkInfoTip";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { LeafTabs } from "@/motion/LeafTabs";
 import {
-  BUDGET_PNL_SUBTABS,
   REPORTS_HUB_TABS,
   type HubTabItem,
 } from "@/shared/sparkHubNav";
@@ -2043,23 +2042,11 @@ export const DemoCostsPage: React.FC = () => {
       ),
     [range, customStart, customEnd],
   );
-  const subTabs = useMemo(
-    () =>
-      withDemoCostPeriodQuery(
-        BUDGET_PNL_SUBTABS,
-        "/demo-costs",
-        range,
-        customStart,
-        customEnd,
-      ),
-    [range, customStart, customEnd],
-  );
 
   return (
     <div className="space-y-5 w-full spark-scale">
       <div className="flex flex-wrap items-center gap-2">
         <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
-        <SparkHubTabs tabs={subTabs} ariaLabel="Budget & P&L views" />
       </div>
       <SparkPageHeader
         eyebrow="Program economics · Cost per activation"

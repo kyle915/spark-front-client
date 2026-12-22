@@ -25,7 +25,7 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
-import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
+import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { CampaignCostQuery } from "@/api/queries/CampaignCostQuery";
 import type { CampaignCostQuery as CampaignCostQueryType } from "@api/queries/__generated__/CampaignCostQuery.graphql";
 import { ClientLiveTokenQuery } from "@/api/queries/ClientLiveTokenQuery";
@@ -1676,10 +1676,6 @@ export default function SparkCampaignCost() {
       <div className="space-y-6 w-full max-w-[1600px]">
         <div className="space-y-2">
           <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Reports views" />
-          <SparkHubTabs
-            tabs={BUDGET_PNL_SUBTABS}
-            ariaLabel="Budget and P&L views"
-          />
         </div>
 
         <SparkPageHeader

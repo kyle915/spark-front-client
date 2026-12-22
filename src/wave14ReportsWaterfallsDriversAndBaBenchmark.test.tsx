@@ -651,7 +651,7 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
     expect(reportsSrc).toContain('metric="consumers_reached"');
     expect(reportsSrc).toContain('metric="products_sold"');
     expect(reportsSrc).toContain('metric="total_engagements"');
-    expect(reportsSrc).toContain("Formula: Units sold ÷ Consumers sampled");
+    expect(reportsSrc).toContain("Units sold ÷ samples handed out");
     expect(reportsSrc).toContain("Formula: Shoppers planning to buy");
     expect(reportsSrc).toContain("Formula: Shoppers already familiar with the brand");
 

@@ -175,8 +175,9 @@ export interface ConversionBaseNote {
 }
 
 /**
- * Formats the eligible-base note for Conversion % so clients immediately see
- * why the denominator differs from total consumers sampled (e.g. dry/non-retail demos).
+ * What conversion is measured against. The base is samples handed out at
+ * retail and on-premise demos (people sampled when a recap has no sample
+ * count), so it can be higher or lower than the people sampled total.
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function formatConversionBaseNote(args: {
@@ -189,13 +190,12 @@ export function formatConversionBaseNote(args: {
     return { tileNote: "retail & on-premise", exclusionNote: null };
   }
   if (totalSampled > 0 && convEngagements !== totalSampled) {
-    const excludedCount = Math.max(0, totalSampled - convEngagements);
     return {
-      tileNote: `${sold.toLocaleString("en-US")} sold / ${convEngagements.toLocaleString("en-US")} eligible tastings`,
+      tileNote: `${sold.toLocaleString("en-US")} sold / ${convEngagements.toLocaleString("en-US")} samples`,
       exclusionNote:
-        excludedCount > 0
-          ? `Excludes ${excludedCount.toLocaleString("en-US")} dry/non-retail ${excludedCount === 1 ? "sample" : "samples"}`
-          : "Retail & on-premise selling demos only",
+        convEngagements > totalSampled
+          ? "Counts samples, and one person can take several"
+          : "Retail & on-premise demos only",
     };
   }
   return {

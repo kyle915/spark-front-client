@@ -71,7 +71,7 @@ const Inner: React.FC = () => {
     <div className="space-y-6 w-full max-w-[1600px]">
       <SparkHubTabs tabs={PAYROLL_HUB_TABS} ariaLabel="Payroll sections" />
       <SparkPageHeader
-        eyebrow="Payroll · Hours"
+        eyebrow="Payroll · Pay cycles"
         title="Ambassador payroll"
         support={
           <>

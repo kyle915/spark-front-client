@@ -161,8 +161,8 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(html).toContain("+12%");
       // Eligible conversion denominator note beside Conversion %
       expect(html).toContain('data-testid="conversion-eligible-base-note"');
-      expect(html).toContain("674 sold / 785 eligible tastings");
-      expect(html).toContain("Excludes 50 dry/non-retail samples");
+      expect(html).toContain("674 sold / 785 samples");
+      expect(html).toContain("Retail &amp; on-premise demos only");
       // Purchase Intent surfaced cleanly in the top header strip without altering the 5 KPI tabs
       expect(html).toContain('data-testid="stage-purchase-intent-badge"');
       expect(html).toContain("Purchase intent");
@@ -282,7 +282,7 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
   });
 
   describe("4. Eligible conversion population clarity beside Conversion %", () => {
-    it("explains eligible tastings denominator and excluded dry/non-retail samples", () => {
+    it("says the base is samples, which can be more than people sampled", () => {
       expect(
         formatConversionBaseNote({
           sold: 674,
@@ -290,8 +290,8 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
           totalSampled: 835,
         }),
       ).toEqual({
-        tileNote: "674 sold / 785 eligible tastings",
-        exclusionNote: "Excludes 50 dry/non-retail samples",
+        tileNote: "674 sold / 785 samples",
+        exclusionNote: "Retail & on-premise demos only",
       });
 
       expect(
@@ -301,8 +301,19 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
           totalSampled: 201,
         }),
       ).toEqual({
-        tileNote: "100 sold / 200 eligible tastings",
-        exclusionNote: "Excludes 1 dry/non-retail sample",
+        tileNote: "100 sold / 200 samples",
+        exclusionNote: "Retail & on-premise demos only",
+      });
+
+      expect(
+        formatConversionBaseNote({
+          sold: 458,
+          convEngagements: 2049,
+          totalSampled: 1794,
+        }),
+      ).toEqual({
+        tileNote: "458 sold / 2,049 samples",
+        exclusionNote: "Counts samples, and one person can take several",
       });
 
       expect(
@@ -334,8 +345,8 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(stageSrc).toContain('data-testid="conversion-eligible-base-note"');
 
       const reportsSrc = readSrc("src/components/pages/reports/SparkReports.tsx");
-      expect(reportsSrc).toContain("eligible tastings");
-      expect(reportsSrc).toContain("dry/non-retail");
+      expect(reportsSrc).toContain("Counts samples, and one person can take several");
+      expect(reportsSrc).toContain("Retail & on-premise demos only");
     });
   });
 

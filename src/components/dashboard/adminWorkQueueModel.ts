@@ -1,3 +1,4 @@
+import { placeFromTitle } from "@/lib/placeFromTitle";
 import type { SwitchableTenant } from "@/lib/tenantDeepLink";
 import {
   attentionRows,
@@ -151,7 +152,7 @@ const brandKey = (
 };
 
 const shiftPlace = (s: BoardShift): string =>
-  (s.store || s.eventName || "").trim();
+  placeFromTitle(s.store || s.eventName);
 
 const namedAmbassador = (name: string | null | undefined): string =>
   (name ?? "").trim() || "Unnamed ambassador";
@@ -389,7 +390,7 @@ export function buildAdminWorkQueue(
       row.ambassadorUuid,
     );
     const shiftBrand = (shift?.brandName ?? "").trim() || activeBrandName;
-    const store = shift ? shiftPlace(shift) : row.context.trim();
+    const store = shift ? shiftPlace(shift) : placeFromTitle(row.context);
     const baName = namedAmbassador(row.subject);
     const startLabel = shift ? shiftTime(shift.startTime) : "";
 
@@ -579,7 +580,7 @@ export function buildAdminWorkQueue(
       brandFilterKey: brandKey(activeTenantUuid, activeBrandName),
       isActiveBrand: true,
       issue: titleTrim || QUEUE_TYPE_LABELS[type],
-      store: (notice.subtitle ?? "").trim(),
+      store: placeFromTitle(notice.subtitle),
       ageMs: null,
       ageLabel: null,
       actionKind: "navigate",

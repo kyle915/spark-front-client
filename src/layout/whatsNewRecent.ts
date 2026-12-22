@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s106o",
+    date: "December 21, 2026",
+    title: "View as Client matches the client, and cleaner admin lists",
+    staffOnly: true,
+    items: [
+      "View as Client — The Program report now counts approved recaps only in client view, the same as a brand user sees. Before, it included recaps still waiting for review.",
+      "Units per dollar — The ROI leaderboard only rates demos that have a recorded cost, so demos nobody has costed no longer make spend look better than it was.",
+      "Admin lists — The work queue shows the store name instead of the full check-in title, Timesheet comes first under Payroll, and Remove is quieter on the Team page.",
+    ],
+  },
+  {
     id: "2026-12-21s105o",
     date: "December 21, 2026",
     title: "Original Admin menu restored and faster server response times",
@@ -216,6 +227,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s106o",
+  "2026-12-21s106",
   "2026-12-21s105o",
   "2026-12-21s104",
   "2026-12-21s104o",

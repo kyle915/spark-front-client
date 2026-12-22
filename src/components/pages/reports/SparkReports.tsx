@@ -1380,25 +1380,20 @@ const PeriodConversionSupport: React.FC<{
   const convDelta = comparePrior
     ? formatPointDelta(pct, kpis?.previousPct, priorLabel)
     : null;
-  const excludedSamples =
-    typeof totalSampled === "number" &&
-    totalSampled > sampled &&
-    sampled > 0
-      ? totalSampled - sampled
-      : 0;
+  const baseDiffers =
+    typeof totalSampled === "number" && totalSampled > 0 && totalSampled !== sampled;
   const counts: React.ReactNode =
-    sold > 0 && sampled > 0 && excludedSamples > 0 ? (
-      <span
-        title={`Excludes ${excludedSamples.toLocaleString()} dry/non-retail ${excludedSamples === 1 ? "sample" : "samples"}`}
-      >
-        {sold.toLocaleString()} sold / {sampled.toLocaleString()} eligible tastings
+    sold > 0 && sampled > 0 && baseDiffers ? (
+      <span>
+        {sold.toLocaleString()} sold / {sampled.toLocaleString()} samples
         <span className="block opacity-85">
-          Excludes {excludedSamples.toLocaleString()} dry/non-retail{" "}
-          {excludedSamples === 1 ? "sample" : "samples"}
+          {sampled > (totalSampled ?? 0)
+            ? "Counts samples, and one person can take several"
+            : "Retail & on-premise demos only"}
         </span>
       </span>
     ) : sold > 0 || sampled > 0 ? (
-      `${sold.toLocaleString()} ÷ ${sampled.toLocaleString()} sampled`
+      `${sold.toLocaleString()} sold / ${sampled.toLocaleString()} samples`
     ) : (
       "No units sold recorded in approved recaps"
     );
@@ -1409,7 +1404,7 @@ const PeriodConversionSupport: React.FC<{
       figure={figure}
       delta={convDelta}
       note={counts}
-      infoTip="Formula: Units sold ÷ Consumers sampled across Retail and On-Premise approved recaps only (Event Activations excluded)."
+      infoTip="Units sold ÷ samples handed out, from approved retail and on-premise recaps. Recaps with no sample count use people sampled. Event activations are left out."
     />
   );
 };
@@ -1810,8 +1805,11 @@ export function ProgramReportBody({
     () => computePriorDateWindow(startYmd, endYmd),
     [startYmd, endYmd],
   );
+  // "View as Client" must count what a client sees: approved recaps only.
+  const { isClient: countAsClient } = useSparkRole();
   const headerFilters = useMemo(
     () => ({
+      ...(countAsClient ? { clientView: true } : {}),
       tenantId: tenantId || "",
       distributorIds: [] as string[],
       rmmAsignedId: null,
@@ -1820,10 +1818,11 @@ export function ProgramReportBody({
       endDate: endYmd,
       ...territoryArgs,
     }),
-    [tenantId, startYmd, endYmd, territoryArgs],
+    [countAsClient, tenantId, startYmd, endYmd, territoryArgs],
   );
   const priorHeaderFilters = useMemo(
     () => ({
+      ...(countAsClient ? { clientView: true } : {}),
       tenantId: tenantId || "",
       distributorIds: [] as string[],
       rmmAsignedId: null,
@@ -1832,7 +1831,7 @@ export function ProgramReportBody({
       endDate: priorWin?.endDate ?? endYmd,
       ...territoryArgs,
     }),
-    [tenantId, priorWin?.startDate, priorWin?.endDate, startYmd, endYmd, territoryArgs],
+    [countAsClient, tenantId, priorWin?.startDate, priorWin?.endDate, startYmd, endYmd, territoryArgs],
   );
 
   const reportContent = (
@@ -1930,7 +1929,7 @@ function ProgramReportBodyInner({
   const [activeSectionId, setActiveSectionId] = useState<string>(REPORT_SECTIONS[0].id);
   const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
   const [velocityKpiTab, setVelocityKpiTab] = useState<VelocityKpiTab>("sampled");
-  const [overlayMetric, setOverlayMetric] = useState<WeeklyOverlayMetric>("sold");
+  const [overlayMetric, setOverlayMetric] = useState<WeeklyOverlayMetric>("none");
   const [accountTab, setAccountTab] = useState<AccountBreakdownTab>("stores");
   const [productTab, setProductTab] = useState<ProductBreakdownTab>("skus");
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
@@ -3357,7 +3356,7 @@ function ProgramReportBodyInner({
                           label="Conversion"
                           figure="—"
                           note="No units sold recorded in approved recaps"
-                          infoTip="Formula: Units sold ÷ Consumers sampled across Retail and On-Premise approved recaps only (Event Activations excluded)."
+                          infoTip="Units sold ÷ samples handed out, from approved retail and on-premise recaps. Recaps with no sample count use people sampled. Event activations are left out."
                         />
                       }
                     >
@@ -3384,7 +3383,7 @@ function ProgramReportBodyInner({
                       label="Conversion"
                       figure="—"
                       note="No units sold recorded in approved recaps"
-                      infoTip="Formula: Units sold ÷ Consumers sampled across Retail and On-Premise approved recaps only (Event Activations excluded)."
+                      infoTip="Units sold ÷ samples handed out, from approved retail and on-premise recaps. Recaps with no sample count use people sampled. Event activations are left out."
                     />
                   )}
                 </div>
@@ -3537,7 +3536,7 @@ function ProgramReportBodyInner({
                         }}
                         aria-haspopup="menu"
                         aria-expanded={overlayMenuOpen}
-                        aria-label="Secondary overlay metric"
+                        aria-label="Second weekly chart"
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap border border-spark-border ${
                           overlayMetric !== "none"
                             ? "bg-spark-surface-2 text-spark-text"
@@ -3553,7 +3552,7 @@ function ProgramReportBodyInner({
                         ) : null}
                         <span>
                           {overlayMetric === "none"
-                            ? "Overlay"
+                            ? "Add a chart"
                             : `Overlay: ${
                                 HERO_OVERLAY_OPTIONS.find((o) => o.key === overlayMetric)
                                   ?.label ?? overlayMetric
@@ -3570,7 +3569,7 @@ function ProgramReportBodyInner({
                       {overlayMenuOpen ? (
                         <div
                           role="menu"
-                          aria-label="Overlay metric options"
+                          aria-label="Second chart options"
                           className="absolute right-0 mt-1.5 w-48 rounded-[12px] p-1.5 z-40 space-y-0.5 bg-spark-surface border border-spark-border"
                           style={{
                             boxShadow: "var(--spark-elev-2)",

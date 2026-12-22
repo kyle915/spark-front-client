@@ -164,6 +164,8 @@ describe("Wave 14 #1A & #4A: Dual-axis ChartHoverCard overlay readout & mobile t
         { weekStart: "2026-11-09", consumers: 560, recaps: 8 },
       ],
       byStore: [],
+      byRetailer: [],
+      retailerCount: 0,
       byState: [],
     };
     const weeklyUnitsSeries = [

@@ -50,6 +50,14 @@ export const ConsumerBreakdownQuery = graphql`
         kind
         consumers
         recaps
+        storeKey
+      }
+      retailerCount
+      byRetailer {
+        label
+        kind
+        consumers
+        recaps
       }
       byState {
         label

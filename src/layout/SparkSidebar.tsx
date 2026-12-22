@@ -394,7 +394,7 @@ const SECTIONS: NavSection[] = [
         to: "/timesheet",
         adminOnly: true,
       },
-      { label: "Payroll · Hours", Icon: Clock, to: "/payroll" },
+      { label: "Pay cycles", Icon: Clock, to: "/payroll" },
       { label: "Payments · Wingspan", Icon: CreditCard, to: "/payments" },
     ],
   },
