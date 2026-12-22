@@ -1,4 +1,5 @@
 import { FieldReliabilityCard } from "@/components/dashboard/FieldReliabilityCard";
+import { DemoCompletionCard } from "@/components/dashboard/DemoCompletionCard";
 import React, {
   lazy,
   Suspense,
@@ -571,6 +572,17 @@ function DashboardInner() {
                   }
                 >
                   <FieldReliabilityCard key={opsRefreshKey} />
+                </Suspense>
+              </ErrorBoundary>
+            ) : null}
+            {isAdmin && !isClient ? (
+              <ErrorBoundary fallback={null}>
+                <Suspense
+                  fallback={
+                    <CompactSkeletonStrip height={180} label="Loading demo completion" />
+                  }
+                >
+                  <DemoCompletionCard key={opsRefreshKey} />
                 </Suspense>
               </ErrorBoundary>
             ) : null}
