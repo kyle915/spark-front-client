@@ -14,7 +14,7 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "2026-12-21s106",
+    id: "2026-12-21s107",
     date: "December 21, 2026",
     title: "Store-by-store numbers and simpler report tabs",
     items: [
@@ -24,6 +24,16 @@ export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
       "Four report tabs — Results, Stores, Products, and Budget, with the pages for each right underneath.",
       "What to do at each store — A new chart shows samples against conversion for every store, with advice to rebook, restock, fix, or pause. A store needs 30 samples before it gets advice, and one click plans next month at the stores worth rebooking.",
       "Home shows what matters — Units sold per demo replaces average samples per event, and your yearly goal shows progress and the projected finish once a target is set.",
+    ],
+  },
+  {
+    id: "2026-12-21s106",
+    date: "December 21, 2026",
+    title: "Client-safe Excel export with clickable photo links",
+    items: [
+      "One-click Excel export on Recaps — Download a spreadsheet of every approved recap matching your active brand, date range, and filters, instead of only the current page.",
+      "Clickable photo links in every row — Each recap includes separate Photo 1, Photo 2, and recap share links ready to open in Excel or Google Sheets, plus a Summary tab with live totals.",
+      "Client-safe by default — Ambassador names, GPS coordinates, internal notes, and receipt files are automatically omitted from client-safe Excel downloads.",
     ],
   },
   {

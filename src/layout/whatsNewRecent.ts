@@ -12,7 +12,7 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "2026-12-21s106o",
+    id: "2026-12-21s107o",
     date: "December 21, 2026",
     title: "View as Client matches the client, and cleaner admin lists",
     staffOnly: true,
@@ -229,7 +229,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
-  "2026-12-21s106o",
+  "2026-12-21s107o",
+  "2026-12-21s107",
   "2026-12-21s106",
   "2026-12-21s105o",
   "2026-12-21s104",

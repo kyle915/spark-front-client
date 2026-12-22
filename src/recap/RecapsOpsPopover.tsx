@@ -1,7 +1,9 @@
 import { useState, type CSSProperties, type RefObject } from "react";
 import { useNavigate } from "react-router";
+import { apiOrigin, parseGuardrailError, requestStream } from "@/api/httpClient";
 import LinkedSheetChip from "@/components/inputs/LinkedSheetChip";
 import { useAlertStore } from "@/store/alertStore";
+import { useAuthStore } from "@/store/authStore";
 import { recapConversionPercent } from "@/shared/sparkStat";
 import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import ExportReceiptsButton from "./ExportReceiptsButton";
@@ -21,22 +23,121 @@ const ghostBtn: CSSProperties = {
 const conversionStr = (r: Recap, empty: string): string =>
   recapConversionPercent({ ...r, requestType: null }, empty);
 
+export type RecapsExcelParams = {
+  tenantId?: string | null;
+  dateFrom?: string;
+  dateTo?: string;
+  stateFilter?: string;
+  retailerFilter?: string;
+  territoryStates?: readonly string[];
+  territoryChains?: readonly string[];
+};
+
+function buildRecapsExcelQuery(params: RecapsExcelParams): string {
+  const qs = new URLSearchParams();
+  qs.set("client_safe", "1");
+  qs.set("approved_only", "1");
+  if (params.tenantId) qs.set("tenant_id", params.tenantId);
+  if (params.dateFrom) qs.set("start_date", params.dateFrom);
+  if (params.dateTo) qs.set("end_date", params.dateTo);
+  const states =
+    params.stateFilter && params.stateFilter !== "all"
+      ? [params.stateFilter]
+      : params.territoryStates && params.territoryStates.length > 0
+        ? [...params.territoryStates]
+        : [];
+  if (states.length > 0) qs.set("states", states.join(","));
+  if (params.territoryChains && params.territoryChains.length > 0) {
+    qs.set("chains", params.territoryChains.join(","));
+  }
+  if (params.retailerFilter && params.retailerFilter !== "all") {
+    qs.set("retailer", params.retailerFilter);
+  }
+  return qs.toString();
+}
+
 export default function RecapsOpsPopover({
   panelRef,
   isClient,
   visibleRecaps,
   onClose,
+  dateFrom,
+  dateTo,
+  stateFilter,
+  retailerFilter,
+  territoryStates,
+  territoryChains,
 }: {
   panelRef: RefObject<HTMLDivElement | null>;
   isClient: boolean;
   visibleRecaps: Recap[];
   onClose: () => void;
+  dateFrom?: string;
+  dateTo?: string;
+  stateFilter?: string;
+  retailerFilter?: string;
+  territoryStates?: readonly string[];
+  territoryChains?: readonly string[];
 }) {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const tenantId = useAuthStore((s) => s.tenantId);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const [recapCopyState, setRecapCopyState] = useState<
     "idle" | "copying" | "copied"
   >("idle");
+  const [excelBusy, setExcelBusy] = useState(false);
+
+  // Server-built client-safe raw Excel (.xlsx) across ALL matching approved
+  // recaps in the active brand/date/filter window with clickable photo links.
+  const exportExcel = async () => {
+    if (excelBusy) return;
+    setExcelBusy(true);
+    try {
+      const origin = apiOrigin();
+      const query = buildRecapsExcelQuery({
+        tenantId,
+        dateFrom,
+        dateTo,
+        stateFilter,
+        retailerFilter,
+        territoryStates,
+        territoryChains,
+      });
+      const resp = await requestStream(`${origin}/api/exports/v1/recaps.xlsx?${query}`, {
+        method: "GET",
+      });
+      if (!resp.ok) {
+        const msg = await parseGuardrailError(resp, "Couldn't export the Excel file.");
+        showAlert(msg, "error");
+        return;
+      }
+      const blob = await resp.blob();
+      const safeSlug = (tenantSlug || "brand").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-|-$/g, "") || "brand";
+      const rangePart =
+        dateFrom && dateTo
+          ? `${dateFrom}-to-${dateTo}`
+          : dateFrom
+            ? `from-${dateFrom}`
+            : dateTo
+              ? `through-${dateTo}`
+              : "all-dates";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${safeSlug}-approved-recaps-${rangePart}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showAlert("Excel export downloaded (client-safe approved recaps with photo links).", "success");
+      onClose();
+    } catch {
+      showAlert("Couldn't reach the server to build the Excel file.", "error");
+    } finally {
+      setExcelBusy(false);
+    }
+  };
 
   // CSV export of the currently-visible recaps (respects retailer /
   // state / RMM / search filters). Filename includes today's date.
@@ -213,6 +314,20 @@ export default function RecapsOpsPopover({
         </button>
       </div>
       <LinkedSheetChip />
+      <button
+        type="button"
+        onClick={() => {
+          void exportExcel();
+        }}
+        disabled={excelBusy}
+        data-testid="export-recaps-xlsx"
+        className="px-3 py-2 rounded-xl text-sm font-semibold text-left cursor-pointer disabled:opacity-60"
+        style={ghostBtn}
+      >
+        {excelBusy
+          ? "Preparing Excel…"
+          : "↓ Export Excel (Client-safe)"}
+      </button>
       <button
         type="button"
         onClick={() => {
