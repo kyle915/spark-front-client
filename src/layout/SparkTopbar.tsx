@@ -316,7 +316,7 @@ export const SparkTopbar: React.FC = () => {
         </button>
 
         <div
-          className="inline-flex items-center h-11 md:h-8 rounded-[8px] overflow-hidden"
+          className="inline-flex items-center box-content h-11 md:box-border md:h-8 rounded-[8px] overflow-hidden"
           style={{
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",

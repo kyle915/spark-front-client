@@ -4,7 +4,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { ASK_SPARK_EVENT, type OpenAskSparkDetail } from "@/lib/askSparkEvent";
-import { askAiSubjectFromTenant } from "./askAiSubjectName";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { routeAskSparkPrompts } from "./routeAskSparkPrompts";
 
 // Lazy-load the heavy Ask Spark chat panels (react-markdown, remark/rehype,
@@ -159,12 +159,12 @@ export default function AskSparkHost() {
               open={state.open}
               tenantId={activeTenantId || ""}
               tenantName={
-                activeTenantId
-                  ? askAiSubjectFromTenant({
-                      name: null,
-                      requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
-                    })
-                  : "All Brands · Ops"
+                !activeTenantId
+                  ? "All Brands · Ops"
+                  : activeTenantId === tenantId
+                    ? tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug)
+                    : // Opened for another brand: the workspace name would be wrong.
+                      undefined
               }
               scope="tenant"
               initialQuestion={state.question}

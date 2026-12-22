@@ -4351,7 +4351,8 @@ main table th {
       min-height: var(--spark-hit, 44px);
     }
   }
-  .spark-hub-tab {
+  .spark-hub-tab,
+  a.pill-btn:not(table *) {
     display: inline-flex;
     align-items: center;
     min-height: var(--spark-hit, 44px);
