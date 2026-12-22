@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s105o",
+    date: "December 21, 2026",
+    title: "Original Admin menu restored and faster server response times",
+    staffOnly: true,
+    items: [
+      "Original Admin menu restored — Brought back the grouped Today, Requests, Recaps, Analytics, Workspace, Admin, Build, Catalogs, and System sidebar sections while keeping Billing & Invoices removed from client view.",
+      "Warm server & database indexes — Kept one warm server instance running to remove cold-start delays and added concurrent database indexes for recap files, field values, attendance lookups, and event end times.",
+    ],
+  },
+  {
     id: "2026-12-21s104o",
     date: "December 21, 2026",
     title: "Full Admin sidebar restored and engagement-led KPI fallback",
@@ -206,6 +216,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s105o",
   "2026-12-21s104",
   "2026-12-21s104o",
   "2026-12-21s103o",

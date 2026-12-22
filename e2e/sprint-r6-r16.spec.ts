@@ -321,22 +321,21 @@ test.describe("F19: R7 Client sidebar declutter, + New Request CTA & tab consoli
     await expect(page).toHaveURL(/\/requests\/create/);
     await assertNoHorizontalOverflow(page);
 
-    // Admin mode retains multi-agency links (inside Settings directory after PR 3)
+    // Admin mode retains multi-agency links (inside Workspace sidebar section)
     await openR6Route(page, {
       path: "/requests/list",
       readyText: "Master tracker",
       persona: "admin-multi",
     });
-    await sidebar.getByRole("link", { name: "Settings", exact: true }).click();
-    const settingsDir = page.getByLabel("Admin and workspace pages");
+    await sidebar.getByRole("button", { name: "Workspace", exact: true }).click();
     await expect(
-      settingsDir.getByRole("link", { name: /Workspace & Agencies/i }),
+      sidebar.getByRole("link", { name: "Workspace & Agencies" }),
     ).toBeVisible();
     await expect(
-      settingsDir.getByRole("link", { name: /Provider CSV Imports/i }),
+      sidebar.getByRole("link", { name: "Provider CSV Imports" }),
     ).toBeVisible();
     await expect(
-      settingsDir.getByRole("link", { name: /Finance Queue/i }),
+      sidebar.getByRole("link", { name: "Finance Queue" }),
     ).toBeVisible();
 
     assertNoCrashes(guards);
