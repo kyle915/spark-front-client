@@ -24,7 +24,7 @@ import {
 } from "@/layout/tenantLogo";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { RecapShareFieldSections } from "@/recap/RecapFieldRows";
-import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
+import { clientSafeBaName } from "@/utils/clientSafeBaName";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import { formatMetaDate } from "@/public/program/PublicProgram";
@@ -767,7 +767,10 @@ const PublicRecap: React.FC = () => {
               {place || recap.address || "—"}
               {" · "}
               {fmtDate(recap.date)}
-              {recap.ambassadorName ? ` · ${recap.ambassadorName}` : ""}
+              {(() => {
+                const safeBa = clientSafeBaName(recap.ambassadorName);
+                return safeBa ? ` · ${safeBa}` : "";
+              })()}
             </p>
           </header>
 
@@ -1035,20 +1038,6 @@ const PublicRecap: React.FC = () => {
               </div>
             </div>
           </div>
-
-          {token ? (
-            <BuyerNextStepCard
-              kind="recap"
-              token={token}
-              brandName={brandName}
-              defaultCompany={recap.retailer || undefined}
-              accentHex={
-                brand?.primary ||
-                brand?.cssVariables?.["--color-primary"] ||
-                "#14160f"
-              }
-            />
-          ) : null}
         </div>,
         (() => {
           const topSkuNames = extractTopRecapSkuNames(recap);
