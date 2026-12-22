@@ -428,8 +428,8 @@ const PacingBody: React.FC<{
         </div>
         <p className="text-sm" style={META}>
           {pacing.paceNote}
-          {pacing.incompleteCostVisits > 0
-            ? ` · ${pacing.incompleteCostVisits} visit(s) still missing complete costs.`
+          {costsComplete && pacing.incompleteCostVisits > 0
+            ? ` ${pacing.incompleteCostVisits} ${pacing.incompleteCostVisits === 1 ? "visit is" : "visits are"} still missing costs.`
             : ""}
         </p>
 

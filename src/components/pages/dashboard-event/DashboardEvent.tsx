@@ -551,7 +551,7 @@ function DashboardInner() {
               </Suspense>
             </ErrorBoundary>
           ) : null}
-          <div id="ops-staffing" className="empty:hidden" style={{ scrollMarginTop: 84 }}>
+          <div id="ops-staffing" className="empty:hidden flex flex-col gap-4 lg:gap-5" style={{ scrollMarginTop: 84 }}>
             <ErrorBoundary fallback={null}>
               <Suspense
                 fallback={

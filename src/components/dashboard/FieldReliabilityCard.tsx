@@ -51,15 +51,15 @@ export const FieldReliabilityCardView: React.FC<{ data: Reliability }> = ({
     <section
       aria-label="Team reliability"
       data-rail-card=""
-      className="spark-card spark-stat-band space-y-3"
+      className="spark-card spark-stat-band flex flex-col gap-3"
     >
-      <p className="spark-kpi-label">Reliability · last {data.days} days</p>
-      <div className={rows.length > 1 ? "grid grid-cols-2 gap-3" : ""}>
+      <p className="spark-kpi-label m-0">Reliability · last {data.days} days</p>
+      <div className={rows.length > 1 ? "grid grid-cols-2 gap-6" : ""}>
         {rows.map((row) => (
           <Link
             key={row.key}
             to={row.to}
-            className="block rounded-xl p-2.5 -m-1 no-underline transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
+            className="block rounded-lg p-2 -m-2 no-underline transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
           >
             <p className="text-sm m-0" style={{ color: "var(--spark-text-secondary)" }}>
               {row.label}

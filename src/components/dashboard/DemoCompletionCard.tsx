@@ -14,10 +14,10 @@ export const DemoCompletionCardView: React.FC<{ data: Completion }> = ({ data })
     <section
       aria-label="Demo completion"
       data-rail-card=""
-      className="spark-card spark-stat-band space-y-3"
+      className="spark-card spark-stat-band flex flex-col gap-3"
     >
-      <p className="spark-kpi-label">Demo completion · last {data.days} days</p>
-      <ul className="m-0 p-0 list-none space-y-2.5">
+      <p className="spark-kpi-label m-0">Demo completion · last {data.days} days</p>
+      <ul className="m-0 p-0 list-none flex flex-col gap-3">
         {completionSteps(data).map((step) => (
           <li key={step.key}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -54,7 +54,10 @@ export const DemoCompletionCardView: React.FC<{ data: Completion }> = ({ data })
         ))}
       </ul>
       {wait ? (
-        <p className="text-sm m-0" style={{ color: "var(--spark-text)" }}>
+        <p
+          className="text-sm m-0 pt-3 border-t border-spark-hairline"
+          style={{ color: "var(--spark-text)" }}
+        >
           Clients usually see a recap <strong className="tab-num">{wait}</strong> after the demo
           ends.{" "}
           <span style={{ color: "var(--spark-text-meta)" }}>
