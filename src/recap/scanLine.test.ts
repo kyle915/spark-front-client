@@ -37,4 +37,16 @@ describe("scanRecapLine", () => {
       }),
     ).toContain("1 engagement");
   });
+
+  it("adds units sold when there are any on file", () => {
+    const line = scanRecapLine({
+      who: "Ada",
+      activation: "Retail",
+      date: "Nov 1, 2026",
+      status: "Approved",
+      engagements: 1200,
+      sold: 3,
+    });
+    expect(line).toMatch(/1,200 engagements · 3 sold$/);
+  });
 });

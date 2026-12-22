@@ -367,6 +367,15 @@ export type RecapsListFetchPolicy =
   | "store-and-network"
   | "network-only";
 
+/**
+ * Sums and rates may only be shown once every matching recap is loaded;
+ * before that they would be a partial figure beside the full count.
+ */
+export const recapTotalsComplete = (
+  meta: Pick<Meta, "total" | "loaded" | "hasMore" | "filteredTotal">,
+): boolean =>
+  meta.filteredTotal > 0 && !meta.hasMore && meta.loaded >= meta.total;
+
 export type Meta = {
   retailers: string[];
   states: string[];
