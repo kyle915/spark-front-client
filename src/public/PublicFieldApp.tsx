@@ -47,6 +47,8 @@ const PublicPhotoAlbum = lazy(
   () => import("@/public/photos/PublicPhotoAlbum"),
 );
 
+const PublicDeadLink = lazy(() => import("@/public/PublicDeadLink"));
+
 const Fallback = () => (
   <div
     className="min-h-[100dvh] flex items-start justify-center"
@@ -96,6 +98,18 @@ export default function PublicFieldApp() {
           <Route path="/program/:token" element={<PublicProgram />} />
           <Route path="/store-dossier/:token" element={<PublicStoreDossier />} />
           <Route path="/photo-album/:token" element={<PublicPhotoAlbum />} />
+          {/* A link cut off before its code matched nothing: a blank dark page. */}
+          <Route
+            path="*"
+            element={
+              <PublicDeadLink
+                eyebrow="Link"
+                title="This link is incomplete"
+                message="Part of the address is missing, so we can't tell which page to open."
+                nextStep="Open the link again from the original message, or ask the person who sent it for the full link."
+              />
+            }
+          />
         </Routes>
       </Suspense>
       </CheckinErrorBoundary>

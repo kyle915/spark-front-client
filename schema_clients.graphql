@@ -5365,6 +5365,7 @@ type DemoBudgetPacingAndLeaderboard {
   ntbConsumers: Int!
   ntbSharePct: Float
   costPerNtbTrier: String
+  laborMissingVisits: Int!
 }
 
 type DemoBudgetTargetItem {
@@ -10119,6 +10120,7 @@ type Query {
   recentLocationPings(withinMinutes: Int! = 30, tenantId: ID = null): [LocationPingType!]!
   staffingBoard(startDate: String!, endDate: String!, tenantId: ID = null): [StaffingBoardShift!]!
   fieldReliability(tenantId: ID = null, days: Int! = 30): FieldReliability
+  demoCompletion(tenantId: ID = null, days: Int! = 30): DemoCompletion
   calendarStaffingWeek(startDate: String!, endDate: String!, tenantId: ID = null): CalendarStaffingWeekPayload!
   staffingSearch(question: String = null, filter: StaffingSearchFilterInput = null): StaffingSearchResult
   clientLiveToken(tenantId: ID!): String!
@@ -13496,6 +13498,16 @@ type StaffingBoardBA {
   isApproved: Boolean!
   brandCertified: Boolean!
   certStatus: String!
+}
+
+type DemoCompletion {
+  days: Int!
+  booked: Int!
+  worked: Int!
+  filed: Int!
+  approved: Int!
+  clientWaitHours: Float
+  clientWaitDemos: Int!
 }
 
 type FieldReliability {

@@ -10,6 +10,7 @@ import {
   formatPaceRate,
   formatRoiGroupDisplayLabel,
   formatRoiReallocationBrief,
+  laborCostsComplete,
   paceStatusLabel,
   sortAndFilterRoiLeaderboard,
   spendBarPct,
@@ -129,7 +130,7 @@ describe("roiPacingHelpers", () => {
     expect(under?.expectedToDate).toBe(5000);
     expect(under?.paceDelta).toBe(-2500);
     expect(under?.paceNote).toContain("$2,500 under pace");
-    expect(under?.paceNote).toContain("day 15/30");
+    expect(under?.paceNote).toContain("day 15 of 30");
 
     const over = computeMonthEndVarianceReadout({
       targetAmount: "8000",
@@ -204,7 +205,7 @@ describe("roiPacingHelpers", () => {
       },
     ];
 
-    expect(formatRoiGroupDisplayLabel("Unknown")).toBe("Unassigned / Direct");
+    expect(formatRoiGroupDisplayLabel("Unknown")).toBe("Store not matched");
     expect(formatRoiGroupDisplayLabel("Total Wine")).toBe("Total Wine");
 
     const baseline = computeWorkspaceEfficiencyBaseline(
@@ -374,6 +375,53 @@ describe("roiPacingHelpers", () => {
     expect(brief).toContain("Total Wine (1.4× avg)");
     expect(brief).toContain("Reallocate / Audit Candidates");
     expect(brief).toContain("Kroger (-40% vs avg)");
+  });
+
+  it("knows whether labor cost is complete", () => {
+    expect(laborCostsComplete({ visitCount: 35 })).toBe(true);
+    expect(laborCostsComplete({ visitCount: 35, laborMissingVisits: 0 })).toBe(true);
+    expect(laborCostsComplete({ visitCount: 35, laborMissingVisits: 1 })).toBe(false);
+  });
+
+  it("keeps cost rates out of the brief while labor is missing", () => {
+    const rows: RoiLeaderboardRowLike[] = [
+      {
+        groupKey: "tw",
+        groupLabel: "Total Wine",
+        visitCount: 10,
+        demoDollars: "100",
+        units: 280,
+        unitsPerDollar: "2.80",
+      },
+    ];
+    const brief = formatRoiReallocationBrief({
+      month: "2026-12",
+      groupBy: "retailer",
+      spentAmount: "1293",
+      ntbSharePct: 61.5,
+      costPerNtbTrier: "2.00",
+      rows,
+      baseline: computeWorkspaceEfficiencyBaseline([], "units_per_dollar"),
+      costsComplete: false,
+    });
+    expect(brief).toContain("Spent $1,293 (labor not included)");
+    expect(brief).toContain("61.5% NTB");
+    expect(brief).toContain("Cost rates appear once every visit has its demo fee.");
+    expect(brief).not.toMatch(/NTB trier|units\/\$|u\/\$/);
+  });
+
+  it("sorts the unmatched group last in both directions", () => {
+    const rows: RoiLeaderboardRowLike[] = [
+      { groupKey: "unknown", groupLabel: "Unknown", visitCount: 90, units: 900 },
+      { groupKey: "tw", groupLabel: "Total Wine", visitCount: 1, units: 1 },
+    ];
+    for (const dir of ["asc", "desc"] as const) {
+      for (const key of ["units", "groupLabel"] as const) {
+        expect(
+          sortAndFilterRoiLeaderboard(rows, "", key, dir).map((r) => r.groupKey),
+        ).toEqual(["tw", "unknown"]);
+      }
+    }
   });
 
   it("wires variance strip, efficiency index badges, brief copy, and buyer deck handoff in RoiPacingPage", () => {

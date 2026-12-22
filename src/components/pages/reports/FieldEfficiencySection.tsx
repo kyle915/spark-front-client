@@ -13,6 +13,7 @@ import {
   extractRetailerBannerName,
   useBuyerPackStore,
 } from "@/store/buyerPackStore";
+import { RowRevealAction } from "@/components/charts/RowRevealAction";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
@@ -443,6 +444,7 @@ export const EfficiencyTable: React.FC<{
               return (
                 <tr
                   key={`${idx}-${r.label}`}
+                  className="group/row"
                   style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
                 >
                   <td
@@ -470,22 +472,24 @@ export const EfficiencyTable: React.FC<{
                           {displayLabel}
                         </button>
                         {extractRetailerBannerName(displayLabel) ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              useBuyerPackStore.getState().openBuyerPack({
-                                retailer: extractRetailerBannerName(displayLabel),
-                                tenantId: tenantId ?? null,
-                                startDate,
-                                endDate,
-                                autoGenerate: true,
-                              })
-                            }
-                            className="spark-btn-ghost !py-0.5 !px-2 !text-xs whitespace-nowrap shrink-0 cursor-pointer"
-                            title={`Build Buyer Pitch Pack for ${extractRetailerBannerName(displayLabel)}`}
-                          >
-                            Build Buyer Pack
-                          </button>
+                          <RowRevealAction label={displayLabel}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                useBuyerPackStore.getState().openBuyerPack({
+                                  retailer: extractRetailerBannerName(displayLabel),
+                                  tenantId: tenantId ?? null,
+                                  startDate,
+                                  endDate,
+                                  autoGenerate: true,
+                                })
+                              }
+                              className="spark-btn-ghost !py-0.5 !px-2 !text-xs whitespace-nowrap shrink-0 cursor-pointer"
+                              title={`Build Buyer Pitch Pack for ${extractRetailerBannerName(displayLabel)}`}
+                            >
+                              Build Buyer Pack
+                            </button>
+                          </RowRevealAction>
                         ) : null}
                       </div>
                     ) : (

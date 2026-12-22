@@ -153,11 +153,12 @@ export const REPORT_SECTIONS: ReadonlyArray<{
   band: ReportSectionBand | null;
 }> = [
   { id: "report-kpis", label: "Headline KPIs", band: null },
-  { id: "program-brief", label: "Brief", band: "overview" },
   { id: "report-velocity", label: "Breakdowns", band: "stores" },
   { id: "report-efficiency", label: "Hourly ROI", band: "stores" },
+  { id: "report-cohorts", label: "Repeat stores", band: "stores" },
   { id: "report-markets", label: "Markets", band: "stores" },
   { id: "report-themes", label: "Shopper voice", band: "shelf" },
+  { id: "report-competitors", label: "Other brands", band: "shelf" },
   { id: "report-shelf", label: "On-shelf audit", band: "shelf" },
   { id: "report-photos", label: "Photos & proof", band: "photos" },
 ];

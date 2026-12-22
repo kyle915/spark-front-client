@@ -16,6 +16,9 @@ import ClientProgramSnapshot, {
   type ClientPurchaseIntentSummary,
 } from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
+import RebookDecision from "./RebookDecision";
+import RepeatVisitLine from "./RepeatVisitLine";
+import { canCreateRequests } from "./clientHomeInsights";
 import {
   readClientDashboardTabFromHash,
   resolveClientDashboardLegacyHash,
@@ -87,6 +90,7 @@ const LazyFieldMarketingScorecard = lazy(
 );
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
+import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 import {
   ProgramPerformanceStage,
   type ProgramStageSummary,
@@ -97,7 +101,6 @@ import { copyOrDownloadBrandedCard } from "@/shared/copyBrandedCard";
 import {
   CLIENT_HOME_PERIOD_OPTIONS,
   computeSnapshotHorizon,
-  horizonComparisonShortLabel,
   lookaheadDaysForHorizon,
   retailerBarFillPct,
   SNAPSHOT_HORIZON_OPTIONS,
@@ -1284,7 +1287,10 @@ const ClientInner: React.FC = () => {
           const overviewContent = (
             <>
               {/* 1. Date range + single Export menu */}
-              <div className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div
+                className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+                style={SOLID_STICKY_BAR}
+              >
                 <div
                   className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full"
                   role="region"
@@ -1297,11 +1303,11 @@ const ClientInner: React.FC = () => {
                     options={CLIENT_HOME_PERIOD_OPTIONS}
                     className="max-w-full overflow-x-auto spark-scroll-fade"
                   />
-                  <span className="hidden sm:inline text-xs font-medium tab-num text-spark-meta">
-                    {execPreset
-                      ? `${horizonWindow.heading} (${horizonWindow.startDate} – ${horizonWindow.endDate})`
-                      : horizonComparisonShortLabel(horizon)}
-                  </span>
+                  {execPreset ? (
+                    <span className="hidden sm:inline text-xs font-medium tab-num text-spark-meta">
+                      {`${horizonWindow.heading} (${horizonWindow.startDate} – ${horizonWindow.endDate})`}
+                    </span>
+                  ) : null}
                 </div>
 
                 <div className="relative shrink-0" ref={exportMenuRef}>
@@ -1420,16 +1426,25 @@ const ClientInner: React.FC = () => {
                 </section>
 
                 {/* 3. Needs your decision (hidden when empty; excludes Ignite's internal overdue recaps) */}
-                {hasClientActions ? (
+                <RebookDecision
+                  enabled={Boolean(tenantId) && program !== "field" && canCreateRequests(user)}
+                  tenantId={tenantIdStr}
+                  startDate={horizonWindow.startDate}
+                  endDate={horizonWindow.endDate}
+                  {...territoryFilterArgs(scope)}
+                  periodLabel={horizonWindow.heading}
+                >
+                  {(rebook) => hasClientActions || rebook ? (
                   <section
                     data-present-hide="true"
                     data-testid="client-home-needs-decision"
                     aria-label="Needs your decision"
-                    className="spark-card px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3"
+                    className="spark-card px-4 py-3 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-3 sm:gap-y-1"
                   >
                     <h2 className="text-sm font-semibold m-0 text-spark-text">
                       Needs your decision
                     </h2>
+                    {hasClientActions ? (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
                       {counts.approvals > 0 ? (
                         <button
@@ -1478,8 +1493,11 @@ const ClientInner: React.FC = () => {
                         </button>
                       ) : null}
                     </div>
+                    ) : null}
+                    {rebook}
                   </section>
-                ) : null}
+                  ) : null}
+                </RebookDecision>
 
                 {/* 4. Only metrics that apply to this brand, then one chart */}
                 {tenantId ? (
@@ -1503,6 +1521,19 @@ const ClientInner: React.FC = () => {
                 {tenantId && program !== "field" ? (
                   <ErrorBoundary fallback={null}>
                     <PaceToGoalHero tenantId={tenantId} onlyWithTarget />
+                  </ErrorBoundary>
+                ) : null}
+
+                {tenantId ? (
+                  <ErrorBoundary fallback={null}>
+                    <Suspense fallback={null}>
+                      <RepeatVisitLine
+                        tenantId={tenantIdStr}
+                        startDate={horizonWindow.startDate}
+                        endDate={horizonWindow.endDate}
+                        {...territoryFilterArgs(scope)}
+                      />
+                    </Suspense>
                   </ErrorBoundary>
                 ) : null}
 

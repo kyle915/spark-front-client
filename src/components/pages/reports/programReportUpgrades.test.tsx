@@ -196,7 +196,8 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     expect(reportsSrc).toContain("Export CSV");
     expect(reportsSrc).toContain("Export PDF");
     expect(reportsSrc).toContain("Build deck");
-    expect(reportsSrc).toContain("Share &amp; schedule");
+    expect(reportsSrc).toContain("Share live link &amp; schedule");
+    expect(reportsSrc).toContain("Share a frozen copy");
     expect(reportsSrc).toContain('aria-label="Date range and compare prior window"');
     expect(reportsSrc).toContain("Compare prior window");
     expect(reportsSrc).toContain('aria-label="Report sections"');

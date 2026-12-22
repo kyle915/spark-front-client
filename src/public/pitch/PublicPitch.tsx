@@ -1,3 +1,4 @@
+import { pitchAsOfLabel } from "./pitchAsOf";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import {
@@ -1157,6 +1158,7 @@ const PublicPitch: React.FC = () => {
     data.periodStart && data.periodEnd
       ? `${data.periodStart} → ${data.periodEnd}`
       : "";
+  const asOfLabel = pitchAsOfLabel(data);
 
   const lightbox: PhotoLightboxItem[] = photos.map((p) => {
     const store = (p.store || p.retailer || "").trim();
@@ -1666,6 +1668,9 @@ const PublicPitch: React.FC = () => {
                       <p className="text-sm tab-num text-recap-muted">
                         {[periodLabel, scopeLabel].filter(Boolean).join(" · ")}
                       </p>
+                      {asOfLabel ? (
+                        <p className="text-xs tab-num text-recap-muted">{asOfLabel}</p>
+                      ) : null}
                     </div>
                     {sellStory ? (
                       <div
@@ -3830,6 +3835,9 @@ const PublicPitch: React.FC = () => {
                 >
                   {data.title || "Retail Buyer Proof Pack"}
                 </h1>
+                {asOfLabel ? (
+                  <p className="text-xs text-recap-muted tab-num">{asOfLabel}</p>
+                ) : null}
                 {data.subtitle ? (
                   <p className="text-sm sm:text-base text-recap-muted">
                     {data.subtitle}
@@ -5491,7 +5499,7 @@ const PublicPitch: React.FC = () => {
                 <span>
                   Verified field activation data compiled from approved recaps on Spark by Ignite Productions.
                 </span>
-                {periodLabel ? <span className="tab-num">{periodLabel}</span> : null}
+                {asOfLabel ? <span className="tab-num">{asOfLabel}</span> : null}
               </footer>
             </div>
           </article>

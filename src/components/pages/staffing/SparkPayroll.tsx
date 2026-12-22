@@ -1,3 +1,4 @@
+import { displayContact, displayEmail, displayPersonName, displayPhone } from "@/utils/personDisplay";
 import StatusChip from "@/shared/StatusChip";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -322,7 +323,7 @@ const WingspanReconcileModal: React.FC<{
                           key={`${m.approvalUuid}-${m.paymentId}`}
                           style={{ borderTop: "1px solid var(--spark-border)" }}
                         >
-                          <td className="px-3 py-2 font-medium">{m.ambassadorEmail}</td>
+                          <td className="px-3 py-2 font-medium">{displayContact(m.ambassadorEmail)}</td>
                           <td
                             className="px-3 py-2"
                             style={{ color: "var(--spark-text-secondary)" }}
@@ -613,7 +614,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
       return next;
     });
     showUndoable(
-      `Marking ${row.name} (${payoutLabel}) paid…`,
+      `Marking ${displayPersonName(row.name)} (${payoutLabel}) paid…`,
       () => {
         setHeldPaidUuids((prev) => {
           const next = new Set(prev);
@@ -1151,7 +1152,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                           <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
                             {openUuid === r.ambassadorUuid ? "▾" : "▸"}
                           </span>
-                          {r.name}
+                          {displayPersonName(r.name)}
                         </button>
                         {hasHigh ? (
                           <span
@@ -1175,14 +1176,14 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                         <GeofenceBadge miles={r.geofenceMismatchMiles} compact />
                         <BaFlagChip shifts={flagsByBa.get(r.ambassadorUuid)} />
                       </div>
-                      {r.phone ? (
+                      {displayPhone(r.phone, r.email) ? (
                         <p className="text-xs m-0 mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
-                          {r.phone}
+                          {displayPhone(r.phone, r.email)}
                         </p>
                       ) : null}
-                      {r.email ? (
+                      {displayEmail(r.email) ? (
                         <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-                          {r.email}
+                          {displayEmail(r.email)}
                         </p>
                       ) : null}
                     </td>

@@ -154,8 +154,7 @@ describe("Wave 4 All-Six Spark Upgrades", () => {
 
     const brief = formatBuyerReportActionBrief(sampleRows, {
       brandName: "Meadowlark",
-      periodStart: "2026-10-01",
-      periodEnd: "2026-12-10",
+      periodLabel: "Oct 1 – Dec 10, 2026",
       totalVisits: 6,
       totalSupportedCost: "1450.00",
       retailerFilter: "Whole Foods",

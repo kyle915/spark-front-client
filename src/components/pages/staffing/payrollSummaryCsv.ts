@@ -1,3 +1,5 @@
+import { displayEmail, displayPhone } from "@/utils/personDisplay";
+
 export const PAYROLL_SUMMARY_CSV_HEADER = [
   "BA",
   "Phone",
@@ -75,8 +77,8 @@ export function payrollSummaryCsv(sheet: PayrollCsvSheet): string {
     lines.push(
       [
         esc(r.name),
-        esc(r.phone || ""),
-        esc(r.email || ""),
+        esc(r.phone || displayPhone(null, r.email)),
+        esc(displayEmail(r.email)),
         String(r.shifts),
         String(r.hours),
         String(r.estimatedShifts),

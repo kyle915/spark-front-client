@@ -13,6 +13,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   ArrowUpRight,
   CheckCircle2,
+  ChevronRight,
   MoreHorizontal,
   X,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { apiOrigin, authHeader } from "@/api/httpClient";
 import { switchWorkspace } from "@/layout/workspaceSwitch";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import SparkConfirm from "@/shared/SparkConfirm";
 import type { OpsTriagePayload } from "./CrossTenantOpsTriageStrip";
 import { fetchEventPeekDetail, type EventPeekDetail } from "./eventPeekClient";
@@ -44,6 +46,9 @@ import {
   extractBrandOptions,
   extractTypeFilterOptions,
   filterQueueItems,
+  groupProblemLabel,
+  groupQueueItems,
+  oldestAge,
   type AdminWorkQueueItem,
   type QueueItemType,
 } from "./adminWorkQueueModel";
@@ -55,22 +60,27 @@ const InviteBAModal = lazy(() => import("@/requests/InviteBAModal"));
 const EventQuickPeekSheet = lazy(() => import("./EventQuickPeekSheet"));
 
 const INITIAL_VISIBLE_ROWS = 15;
+// The queue waits for every source, so a stuck one must not hold it back.
+const OPS_TRIAGE_TIMEOUT_MS = 15_000;
 
 interface LiveShiftsState {
   today: BoardShift[];
   yesterday: BoardShift[];
   loaded: boolean;
+  failed?: boolean;
 }
 
 interface RequestCountsState {
   stale: number;
   unscheduled: number;
   loaded: boolean;
+  failed?: boolean;
 }
 
 interface AttentionNoticesState {
   items: AttentionStripItem[];
   loaded: boolean;
+  failed?: boolean;
 }
 
 const EMPTY_LIVE_SHIFTS: LiveShiftsState = {
@@ -149,6 +159,7 @@ async function fetchOpsTriage(): Promise<OpsTriagePayload | null> {
   const url = `${apiOrigin()}/api/admin/ops-triage?limit=20`;
   const resp = await fetch(url, {
     method: "GET",
+    signal: AbortSignal.timeout(OPS_TRIAGE_TIMEOUT_MS),
     headers: {
       Accept: "application/json",
       ...authHeader(),
@@ -160,12 +171,13 @@ async function fetchOpsTriage(): Promise<OpsTriagePayload | null> {
   return body;
 }
 
-const SourceSettledFallback: React.FC<{ onSettled: () => void }> = ({
-  onSettled,
+/** Lets the queue stop waiting on a source whose query failed. */
+const SourceFailedFallback: React.FC<{ onFailed: () => void }> = ({
+  onFailed,
 }) => {
   useEffect(() => {
-    onSettled();
-  }, [onSettled]);
+    onFailed();
+  }, [onFailed]);
   return null;
 };
 
@@ -253,6 +265,145 @@ const ActiveRequestsMetaLink: React.FC = () => {
   );
 };
 
+type QueueRowModel =
+  | { kind: "item"; key: string; item: AdminWorkQueueItem; nested: boolean }
+  | {
+      kind: "group";
+      key: string;
+      items: ReadonlyArray<AdminWorkQueueItem>;
+      open: boolean;
+    };
+
+const ROW_BUTTON =
+  "px-2.5 py-1 rounded-[8px] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors bg-spark-surface-2 text-spark-text border border-spark-border hover:opacity-90";
+
+/** Line 2 of a row: plain facts, then the age, the only part that turns orange. */
+const RowMeta: React.FC<{
+  facts: ReadonlyArray<string | null | undefined>;
+  age: string | null;
+  urgent: boolean;
+}> = ({ facts, age, urgent }) => {
+  const text = facts.filter(Boolean).join(" · ");
+  return (
+    <p className="text-xs leading-snug m-0 mt-0.5 tabular-nums break-words text-spark-secondary">
+      {text}
+      {age ? (
+        <>
+          {text ? " · " : ""}
+          <span
+            className="font-medium"
+            style={{ color: urgent ? "var(--spark-orange)" : "var(--spark-text-meta)" }}
+          >
+            {age} old
+          </span>
+        </>
+      ) : null}
+    </p>
+  );
+};
+
+const ItemRow: React.FC<{
+  item: AdminWorkQueueItem;
+  busy: boolean;
+  onAction: () => void;
+  onDiscard: () => void;
+}> = ({ item, busy, onAction, onDiscard }) => (
+  <div className="flex items-center gap-3 min-w-0">
+    <span
+      className="h-1.5 w-1.5 rounded-full shrink-0 self-start mt-[7px]"
+      style={{ background: "var(--spark-border)" }}
+      aria-hidden="true"
+    />
+    <div className="min-w-0 flex-1">
+      <p className="text-[13px] leading-snug m-0 font-medium break-words text-spark-text">
+        {item.problem}
+        {item.store ? <span className="font-normal"> · {item.store}</span> : null}
+      </p>
+      <RowMeta
+        facts={[item.brandName, item.person, item.dateLabel]}
+        age={item.ageLabel}
+        urgent={item.tier === 0}
+      />
+    </div>
+    <div className="flex items-center justify-end gap-1 shrink-0">
+      <button
+        type="button"
+        onClick={onAction}
+        tabIndex={-1}
+        title={
+          item.actionKind === "ops_switch"
+            ? `Switch to ${item.brandName} and open`
+            : undefined
+        }
+        className={ROW_BUTTON}
+      >
+        {item.actionLabel}
+      </button>
+      {item.discardable ? (
+        <button
+          type="button"
+          disabled={busy}
+          tabIndex={-1}
+          aria-label="Discard for all admins"
+          title="Discard for all admins"
+          onClick={onDiscard}
+          className="h-7 w-7 rounded-[8px] inline-flex items-center justify-center shrink-0 cursor-pointer transition-opacity disabled:opacity-40 opacity-100 [@media(hover:hover)]:opacity-40 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 hover:bg-[rgba(var(--spark-ink-rgb),0.08)] bg-transparent border-0 text-spark-meta"
+        >
+          <X size={13} strokeWidth={2} aria-hidden="true" />
+        </button>
+      ) : (
+        <span className="h-7 w-7 shrink-0 max-md:hidden" aria-hidden="true" />
+      )}
+    </div>
+  </div>
+);
+
+const MAX_GROUP_STORES = 3;
+
+const GroupRow: React.FC<{
+  row: Extract<QueueRowModel, { kind: "group" }>;
+  onToggle: () => void;
+}> = ({ row, onToggle }) => {
+  const stores = [...new Set(row.items.map((item) => item.store).filter(Boolean))];
+  const more = stores.length - MAX_GROUP_STORES;
+  const oldest = oldestAge(row.items);
+  return (
+    <div className="flex items-center gap-3 min-w-0">
+      <ChevronRight
+        size={13}
+        strokeWidth={2}
+        aria-hidden="true"
+        className={`shrink-0 self-start mt-[3px] -ml-0.5 -mr-[5px] text-spark-meta transition-transform motion-reduce:transition-none ${row.open ? "rotate-90" : ""}`}
+      />
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] leading-snug m-0 font-medium break-words text-spark-text">
+          {groupProblemLabel(row.items)}
+          <span className="font-normal"> · {row.items.length} items</span>
+        </p>
+        <RowMeta
+          facts={[
+            row.items[0].brandName,
+            stores.slice(0, MAX_GROUP_STORES).join(", ") +
+              (more > 0 ? ` and ${more} more` : ""),
+          ]}
+          age={oldest?.ageLabel ?? null}
+          urgent={oldest?.tier === 0}
+        />
+      </div>
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-expanded={row.open}
+        onClick={onToggle}
+        className={ROW_BUTTON}
+      >
+        {row.open ? "Hide" : `Show ${row.items.length}`}
+      </button>
+      <span className="h-7 w-7 -ml-2 shrink-0 max-md:hidden" aria-hidden="true" />
+    </div>
+  );
+};
+
 export interface AdminWorkQueueProps {
   refreshTick?: number;
 }
@@ -263,6 +414,9 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   const user = useAuthStore((s) => s.user);
   const tenantId = useAuthStore((s) => s.tenantId);
   const tenantUuid = useAuthStore((s) => s.tenantUuid);
+  const fallbackBrandName = useAuthStore((s) =>
+    tenantDisplayName(s.tenantMeta?.requestUrlName, s.tenantSlug),
+  );
   const { isClient, isAdmin } = useSparkRole();
   const showAlert = useAlertStore((s) => s.showAlert);
   const navigate = useNavigate();
@@ -275,6 +429,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   const [notices, setNotices] = useState<AttentionNoticesState>(EMPTY_NOTICES);
   const [opsTriage, setOpsTriage] = useState<OpsTriagePayload | null>(null);
   const [opsLoaded, setOpsLoaded] = useState(false);
+  const [opsFailed, setOpsFailed] = useState(false);
 
   const [localLiveKey, setLocalLiveKey] = useState(0);
   const [localNoticeKey, setLocalNoticeKey] = useState(0);
@@ -282,6 +437,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   const [brandFilter, setBrandFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<QueueItemType | "all">("all");
   const [expanded, setExpanded] = useState(false);
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
   const [focusIndex, setFocusIndex] = useState(0);
   const [banner, setBanner] = useState<string | null>(null);
 
@@ -306,14 +462,14 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   const liveFetchKey = refreshTick + localLiveKey;
   const noticeFetchKey = refreshTick + localNoticeKey;
 
-  const markLiveSettled = useCallback(() => {
-    setLiveShifts((prev) => (prev.loaded ? prev : { ...prev, loaded: true }));
+  const markLiveFailed = useCallback(() => {
+    setLiveShifts((prev) => ({ ...prev, loaded: true, failed: true }));
   }, []);
-  const markRequestsSettled = useCallback(() => {
-    setRequestCounts((prev) => (prev.loaded ? prev : { ...prev, loaded: true }));
+  const markRequestsFailed = useCallback(() => {
+    setRequestCounts((prev) => ({ ...prev, loaded: true, failed: true }));
   }, []);
-  const markNoticesSettled = useCallback(() => {
-    setNotices((prev) => (prev.loaded ? prev : { ...prev, loaded: true }));
+  const markNoticesFailed = useCallback(() => {
+    setNotices((prev) => ({ ...prev, loaded: true, failed: true }));
   }, []);
 
   useEffect(() => {
@@ -324,10 +480,13 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
     let cancelled = false;
     void fetchOpsTriage()
       .then((payload) => {
-        if (!cancelled) setOpsTriage(payload);
+        if (cancelled) return;
+        // Keep the last good rows when a background refresh fails.
+        if (payload) setOpsTriage(payload);
+        setOpsFailed(payload === null);
       })
       .catch(() => {
-        // Non-blocking cross-brand convenience queue; keep other sources visible.
+        if (!cancelled) setOpsFailed(true);
       })
       .finally(() => {
         if (!cancelled) setOpsLoaded(true);
@@ -370,6 +529,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
         attentionNotices: notices.items,
         opsTriage: isAdmin ? opsTriage : null,
         activeTenantUuid: tenantUuid || null,
+        fallbackBrandName,
       }),
     [
       liveShifts.today,
@@ -380,6 +540,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
       isAdmin,
       opsTriage,
       tenantUuid,
+      fallbackBrandName,
     ],
   );
 
@@ -413,28 +574,63 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
     [allItems, effectiveBrandFilter, effectiveTypeFilter],
   );
 
-  const renderedItems = useMemo(
-    () =>
-      expanded ? filteredItems : filteredItems.slice(0, INITIAL_VISIBLE_ROWS),
-    [expanded, filteredItems],
+  const entries = useMemo(() => groupQueueItems(filteredItems), [filteredItems]);
+  const visibleEntries = useMemo(
+    () => (expanded ? entries : entries.slice(0, INITIAL_VISIBLE_ROWS)),
+    [expanded, entries],
   );
+  /** What is on screen, in order: single items, groups, and an open group's items. */
+  const rows = useMemo<QueueRowModel[]>(
+    () =>
+      visibleEntries.flatMap((entry): QueueRowModel[] => {
+        if (entry.kind === "item") {
+          return [{ kind: "item", key: entry.key, item: entry.item, nested: false }];
+        }
+        const open = openGroups.has(entry.key);
+        return [
+          { kind: "group", key: entry.key, items: entry.items, open },
+          ...(open
+            ? entry.items.map(
+                (item): QueueRowModel => ({
+                  kind: "item",
+                  key: item.key,
+                  item,
+                  nested: true,
+                }),
+              )
+            : []),
+        ];
+      }),
+    [visibleEntries, openGroups],
+  );
+  const toggleGroup = useCallback((key: string) => {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }, []);
 
   const discardableVisible = useMemo(
-    () => discardableVisibleItems(renderedItems),
-    [renderedItems],
+    () =>
+      discardableVisibleItems(
+        rows.flatMap((row) => (row.kind === "item" ? [row.item] : [])),
+      ),
+    [rows],
   );
 
   const allSourcesLoaded =
     liveShifts.loaded && requestCounts.loaded && notices.loaded && opsLoaded;
-  const anySourceLoaded =
-    liveShifts.loaded || requestCounts.loaded || notices.loaded || opsLoaded;
+  const someSourceFailed =
+    Boolean(liveShifts.failed || requestCounts.failed || notices.failed) ||
+    (isAdmin && opsFailed);
 
   useEffect(() => {
     setFocusIndex((prev) =>
-      renderedItems.length === 0 ? 0 : Math.min(prev, renderedItems.length - 1),
+      rows.length === 0 ? 0 : Math.min(prev, rows.length - 1),
     );
-    rowRefs.current = rowRefs.current.slice(0, renderedItems.length);
-  }, [renderedItems.length]);
+    rowRefs.current = rowRefs.current.slice(0, rows.length);
+  }, [rows.length]);
 
   const openAssignByEventUuid = useCallback(
     async (eventUuid: string) => {
@@ -546,26 +742,34 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   }, []);
 
   const onListKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
-    if (renderedItems.length === 0) return;
+    if (rows.length === 0) return;
     const target = e.target as HTMLElement | null;
     const inRow = Boolean(target?.closest("[data-work-queue-row]"));
     if (e.key === "ArrowDown" || e.key === "j") {
       e.preventDefault();
-      focusRow(inRow ? nextFocusIndex(focusIndex, 1, renderedItems.length) : 0);
+      focusRow(inRow ? nextFocusIndex(focusIndex, 1, rows.length) : 0);
       return;
     }
     if (e.key === "ArrowUp" || e.key === "k") {
       e.preventDefault();
       focusRow(
         inRow
-          ? nextFocusIndex(focusIndex, -1, renderedItems.length)
-          : renderedItems.length - 1,
+          ? nextFocusIndex(focusIndex, -1, rows.length)
+          : rows.length - 1,
       );
       return;
     }
     if (!inRow || target?.closest("a, button, select, input")) return;
-    const item = renderedItems[Math.max(0, focusIndex)] ?? renderedItems[0];
-    if (!item) return;
+    const row = rows[Math.max(0, focusIndex)] ?? rows[0];
+    if (!row) return;
+    if (row.kind === "group") {
+      if (e.key === "Enter" || e.key === "o") {
+        e.preventDefault();
+        toggleGroup(row.key);
+      }
+      return;
+    }
+    const { item } = row;
     if (e.key === "Enter" || e.key === "o") {
       e.preventDefault();
       runItemAction(item);
@@ -588,13 +792,16 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
     [allKnownShifts, peekEventUuid],
   );
 
-  const hiddenCount = filteredItems.length - renderedItems.length;
+  const hiddenCount = entries.length - visibleEntries.length;
   const discardCount = discardableVisible.length;
 
   return (
     <>
       {/* Isolated source readers keep each query independent and non-blocking. */}
-      <ErrorBoundary fallback={<SourceSettledFallback onSettled={markLiveSettled} />}>
+      <ErrorBoundary
+        key={`live-${refreshTick}`}
+        fallback={<SourceFailedFallback onFailed={markLiveFailed} />}
+      >
         <Suspense fallback={null}>
           <LiveShiftsLoader
             tenantId={tenantId || null}
@@ -603,16 +810,21 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
           />
         </Suspense>
       </ErrorBoundary>
-      <ErrorBoundary fallback={<SourceSettledFallback onSettled={markRequestsSettled} />}>
+      <ErrorBoundary
+        key={`requests-${refreshTick}`}
+        fallback={<SourceFailedFallback onFailed={markRequestsFailed} />}
+      >
         <Suspense fallback={null}>
           <RequestCountsLoader
-            key={refreshTick}
             tenantId={tenantId || null}
             onChange={setRequestCounts}
           />
         </Suspense>
       </ErrorBoundary>
-      <ErrorBoundary fallback={<SourceSettledFallback onSettled={markNoticesSettled} />}>
+      <ErrorBoundary
+        key={`notices-${refreshTick}`}
+        fallback={<SourceFailedFallback onFailed={markNoticesFailed} />}
+      >
         <Suspense fallback={null}>
           <AttentionNoticesLoader
             fetchKey={noticeFetchKey}
@@ -621,7 +833,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
         </Suspense>
       </ErrorBoundary>
 
-      {!anySourceLoaded && !allSourcesLoaded ? (
+      {!allSourcesLoaded ? (
         <section
           data-testid="admin-work-queue-skeleton"
           aria-busy="true"
@@ -632,7 +844,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
           <div className="skeleton-block" style={{ height: 34, width: "100%" }} />
           <div className="skeleton-block" style={{ height: 34, width: "100%" }} />
         </section>
-      ) : allSourcesLoaded && allItems.length === 0 ? (
+      ) : allItems.length === 0 && !someSourceFailed ? (
         <section
           data-testid="work-queue-clear"
           aria-label="Work queue"
@@ -670,20 +882,22 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
               >
                 Work queue
               </h2>
-              <span
-                className="text-sm font-medium tabular-nums"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                {allItems.length}
-              </span>
-              {!allSourcesLoaded ? (
+              {someSourceFailed ? (
                 <span
+                  role="status"
                   className="text-xs"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  Syncing…
+                  Part of the queue did not load. Trying again shortly.
                 </span>
-              ) : null}
+              ) : (
+                <span
+                  className="text-sm font-medium tabular-nums"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {allItems.length}
+                </span>
+              )}
             </div>
             <ErrorBoundary fallback={null}>
               <Suspense fallback={null}>
@@ -782,7 +996,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                 className="hidden sm:inline text-xs"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                ↑↓ / j k move · Enter open · d discard
+                ↑↓ / j k move · Enter open or expand · d discard
               </span>
             </div>
 
@@ -882,7 +1096,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
             </div>
           ) : null}
 
-          {renderedItems.length === 0 ? (
+          {rows.length === 0 ? (
             <div
               className="py-5 px-3 rounded-[8px] flex flex-wrap items-center justify-between gap-2 text-xs"
               style={{
@@ -891,7 +1105,12 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                 color: "var(--spark-text-meta)",
               }}
             >
-              <span>No items match the current filter.</span>
+              <span>
+                {allItems.length === 0
+                  ? "Nothing to show from what loaded."
+                  : "No items match the current filter."}
+              </span>
+              {allItems.length > 0 ? (
               <button
                 type="button"
                 onClick={() => {
@@ -907,6 +1126,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
               >
                 Reset filters
               </button>
+              ) : null}
             </div>
           ) : (
             <div className="overflow-x-hidden">
@@ -918,220 +1138,42 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                   borderTop: "1px solid var(--spark-border)",
                 }}
               >
-                {renderedItems.map((item, index) => {
-                  const urgent = item.tier === 0;
-                  const brandDisplay = item.brandName || "Workspace";
-                  return (
-                    <li
-                      key={item.key}
-                      data-work-queue-row=""
-                      ref={(el) => {
-                        rowRefs.current[index] = el;
-                      }}
-                      tabIndex={index === focusIndex ? 0 : -1}
-                      onFocus={() => setFocusIndex(index)}
-                      onClick={(e) => {
-                        if ((e.target as HTMLElement).closest("button, a")) {
-                          return;
-                        }
-                        openRowDetail(item);
-                      }}
-                      className="group py-2.5 px-2 -mx-2 rounded-[8px] outline-none cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.04)] focus-visible:ring-1 focus-visible:ring-[var(--spark-lime)]"
-                      style={{ borderColor: "var(--spark-border)" }}
-                    >
-                      {/* Mobile: crisp 2-line wrap, no horizontal scroll */}
-                      <div className="flex flex-col gap-1.5 md:hidden min-w-0">
-                        <div className="flex items-center justify-between gap-2 min-w-0">
-                          <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <span
-                              className="h-1.5 w-1.5 rounded-full shrink-0"
-                              style={{
-                                background: urgent
-                                  ? "var(--spark-orange)"
-                                  : "var(--spark-border)",
-                              }}
-                              aria-hidden="true"
-                            />
-                            <span
-                              className="text-xs font-semibold truncate"
-                              style={{ color: "var(--spark-text)" }}
-                            >
-                              {brandDisplay}
-                            </span>
-                            {item.store ? (
-                              <span
-                                className="text-xs truncate"
-                                style={{ color: "var(--spark-text-meta)" }}
-                              >
-                                · {item.store}
-                              </span>
-                            ) : null}
-                          </div>
-                          {item.ageLabel ? (
-                            <span
-                              className="text-xs font-medium tabular-nums shrink-0"
-                              style={{
-                                color: urgent
-                                  ? "var(--spark-orange)"
-                                  : "var(--spark-text-meta)",
-                              }}
-                            >
-                              {item.ageLabel}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2 min-w-0 pl-3.5">
-                          <span
-                            className="text-xs leading-snug break-words min-w-0 flex-1"
-                            style={{ color: "var(--spark-text-secondary)" }}
-                          >
-                            {item.issue}
-                          </span>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => runItemAction(item)}
-                              tabIndex={-1}
-                              className="px-2.5 py-1 rounded-[8px] text-xs font-semibold whitespace-nowrap cursor-pointer"
-                              style={{
-                                background: "var(--spark-surface-2)",
-                                color: urgent
-                                  ? "var(--spark-orange)"
-                                  : "var(--spark-text)",
-                                border: urgent
-                                  ? "1px solid color-mix(in srgb, var(--spark-orange) 40%, transparent)"
-                                  : "1px solid var(--spark-border)",
-                              }}
-                            >
-                              {item.actionLabel}
-                            </button>
-                            {item.discardable ? (
-                              <button
-                                type="button"
-                                disabled={discarding}
-                                tabIndex={-1}
-                                aria-label="Discard for all admins"
-                                title="Discard for all admins"
-                                onClick={() => handleDiscardItems([item])}
-                                className="h-7 w-7 rounded-[8px] inline-flex items-center justify-center cursor-pointer disabled:opacity-40"
-                                style={{
-                                  background: "transparent",
-                                  border: "none",
-                                  color: "var(--spark-text-meta)",
-                                }}
-                              >
-                                <X size={13} strokeWidth={2} aria-hidden="true" />
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Desktop: Brand · Issue + Store · Age · One action */}
-                      <div className="hidden md:flex items-center gap-3 min-w-0">
-                        <div className="flex items-center gap-2 w-[144px] shrink-0 min-w-0">
-                          <span
-                            className="h-1.5 w-1.5 rounded-full shrink-0"
-                            style={{
-                              background: urgent
-                                ? "var(--spark-orange)"
-                                : "var(--spark-border)",
-                            }}
-                            aria-hidden="true"
-                          />
-                          <span
-                            className="text-xs font-semibold truncate"
-                            style={{ color: "var(--spark-text)" }}
-                            title={brandDisplay}
-                          >
-                            {brandDisplay}
-                          </span>
-                        </div>
-
-                        <div className="min-w-0 flex-1 flex items-baseline gap-x-2">
-                          <span
-                            className="text-xs leading-snug truncate"
-                            style={{ color: "var(--spark-text)" }}
-                            title={item.issue}
-                          >
-                            {item.issue}
-                          </span>
-                          {item.store ? (
-                            <span
-                              className="text-xs truncate shrink-0 max-w-[180px]"
-                              style={{ color: "var(--spark-text-meta)" }}
-                              title={item.store}
-                            >
-                              · {item.store}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <span
-                          className="text-xs font-medium tabular-nums w-[34px] text-right shrink-0"
-                          style={{
-                            color: urgent
-                              ? "var(--spark-orange)"
-                              : "var(--spark-text-meta)",
-                          }}
-                        >
-                          {item.ageLabel ?? ""}
-                        </span>
-
-                        <div className="flex items-center justify-end gap-1 w-[106px] shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => runItemAction(item)}
-                            tabIndex={-1}
-                            title={
-                              item.actionKind === "ops_switch"
-                                ? `Switch to ${brandDisplay} and open`
-                                : undefined
-                            }
-                            className="px-2.5 py-1 rounded-[8px] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors hover:opacity-90"
-                            style={{
-                              background: "var(--spark-surface-2)",
-                              color: urgent
-                                ? "var(--spark-orange)"
-                                : "var(--spark-text)",
-                              border: urgent
-                                ? "1px solid color-mix(in srgb, var(--spark-orange) 40%, transparent)"
-                                : "1px solid var(--spark-border)",
-                            }}
-                          >
-                            {item.actionLabel}
-                          </button>
-                          {item.discardable ? (
-                            <button
-                              type="button"
-                              disabled={discarding}
-                              tabIndex={-1}
-                              aria-label="Discard for all admins"
-                              title="Discard for all admins"
-                              onClick={() => handleDiscardItems([item])}
-                              className="h-7 w-7 rounded-[8px] inline-flex items-center justify-center shrink-0 cursor-pointer transition-opacity disabled:opacity-40 opacity-100 [@media(hover:hover)]:opacity-40 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 hover:bg-[rgba(var(--spark-ink-rgb),0.08)]"
-                              style={{
-                                background: "transparent",
-                                border: "none",
-                                color: "var(--spark-text-meta)",
-                              }}
-                            >
-                              <X size={13} strokeWidth={2} aria-hidden="true" />
-                            </button>
-                          ) : (
-                            <span className="h-7 w-7 shrink-0" aria-hidden="true" />
-                          )}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
+                {rows.map((row, index) => (
+                  <li
+                    key={row.key}
+                    data-work-queue-row=""
+                    ref={(el) => {
+                      rowRefs.current[index] = el;
+                    }}
+                    tabIndex={index === focusIndex ? 0 : -1}
+                    onFocus={() => setFocusIndex(index)}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("button, a")) return;
+                      if (row.kind === "group") toggleGroup(row.key);
+                      else openRowDetail(row.item);
+                    }}
+                    className={`group py-2.5 px-2 -mx-2 rounded-[8px] outline-none cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.04)] focus-visible:ring-1 focus-visible:ring-[var(--spark-lime)] ${
+                      row.kind === "item" && row.nested ? "!pl-7" : ""
+                    }`.trim()}
+                    style={{ borderColor: "var(--spark-border)" }}
+                  >
+                    {row.kind === "group" ? (
+                      <GroupRow row={row} onToggle={() => toggleGroup(row.key)} />
+                    ) : (
+                      <ItemRow
+                        item={row.item}
+                        busy={discarding}
+                        onAction={() => runItemAction(row.item)}
+                        onDiscard={() => handleDiscardItems([row.item])}
+                      />
+                    )}
+                  </li>
+                ))}
               </ul>
             </div>
           )}
 
-          {hiddenCount > 0 || (expanded && filteredItems.length > INITIAL_VISIBLE_ROWS) ? (
+          {hiddenCount > 0 || (expanded && entries.length > INITIAL_VISIBLE_ROWS) ? (
             <div className="pt-1">
               <button
                 type="button"
@@ -1214,11 +1256,12 @@ export const AdminWorkQueue: React.FC<AdminWorkQueueProps> = ({
   refreshTick = 0,
 }) => {
   const user = useAuthStore((s) => s.user);
+  const tenantUuid = useAuthStore((s) => s.tenantUuid);
   const { isClient } = useSparkRole();
   if (!user || isClient) return null;
   return (
     <ErrorBoundary fallback={null}>
-      <AdminWorkQueueInner refreshTick={refreshTick} />
+      <AdminWorkQueueInner key={tenantUuid ?? ""} refreshTick={refreshTick} />
     </ErrorBoundary>
   );
 };

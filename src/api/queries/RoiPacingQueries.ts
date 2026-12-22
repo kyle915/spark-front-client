@@ -29,6 +29,7 @@ export const RoiPacingPageQuery = graphql`
       paceNote
       visitCount
       incompleteCostVisits
+      laborMissingVisits
       canEditBudget
       groupBy
       sortBy

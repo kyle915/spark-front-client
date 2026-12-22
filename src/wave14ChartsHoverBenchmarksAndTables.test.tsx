@@ -258,8 +258,8 @@ describe("Wave 14 #1B & #2B: WeeklyPlot hover guard, sparse-series markers/label
     expect(src).toContain("Math.abs(xPct - lastHoveredXPctRef.current) >= 2");
     expect(src).toContain("nonZeroWeeks > 0 && nonZeroWeeks <= 3");
     expect(src).toContain('type: "bar"');
-    expect(src).toContain("isProvisionalBar(i) ? provisionalFill : ink");
-    expect(src).toContain("isSparseSeries ? nonZeroValues : lastValue");
+    expect(src).toContain("isPartWeek(i) ? provisionalFill : ink");
+    expect(src).toContain("isSparseSeries ? nonZeroValues : currentWeekEmpty ? lastNonZeroValue : lastValue");
   });
 
   it("wires click drill-down SparkSheet with pointer cursor and 1-click approved recaps link", () => {
@@ -357,7 +357,7 @@ describe("Wave 14 #1C: Ranked-bars PNG card export & ChartBlock canvas-free Save
 
     expect(html).toContain('data-testid="chart-save-png-btn"');
     expect(html).toContain("Save Consumers sampled by store as PNG");
-    expect(html).toContain("hidden 2xl:inline");
+    expect(html).toContain('aria-label="More actions for Consumers sampled by store"');
 
     const blockSrc = readSrc("src/components/charts/ChartBlock.tsx");
     expect(blockSrc).toContain('kind: "ranked-bars"');
@@ -516,6 +516,29 @@ describe("Wave 14 #4A: Sticky headers/columns & Key Takeaways on DemoCosts, Buye
     expect(src).toContain("sticky top-0 z-[2]");
     expect(src).toContain("sticky left-0 z-[1]");
     expect(src).toContain("<BuyerReportKeyTakeaways");
+  });
+
+  it("names no standout store when nothing sold", () => {
+    const html = renderToStaticMarkup(
+      <BuyerReportKeyTakeaways
+        rows={[
+          {
+            storeLabel: "H-E-B Mueller",
+            retailerBanner: "H-E-B",
+            market: "Austin, TX",
+            visitCount: 2,
+            repObservedUnits: 0,
+            adjustedRegisterUnits: null,
+            recommendationSummary: "Rebook weekend slot",
+            recommendationId: "rec-1",
+            currentActionType: null,
+          },
+        ]}
+        avgUnitsPerVisit={0}
+        medianUnitsPerVisit={0}
+      />,
+    );
+    expect(html).toBe("");
   });
 
   it("renders sticky column 1 in SkuComparisonMatrix & SkuScorecardTable plus deterministic Key Takeaways strip", () => {

@@ -62,8 +62,14 @@ export interface AdminWorkQueueItem {
   brandName: string;
   brandFilterKey: string;
   isActiveBrand: boolean;
+  /** The whole story in one string: titles, tooltips and screen readers. */
   issue: string;
+  /** What is wrong, without the person or store. */
+  problem: string;
   store: string;
+  person: string | null;
+  /** When the shift or visit was, in words ("Yesterday, 2 PM", "Dec 3"). */
+  dateLabel: string | null;
   /** Elapsed age in ms from a real timestamp or server hours; null if unknown. */
   ageMs: number | null;
   /** Formatted compact age (`<1h`, `Xh`, `Xd`) or explicit server label; null if unknown. */
@@ -100,6 +106,8 @@ export interface BuildAdminWorkQueueInput {
   opsTriage?: OpsTriagePayload | null;
   activeTenantUuid?: string | null;
   activeBrandName?: string | null;
+  /** Used only when neither the shifts nor ops triage name the active brand. */
+  fallbackBrandName?: string | null;
   now?: Date;
 }
 
@@ -274,7 +282,46 @@ function resolveActiveBrandName(input: BuildAdminWorkQueueInput): string {
   const shiftBrand =
     input.today.find((s) => s.brandName.trim())?.brandName.trim() ??
     input.yesterday.find((s) => s.brandName.trim())?.brandName.trim();
-  return shiftBrand ?? "";
+  return shiftBrand || (input.fallbackBrandName ?? "").trim();
+}
+
+const SHORT_DATE = /^[A-Z][a-z]{2} \d{1,2}$/;
+const CLOCK_TIME = /^\d{1,2}:\d{2} [AP]M$/;
+
+const NOTICE_TITLE_PREFIX: ReadonlyArray<{ prefix: string; problem: string }> = [
+  { prefix: "Recap due · ", problem: "Recap due" },
+  { prefix: "Unstaffed · ", problem: "No ambassador booked" },
+  { prefix: "Rebook · ", problem: "Rebook" },
+];
+
+/**
+ * Splits a server notice into problem, store, person and date. The server sends
+ * "Store · Dec 3 · Dana R." for receipt checks, and "Recap due · Store" with the
+ * date as subtitle for the rest. Text that fits neither shape is kept whole.
+ */
+export function splitNotice(
+  title: string,
+  subtitle: string,
+): Pick<AdminWorkQueueItem, "problem" | "store" | "person" | "dateLabel"> {
+  const parts = subtitle.split(" · ").map((p) => p.trim()).filter(Boolean);
+  const dateAt = parts.findIndex((p) => SHORT_DATE.test(p));
+  const time = dateAt >= 0 && CLOCK_TIME.test(parts[dateAt + 1] ?? "") ? parts[dateAt + 1] : "";
+  const dateLabel = dateAt < 0 ? null : [parts[dateAt], time].filter(Boolean).join(", ");
+  const before = dateAt < 0 ? subtitle.trim() : parts.slice(0, dateAt).join(" · ");
+  const person =
+    dateAt < 0 ? null : parts.slice(dateAt + (time ? 2 : 1)).join(" · ") || null;
+
+  const known = NOTICE_TITLE_PREFIX.find((k) => title.startsWith(k.prefix));
+  if (known) {
+    return {
+      problem: known.problem,
+      store: placeFromTitle(title.slice(known.prefix.length)),
+      person,
+      // With no date the subtitle is a sentence such as "Soon"; keep it.
+      dateLabel: dateLabel ?? (before || null),
+    };
+  }
+  return { problem: title, store: placeFromTitle(before), person, dateLabel };
 }
 
 /**
@@ -372,7 +419,10 @@ export function buildAdminWorkQueue(
         brandFilterKey: brandKey(activeTenantUuid, activeBrandName),
         isActiveBrand: true,
         issue,
+        problem: issue,
         store: "",
+        person: null,
+        dateLabel: null,
         ageMs: null,
         ageLabel: null,
         actionKind: "navigate",
@@ -393,6 +443,8 @@ export function buildAdminWorkQueue(
     const store = shift ? shiftPlace(shift) : placeFromTitle(row.context);
     const baName = namedAmbassador(row.subject);
     const startLabel = shift ? shiftTime(shift.startTime) : "";
+    const day = !shift ? "" : input.today.includes(shift) ? "Today" : "Yesterday";
+    const dateLabel = [day, startLabel].filter(Boolean).join(", ") || null;
 
     if (kind === "open_punch") {
       const ageMs = parseElapsedMs(clockInAt, nowMs);
@@ -408,7 +460,10 @@ export function buildAdminWorkQueue(
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
         isActiveBrand: true,
         issue: `${baName} — no check-out from yesterday`,
+        problem: "No check-out",
         store,
+        person: baName,
+        dateLabel,
         ageMs,
         ageLabel: formatQueueAge(ageMs),
         actionKind: row.ambassadorUuid ? "nudge" : "navigate",
@@ -440,7 +495,10 @@ export function buildAdminWorkQueue(
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
         isActiveBrand: true,
         issue,
+        problem: pressed ? `Pressed Check in at ${pressed}, nothing saved` : "Not checked in yet",
         store,
+        person: baName,
+        dateLabel,
         ageMs,
         ageLabel: formatQueueAge(ageMs),
         actionKind: row.ambassadorUuid ? "nudge" : "navigate",
@@ -471,7 +529,10 @@ export function buildAdminWorkQueue(
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
         isActiveBrand: true,
         issue,
+        problem: "No-show",
         store,
+        person: baName,
+        dateLabel,
         ageMs,
         ageLabel: formatQueueAge(ageMs),
         actionKind: row.ambassadorUuid ? "nudge" : "navigate",
@@ -507,7 +568,10 @@ export function buildAdminWorkQueue(
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
         isActiveBrand: true,
         issue,
+        problem: "No ambassador booked",
         store,
+        person: null,
+        dateLabel,
         ageMs,
         ageLabel: formatQueueAge(ageMs),
         actionKind: row.eventUuid ? "assign" : "navigate",
@@ -538,7 +602,10 @@ export function buildAdminWorkQueue(
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
         isActiveBrand: true,
         issue: `${baName} — walk-up waiting for approval`,
+        problem: "Walk-up waiting for approval",
         store,
+        person: baName,
+        dateLabel,
         ageMs,
         ageLabel: formatQueueAge(ageMs),
         actionKind: "navigate",
@@ -580,7 +647,7 @@ export function buildAdminWorkQueue(
       brandFilterKey: brandKey(activeTenantUuid, activeBrandName),
       isActiveBrand: true,
       issue: titleTrim || QUEUE_TYPE_LABELS[type],
-      store: placeFromTitle(notice.subtitle),
+      ...splitNotice(titleTrim || QUEUE_TYPE_LABELS[type], notice.subtitle ?? ""),
       ageMs: null,
       ageLabel: null,
       actionKind: "navigate",
@@ -594,6 +661,9 @@ export function buildAdminWorkQueue(
   }
 
   // 3) Cross-brand ops-triage queues.
+  const pushRollup = (
+    item: Omit<AdminWorkQueueItem, "problem" | "person" | "dateLabel">,
+  ) => items.push({ ...item, problem: item.issue, person: null, dateLabel: null });
   for (const brand of opsBrands) {
     const bUuid = (brand.uuid ?? "").trim();
     const bName = (brand.name ?? "").trim() || "Brand";
@@ -604,7 +674,7 @@ export function buildAdminWorkQueue(
     if (brand.pendingApprovals > 0) {
       const hasOverdue = brand.overdueApprovals72h > 0;
       const age = resolveOpsAgeForRow(brand, "approval", nowMs);
-      items.push({
+      pushRollup({
         key: `triage:${bUuid}:approval`,
         source: "ops_triage",
         type: "approval",
@@ -632,7 +702,7 @@ export function buildAdminWorkQueue(
     if (brand.recapsNeedsReview > 0) {
       const hasOverdue = brand.overdueRecaps24h > 0;
       const age = resolveOpsAgeForRow(brand, "recap", nowMs);
-      items.push({
+      pushRollup({
         key: `triage:${bUuid}:recap`,
         source: "ops_triage",
         type: "recap_review",
@@ -666,7 +736,7 @@ export function buildAdminWorkQueue(
       const remainingWalkups = Math.max(0, brand.pendingWalkups - subtractCount);
       if (remainingWalkups > 0) {
         const age = resolveOpsAgeForRow(brand, "walkup", nowMs);
-        items.push({
+        pushRollup({
           key: `triage:${bUuid}:walkup`,
           source: "ops_triage",
           type: "walkup",
@@ -692,7 +762,7 @@ export function buildAdminWorkQueue(
 
     if (brand.pendingReceipts > 0) {
       const age = resolveOpsAgeForRow(brand, "receipt", nowMs);
-      items.push({
+      pushRollup({
         key: `triage:${bUuid}:receipt`,
         source: "ops_triage",
         type: "receipt",
@@ -716,7 +786,7 @@ export function buildAdminWorkQueue(
     }
 
     if (brand.awaitingPayoutReceipts > 0) {
-      items.push({
+      pushRollup({
         key: `triage:${bUuid}:payout`,
         source: "ops_triage",
         type: "payout",
@@ -743,12 +813,68 @@ export function buildAdminWorkQueue(
   return items.sort(compareQueueItems);
 }
 
+export type QueueEntry =
+  | { kind: "item"; key: string; item: AdminWorkQueueItem }
+  | {
+      kind: "group";
+      key: string;
+      /** Most urgent first, so the first item carries the group's tier and brand. */
+      items: ReadonlyArray<AdminWorkQueueItem>;
+    };
+
+/**
+ * Folds repeats of one type and brand into a single entry, placed where its most
+ * urgent item was. Brand rollups already stand for many items and stay apart.
+ */
+export function groupQueueItems(
+  items: ReadonlyArray<AdminWorkQueueItem>,
+): QueueEntry[] {
+  const groups = new Map<string, AdminWorkQueueItem[]>();
+  const keyFor = (item: AdminWorkQueueItem) =>
+    item.source === "ops_triage" || item.tier === 3
+      ? item.key
+      : `group:${item.type}|${item.brandFilterKey}`;
+  for (const item of items) {
+    const key = keyFor(item);
+    const members = groups.get(key);
+    if (members) members.push(item);
+    else groups.set(key, [item]);
+  }
+  return [...groups].map(([key, members]) =>
+    members.length > 1
+      ? { kind: "group", key, items: members }
+      : { kind: "item", key: members[0].key, item: members[0] },
+  );
+}
+
+/** "Duplicate photo", or "Duplicate photo (2), Receipt from another store (1)". */
+export function groupProblemLabel(items: ReadonlyArray<AdminWorkQueueItem>): string {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    counts.set(item.problem, (counts.get(item.problem) ?? 0) + 1);
+  }
+  if (counts.size === 1) return items[0].problem;
+  return [...counts].map(([problem, n]) => `${problem} (${n})`).join(", ");
+}
+
+export function oldestAge(
+  items: ReadonlyArray<AdminWorkQueueItem>,
+): AdminWorkQueueItem | null {
+  return items.reduce<AdminWorkQueueItem | null>(
+    (oldest, item) =>
+      item.ageMs !== null && (oldest === null || item.ageMs > (oldest.ageMs ?? -1))
+        ? item
+        : oldest,
+    null,
+  );
+}
+
 export function extractBrandOptions(
   items: ReadonlyArray<AdminWorkQueueItem>,
 ): QueueBrandOption[] {
   const byKey = new Map<string, QueueBrandOption>();
   for (const item of items) {
-    const label = item.brandName.trim() || "Current workspace";
+    const label = item.brandName.trim() || "This brand";
     const existing = byKey.get(item.brandFilterKey);
     if (existing) {
       existing.count += 1;

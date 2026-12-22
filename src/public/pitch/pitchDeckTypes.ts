@@ -228,6 +228,8 @@ export interface PitchPayload {
   introNote?: string;
   sellStory?: string;
   sellStorySource?: string;
+  /** When the readout was made; its results are frozen from then. */
+  createdAt?: string | null;
   periodStart?: string;
   periodEnd?: string;
   retailerFilter?: string;

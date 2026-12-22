@@ -1,3 +1,4 @@
+import { displayContact, displayEmail, displayPersonName } from "@/utils/personDisplay";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   useLazyLoadQuery,
@@ -449,9 +450,9 @@ const Inner: React.FC = () => {
               const u = row.user;
               const ambassadorId = String(row.id);
               const name =
-                [u?.firstName, u?.lastName].filter(Boolean).join(" ") ||
-                u?.email ||
-                "(unknown)";
+                displayPersonName(
+                  [u?.firstName, u?.lastName].filter(Boolean).join(" ") || u?.email,
+                ) || "No name on file";
               const busy = pendingId === ambassadorId || bulkBusy;
               const isSelected = selectedIds.has(ambassadorId);
               return (
@@ -515,9 +516,9 @@ const Inner: React.FC = () => {
                         className="text-xs mt-1.5 m-0 break-all"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
-                        {u?.email ?? "—"}
+                        {displayContact(u?.email, row.phone) || "—"}
                       </p>
-                      {row.phone ? (
+                      {row.phone && displayEmail(u?.email) ? (
                         <p
                           className="mono text-xs mt-0.5 m-0"
                           style={{ color: "var(--spark-text-meta)" }}
@@ -580,9 +581,9 @@ const Inner: React.FC = () => {
                 const u = row.user;
                 const ambassadorId = String(row.id);
                 const name =
-                  [u?.firstName, u?.lastName].filter(Boolean).join(" ") ||
-                  u?.email ||
-                  "(unknown)";
+                  displayPersonName(
+                    [u?.firstName, u?.lastName].filter(Boolean).join(" ") || u?.email,
+                  ) || "No name on file";
                 const busy = pendingId === ambassadorId || bulkBusy;
                 const isSelected = selectedIds.has(ambassadorId);
                 return (
@@ -637,9 +638,9 @@ const Inner: React.FC = () => {
                     </td>
                     <td className="p-4">
                       <p style={{ color: "var(--spark-text)" }}>
-                        {u?.email ?? "—"}
+                        {displayContact(u?.email, row.phone) || "—"}
                       </p>
-                      {row.phone && (
+                      {row.phone && displayEmail(u?.email) && (
                         <p
                           className="mono text-xs mt-0.5"
                           style={{ color: "var(--spark-text-meta)" }}

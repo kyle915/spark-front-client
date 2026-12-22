@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tenantDisplayName } from "./tenantDisplayName";
+import { tenantDisplayName, workspaceBrandName } from "./tenantDisplayName";
 
 describe("tenantDisplayName", () => {
   it("prefers the tenant slug", () => {
@@ -13,5 +13,19 @@ describe("tenantDisplayName", () => {
   });
   it("returns empty for nothing", () => {
     expect(tenantDisplayName(null, null)).toBe("");
+  });
+});
+
+describe("workspaceBrandName", () => {
+  it("uses the saved name when it is a real name", () => {
+    expect(workspaceBrandName("Brew Dr. Kombucha", "brew-dr-kombucha", "brew-dr-kombucha")).toBe(
+      "Brew Dr. Kombucha",
+    );
+  });
+  it("never shows a slug saved as the name", () => {
+    const slug = "botx-mark-anthony-brands";
+    expect(workspaceBrandName(slug, slug, slug)).toBe("Mark Anthony Brands");
+    expect(workspaceBrandName(slug, slug, "mark-anthony-brands")).toBe("Mark Anthony Brands");
+    expect(workspaceBrandName(slug)).toBe("Mark Anthony Brands");
   });
 });

@@ -6,7 +6,6 @@ import {
   computeSnapshotHorizon,
   formatPriorCount,
   formatPriorRate,
-  horizonComparisonShortLabel,
   lookaheadDaysForHorizon,
   retailerBarFillPct,
   SNAPSHOT_HORIZON_OPTIONS,
@@ -215,9 +214,6 @@ describe("Brand Client Dashboard Upgrades", () => {
     expect(lookaheadDaysForHorizon("90d")).toBe(90);
     expect(lookaheadDaysForHorizon("ytd")).toBe(90);
 
-    expect(horizonComparisonShortLabel("30d")).toBe("vs prior 30d");
-    expect(horizonComparisonShortLabel("90d")).toBe("vs prior 90d");
-    expect(horizonComparisonShortLabel("ytd")).toBe("vs prior YTD");
 
     expect(retailerBarFillPct(10, 10)).toBe(100);
     expect(retailerBarFillPct(5, 10)).toBe(50);
@@ -233,7 +229,6 @@ describe("Brand Client Dashboard Upgrades", () => {
       "utf8",
     );
     expect(dashSrc).toContain('aria-label="Overview date horizon"');
-    expect(dashSrc).toContain("horizonComparisonShortLabel(horizon)");
     expect(dashSrc).toContain("horizon={horizon}");
     expect(dashSrc).toContain("startDate={horizonWindow.startDate}");
     expect(dashSrc).toContain("endDate={horizonWindow.endDate}");

@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import type { ChartDataset } from "chart.js";
 import {
@@ -55,11 +55,14 @@ import {
   computeWorkspaceEfficiencyBaseline,
   formatRoiGroupDisplayLabel,
   formatRoiReallocationBrief,
+  laborCostsComplete,
   sortAndFilterRoiLeaderboard,
   syncedTargetEditorAmount,
   type RoiSortColumn,
   type RoiSortDir,
 } from "./roiPacingHelpers";
+import { isUnknownGroup } from "@/utils/unknownGroup";
+import { useSparkRole } from "@/hooks/useSparkRole";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
@@ -89,6 +92,12 @@ const SORT_OPTIONS = [
   { key: "units_per_dollar", label: "Units / $" },
   { key: "revenue_per_dollar", label: "Revenue / $" },
 ] as const;
+
+const COST_RATE_COLUMNS: ReadonlySet<RoiSortColumn> = new Set([
+  "unitsPerDollar",
+  "revenuePerDollar",
+  "costPerNtbTrier",
+]);
 
 const money = (raw: string | null | undefined): string => {
   if (raw == null || raw === "") return "—";
@@ -183,6 +192,7 @@ const PacingBody: React.FC<{
   sortBy: string;
   fetchKey: string | number;
   bump: () => void;
+  onCostsComplete: (complete: boolean) => void;
 }> = ({
   scope,
   month,
@@ -190,7 +200,9 @@ const PacingBody: React.FC<{
   sortBy,
   fetchKey,
   bump,
+  onCostsComplete,
 }) => {
+  const { isClient } = useSparkRole();
   useAppearance();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<PacingQueryType>(
@@ -199,6 +211,8 @@ const PacingBody: React.FC<{
     { fetchPolicy: "store-and-network", fetchKey },
   );
   const pacing = data?.demoBudgetPacingAndLeaderboard ?? null;
+  const costsComplete = laborCostsComplete(pacing);
+  useEffect(() => onCostsComplete(costsComplete), [costsComplete, onCostsComplete]);
   const [commitUpsert, saving] = useMutation<UpsertMutationType>(
     UpsertDemoBudgetTargetMutation,
   );
@@ -218,6 +232,8 @@ const PacingBody: React.FC<{
     sortBy === "revenue_per_dollar" ? "revenuePerDollar" : "unitsPerDollar",
   );
   const [tableSortDir, setTableSortDir] = useState<RoiSortDir>("desc");
+  const activeSortKey: RoiSortColumn =
+    !costsComplete && COST_RATE_COLUMNS.has(tableSortKey) ? "units" : tableSortKey;
   const [briefCopied, setBriefCopied] = useState(false);
   const showAlert = useAlertStore((s) => s.showAlert);
 
@@ -257,12 +273,12 @@ const PacingBody: React.FC<{
   const efficiencyBaseline = useMemo(
     () =>
       computeWorkspaceEfficiencyBaseline(
-        pacing?.leaderboard ?? [],
+        costsComplete ? (pacing?.leaderboard ?? []) : [],
         sortBy === "revenue_per_dollar"
           ? "revenue_per_dollar"
           : "units_per_dollar",
       ),
-    [pacing?.leaderboard, sortBy],
+    [pacing?.leaderboard, sortBy, costsComplete],
   );
 
   const visibleLeaderboard = useMemo(
@@ -270,10 +286,10 @@ const PacingBody: React.FC<{
       sortAndFilterRoiLeaderboard(
         pacing?.leaderboard ?? [],
         searchQuery,
-        tableSortKey,
+        activeSortKey,
         tableSortDir,
       ),
-    [pacing?.leaderboard, searchQuery, tableSortKey, tableSortDir],
+    [pacing?.leaderboard, searchQuery, activeSortKey, tableSortDir],
   );
 
   const { maxDemoDollars, maxUnits, maxSalesDollars } = useMemo(() => {
@@ -298,7 +314,7 @@ const PacingBody: React.FC<{
 
   const handleSortColumn = useCallback(
     (col: RoiSortColumn) => {
-      if (tableSortKey === col) {
+      if (activeSortKey === col) {
         setTableSortDir((prev) => (prev === "desc" ? "asc" : "desc"));
       } else {
         setTableSortKey(col);
@@ -307,7 +323,7 @@ const PacingBody: React.FC<{
         );
       }
     },
-    [tableSortKey],
+    [activeSortKey],
   );
 
   const handleCopyRoiBrief = useCallback(async () => {
@@ -326,6 +342,7 @@ const PacingBody: React.FC<{
       costPerNtbTrier: pacing.costPerNtbTrier,
       rows: pacing.leaderboard,
       baseline: efficiencyBaseline,
+      costsComplete,
     });
     try {
       await navigator.clipboard.writeText(text);
@@ -335,7 +352,7 @@ const PacingBody: React.FC<{
     } catch {
       showAlert("Could not copy brief to clipboard.", "warning");
     }
-  }, [pacing, month, groupBy, efficiencyBaseline, showAlert]);
+  }, [pacing, month, groupBy, efficiencyBaseline, costsComplete, showAlert]);
 
   if (!pacing) {
     return (
@@ -352,6 +369,14 @@ const PacingBody: React.FC<{
   const scopedTargets = (pacing.targets ?? []).filter(
     (t) => t.scopeType !== "workspace",
   );
+
+  const topRecruiter = pacing.leaderboard
+    .filter((r) => (r.ntbSharePct ?? 0) > 0 && !isUnknownGroup(r.groupLabel))
+    .sort(
+      (a, b) =>
+        (b.ntbSharePct ?? 0) - (a.ntbSharePct ?? 0) ||
+        (b.ntbConsumers ?? 0) - (a.ntbConsumers ?? 0),
+    )[0];
 
   const saveTarget = () => {
     setBanner(null);
@@ -391,7 +416,7 @@ const PacingBody: React.FC<{
         </p>
       ) : null}
 
-      <section className="spark-card spark-panel space-y-4" style={BORDER}>
+      <section className="spark-card p-5 space-y-4" style={BORDER}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="spark-panel-title">Monthly pacing</h2>
           <span
@@ -403,15 +428,18 @@ const PacingBody: React.FC<{
         </div>
         <p className="text-sm" style={META}>
           {pacing.paceNote}
-          {pacing.incompleteCostVisits > 0
-            ? ` · ${pacing.incompleteCostVisits} visit(s) still missing complete costs.`
+          {costsComplete && pacing.incompleteCostVisits > 0
+            ? ` ${pacing.incompleteCostVisits} ${pacing.incompleteCostVisits === 1 ? "visit is" : "visits are"} still missing costs.`
             : ""}
         </p>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             ["Target", money(pacing.targetAmount)],
-            ["Spent", money(pacing.spentAmount)],
+            [
+              costsComplete ? "Spent" : "Spent so far, labor not included",
+              money(pacing.spentAmount),
+            ],
             ["Committed", money(pacing.committedAmount)],
             ["Projected", money(pacing.projectedAmount)],
           ].map(([label, value]) => (
@@ -451,10 +479,30 @@ const PacingBody: React.FC<{
           />
         </div>
         <p className="text-xs tab-num" style={META}>
-          Bar = spent + committed vs target. Tick = elapsed month (
-          {pacing.elapsedDays}/{pacing.daysInMonth} days). Visits counted:{" "}
-          {pacing.visitCount}.
+          Day {pacing.elapsedDays} of {pacing.daysInMonth} ·{" "}
+          {pacing.visitCount.toLocaleString("en-US")}{" "}
+          {pacing.visitCount === 1 ? "visit" : "visits"} counted
         </p>
+        {!costsComplete ? (
+          <p className="text-xs" style={META}>
+            {isClient ? (
+              "Cost rates appear once every visit has its demo fee."
+            ) : (
+              <>
+                Cost rates are hidden:{" "}
+                <Link
+                  to="/demo-costs"
+                  className="underline underline-offset-2"
+                  style={{ color: "var(--spark-link)" }}
+                >
+                  {(pacing.laborMissingVisits ?? 0).toLocaleString("en-US")}{" "}
+                  {pacing.laborMissingVisits === 1 ? "visit has" : "visits have"} no demo fee
+                </Link>
+                .
+              </>
+            )}
+          </p>
+        ) : null}
 
         {varianceReadout ? (
           <div
@@ -519,16 +567,24 @@ const PacingBody: React.FC<{
                 <span>New-to-Brand customer acquisition economics</span>
                 <RoiMetricExplainer
                   id="ntb"
-                  term="New-to-Brand (NTB) Triers & Cost / NTB"
+                  term={
+                    costsComplete
+                      ? "New-to-Brand (NTB) Triers & Cost / NTB"
+                      : "New-to-Brand (NTB) Triers"
+                  }
                   summary="First-time shoppers who reported they had not tried your brand before the demo. Measures net-new customer acquisition rather than discounting to existing buyers."
-                  formula="Cost / NTB Trier = Demo spend ÷ New-to-Brand triers"
+                  formula={
+                    costsComplete
+                      ? "Cost / NTB Trier = Demo spend ÷ New-to-Brand triers"
+                      : undefined
+                  }
                 />
               </span>
               <span className="text-xs" style={META}>
                 First-time triers recruited vs. existing brand buyers
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-flow-col sm:auto-cols-fr gap-3">
               <div>
                 <p className="text-xs m-0" style={META}>
                   % New-to-Brand shoppers
@@ -547,54 +603,40 @@ const PacingBody: React.FC<{
                   </p>
                 ) : null}
               </div>
-              <div>
-                <p className="text-xs m-0" style={META}>
-                  Cost / New-to-Brand trier
-                </p>
-                <p
-                  className="display text-xl font-bold tab-num m-0 mt-0.5"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  {money(pacing.costPerNtbTrier)}
-                </p>
-                <p className="text-xs m-0 mt-0.5" style={META}>
-                  Demo spend per new customer acquired
-                </p>
-              </div>
-              <div>
-                <p className="text-xs m-0" style={META}>
-                  Top new-customer recruiter
-                </p>
-                {(() => {
-                  const topRecruiter = [...pacing.leaderboard]
-                    .filter((r) => r.ntbSharePct != null)
-                    .sort(
-                      (a, b) =>
-                        (b.ntbSharePct ?? 0) - (a.ntbSharePct ?? 0) ||
-                        (b.ntbConsumers ?? 0) - (a.ntbConsumers ?? 0),
-                    )[0];
-                  return topRecruiter ? (
-                    <>
-                      <p
-                        className="text-sm font-bold m-0 mt-1 truncate"
-                        style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
-                      >
-                        {topRecruiter.groupLabel} ·{" "}
-                        {topRecruiter.ntbSharePct!.toFixed(1)}% NTB
-                      </p>
-                      <p className="text-xs tab-num m-0 mt-0.5" style={META}>
-                        {topRecruiter.costPerNtbTrier
-                          ? `${money(topRecruiter.costPerNtbTrier)} / new trier`
-                          : `${topRecruiter.ntbConsumers ?? 0} first-time shoppers`}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-sm font-semibold m-0 mt-1" style={META}>
-                      —
-                    </p>
-                  );
-                })()}
-              </div>
+              {costsComplete ? (
+                <div>
+                  <p className="text-xs m-0" style={META}>
+                    Cost / New-to-Brand trier
+                  </p>
+                  <p
+                    className="display text-xl font-bold tab-num m-0 mt-0.5"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {money(pacing.costPerNtbTrier)}
+                  </p>
+                  <p className="text-xs m-0 mt-0.5" style={META}>
+                    Demo spend per new customer acquired
+                  </p>
+                </div>
+              ) : null}
+              {topRecruiter ? (
+                <div>
+                  <p className="text-xs m-0" style={META}>
+                    Top new-customer recruiter
+                  </p>
+                  <p
+                    className="text-sm font-bold m-0 mt-1 truncate"
+                    style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+                  >
+                    {topRecruiter.groupLabel} · {topRecruiter.ntbSharePct!.toFixed(1)}% NTB
+                  </p>
+                  <p className="text-xs tab-num m-0 mt-0.5" style={META}>
+                    {costsComplete && topRecruiter.costPerNtbTrier
+                      ? `${money(topRecruiter.costPerNtbTrier)} / new trier`
+                      : `${(topRecruiter.ntbConsumers ?? 0).toLocaleString("en-US")} first-time ${topRecruiter.ntbConsumers === 1 ? "shopper" : "shoppers"}`}
+                  </p>
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -623,7 +665,7 @@ const PacingBody: React.FC<{
       </section>
 
       {(pacing.monthlyTrend?.length ?? 0) > 1 ? (
-        <section className="spark-card spark-panel space-y-2" style={BORDER}>
+        <section className="spark-card p-5 space-y-2" style={BORDER}>
           <ChartBlock
             title="6-month demo spend & target trend"
             height={220}
@@ -738,7 +780,7 @@ const PacingBody: React.FC<{
 
         if (!pacing.canEditBudget && scopedTargets.length === 0) return null;
         return (
-          <section className="spark-card spark-panel space-y-4" style={BORDER}>
+          <section className="spark-card p-5 space-y-4" style={BORDER}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="spark-panel-title">
@@ -911,16 +953,22 @@ const PacingBody: React.FC<{
         );
       })()}
 
-      <section className="spark-card spark-panel" style={BORDER}>
-        <div className="spark-panel-head flex flex-wrap items-center justify-between gap-2.5">
+      <section className="spark-card p-5 space-y-4" style={BORDER}>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
             <h2 className="spark-panel-title inline-flex items-center gap-1.5">
               <span>ROI leaderboard</span>
               <RoiMetricExplainer
                 id="ntb-leaderboard"
-                term="NTB % & Cost / NTB"
-                summary="NTB (New-to-Brand) tracks first-time shoppers trying your brand. Cost / NTB divides demo spend by the count of first-time triers recruited in each retailer, market, or SKU."
-                formula="Cost / NTB = Demo $ ÷ New-to-Brand triers"
+                term={costsComplete ? "NTB % & Cost / NTB" : "NTB %"}
+                summary={
+                  costsComplete
+                    ? "NTB (New-to-Brand) tracks first-time shoppers trying your brand. Cost / NTB divides demo spend by the count of first-time triers recruited in each retailer, market, or SKU."
+                    : "NTB (New-to-Brand) tracks first-time shoppers trying your brand."
+                }
+                formula={
+                  costsComplete ? "Cost / NTB = Demo $ ÷ New-to-Brand triers" : undefined
+                }
               />
             </h2>
             {efficiencyBaseline.baselineAvg > 0 ? (
@@ -988,16 +1036,16 @@ const PacingBody: React.FC<{
                     `roi-leaderboard-${month}-${groupBy}.csv`,
                     [
                       "Group",
-                      "Efficiency vs Avg",
+                      ...(costsComplete ? ["Efficiency vs Avg"] : []),
                       "Visits",
-                      "Demo Spend ($)",
+                      costsComplete
+                        ? "Demo Spend ($)"
+                        : "Demo Spend, labor not included ($)",
                       "Units Sold",
                       "Sales ($)",
-                      "Units / $",
-                      "Revenue / $",
+                      ...(costsComplete ? ["Units / $", "Revenue / $"] : []),
                       "NTB Share (%)",
-                      "Cost / NTB Trier ($)",
-                      "Note",
+                      ...(costsComplete ? ["Cost / NTB Trier ($)", "Note"] : []),
                     ],
                     visibleLeaderboard.map((row) => {
                       const eff = computeRowEfficiencyIndex(
@@ -1006,16 +1054,16 @@ const PacingBody: React.FC<{
                       );
                       return [
                         formatRoiGroupDisplayLabel(row.groupLabel),
-                        eff.badgeLabel ?? "",
+                        ...(costsComplete ? [eff.badgeLabel ?? ""] : []),
                         row.visitCount,
                         row.demoDollars,
                         row.units,
                         row.salesDollars,
-                        row.unitsPerDollar,
-                        row.revenuePerDollar,
+                        ...(costsComplete
+                          ? [row.unitsPerDollar, row.revenuePerDollar]
+                          : []),
                         row.ntbSharePct,
-                        row.costPerNtbTrier,
-                        row.note,
+                        ...(costsComplete ? [row.costPerNtbTrier, row.note] : []),
                       ];
                     }),
                   )
@@ -1055,9 +1103,10 @@ const PacingBody: React.FC<{
               visibleLeaderboard.map((row) => {
                 const displayGroup = formatRoiGroupDisplayLabel(row.groupLabel);
                 const eff = computeRowEfficiencyIndex(row, efficiencyBaseline);
+                const rowNote = costsComplete ? row.note : null;
                 const isLowSample = row.visitCount > 0 && row.visitCount < 3;
                 const isNamedGroup =
-                  displayGroup !== "Unassigned / Direct" &&
+                  !isUnknownGroup(row.groupLabel) &&
                   displayGroup.trim().length > 0;
                 const isTopEfficiency =
                   !isLowSample && eff.ratio != null && eff.ratio >= 1.0;
@@ -1157,7 +1206,7 @@ const PacingBody: React.FC<{
                       ) : null}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className={`grid gap-2 text-xs ${costsComplete ? "grid-cols-3" : "grid-cols-1"}`}>
                       <div
                         className="rounded-lg px-2.5 py-1.5"
                         style={{
@@ -1172,34 +1221,38 @@ const PacingBody: React.FC<{
                           {money(row.demoDollars)}
                         </span>
                       </div>
-                      <div
-                        className="rounded-lg px-2.5 py-1.5"
-                        style={{
-                          background: "var(--spark-surface)",
-                          border: "1px solid var(--spark-border)",
-                        }}
-                      >
-                        <span className="block text-xs" style={META}>
-                          Units / $
-                        </span>
-                        <span className="block font-semibold tab-num mt-0.5">
-                          {rate(row.unitsPerDollar)}
-                        </span>
-                      </div>
-                      <div
-                        className="rounded-lg px-2.5 py-1.5"
-                        style={{
-                          background: "var(--spark-surface)",
-                          border: "1px solid var(--spark-border)",
-                        }}
-                      >
-                        <span className="block text-xs" style={META}>
-                          Rev / $
-                        </span>
-                        <span className="block font-semibold tab-num mt-0.5">
-                          {rate(row.revenuePerDollar)}
-                        </span>
-                      </div>
+                      {costsComplete ? (
+                        <>
+                          <div
+                            className="rounded-lg px-2.5 py-1.5"
+                            style={{
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <span className="block text-xs" style={META}>
+                              Units / $
+                            </span>
+                            <span className="block font-semibold tab-num mt-0.5">
+                              {rate(row.unitsPerDollar)}
+                            </span>
+                          </div>
+                          <div
+                            className="rounded-lg px-2.5 py-1.5"
+                            style={{
+                              background: "var(--spark-surface)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <span className="block text-xs" style={META}>
+                              Rev / $
+                            </span>
+                            <span className="block font-semibold tab-num mt-0.5">
+                              {rate(row.revenuePerDollar)}
+                            </span>
+                          </div>
+                        </>
+                      ) : null}
                     </div>
 
                     {eff.barPct > 0 ? (
@@ -1226,7 +1279,7 @@ const PacingBody: React.FC<{
                     ) : null}
 
                     {(row.ntbSharePct != null ||
-                      row.note ||
+                      rowNote ||
                       (isNamedGroup &&
                         (groupBy === "retailer" ||
                           groupBy === "sku" ||
@@ -1235,8 +1288,8 @@ const PacingBody: React.FC<{
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
                         <span className="tab-num" style={META}>
                           {row.ntbSharePct != null
-                            ? `NTB ${row.ntbSharePct.toFixed(1)}% · ${money(row.costPerNtbTrier)} / NTB`
-                            : row.note || ""}
+                            ? `NTB ${row.ntbSharePct.toFixed(1)}%${costsComplete ? ` · ${money(row.costPerNtbTrier)} / NTB` : ""}`
+                            : rowNote || ""}
                         </span>
                         {isNamedGroup &&
                         (groupBy === "retailer" ||
@@ -1316,8 +1369,10 @@ const PacingBody: React.FC<{
                         align: "right",
                       },
                     ] as const
-                  ).map((col) => {
-                    const active = tableSortKey === col.key;
+                  )
+                    .filter((col) => costsComplete || !COST_RATE_COLUMNS.has(col.key))
+                    .map((col) => {
+                    const active = activeSortKey === col.key;
                     const isFirstCol = col.key === "groupLabel";
                     return (
                       <th
@@ -1363,7 +1418,7 @@ const PacingBody: React.FC<{
                 {visibleLeaderboard.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={9}
+                      colSpan={costsComplete ? 9 : 6}
                       className="py-6 text-center text-xs"
                       style={META}
                     >
@@ -1390,7 +1445,7 @@ const PacingBody: React.FC<{
                     const isLowSample =
                       row.visitCount > 0 && row.visitCount < 3;
                     const isNamedGroup =
-                      displayGroup !== "Unassigned / Direct" &&
+                      !isUnknownGroup(row.groupLabel) &&
                       displayGroup.trim().length > 0;
                     const isTopEfficiency =
                       !isLowSample && eff.ratio != null && eff.ratio >= 1.0;
@@ -1524,7 +1579,7 @@ const PacingBody: React.FC<{
                               />
                             </div>
                           ) : null}
-                          {row.note ? (
+                          {costsComplete && row.note ? (
                             <div className="text-xs mt-1" style={META}>
                               {row.note}
                             </div>
@@ -1557,20 +1612,26 @@ const PacingBody: React.FC<{
                             align="right"
                           />
                         </td>
-                        <td className="text-right tab-num py-2 px-2 font-medium">
-                          {rate(row.unitsPerDollar)}
-                        </td>
-                        <td className="text-right tab-num py-2 px-2 font-medium">
-                          {rate(row.revenuePerDollar)}
-                        </td>
+                        {costsComplete ? (
+                          <>
+                            <td className="text-right tab-num py-2 px-2 font-medium">
+                              {rate(row.unitsPerDollar)}
+                            </td>
+                            <td className="text-right tab-num py-2 px-2 font-medium">
+                              {rate(row.revenuePerDollar)}
+                            </td>
+                          </>
+                        ) : null}
                         <td className="text-right tab-num py-2 px-2">
                           {row.ntbSharePct != null
                             ? `${row.ntbSharePct.toFixed(1)}%`
                             : "—"}
                         </td>
-                        <td className="text-right tab-num py-2 pl-2 pr-3">
-                          {money(row.costPerNtbTrier)}
-                        </td>
+                        {costsComplete ? (
+                          <td className="text-right tab-num py-2 pl-2 pr-3">
+                            {money(row.costPerNtbTrier)}
+                          </td>
+                        ) : null}
                       </tr>
                     );
                   })
@@ -1640,6 +1701,7 @@ export const RoiPacingPage: React.FC = () => {
     return VALID_ROI_SORTS.has(raw) ? raw : "units_per_dollar";
   });
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
+  const [costsComplete, setCostsComplete] = useState(true);
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
 
@@ -1672,9 +1734,12 @@ export const RoiPacingPage: React.FC = () => {
         <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
       </div>
       <SparkPageHeader
-        eyebrow="Demo budget · Spend vs pace"
         title="Budget pacing & ROI leaderboard"
-        support="Spent and committed demo dollars against your monthly target, plus retailers, markets, or SKUs ranked by units or register sales per demo dollar."
+        support={
+          costsComplete
+            ? "Spent and committed demo dollars against your monthly target, plus retailers, markets, or SKUs ranked by units or register sales per demo dollar."
+            : "Spent and committed demo dollars against your monthly target, plus results by retailer, market, or SKU."
+        }
         action={
           <button
             type="button"
@@ -1773,17 +1838,19 @@ export const RoiPacingPage: React.FC = () => {
             options={GROUP_OPTIONS}
           />
 
-          <LeafTabs
-            size="sm"
-            ariaLabel="Sort leaderboard by"
-            value={
-              sortBy === "revenue_per_dollar"
-                ? "revenue_per_dollar"
-                : "units_per_dollar"
-            }
-            onChange={(next) => startTransition(() => setSortBy(next))}
-            options={SORT_OPTIONS}
-          />
+          {costsComplete ? (
+            <LeafTabs
+              size="sm"
+              ariaLabel="Sort leaderboard by"
+              value={
+                sortBy === "revenue_per_dollar"
+                  ? "revenue_per_dollar"
+                  : "units_per_dollar"
+              }
+              onChange={(next) => startTransition(() => setSortBy(next))}
+              options={SORT_OPTIONS}
+            />
+          ) : null}
         </div>
       </div>
       {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
@@ -1798,6 +1865,7 @@ export const RoiPacingPage: React.FC = () => {
               sortBy={sortBy}
               fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
               bump={() => startTransition(() => setFetchKey((k) => k + 1))}
+              onCostsComplete={setCostsComplete}
             />
           </Suspense>
         </ErrorBoundary>

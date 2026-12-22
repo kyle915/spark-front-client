@@ -1,9 +1,8 @@
 export type ReportRangeKey = "30" | "90" | "180" | "ytd" | "custom";
-export type ReportLens = "all" | "overview" | "stores" | "shelf" | "photos";
+export type ReportLens = "overview" | "stores" | "shelf" | "photos";
 export type ReportPhotosMode = "best" | "all";
 
 export const REPORT_LENSES: ReadonlyArray<{ value: ReportLens; label: string }> = [
-  { value: "all", label: "All" },
   { value: "overview", label: "Overview" },
   { value: "stores", label: "Stores & Velocity" },
   { value: "shelf", label: "Shopper & Shelf" },
@@ -23,8 +22,15 @@ export interface ReportsUrlPatch {
 }
 
 const VALID_RANGES = new Set<string>(["30", "90", "180", "ytd", "custom"]);
-const VALID_LENSES = new Set<string>(["all", "overview", "stores", "shelf", "photos"]);
+const VALID_LENSES = new Set<string>(["overview", "stores", "shelf", "photos"]);
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Unknown lenses are dropped; links saved with the retired "all" open Overview. */
+export function normalizeReportLens(raw: string | null | undefined): ReportLens | null {
+  const value = (raw || "").trim().toLowerCase();
+  if (value === "all") return "overview";
+  return VALID_LENSES.has(value) ? (value as ReportLens) : null;
+}
 
 export function parseReportsUrlParams(search: string): ReportsUrlPatch {
   const params = new URLSearchParams(search);
@@ -48,8 +54,8 @@ export function parseReportsUrlParams(search: string): ReportsUrlPatch {
   const rawPhotos = (params.get("photos") || "").trim().toLowerCase();
   if (rawPhotos === "best" || rawPhotos === "all") out.photos = rawPhotos;
 
-  const rawLens = (params.get("lens") || "").trim().toLowerCase();
-  if (VALID_LENSES.has(rawLens)) out.lens = rawLens as ReportLens;
+  const lens = normalizeReportLens(params.get("lens"));
+  if (lens) out.lens = lens;
 
   const rawChain = (params.get("chain") || "").trim();
   if (rawChain) out.chain = rawChain.slice(0, 80);
@@ -84,7 +90,7 @@ export function buildReportsUrlParams(state: {
   }
   if (state.comparePrior) params.set("compare", "1");
   if (state.photos !== "best") params.set("photos", state.photos);
-  if (state.lens !== "all") params.set("lens", state.lens);
+  if (state.lens !== "overview") params.set("lens", state.lens);
   if (state.chain.trim()) params.set("chain", state.chain.trim());
   if (state.stateCode.trim()) params.set("state", state.stateCode.trim().toUpperCase());
   return params;
@@ -96,6 +102,5 @@ export function isBandVisibleInLens(
   band: ReportSectionBand,
   lens: ReportLens,
 ): boolean {
-  if (lens === "all") return true;
   return band === lens;
 }

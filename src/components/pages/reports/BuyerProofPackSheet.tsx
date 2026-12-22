@@ -1394,6 +1394,8 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
           specific retail chain or market — combining verified doors sampled,{" "}
           <strong>Units / Demo</strong>, <strong>Conversion %</strong>, winning
           SKUs from SKU Scorecard, real shopper quotes, and top in-store photos.
+          Results are frozen when you generate it, so the link shows the same
+          numbers later.
         </p>
 
         {createdDeck ? (

@@ -26,10 +26,10 @@ export const SparkNotFound: React.FC = () => {
           There's no page at this address.
         </h1>
         <p
-          className="mt-3 text-sm break-all"
+          className="mt-3 text-sm"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          <span className="mono">{pathname}</span> doesn't match anything in
+          <span className="mono break-all">{pathname}</span> doesn't match anything in
           Spark. The link may be mistyped or out of date.
         </p>
         <div className="mt-6 flex items-center justify-center gap-3 flex-wrap">

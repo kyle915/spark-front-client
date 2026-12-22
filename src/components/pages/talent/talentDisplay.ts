@@ -1,4 +1,8 @@
-import { isWalkupPlaceholderEmail, walkupPhoneFromEmail } from "@/utils/clientSafeBaName";
+import {
+  displayEmail,
+  displayPersonName,
+  displayPhone,
+} from "@/utils/personDisplay";
 
 /**
  * How a roster row names and places a BA.
@@ -19,28 +23,14 @@ export type TalentSource = {
   lastWorkedTenant?: string | null;
 };
 
-/** "(312) 771-9621" from any 10- or 11-digit US number; "" otherwise. */
-export function formatPhone(raw: string | null | undefined): string {
-  const digits = (raw ?? "").replace(/\D/g, "");
-  const ten = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
-  if (ten.length !== 10) return (raw ?? "").trim();
-  return `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}`;
-}
-
-/** A real, contactable email — never the walk-up placeholder. */
-export function displayEmail(email: string | null | undefined): string {
-  const e = (email ?? "").trim();
-  return e && !isWalkupPlaceholderEmail(e) ? e : "";
-}
-
 /** The BA's phone, from the profile or (walk-ups) the placeholder key. */
 export function talentPhone(src: TalentSource): string {
-  return formatPhone(src.phone) || walkupPhoneFromEmail(src.email);
+  return displayPhone(src.phone, src.email);
 }
 
 export function talentName(src: TalentSource): string {
   const name = [src.firstName, src.lastName].map((p) => (p ?? "").trim()).filter(Boolean).join(" ");
-  return name || talentPhone(src) || displayEmail(src.email) || "BA";
+  return displayPersonName(name) || talentPhone(src) || displayEmail(src.email) || "BA";
 }
 
 /** "Austin, TX · Liquid Death" — where they last worked, else the home city. */

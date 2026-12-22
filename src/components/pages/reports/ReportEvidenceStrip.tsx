@@ -26,10 +26,22 @@ const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
 
 type Window = { tenantId: string; startDate: string; endDate: string };
 
-const Jump: React.FC<{ href: string; children: string }> = ({ href, children }) => (
-  <a href={href} className="text-xs underline underline-offset-2" style={META}>
+/** The sections live under other lenses, so the report switches lens before it scrolls. */
+type OnJump = (sectionId: string) => void;
+
+const Jump: React.FC<{ to: string; onJump: OnJump; children: string }> = ({
+  to,
+  onJump,
+  children,
+}) => (
+  <button
+    type="button"
+    onClick={() => onJump(to)}
+    className="text-xs underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer print:hidden"
+    style={META}
+  >
     {children}
-  </a>
+  </button>
 );
 
 /**
@@ -41,7 +53,8 @@ const VoiceCard: React.FC<{
   themesRef: PreloadedQuery<ThemesQuery>;
   mentionsRef: PreloadedQuery<MentionsQuery>;
   shelfRef: PreloadedQuery<ShelfQuery>;
-}> = ({ themesRef, mentionsRef, shelfRef }) => {
+  onJump: OnJump;
+}> = ({ themesRef, mentionsRef, shelfRef, onJump }) => {
   const themesData = usePreloadedQuery<ThemesQuery>(
     TenantFeedbackThemesQuery,
     themesRef,
@@ -79,7 +92,7 @@ const VoiceCard: React.FC<{
         <h2 className="display text-lg font-bold" style={{ letterSpacing: "-0.02em" }}>
           What the field showed
         </h2>
-        {leads.length > 0 ? <Jump href="#report-themes">All themes</Jump> : null}
+        {leads.length > 0 ? <Jump to="report-themes" onJump={onJump}>All themes</Jump> : null}
       </div>
       {leads.length > 0 ? (
         <ul className="m-0 mt-3 p-0 list-none flex flex-col gap-2">
@@ -102,7 +115,7 @@ const VoiceCard: React.FC<{
             {recapsLabel(competitor.recapCount)}
           </span>
           {" · "}
-          <Jump href="#report-competitors">Other brands</Jump>
+          <Jump to="report-competitors" onJump={onJump}>Other brands</Jump>
         </p>
       ) : null}
       {shelf ? (
@@ -110,14 +123,19 @@ const VoiceCard: React.FC<{
           {shelf.label}: {shelf.share}
           <span style={META}> · {shelf.basis}</span>
           {" · "}
-          <Jump href="#report-shelf">On shelf</Jump>
+          <Jump to="report-shelf" onJump={onJump}>On shelf</Jump>
         </p>
       ) : null}
     </section>
   );
 };
 
-const VoiceCardPreloader: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+const VoiceCardPreloader: React.FC<Window & { onJump: OnJump }> = ({
+  tenantId,
+  startDate,
+  endDate,
+  onJump,
+}) => {
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [themesRef, loadThemes] = useQueryLoader<ThemesQuery>(
@@ -141,6 +159,7 @@ const VoiceCardPreloader: React.FC<Window> = ({ tenantId, startDate, endDate }) 
       themesRef={themesRef}
       mentionsRef={mentionsRef}
       shelfRef={shelfRef}
+      onJump={onJump}
     />
   );
 };
@@ -160,7 +179,7 @@ const Guard: React.FC<{ children: ReactNode }> = ({ children }) => (
 );
 
 /** Shopper voice, top competitor, and shelf pulse for this range. Hides itself when empty. */
-const ReportEvidenceStrip: React.FC<Window> = (props) => (
+const ReportEvidenceStrip: React.FC<Window & { onJump: OnJump }> = (props) => (
   <Guard>
     <VoiceCardPreloader {...props} />
   </Guard>

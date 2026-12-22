@@ -98,6 +98,27 @@ describe("useAuthStore persisted session cleanup", () => {
     expect(state.tenantMeta).toBeNull();
   });
 
+  it("keeps the session when the profile load is interrupted", async () => {
+    const storage = createMemoryStorage({
+      "@token": "good.jwt.sig",
+      "@refreshToken": "good-refresh-jwt",
+      "@tenantUuid": "11111111-1111-4111-8111-111111111111",
+    });
+    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+
+    await useAuthStore.getState().loadFromStorage();
+
+    expect(storage.getItem("@token")).toBe("good.jwt.sig");
+    expect(storage.getItem("@refreshToken")).toBe("good-refresh-jwt");
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
   it("clears orphan @tenantUuid and tenant keys in readHydratedAuthSnapshot() when @token is absent or invalid", () => {
     const storage = createMemoryStorage({
       "@token": "null",

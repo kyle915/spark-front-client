@@ -479,44 +479,48 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
           style={{ color: "var(--spark-text-secondary)" }}
           aria-label="Weekly staffing summary"
         >
-          <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
-            {summary.totalShifts} {summary.totalShifts === 1 ? "shift" : "shifts"}
-          </span>
-          <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
-            ·
-          </span>
-          <span>{formatStaffingHours(summary.totalHours)}</span>
-          <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
-            ·
-          </span>
-          <span>{formatLaborCurrency(summary.totalEstimatedPay)} est. labor</span>
-          <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
-            ·
-          </span>
-          {summary.openCount > 0 ? (
-            <span
-              className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
-              style={{
-                background: "var(--spark-warn-bg)",
-                color: "var(--spark-warn-badge-ink)",
-                border: "1px solid var(--spark-warn-border)",
-              }}
-            >
-              {summary.openCount} open
-            </span>
-          ) : (
-            <span
-              className="inline-flex items-center gap-1.5 text-xs font-medium"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ background: "var(--spark-ok-ink)" }}
-                aria-hidden
-              />
-              {summary.openCount} open
-            </span>
-          )}
+          {summary.totalShifts > 0 ? (
+            <>
+              <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                {summary.totalShifts} {summary.totalShifts === 1 ? "shift" : "shifts"}
+              </span>
+              <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
+                ·
+              </span>
+              <span>{formatStaffingHours(summary.totalHours)}</span>
+              <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
+                ·
+              </span>
+              <span>{formatLaborCurrency(summary.totalEstimatedPay)} est. labor</span>
+              <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
+                ·
+              </span>
+              {summary.openCount > 0 ? (
+                <span
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
+                  style={{
+                    background: "var(--spark-warn-bg)",
+                    color: "var(--spark-warn-badge-ink)",
+                    border: "1px solid var(--spark-warn-border)",
+                  }}
+                >
+                  {summary.openCount} open
+                </span>
+              ) : (
+                <span
+                  className="inline-flex items-center gap-1.5 text-xs font-medium"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ background: "var(--spark-ok-ink)" }}
+                    aria-hidden
+                  />
+                  {summary.openCount} open
+                </span>
+              )}
+            </>
+          ) : null}
           {conflictCount > 0 ? (
             <button
               type="button"
@@ -798,7 +802,9 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                         ? `${filteredOpenShifts.length} open · ${formatStaffingHours(filteredOpenHours)}`
                         : normalizedSearch
                           ? "No matching open shifts"
-                          : "All shifts staffed"}
+                          : summary.totalShifts > 0
+                            ? "All shifts staffed"
+                            : "No shifts this week"}
                     </p>
                   </div>
                 </div>

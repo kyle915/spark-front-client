@@ -9,8 +9,8 @@ import ChatConversation from "@/chat/ChatConversation";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import { displayEmail, formatPhone } from "./talentDisplay";
-import { isWalkupPlaceholderEmail, walkupPhoneFromEmail } from "@/utils/clientSafeBaName";
+import { displayEmail, displayPersonName, displayPhone } from "@/utils/personDisplay";
+import { isWalkupPlaceholderEmail } from "@/utils/clientSafeBaName";
 import SparkOverlay from "@/shared/SparkOverlay";
 import SparkConfirm from "@/shared/SparkConfirm";
 import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
@@ -211,10 +211,10 @@ const ProfileInner: React.FC<{
   // Walk-up identities are stored under checkin-<phone>@walkup.spark — an
   // internal key, never shown. Name them by phone; offer no email.
   const email = displayEmail(p.email);
-  const phone = formatPhone(p.phone) || walkupPhoneFromEmail(p.email);
+  const phone = displayPhone(p.phone, p.email);
   const fullName = isWalkupPlaceholderEmail(p.fullName)
     ? phone || "BA"
-    : p.fullName;
+    : displayPersonName(p.fullName);
   const firstName = fullName.split(/\s+/)[0] || "BA";
 
   return (

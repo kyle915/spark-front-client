@@ -29,10 +29,7 @@ import {
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import Layout from "@/layout/Layout";
-import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import SparkHubTabs from "@/shared/SparkHubTabs";
-import { COMMUNICATION_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import {
@@ -40,19 +37,14 @@ import {
   useActiveTerritoryScope,
   useTerritoryStore,
 } from "@/store/territoryStore";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import { ActionMorphButton } from "@/motion/ActionMorphButton";
 import type { ActionPhase } from "@/motion/opsMotion";
 import { useAuthStore } from "@/store/authStore";
-import { apiOrigin, authHeader } from "@/api/httpClient";
 import { useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import {
-  refreshSidebarCounts,
-  useSidebarCounts,
-} from "@/hooks/useSidebarCounts";
+import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
 import { ApproveRequestMutation } from "@/api/mutations/ApproveRequestMutation";
@@ -99,22 +91,15 @@ import {
   type InboxQuickFilter,
 } from "./inboxListFilters";
 import type { InboxActionItem } from "./InboxDetailPane";
+import {
+  InboxSidebarCounts,
+  InboxStreamPane,
+  StreamFallback,
+  type ActivitySummary,
+} from "./InboxStreamPane";
+import StaffInbox from "./StaffInbox";
 
-const LazyRecentActivityStream = lazy(() =>
-  import("./InboxActivityStreams").then((m) => ({
-    default: m.RecentActivityStream,
-  })),
-);
-const LazyClientFeedbackStream = lazy(() =>
-  import("./InboxActivityStreams").then((m) => ({
-    default: m.ClientFeedbackStream,
-  })),
-);
 const InboxDetailPane = lazy(() => import("./InboxDetailPane"));
-
-const LazyCrossTenantOpsTriageStrip = lazy(
-  () => import("@/components/dashboard/CrossTenantOpsTriageStrip"),
-);
 
 function commitApproveRequest(
   environment: IEnvironment,
@@ -393,33 +378,10 @@ const InboxSkeleton: React.FC = () => (
   </div>
 );
 
-const StreamFallback: React.FC<{ label: string }> = ({ label }) => (
-  <div
-    className="spark-card p-5 space-y-3"
-    aria-busy="true"
-    aria-label={label}
-  >
-    {[0, 1, 2, 3].map((i) => (
-      <div key={i} className="skeleton-block" style={{ height: 58 }} />
-    ))}
-  </div>
-);
-
-const SidebarUnreadSync: React.FC<{ onUnread: (n: number) => void }> = ({
-  onUnread,
-}) => {
-  const counts = useSidebarCounts();
-  useEffect(() => {
-    onUnread(counts.alertsUnread);
-  }, [counts.alertsUnread, onUnread]);
-  return null;
-};
-
-const Inner: React.FC = () => {
+const ClientInbox: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { tenantId } = useAuthStore();
-  const { isClient, isAdmin } = useSparkRole();
   const environment = useRelayEnvironment();
   const showAlert = useAlertStore((s) => s.showAlert);
   const isDesktopSplit = useIsDesktopSplit();
@@ -471,23 +433,14 @@ const Inner: React.FC = () => {
     [],
   );
 
-  const [sidebarUnread, setSidebarUnread] = useState(0);
-  const [activitySummary, setActivitySummary] = useState<{
-    total: number;
-    unread: number;
-    markAll: (() => void) | null;
-  }>({ total: 0, unread: 0, markAll: null });
+  const [{ unread: sidebarUnread, approvals: sidebarApprovals }, setSidebarCounts] =
+    useState({ unread: 0, approvals: 0 });
+  const [activitySummary, setActivitySummary] = useState<ActivitySummary>({ total: 0, unread: 0, markAll: null });
   const [feedbackSummary, setFeedbackSummary] = useState<{
     total: number;
     open: number;
   }>({ total: 0, open: 0 });
 
-  const handleActivitySummary = useCallback(
-    (summary: { total: number; unread: number; markAll: () => void }) => {
-      setActivitySummary(summary);
-    },
-    [],
-  );
   const handleFeedbackCount = useCallback(
     (summary: { total: number; open: number }) => {
       setFeedbackSummary(summary);
@@ -1327,6 +1280,13 @@ const Inner: React.FC = () => {
     navigate,
   ]);
 
+  // Requests that still need a decision but are not on screen: dismissed on
+  // this device, or on a page that has not loaded.
+  const waitingElsewhere = Math.max(
+    pendingItems.filter((i) => !optimisticallyResolved.has(i.uuid)).length,
+    sidebarApprovals,
+  );
+
   const bulkApprovableCount = useMemo(
     () => approvableSelectedUuids(allItems, selectedUuids).length,
     [allItems, selectedUuids],
@@ -1344,34 +1304,6 @@ const Inner: React.FC = () => {
     showAlert("Marked inbox and recent activity as read.", "success");
   };
 
-  const [crossBrandTriageCount, setCrossBrandTriageCount] = useState(0);
-
-  useEffect(() => {
-    if (isClient || !isAdmin || counts.all > 0) return;
-    let active = true;
-    const url = `${apiOrigin()}/api/admin/ops-triage?limit=1`;
-    void fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        ...authHeader(),
-      },
-    })
-      .then((resp) => (resp.ok ? resp.json() : null))
-      .then((body: { ok?: boolean; totals?: { totalActionable?: number } } | null) => {
-        if (!active || !body?.ok) return;
-        const total = Number(body.totals?.totalActionable ?? 0);
-        setCrossBrandTriageCount(Number.isFinite(total) && total > 0 ? total : 0);
-      })
-      .catch(() => {
-        // Non-blocking reconciliation hint.
-      });
-    return () => {
-      active = false;
-    };
-  }, [isClient, isAdmin, counts.all]);
-
-  const approvalsRoute = isClient ? "/my-approvals" : "/approvals";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const shortcutsRef = useRef<HTMLDivElement | null>(null);
   useDismissableLayer(shortcutsOpen, () => setShortcutsOpen(false), shortcutsRef, {
@@ -1433,17 +1365,7 @@ const Inner: React.FC = () => {
           : ""
       }`.trim()}
     >
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <SidebarUnreadSync onUnread={setSidebarUnread} />
-        </Suspense>
-      </ErrorBoundary>
-      {!isClient ? (
-        <SparkHubTabs
-          tabs={COMMUNICATION_HUB_TABS}
-          ariaLabel="Inbox sections"
-        />
-      ) : null}
+      <InboxSidebarCounts onChange={setSidebarCounts} />
       <SparkPageHeader
         eyebrow={
           effectiveActivityUnread > 0
@@ -1476,7 +1398,7 @@ const Inner: React.FC = () => {
               </SparkGhostButton>
             ) : null}
             <Link
-              to={approvalsRoute}
+              to="/my-approvals"
               className="spark-btn-ghost text-xs px-3 py-2 rounded-lg no-underline inline-flex items-center gap-1.5"
             >
               Approvals triage
@@ -1490,14 +1412,6 @@ const Inner: React.FC = () => {
         scope={scope}
         onResetToNational={() => setTerritoryMode("national")}
       />
-
-      {!isClient ? (
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <LazyCrossTenantOpsTriageStrip compact />
-          </Suspense>
-        </ErrorBoundary>
-      ) : null}
 
       {/* Unified Inbox stream + urgency/quick-filter command bar */}
       <div className="spark-card divide-y divide-[var(--spark-hairline,var(--spark-border))]">
@@ -1749,76 +1663,35 @@ const Inner: React.FC = () => {
         ) : null}
       </div>
 
-      {activeStream === "activity" ? (
-        <ErrorBoundary
-          fallback={
-            <div
-              className="spark-card p-6 text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Could not load recent activity.
-            </div>
-          }
-        >
-          <Suspense
-            fallback={<StreamFallback label="Loading recent activity" />}
-          >
-            <LazyRecentActivityStream
-              searchQuery={searchQuery}
-              scope={scope}
-              onSummaryChange={handleActivitySummary}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      ) : activeStream === "feedback" ? (
-        <ErrorBoundary
-          fallback={
-            <div
-              className="spark-card p-6 text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Could not load client feedback.
-            </div>
-          }
-        >
-          <Suspense
-            fallback={<StreamFallback label="Loading client feedback" />}
-          >
-            <LazyClientFeedbackStream
-              searchQuery={searchQuery}
-              scope={scope}
-              onCountChange={handleFeedbackCount}
-            />
-          </Suspense>
-        </ErrorBoundary>
+      {activeStream !== "needs_you" ? (
+        <InboxStreamPane
+          stream={activeStream}
+          searchQuery={searchQuery}
+          scope={scope}
+          onActivitySummary={setActivitySummary}
+          onFeedbackCount={handleFeedbackCount}
+        />
       ) : (
         <>
-          {/* Inbox Zero vs Desktop Split-Pane Master-Detail Workbench */}
+          {/* Empty state vs Desktop Split-Pane Master-Detail Workbench */}
           {counts.all === 0 ? (
             <div
-              className="spark-card p-10 text-center"
-              style={{ color: "var(--spark-text-meta)" }}
+              className="spark-card p-8 text-center text-sm"
+              style={{ color: "var(--spark-text-secondary)" }}
             >
-              <SparkIllustration kind="inbox-zero" size="md" className="mx-auto mb-3" />
-              <p
-                className="text-xs font-semibold mb-1.5"
-                style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}
+              <p className="m-0">
+                {waitingElsewhere > 0
+                  ? `${waitingElsewhere} ${
+                      waitingElsewhere === 1 ? "request is" : "requests are"
+                    } still waiting for your decision.`
+                  : "No requests are waiting for you here. Recaps to review are in My approvals."}
+              </p>
+              <Link
+                to="/my-approvals"
+                className="spark-btn-ghost no-underline inline-flex mt-3"
               >
-                {crossBrandTriageCount > 0 ? "Direct inbox clear" : "All clear"}
-              </p>
-              <p
-                className="text-sm font-medium"
-                style={{ color: "var(--spark-text)" }}
-              >
-                {crossBrandTriageCount > 0
-                  ? "Your direct inbox is clear."
-                  : "Inbox zero."}
-              </p>
-              <p className="text-xs mt-1">
-                {crossBrandTriageCount > 0
-                  ? `No personal action items — see Morning Ops Triage above (${crossBrandTriageCount} cross-brand item${crossBrandTriageCount === 1 ? "" : "s"}).`
-                  : "Nothing in your action queue needs a decision right now."}
-              </p>
+                Open My approvals
+              </Link>
             </div>
           ) : (
             <div
@@ -1939,7 +1812,7 @@ const Inner: React.FC = () => {
                         const target =
                           it.kind === "declined"
                             ? `/request/view/${it.uuid}`
-                            : approvalsRoute;
+                            : "/my-approvals";
                         const navOpts =
                           it.kind === "declined"
                             ? ({ state: { from: "/inbox" } } as const)
@@ -2280,7 +2153,7 @@ const Inner: React.FC = () => {
                   nextItem={nextItem}
                   index={effectiveActiveIndex >= 0 ? effectiveActiveIndex : 0}
                   total={items.length}
-                  isClient={isClient}
+                  isClient
                   actingDisabled={
                     Boolean(
                       actingOn &&
@@ -2566,10 +2439,11 @@ const Inner: React.FC = () => {
 };
 
 export default function SparkInbox() {
+  const { isClient } = useSparkRole();
   return (
     <Layout>
       <Suspense fallback={<InboxSkeleton />}>
-        <Inner />
+        {isClient ? <ClientInbox /> : <StaffInbox />}
       </Suspense>
     </Layout>
   );

@@ -295,7 +295,7 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub readout & prior-wind
 
     const deltaRegion = page.locator("#report-kpis");
     await expect(deltaRegion).toBeVisible({ timeout: 15_000 });
-    await expect(deltaRegion).toContainText("compared to prior window");
+    await expect(deltaRegion).toContainText("vs prior 90d");
 
     const canvas = deltaRegion
       .locator('canvas[aria-label*="Consumers sampled per week"]')
@@ -357,9 +357,14 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub readout & prior-wind
     await expect(viewGroup).toBeVisible();
 
     await viewGroup.getByRole("button", { name: "Table" }).click();
+    // Copy rows lives in the chart's ⋯ menu.
+    await weeklySection
+      .getByRole("button", { name: /More actions for Consumers sampled per week/i })
+      .click();
     await expect(
-      weeklySection.getByRole("button", { name: "Copy rows" }),
+      weeklySection.getByRole("menuitem", { name: "Copy rows" }),
     ).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(
       weeklySection.locator('canvas[aria-label*="Consumers sampled per week"]'),
     ).toHaveCount(0);

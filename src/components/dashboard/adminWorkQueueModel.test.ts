@@ -6,6 +6,9 @@ import {
   extractTypeFilterOptions,
   filterQueueItems,
   formatQueueAge,
+  groupProblemLabel,
+  groupQueueItems,
+  splitNotice,
 } from "./adminWorkQueueModel";
 import type { BoardAssignee, BoardShift } from "./todayAttention";
 import type {
@@ -460,5 +463,80 @@ describe("sorting, wording, filtering, and discardableVisibleItems", () => {
       typeFilter: "all",
     });
     expect(discardableVisibleItems(ldVisible)).toHaveLength(0);
+  });
+});
+
+describe("splitNotice", () => {
+  it("reads store, date and person out of the server's receipt-check line", () => {
+    expect(splitNotice("Duplicate photo", "Total Wine · Austin · Dec 3 · Dana R.")).toEqual({
+      problem: "Duplicate photo",
+      store: "Total Wine · Austin",
+      person: "Dana R.",
+      dateLabel: "Dec 3",
+    });
+  });
+
+  it("moves the store out of the title for recap, staffing and rebook notices", () => {
+    expect(splitNotice("Recap due · Binny's Lakeview", "Dec 18")).toMatchObject({
+      problem: "Recap due",
+      store: "Binny's Lakeview",
+      dateLabel: "Dec 18",
+    });
+    expect(splitNotice("Unstaffed · Specs", "Dec 22 · 2:00 PM")).toMatchObject({
+      problem: "No ambassador booked",
+      store: "Specs",
+      person: null,
+      dateLabel: "Dec 22, 2:00 PM",
+    });
+  });
+
+  it("keeps text it does not recognise", () => {
+    expect(splitNotice("Odd receipt", "Total does not match the lines")).toEqual({
+      problem: "Odd receipt",
+      store: "Total does not match the lines",
+      person: null,
+      dateLabel: null,
+    });
+  });
+});
+
+describe("groupQueueItems", () => {
+  const build = () =>
+    buildAdminWorkQueue({
+      today: [],
+      yesterday: [],
+      attentionNotices: [
+        notice({ bucket: "receipt_checks", refId: "a", severity: "high", title: "Duplicate photo", subtitle: "Store A · Dec 1" }),
+        notice({ bucket: "missing_recaps", refId: "m", title: "Recap due · Store B", subtitle: "Dec 2" }),
+        notice({ bucket: "receipt_checks", refId: "b", title: "Duplicate photo", subtitle: "Store C · Dec 3" }),
+      ],
+      opsTriage: triagePayload([
+        triageBrand({ uuid: "uuid-ld", name: "Liquid Death", pendingReceipts: 2 }),
+      ]),
+      activeTenantUuid: "uuid-torch",
+      activeBrandName: "Torch THC",
+      now: NOW,
+    });
+
+  it("folds repeats of one type and brand, keeps every item, and leaves rollups alone", () => {
+    const items = build();
+    const entries = groupQueueItems(items);
+    expect(entries.map((e) => e.kind)).toEqual(["group", "item", "item"]);
+    const group = entries[0];
+    if (group.kind !== "group") throw new Error("expected a group");
+    expect(group.items.map((i) => i.key)).toEqual([
+      "notice:receipt_checks:a",
+      "notice:receipt_checks:b",
+    ]);
+    expect(groupProblemLabel(group.items)).toBe("Duplicate photo");
+    const flat = entries.flatMap((e) => (e.kind === "group" ? e.items : [e.item]));
+    expect(flat).toHaveLength(items.length);
+  });
+
+  it("names each kind when a group mixes problems", () => {
+    const [a, , b] = build();
+    expect(groupProblemLabel([a, { ...b, problem: "Receipt math" }])).toBe(
+      "Duplicate photo (1), Receipt math (1)",
+    );
   });
 });

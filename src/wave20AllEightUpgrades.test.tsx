@@ -114,7 +114,7 @@ describe("Wave 20: All 8 Upgrades (Design, Data Views, OpenAI/Ask Spark, Triage 
     expect(storeSrc).toContain('data-testid="store-repeat-best-visit-btn"');
 
     const peopleSrc = readSrc("src/components/pages/people/SparkPeople.tsx");
-    expect(peopleSrc).toContain('data-testid="people-ba-leaderboard-tab"');
+    expect(readSrc("src/shared/sparkHubNav.ts")).toContain("/people?tab=leaderboard");
     expect(peopleSrc).toContain("TenantBaLeaderboard");
   });
 
