@@ -847,6 +847,13 @@ describe("Wave 15 Item #6a — SparkComplianceQueue side-by-side preview triage,
       );
     });
     expect(dom.container.textContent).toContain("Select unscanned (1)");
+    // Two rows, one scan button: the certificate's.
+    const scanButtons = () =>
+      dom.findAll(
+        dom.container,
+        (n) => n.tagName === "BUTTON" && n.textContent.trim() === "AI Scan",
+      );
+    expect(scanButtons()).toHaveLength(1);
 
     const preview = dom.findAll(
       dom.container,
