@@ -1,6 +1,5 @@
 import type { WeeklyOverlayMetric } from "@/components/charts/ConsumerCharts";
 import type { DeltaBadge } from "./programReportHelpers";
-import type { ReportSectionBand } from "./reportsUrlState";
 
 export const ymdLocal = (d: Date) => {
   const y = d.getFullYear();
@@ -147,28 +146,18 @@ export const HERO_OVERLAY_OPTIONS: ReadonlyArray<{
   { key: "avg", label: "Avg / demo" },
 ];
 
-export const REPORT_SECTIONS: ReadonlyArray<{
-  id: string;
-  label: string;
-  band: ReportSectionBand | null;
-}> = [
-  { id: "report-kpis", label: "Headline KPIs", band: null },
-  { id: "report-velocity", label: "Breakdowns", band: "stores" },
-  { id: "report-efficiency", label: "Hourly ROI", band: "stores" },
-  { id: "report-cohorts", label: "Repeat stores", band: "stores" },
-  { id: "report-markets", label: "Markets", band: "stores" },
-  { id: "report-themes", label: "Shopper voice", band: "shelf" },
-  { id: "report-competitors", label: "Other brands", band: "shelf" },
-  { id: "report-shelf", label: "On-shelf audit", band: "shelf" },
-  { id: "report-photos", label: "Photos & proof", band: "photos" },
+export const REPORT_SECTIONS: ReadonlyArray<{ id: string }> = [
+  { id: "report-kpis" },
+  { id: "report-velocity" },
+  { id: "report-cohorts" },
+  { id: "report-markets" },
+  { id: "report-efficiency" },
+  { id: "report-themes" },
+  { id: "report-competitors" },
+  { id: "report-shelf" },
+  { id: "report-totals" },
+  { id: "report-photos" },
 ];
-
-export const LENS_LABEL_BY_BAND: Record<ReportSectionBand, string> = {
-  overview: "Overview",
-  stores: "Stores",
-  shelf: "Shelf",
-  photos: "Photos",
-};
 
 export const SHARE_READINESS_CLIENT_QUERY = `
   query SparkReportsShareReadinessClient(

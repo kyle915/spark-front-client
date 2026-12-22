@@ -37,8 +37,9 @@ describe("client home stays slim", () => {
     expect(dash).toContain("hideHeaderActions");
     expect(dash).toContain("initialRange={horizon}");
     expect(dash).not.toContain('label: "Performance"');
-    expect(dash).toContain('label: "Program Report"');
-    expect(dash).toContain("<ProgramReportBody embedded initialRange={horizon} />");
+    expect(dash).toContain(
+      "<ProgramReportBody embedded initialRange={horizon} fixedWindow={reportWindow} />",
+    );
     expect(insights).toContain("rangePills");
     expect(insights).toContain("omitNarration");
     expect(insights).toContain("<WeeklySummaryCard");

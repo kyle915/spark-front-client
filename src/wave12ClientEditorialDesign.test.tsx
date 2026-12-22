@@ -184,12 +184,11 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
   it("6. SparkReports unifies single sticky bar, compact Overlay popover, .spark-hub-tabs sub-tabs, and ConsumerCharts uses seriesColor(0) instead of warning-orange", () => {
     const reports = read("src/components/pages/reports/SparkReports.tsx");
 
-    // Single slim sticky bar with segmented <LeafTabs> for Focus Lens (no -mb-[7px] double underline tabs)
+    // One slim sticky bar whose links scroll the one long report
     const toolbarIdx = reports.indexOf("spark-insights-range");
     const kpisIdx = reports.indexOf('id="report-kpis"');
     const toolbarSlice = reports.slice(toolbarIdx, kpisIdx);
-    expect(toolbarSlice).toContain("<LeafTabs");
-    expect(toolbarSlice).toContain('ariaLabel="Report focus lens"');
+    expect(toolbarSlice).toContain("<ReportSectionNav");
     expect(toolbarSlice).not.toContain("-mb-[7px]");
 
     // #report-kpis uses <LeafTabs> metric selector + compact Overlay popover (no orange + Overlay: chip wall)

@@ -20,9 +20,8 @@ import RebookDecision from "./RebookDecision";
 import RepeatVisitLine from "./RepeatVisitLine";
 import { canCreateRequests } from "./clientHomeInsights";
 import {
-  readClientDashboardTabFromHash,
+  isReportHash,
   resolveClientDashboardLegacyHash,
-  type ClientDashboardTabKey,
 } from "./clientDashboardNav";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
@@ -38,7 +37,6 @@ import {
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useLocation, useNavigate } from "react-router";
-import environment from "@/api/relay/environment";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import Layout from "@/layout/Layout";
 import {
@@ -89,7 +87,8 @@ const LazyFieldMarketingScorecard = lazy(
   () => import("@/field/FieldMarketingScorecard"),
 );
 import { CountReel } from "@/motion/CountReel";
-import { LeafTabs } from "@/motion/LeafTabs";
+import { DeferredReportBand } from "@/components/pages/reports/DeferredReportBand";
+import { ReportSectionNav } from "@/components/pages/reports/ReportSectionNav";
 import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 import {
   ProgramPerformanceStage,
@@ -129,13 +128,6 @@ const ClientApprovalsBody = lazy(() =>
     default: m.ClientApprovalsBody,
   })),
 );
-
-type TabKey = ClientDashboardTabKey;
-
-const CLIENT_HOME_TABS: readonly { key: TabKey; label: string }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "program-report", label: "Program Report" },
-];
 
 type DayBucket = {
   key: string; // YYYY-MM-DD
@@ -669,11 +661,9 @@ const ClientInner: React.FC = () => {
   const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const { view: brandView, choose: chooseBrandView } = useBrandView();
 
-  // Active tab — Overview / Program Report. Persists in the URL hash; legacy
-  // #approvals / #map deep-links redirect cleanly to their dedicated routes.
-  const [activeTab, setActiveTab] = useState<TabKey>(() =>
-    readClientDashboardTabFromHash(location.hash || undefined),
-  );
+  // The report loads as it nears the screen, or at once for a link into it.
+  // Legacy #approvals / #map deep links still go to their own routes.
+  const [reportWanted, setReportWanted] = useState(() => isReportHash(location.hash));
   const [forceExpandPerformance, setForceExpandPerformance] = useState<boolean>(
     () =>
       (location.hash || (typeof window !== "undefined" ? window.location.hash : "")).toLowerCase() ===
@@ -692,7 +682,7 @@ const ClientInner: React.FC = () => {
       navigate(legacy, { replace: true });
       return;
     }
-    setActiveTab(readClientDashboardTabFromHash(hash));
+    if (isReportHash(hash)) setReportWanted(true);
     if (hash.toLowerCase() === "#performance") {
       setForceExpandPerformance(true);
     }
@@ -706,7 +696,7 @@ const ClientInner: React.FC = () => {
         navigate(legacy, { replace: true });
         return;
       }
-      setActiveTab(readClientDashboardTabFromHash(hash));
+      if (isReportHash(hash)) setReportWanted(true);
       const normalized = hash.toLowerCase();
       if (normalized === "#performance") {
         setForceExpandPerformance(true);
@@ -725,7 +715,7 @@ const ClientInner: React.FC = () => {
 
   useEffect(() => {
     if (typeof document === "undefined" || typeof window === "undefined") return;
-    if (activeTab !== "overview" || brandView === "compare") return;
+    if (brandView === "compare") return;
     const hash = (location.hash || window.location.hash || "").toLowerCase();
     if (hash !== "#performance" && hash !== "#recommended-actions") return;
     const targetId = hash.slice(1);
@@ -749,35 +739,7 @@ const ClientInner: React.FC = () => {
       window.cancelAnimationFrame(rafId);
       if (timerId) window.clearTimeout(timerId);
     };
-  }, [location.hash, location.key, activeTab, brandView, tenantId, forceExpandPerformance]);
-  const warmHubTab = useCallback(
-    (next: TabKey) => {
-      if (next === activeTab) return;
-      if (next === "program-report") {
-        void loadProgramReportModule();
-        if (tenantId) {
-          void import("@/lib/prefetchHotRelayData")
-            .then((m) =>
-              m.prefetchRouteDataOnIntent(environment, tenantId, "/reports", {
-                isClient: true,
-              }),
-            )
-            .catch(() => {});
-        }
-      }
-    },
-    [activeTab, tenantId],
-  );
-
-  const switchTab = (next: TabKey) => {
-    setActiveTab(next);
-    // Use replaceState — no extra back-stack entry per tab click; the
-    // hashchange listener above keeps state in sync if someone
-    // navigates via the URL bar.
-    const url = new URL(window.location.href);
-    url.hash = next === "overview" ? "" : next;
-    window.history.replaceState(null, "", url.toString());
-  };
+  }, [location.hash, location.key, brandView, tenantId, forceExpandPerformance]);
 
   // Shared Overview date horizon (30d / 90d / YTD) driving ClientProgramSnapshot,
   // WeekAheadPanel, and ClientFieldProofStrip together, synced 2-way across reporting routes.
@@ -959,6 +921,14 @@ const ClientInner: React.FC = () => {
         ? computeExecPresetWindow(execPreset)
         : computeSnapshotHorizon(horizon),
     [execPreset, horizon],
+  );
+  const reportWindow = useMemo(
+    () => ({
+      label: horizonWindow.heading,
+      startDate: horizonWindow.startDate,
+      endDate: horizonWindow.endDate,
+    }),
+    [horizonWindow],
   );
   const horizonDays: ClientAheadHorizon = lookaheadDaysForHorizon(horizon);
 
@@ -1217,7 +1187,7 @@ const ClientInner: React.FC = () => {
 
   return (
     <div className="space-y-4 w-full spark-fade-in spark-scale">
-      <div className="space-y-2 border-b border-spark-hairline">
+      <div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <SparkPageHeader
             eyebrow={isClient ? undefined : brandLabel || "Your program"}
@@ -1240,22 +1210,6 @@ const ClientInner: React.FC = () => {
             ) : null}
           </div>
         </div>
-        {brandView !== "compare" ? (
-          <div
-            className="max-w-full overflow-x-auto spark-scroll-fade -mb-px"
-            onPointerEnter={() => warmHubTab("program-report")}
-            onFocus={() => warmHubTab("program-report")}
-          >
-            <LeafTabs
-              ariaLabel="Dashboard views"
-              variant="underline"
-              size="md"
-              value={activeTab}
-              onChange={switchTab}
-              options={CLIENT_HOME_TABS}
-            />
-          </div>
-        ) : null}
       </div>
 
       {brandView === "compare" && tenantId ? (
@@ -1265,7 +1219,7 @@ const ClientInner: React.FC = () => {
       ) : (<>
 
       {/* Tab content */}
-      {activeTab === "overview" && torch && program === "field" ? (
+      {torch && program === "field" ? (
         <div data-testid="client-home-field-marketing">
           <ErrorBoundary
             fallback={
@@ -1281,34 +1235,31 @@ const ClientInner: React.FC = () => {
           </ErrorBoundary>
         </div>
       ) : null}
-      {activeTab === "overview" &&
-        !(torch && program === "field") &&
+      {!(torch && program === "field") &&
         (() => {
           const overviewContent = (
             <>
               {/* 1. Date range + single Export menu */}
               <div
-                className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+                className="sticky top-0 max-sm:!-top-[52px] z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
                 style={SOLID_STICKY_BAR}
               >
-                <div
-                  className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full"
-                  role="region"
+                <ReportSectionNav first={{ id: "performance", label: "Results" }} />
+
+                {/* First on phones, where it scrolls away and leaves the section links. */}
+                <div className="flex items-center gap-2 shrink-0 max-sm:order-first max-sm:w-full">
+                <select
                   aria-label="Overview date horizon"
+                  value={activePeriod}
+                  onChange={(e) => handlePeriodChange(e.target.value as ClientHomePeriodKey)}
+                  className="spark-input rounded-[8px] px-2.5 py-1.5 text-xs font-semibold max-sm:min-h-[44px]"
                 >
-                  <LeafTabs
-                    ariaLabel="Program date horizon"
-                    value={activePeriod}
-                    onChange={handlePeriodChange}
-                    options={CLIENT_HOME_PERIOD_OPTIONS}
-                    className="max-w-full overflow-x-auto spark-scroll-fade"
-                  />
-                  {execPreset ? (
-                    <span className="hidden sm:inline text-xs font-medium tab-num text-spark-meta">
-                      {`${horizonWindow.heading} (${horizonWindow.startDate} – ${horizonWindow.endDate})`}
-                    </span>
-                  ) : null}
-                </div>
+                  {CLIENT_HOME_PERIOD_OPTIONS.map((o) => (
+                    <option key={o.key} value={o.key}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
 
                 <div className="relative shrink-0" ref={exportMenuRef}>
                   <button
@@ -1397,6 +1348,7 @@ const ClientInner: React.FC = () => {
                       </button>
                     </div>
                   ) : null}
+                </div>
                 </div>
               </div>
 
@@ -1608,22 +1560,20 @@ const ClientInner: React.FC = () => {
           );
         })()}
 
-      {activeTab === "program-report" && (
-        <section id="client-program-report" className="space-y-4">
-          <ErrorBoundary
-            fallback={
-              <SparkEmptyState
-                title="Program report couldn't load"
-                body="The rest of your dashboard still works — try opening Reports from the sidebar."
-              />
-            }
+      {/* The rest of the report, on the same page and the same dates */}
+      {tenantId ? (
+        <section id="client-program-report" aria-label="Full report">
+          <DeferredReportBand
+            forceMount={reportWanted}
+            minHeight={1200}
+            anchorId="report-velocity"
           >
             <Suspense fallback={<DashboardSkeleton />}>
-              <ProgramReportBody embedded initialRange={horizon} />
+              <ProgramReportBody embedded initialRange={horizon} fixedWindow={reportWindow} />
             </Suspense>
-          </ErrorBoundary>
+          </DeferredReportBand>
         </section>
-      )}
+      ) : null}
       </>)}
 
       {approvalsMounted || approvalsOpen ? (

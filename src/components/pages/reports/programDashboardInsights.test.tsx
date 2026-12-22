@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import {
   buildReportsUrlParams,
-  isBandVisibleInLens,
+  sectionForLens,
   parseReportsUrlParams,
 } from "./reportsUrlState";
 import {
@@ -51,14 +51,12 @@ describe("reportsUrlState", () => {
       to: "",
       comparePrior: true,
       photos: "all",
-      lens: "stores",
       chain: "H-E-B",
       stateCode: "tx",
     });
     expect(rebuilt.get("range")).toBe("30");
     expect(rebuilt.get("compare")).toBe("1");
     expect(rebuilt.get("photos")).toBe("all");
-    expect(rebuilt.get("lens")).toBe("stores");
     expect(rebuilt.get("chain")).toBe("H-E-B");
     expect(rebuilt.get("state")).toBe("TX");
   });
@@ -70,23 +68,19 @@ describe("reportsUrlState", () => {
       to: "",
       comparePrior: false,
       photos: "best",
-      lens: "overview",
       chain: "",
       stateCode: "",
     });
     expect(params.toString()).toBe("");
   });
 
-  it("opens links saved with the retired All lens on Overview", () => {
-    expect(parseReportsUrlParams("?lens=all").lens).toBe("overview");
-    expect(parseReportsUrlParams("?lens=nope").lens).toBeUndefined();
-  });
-
-  it("gates report bands by active focus lens", () => {
-    expect(isBandVisibleInLens("stores", "overview")).toBe(false);
-    expect(isBandVisibleInLens("stores", "stores")).toBe(true);
-    expect(isBandVisibleInLens("shelf", "stores")).toBe(false);
-    expect(isBandVisibleInLens("photos", "photos")).toBe(true);
+  it("opens links saved with the old tabs at their section", () => {
+    expect(sectionForLens(parseReportsUrlParams("?lens=stores").lens)).toBe("report-velocity");
+    expect(sectionForLens(parseReportsUrlParams("?lens=shelf").lens)).toBe("report-themes");
+    expect(sectionForLens(parseReportsUrlParams("?lens=photos").lens)).toBe("report-photos");
+    for (const top of ["all", "overview", "nope", "toString"]) {
+      expect(sectionForLens(parseReportsUrlParams(`?lens=${top}`).lens)).toBeNull();
+    }
   });
 });
 
