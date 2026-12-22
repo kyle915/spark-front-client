@@ -265,15 +265,11 @@ const Inner: React.FC<{
   const showAlert = useAlertStore((s) => s.showAlert);
   const [search, setSearch] = useState("");
 
-  // Assign vs Invite. Assign (directAssign=true) books the BA on the
-  // shift IMMEDIATELY (approved AmbassadorEvent → shows on their phone
-  // + "You're booked" push). Invite (false) sends an offer they must
-  // accept first. Default to Assign — the reliable path Kyle asked for:
-  // no more shifts sitting un-accepted / invisible to the BA.
-  const [directAssign, setDirectAssign] = useState(true);
-  const verb = directAssign ? "Assign" : "Invite";
-  const verbing = directAssign ? "Assigning" : "Inviting";
-  const verbed = directAssign ? "Assigned" : "Invited";
+  // Assigning someone books them right away. There is no "send an offer" option:
+  // an offer could only be accepted in the phone app, which is retired.
+  const verb = "Assign";
+  const verbing = "Assigning";
+  const verbed = "Assigned";
 
   // Cross-reference: BAs already booked on the same date (any
   // AmbassadorEvent, approved or pending) → drives the "⚠ already on
@@ -550,7 +546,7 @@ const Inner: React.FC<{
           input: {
             ambassadorId: baId,
             eventId,
-            approved: directAssign,
+            approved: true,
             forceOverlap,
           },
         },
@@ -574,7 +570,7 @@ const Inner: React.FC<{
           ) {
             conflictSummary = stripForceOverlapHint(r?.message) || null;
           } else if (!silent) {
-            showAlert(r?.message || `Couldn't invite ${name}.`, "error");
+            showAlert(r?.message || `Couldn't assign ${name}.`, "error");
           }
           setPendingIds((prev) => {
             const next = new Set(prev);
@@ -789,49 +785,9 @@ const Inner: React.FC<{
           </p>
           <h2 className="display text-xl font-bold">Who do you want on this shift?</h2>
 
-          {/* Assign now (book instantly) vs Send invite (offer to accept).
-              Default is Assign — the reliable path so shifts don't sit
-              un-accepted and invisible to the BA. */}
-          <div
-            className="flex items-center gap-1 mt-3 p-1 rounded-xl"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            {([
-              { key: true, label: "Assign now", hint: "Books them instantly" },
-              { key: false, label: "Send invite", hint: "They accept first" },
-            ] as const).map((opt) => {
-              const active = directAssign === opt.key;
-              return (
-                <button
-                  key={String(opt.key)}
-                  type="button"
-                  onClick={() => setDirectAssign(opt.key)}
-                  className="flex-1 rounded-lg text-center"
-                  style={{
-                    padding: "0.5rem 0.4rem",
-                    background: active ? "var(--spark-selected-bg)" : "transparent",
-                    color: active ? "var(--spark-selected-ink)" : "var(--spark-text)",
-                  }}
-                >
-                  <span className="block text-sm font-semibold">{opt.label}</span>
-                  <span
-                    className="block mono text-xs mt-0.5"
-                    style={{
-                      letterSpacing: "0.1em",
-                      color: active
-                        ? "rgba(var(--spark-bg-rgb),0.7)"
-                        : "rgba(var(--spark-ink-rgb),0.4)",
-                    }}
-                  >
-                    {opt.hint.toUpperCase()}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <p className="text-sm mt-1" style={{ color: "var(--spark-text-meta)" }}>
+            They are booked as soon as you assign them.
+          </p>
 
           <input
             value={search}
@@ -1179,11 +1135,7 @@ const Inner: React.FC<{
               </p>
             </div>
           }
-          confirmLabel={
-            directAssign
-              ? "Assign anyway (double-book)"
-              : "Invite anyway (double-book)"
-          }
+          confirmLabel="Assign anyway (double-book)"
           cancelLabel="Cancel"
           busy={confirmingOverlap}
           onConfirm={() => void confirmOverlapOverride()}

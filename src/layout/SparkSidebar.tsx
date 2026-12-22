@@ -65,6 +65,7 @@ import {
 import useSidebarCounts from "@/hooks/useSidebarCounts";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useChatUnreadCount from "@/hooks/useChatUnreadCount";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 import { useMobileNav } from "./MobileNavContext";
 import { prefetchRouteChunk } from "@/routes/routeChunkPrefetch";
 import {
@@ -371,7 +372,9 @@ const SECTIONS: NavSection[] = [
     title: "Communication",
     adminOnly: true,
     items: [
-      { label: "Chat", Icon: MessageCircle, to: "/chat", adminOnly: true },
+      ...(AMBASSADOR_APP_TOOLS_ENABLED
+        ? [{ label: "Chat", Icon: MessageCircle, to: "/chat", adminOnly: true }]
+        : []),
       { label: "Announcements", Icon: Megaphone, to: "/announcements", adminOnly: true },
       { label: "AI Knowledge Base", Icon: BookOpen, to: "/help-knowledge", adminOnly: true },
     ],
@@ -1058,7 +1061,7 @@ const SidebarNav: React.FC<{
   // Chat unread is on its own polled hook (60s) so it can refresh
   // without re-pulling the heavy RequestsQuery that useSidebarCounts
   // owns. Lime tone matches the mobile badge.
-  const chatUnread = useChatUnreadCount();
+  const chatUnread = useChatUnreadCount(AMBASSADOR_APP_TOOLS_ENABLED);
   const withChips: NavSection[] = sections.map((s) => ({
     ...s,
     items: s.items.map((it) => {

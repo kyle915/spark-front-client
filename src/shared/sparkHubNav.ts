@@ -1,3 +1,5 @@
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
+
 export interface HubTabItem {
   label: string;
   to: string;
@@ -105,7 +107,9 @@ export const COMMUNICATION_HUB_TABS: readonly HubTabItem[] = [
     adminOnly: true,
     matchPaths: ["/inbox", "/alerts"],
   },
-  { label: "Chat", to: "/chat", adminOnly: true },
+  ...(AMBASSADOR_APP_TOOLS_ENABLED
+    ? [{ label: "Chat", to: "/chat", adminOnly: true }]
+    : []),
   { label: "Announcements", to: "/announcements", adminOnly: true },
 ];
 

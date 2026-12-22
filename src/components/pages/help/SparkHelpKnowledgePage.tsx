@@ -57,6 +57,7 @@ import {
   SPARK_ROUTE_PRESETS,
   type HelpAudience,
 } from "./helpKnowledgeHelpers";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 
 type ActiveTab = "gaps" | "articles" | "simulator";
 type GapStatusTab = "open" | "resolved" | "dismissed";
@@ -394,12 +395,14 @@ const KnowledgeConsoleBody: React.FC<{
           onChange={setTab}
         />
 
-        <Link
-          to="/chat"
-          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
-        >
-          Go to Spark Chat (/chat) →
-        </Link>
+        {AMBASSADOR_APP_TOOLS_ENABLED ? (
+          <Link
+            to="/chat"
+            className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold"
+          >
+            Go to Spark Chat (/chat) →
+          </Link>
+        ) : null}
       </div>
 
       {/* TAB 1: KNOWLEDGE GAPS */}
@@ -411,7 +414,7 @@ const KnowledgeConsoleBody: React.FC<{
                 Unanswered Questions &amp; Feedback Queue
               </h2>
               <p className="text-xs mt-0.5" style={META}>
-                Logged automatically when Ask Spark has low confidence, a client clicks &ldquo;Not helpful&rdquo;, or a `/chat` AI draft spots missing product info.
+                Logged automatically when Ask Spark has low confidence or a client clicks &ldquo;Not helpful&rdquo;.
               </p>
             </div>
             <LeafTabs

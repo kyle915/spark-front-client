@@ -57,6 +57,7 @@ import useSparkRole from "@/hooks/useSparkRole";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import BaActivationPanel from "./BaActivationPanel";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 import { DefaultRmmSelector } from "./peopleRoutingControls";
 import PersonRowMenu from "./PersonRowMenu";
 
@@ -1589,7 +1590,7 @@ const Inner: React.FC<{
           {/* Booked-BA activation status + resend-welcome. Renders nothing when
               the workspace has no booked BAs (or for non-admins — the server
               answers them with an empty list). */}
-          <BaActivationPanel />
+          {AMBASSADOR_APP_TOOLS_ENABLED ? <BaActivationPanel /> : null}
         </>
       ) : activeTab === "reliability" && isStaff ? (
         <BaReliabilityScorecardPanel tenantId={tenantId ? String(tenantId) : null} />

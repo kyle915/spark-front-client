@@ -31,7 +31,7 @@ import {
  * The dashboard's first read: what starts today, beside what needs someone.
  *
  * Staff see both panels, built from the live shift board, with inline hover /
- * keyboard-focus quick actions (Nudge BA, Assign BA, Peek Event) and a
+ * keyboard-focus quick actions (Contact, Assign BA, Peek Event) and a
  * slide-over "Show all" drawer when >6 items need attention. Brand users see
  * only their request queues — ambassador names and clock state stay with Ignite.
  */
@@ -200,12 +200,12 @@ const StartsToday: React.FC<{
                               r.primaryAmbassadorName ?? undefined,
                             )
                           }
-                          title="Open 1:1 DM thread with this ambassador"
+                          title="See this ambassador's phone and email"
                           className="px-2 py-0.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                           style={quickActionBtnStyle}
                         >
                           <MessageSquare size={11} strokeWidth={1.9} />
-                          Nudge
+                          Contact
                         </button>
                       ) : null}
                       {canPeek ? (
@@ -300,12 +300,12 @@ const AttentionRowItem: React.FC<{
               <button
                 type="button"
                 onClick={() => onNudgeBa?.(r.ambassadorUuid!, r.subject)}
-                title="Open 1:1 DM thread to nudge this ambassador"
+                title="See this ambassador's phone and email"
                 className="px-2 py-0.5 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                 style={quickActionBtnStyle}
               >
                 <MessageSquare size={11} strokeWidth={1.9} />
-                Nudge BA
+                Contact
               </button>
             ) : null}
             {canAssign && r.eventUuid ? (

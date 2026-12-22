@@ -19,6 +19,7 @@ import BAAvailabilitySection from "./BAAvailabilitySection";
 import BANotesReviewsSection from "./BANotesReviewsSection";
 import { RevokeBrandCertificationMutation } from "@/api/mutations/ComplianceDocumentsMutations";
 import type { ComplianceDocumentsMutationsRevokeCertMutation as RevokeCertType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsRevokeCertMutation.graphql";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 
 /**
  * Openable BA TALENT profile pop-up (Search talent page).
@@ -141,7 +142,14 @@ const ProfileInner: React.FC<{
   const p = data?.ambassadorProfileDetail;
 
   useEffect(() => {
-    if (!autoOpenDm || autoOpenedRef.current || !p || !tenantId || threadUuid) {
+    if (
+      !AMBASSADOR_APP_TOOLS_ENABLED ||
+      !autoOpenDm ||
+      autoOpenedRef.current ||
+      !p ||
+      !tenantId ||
+      threadUuid
+    ) {
       return;
     }
     autoOpenedRef.current = true;
@@ -388,87 +396,89 @@ const ProfileInner: React.FC<{
       )}
 
       {/* DM — open the real two-way thread inline */}
-      <div className="mt-4">
-        {!threadUuid ? (
-          <button
-            type="button"
-            onClick={openDM}
-            disabled={openingThread}
-            className="spark-btn-primary w-full"
-          >
-            <MessageSquare size={14} strokeWidth={1.9} aria-hidden="true" />
-            <span>
-              {openingThread
-                ? "Opening…"
-                : `DM ${firstName}`}
-            </span>
-          </button>
-        ) : (
-          <div
-            className="rounded-xl border overflow-hidden"
-            style={{
-              background: "var(--spark-surface)",
-              borderColor: "var(--spark-border)",
-            }}
-          >
+      {AMBASSADOR_APP_TOOLS_ENABLED ? (
+        <div className="mt-4">
+          {!threadUuid ? (
+            <button
+              type="button"
+              onClick={openDM}
+              disabled={openingThread}
+              className="spark-btn-primary w-full"
+            >
+              <MessageSquare size={14} strokeWidth={1.9} aria-hidden="true" />
+              <span>
+                {openingThread
+                  ? "Opening…"
+                  : `DM ${firstName}`}
+              </span>
+            </button>
+          ) : (
             <div
-              className="flex items-center justify-between px-3.5 py-2"
+              className="rounded-xl border overflow-hidden"
               style={{
-                borderBottom: dmCollapsed ? "none" : "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+                borderColor: "var(--spark-border)",
               }}
             >
-              <p className="label-mini m-0">Direct message · {firstName}</p>
-              <button
-                type="button"
-                onClick={() => setDmCollapsed((prev) => !prev)}
-                title={dmCollapsed ? "Expand conversation" : "Collapse conversation"}
-                aria-label={dmCollapsed ? "Expand conversation" : "Collapse conversation"}
-                aria-expanded={!dmCollapsed}
-                className="h-7 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors spark-row-hover shrink-0"
+              <div
+                className="flex items-center justify-between px-3.5 py-2"
                 style={{
-                  color: "var(--spark-text-secondary)",
-                  border: "1px solid var(--spark-border)",
-                  background: "transparent",
+                  borderBottom: dmCollapsed ? "none" : "1px solid var(--spark-border)",
                 }}
               >
-                {dmCollapsed ? (
-                  <>
-                    <ChevronDown size={13.5} strokeWidth={2} aria-hidden="true" />
-                    <span>Expand</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronUp size={13.5} strokeWidth={2} aria-hidden="true" />
-                    <span>Collapse</span>
-                  </>
-                )}
-              </button>
+                <p className="label-mini m-0">Direct message · {firstName}</p>
+                <button
+                  type="button"
+                  onClick={() => setDmCollapsed((prev) => !prev)}
+                  title={dmCollapsed ? "Expand conversation" : "Collapse conversation"}
+                  aria-label={dmCollapsed ? "Expand conversation" : "Collapse conversation"}
+                  aria-expanded={!dmCollapsed}
+                  className="h-7 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors spark-row-hover shrink-0"
+                  style={{
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
+                    background: "transparent",
+                  }}
+                >
+                  {dmCollapsed ? (
+                    <>
+                      <ChevronDown size={13.5} strokeWidth={2} aria-hidden="true" />
+                      <span>Expand</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronUp size={13.5} strokeWidth={2} aria-hidden="true" />
+                      <span>Collapse</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              {!dmCollapsed ? (
+                <Suspense
+                  fallback={
+                    <div
+                      className="p-6 text-xs"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Loading conversation…
+                    </div>
+                  }
+                >
+                  {/* Reuse the exact Chat-page thread pane: history bubbles
+                      (inbound + outbound), scrollable newest-at-bottom, +
+                      reply box. Header hidden — the modal already shows the
+                      BA's name. Mark-as-read + push are handled inside. */}
+                  <ChatConversation
+                    threadUuid={threadUuid}
+                    showHeader={false}
+                    height="min(460px, 60vh)"
+                  />
+                </Suspense>
+              ) : null}
             </div>
-            {!dmCollapsed ? (
-              <Suspense
-                fallback={
-                  <div
-                    className="p-6 text-xs"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    Loading conversation…
-                  </div>
-                }
-              >
-                {/* Reuse the exact Chat-page thread pane: history bubbles
-                    (inbound + outbound), scrollable newest-at-bottom, +
-                    reply box. Header hidden — the modal already shows the
-                    BA's name. Mark-as-read + push are handled inside. */}
-                <ChatConversation
-                  threadUuid={threadUuid}
-                  showHeader={false}
-                  height="min(460px, 60vh)"
-                />
-              </Suspense>
-            ) : null}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      ) : null}
 
       {/* Bio */}
       {p.bio && (

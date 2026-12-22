@@ -3,6 +3,8 @@
  * Admin-only Spark Help Knowledge Base & Gaps console (`/help-knowledge`) and
  * `/chat` Teach Spark modal.
  */
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
+
 
 export type HelpAudience = "all" | "client" | "admin";
 
@@ -61,7 +63,9 @@ export const SPARK_ROUTE_PRESETS: ReadonlyArray<{
   { path: "/account-map", label: "Open Account Map" },
   { path: "/ai-connector", label: "Open AI Connector" },
   { path: "/workspace", label: "Open Workspace & Agencies" },
-  { path: "/chat", label: "Open Chat Inbox" },
+  ...(AMBASSADOR_APP_TOOLS_ENABLED
+    ? [{ path: "/chat", label: "Open Chat Inbox" }]
+    : []),
   { path: "/help", label: "Open Help & Support" },
 ];
 

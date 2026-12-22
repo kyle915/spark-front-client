@@ -83,6 +83,7 @@ import {
   resolveCandidateConflict,
   type CandidateConflictInput,
 } from "@/components/staffing/conflictHelpers";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 
 /**
  * A required-reading row, sourced from the backend `academyModulesAdmin`
@@ -667,14 +668,16 @@ const ApplicantsCard: React.FC<{
                       >
                         View profile
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => messageApplicant(a.ambassadorUuid)}
-                        disabled={dmBusy}
-                        className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline text-spark-lime disabled:opacity-50"
-                      >
-                        {dmBusy ? "Opening…" : "Message"}
-                      </button>
+                      {AMBASSADOR_APP_TOOLS_ENABLED ? (
+                        <button
+                          type="button"
+                          onClick={() => messageApplicant(a.ambassadorUuid)}
+                          disabled={dmBusy}
+                          className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline text-spark-lime disabled:opacity-50"
+                        >
+                          {dmBusy ? "Opening…" : "Message"}
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                   {canAccept ? (
@@ -1351,7 +1354,7 @@ const BABriefingCard: React.FC<{
           ) : (
             <p className="text-xs italic text-spark-meta">
               {isAdmin
-                ? "No briefing yet — click EDIT BRIEFING to write the pre-shift instructions BAs see in the app."
+                ? "No briefing yet — click EDIT BRIEFING to write the pre-shift instructions."
                 : "No briefing posted yet."}
             </p>
           )}

@@ -474,7 +474,7 @@ export const EventQuickPeekSheet: React.FC<{
                               className="spark-btn-ghost !py-1 !px-2.5 !text-xs shrink-0"
                             >
                               <MessageSquare size={12} strokeWidth={1.9} aria-hidden="true" />
-                              Nudge BA
+                              Contact
                             </button>
                           ) : null}
                         </li>

@@ -118,6 +118,7 @@ import {
 export { isNaturalLanguageQuestion };
 import { tenantMatchesQuery } from "./tenantPickerPrefs";
 import { switchWorkspace } from "./workspaceSwitch";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 import {
   parseBrandRouteSwitchCommands,
   resolveTenantPublicLinks,
@@ -237,7 +238,11 @@ const ENTRIES: CommandEntry[] = [
   { id: "receipt-checks", label: "Receipt Checks", hint: "Verify receipt OCR readings & anomalies", to: "/receipt-checks", Icon: ShieldCheck, keywords: "receipt checks ocr audit verify anomalies", adminOnly: true },
   { id: "walkups", label: "Walk-ups", hint: "Walk-up check-ins to confirm", to: "/walkups", Icon: CheckCircle2, keywords: "walk-ups walkups check-in links confirm", adminOnly: true },
   { id: "people", label: "People", hint: "Admins, clients, ambassadors", to: "/people", Icon: Users, keywords: "people team users invite", adminOnly: true },
-  { id: "chat", label: "Chat", hint: "Team chat", to: "/chat", Icon: Mail, keywords: "chat messages", adminOnly: true },
+  ...(AMBASSADOR_APP_TOOLS_ENABLED
+    ? [
+        { id: "chat", label: "Chat", hint: "Team chat", to: "/chat", Icon: Mail, keywords: "chat messages", adminOnly: true },
+      ]
+    : []),
   { id: "clients", label: "Clients", hint: "Brand workspaces", to: "/clients", Icon: Building2, keywords: "clients brands tenants workspaces", adminOnly: true },
   { id: "plans", label: "Plans", hint: "Program plans", to: "/plans", Icon: ListChecks, keywords: "plans programs" },
   { id: "plans-billing", label: "Plans & Billing", hint: "Workspace plan tiers & subscription billing", to: "/plans-billing", Icon: Briefcase, keywords: "plans billing subscription tier upgrade seats", adminOnly: true },

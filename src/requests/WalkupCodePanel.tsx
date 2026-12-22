@@ -18,7 +18,7 @@ import { CopyMorphButton } from "@/motion/CopyMorphButton";
 
 /**
  * Walk-up access control for an event. An admin generates a short code (shown
- * with a scannable QR) that a BA enters in the app to clock in + file a recap
+ * with a scannable QR) that a BA uses on the web to clock in + file a recap
  * WITHOUT being pre-assigned. Generating enables walk-ups for the event;
  * "Turn off" revokes the code. Walk-ups then land in the Walk-ups queue for
  * review. The code is generated on demand (regenerating replaces it).
@@ -110,9 +110,9 @@ export default function WalkupCodePanel({ eventUuid }: { eventUuid: string }) {
       </div>
       <p className="text-sm mb-3" style={{ color: "var(--spark-text-meta)" }}>
         Give this to anyone working the event so they can check in + file a recap
-        without being assigned. They can enter the code in the app under “Clock in
-        with a code,” or open the check-in link below to do it all in a browser —
-        no app needed. You review each walk-up in Walk-ups.
+        without being assigned. They open the check-in link below in their phone's
+        web browser. There is no app to download. You review each walk-up in
+        Walk-ups.
       </p>
 
       {code ? (

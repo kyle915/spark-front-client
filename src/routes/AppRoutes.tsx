@@ -19,6 +19,7 @@
 
 import { lazy, type ComponentType } from "react";
 import { Navigate, useLocation } from "react-router";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 import BaLegacyRedirect from "./BaLegacyRedirect";
 import ShowcaseRedirect from "./ShowcaseRedirect";
 
@@ -887,7 +888,11 @@ const RequestsLinks = {
       path: "/chat",
       component: (
         <AdminOnly>
-          <SparkChatPage />
+          {AMBASSADOR_APP_TOOLS_ENABLED ? (
+            <SparkChatPage />
+          ) : (
+            <Navigate to="/inbox" replace />
+          )}
         </AdminOnly>
       ),
       isPublic: false,
