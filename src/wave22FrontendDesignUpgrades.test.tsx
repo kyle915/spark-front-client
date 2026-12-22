@@ -123,7 +123,7 @@ describe("Wave 22 — All 8 Front-End Design System & Visual Craft Upgrades", ()
 
     const chatSrc = readSrc("components/ai/BrandChatPanel.tsx");
     expect(chatSrc).toContain("var(--spark-surface-2)");
-    expect(chatSrc).toContain("spark-popover");
+    expect(readSrc("components/ai/AskSparkMenu.tsx")).toContain("spark-popover");
   });
 
   it("8. brings Staffing Board, Inbox, Brand Kit, Workspace, Settings, AI Connector & Receipts to full visual parity", () => {

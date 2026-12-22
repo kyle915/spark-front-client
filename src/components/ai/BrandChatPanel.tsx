@@ -13,12 +13,9 @@ import {
   ArrowUpRight,
   CalendarPlus,
   Check,
-  ChevronDown,
   Clock,
-  Copy,
   CornerDownRight,
   Download,
-  History,
   ListChecks,
   Mail,
   MessageSquare,
@@ -26,7 +23,6 @@ import {
   RotateCcw,
   Square,
   Store,
-  Trash2,
 } from "lucide-react";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { PaperPlaneSendButton } from "@/motion/FeedbackActionButton";
@@ -43,7 +39,6 @@ import type { BrandChatMutationsAskMutation } from "@api/mutations/__generated__
 import type { BrandChatMutationsClearMutation } from "@api/mutations/__generated__/BrandChatMutationsClearMutation.graphql";
 import type { BrandChatMutationsReportUnhelpfulMutation } from "@api/mutations/__generated__/BrandChatMutationsReportUnhelpfulMutation.graphql";
 import type { JumpOrigin } from "@/motion/opsMotion";
-import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import AiMarkdown from "./LazyAiMarkdown";
 import { autolinkEntitiesInMarkdown } from "./aiMarkdownEntityLinks";
 import {
@@ -54,12 +49,13 @@ import {
   isValidAiChart,
 } from "./aiAnswerExport";
 import type { AiChart } from "./AiChartView";
+import { AskSparkMenu } from "./AskSparkMenu";
+import { askSparkAnswerBasis, askSparkAnswerDates } from "./askSparkGrounding";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
 
 const LazyAiChartView = lazy(() => import("./AiChartView"));
 import {
   AskSparkChannelPill,
-  AskSparkDateWindowPill,
   AskSparkEvidenceBar,
   AskSparkPendingStatus,
   AskSparkTerritoryPill,
@@ -77,7 +73,6 @@ import { routeContextLabel } from "./routeAskSparkPrompts";
 import { repairMojibakeText, streamBrandChat } from "./brandChatStream";
 import {
   formatEntityChipLabel,
-  formatSessionTimestamp,
   formatThreadTranscript,
 } from "./chatFormatters";
 import {
@@ -339,66 +334,14 @@ function ExportCsvReplyButton({
   );
 }
 
-function CopyThreadButton({
-  transcript,
-  disabled,
-}: {
-  transcript: string;
-  disabled?: boolean;
-}) {
-  const [copied, setCopied] = useState(false);
-  const timerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current != null) window.clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  const handleCopy = async () => {
-    if (!transcript.trim()) return;
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(transcript);
-        setCopied(true);
-        if (timerRef.current != null) window.clearTimeout(timerRef.current);
-        timerRef.current = window.setTimeout(() => setCopied(false), 1800);
-      }
-    } catch {
-      /* ignore clipboard denial */
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      data-testid="ask-spark-copy-thread-btn"
-      onClick={() => void handleCopy()}
-      disabled={disabled || !transcript.trim()}
-      title="Copy full Q&A thread transcript"
-      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
-      style={{
-        background: "transparent",
-        color: "var(--spark-text-meta)",
-        border: "1px solid var(--spark-border)",
-      }}
-    >
-      {copied ? (
-        <Check size={11} strokeWidth={2.2} aria-hidden="true" />
-      ) : (
-        <Copy size={11} strokeWidth={1.85} aria-hidden="true" />
-      )}
-      <span>{copied ? "Copied" : "Copy thread"}</span>
-    </button>
-  );
-}
-
 function SourceChips({
   turn,
+  brandName,
   hasChart,
   onNavigate,
 }: {
   turn: Turn;
+  brandName?: string | null;
   hasChart?: boolean;
   onNavigate: () => void;
 }) {
@@ -413,6 +356,7 @@ function SourceChips({
       <AskSparkEvidenceBar
         sourceCount={evidenceCount}
         scopeLabel="approved program data"
+        basis={askSparkAnswerBasis(brandName, askSparkAnswerDates(turn.sources))}
         hasChart={hasChart}
       >
         {evidenceCount > 0 ? (
@@ -427,7 +371,9 @@ function SourceChips({
                 title={`Open ${s.linkLabel}`}
               >
                 <span style={TEXT}>{s.label}</span>
-                {s.detail ? <span style={META}>· {s.detail}</span> : null}
+                {s.detail ? (
+                  <span style={META}>· {askSparkAnswerDates([s]) ?? s.detail}</span>
+                ) : null}
                 <ArrowUpRight size={11} strokeWidth={1.8} style={META} />
               </Link>
             ))}
@@ -544,7 +490,6 @@ function TurnView({
   turn,
   flagged,
   brandName,
-  windowLabel,
   territoryLabel,
   channelLabel,
   onFlagUnhelpful,
@@ -553,7 +498,6 @@ function TurnView({
   turn: PanelTurn;
   flagged: boolean;
   brandName?: string | null;
-  windowLabel?: string | null;
   territoryLabel?: string | null;
   channelLabel?: string | null;
   onFlagUnhelpful: (turnId: string) => void;
@@ -568,7 +512,7 @@ function TurnView({
   const slackText = answered && cleanAnswer
     ? formatAskSparkForSlack(linkedAnswer, {
         brandName,
-        windowLabel,
+        windowLabel: askSparkAnswerDates(turn.sources),
         territoryLabel,
         channelLabel,
       })
@@ -618,6 +562,7 @@ function TurnView({
         {answered ? (
           <SourceChips
             turn={turn}
+            brandName={brandName}
             hasChart={Boolean(inlineChart)}
             onNavigate={onNavigate}
           />
@@ -716,16 +661,13 @@ export default function BrandChatPanel({
 }) {
   const location = useLocation();
   const territoryScope = useActiveTerritoryScope();
-  const reportingPeriod = useReportingPeriodStore((s) => s.period);
   const channelLens = useChannelLensStore((s) => s.lens);
-  const dateWin = resolveAskSparkDateWindow(reportingPeriod);
   const [view, setView] = useState<View | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [turns, setTurns] = useState<PanelTurn[]>([]);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [threadsOpen, setThreadsOpen] = useState(false);
   const [switchingThread, setSwitchingThread] = useState(false);
   const [deletingThreadId, setDeletingThreadId] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
@@ -735,11 +677,9 @@ export default function BrandChatPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [retryPrompt, setRetryPrompt] = useState<string | null>(null);
   const [left, setLeft] = useState<number | null>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
   const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>({});
   const listEnd = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const threadsMenuRef = useRef<HTMLDivElement | null>(null);
   const consumedInitialRef = useRef<string | null>(null);
   const loadedTenantRef = useRef<string>(tenantId);
   const streamAbortRef = useRef<AbortController | null>(null);
@@ -770,11 +710,6 @@ export default function BrandChatPanel({
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
   }, [question]);
-
-  // Dismiss past-threads menu on outside click or Escape.
-  useDismissableLayer(threadsOpen, () => setThreadsOpen(false), threadsMenuRef, {
-    priority: LAYER_PRIORITY.POPOVER,
-  });
 
   const upsertSessionEntry = useCallback(
     (convId: string | null | undefined, promptText: string, createdAt: string) => {
@@ -823,8 +758,6 @@ export default function BrandChatPanel({
       setNotice(null);
       setRetryPrompt(null);
       setLeft(null);
-      setConfirmClear(false);
-      setThreadsOpen(false);
     }
     setLoadError(null);
     fetchQuery<BrandChatQueryType>(
@@ -856,16 +789,11 @@ export default function BrandChatPanel({
 
   const loadConversation = useCallback(
     (targetConversationId: string) => {
-      if (pending || targetConversationId === conversationId) {
-        setThreadsOpen(false);
-        return;
-      }
+      if (pending || targetConversationId === conversationId) return;
       streamAbortRef.current?.abort();
-      setThreadsOpen(false);
       setSwitchingThread(true);
       setNotice(null);
       setRetryPrompt(null);
-      setConfirmClear(false);
       fetchQuery<BrandChatQueryType>(
         environment,
         BrandChatQuery,
@@ -1119,8 +1047,6 @@ export default function BrandChatPanel({
     setConversationId(null);
     setNotice(null);
     setRetryPrompt(null);
-    setConfirmClear(false);
-    setThreadsOpen(false);
   };
 
   const deleteThread = useCallback(
@@ -1163,7 +1089,6 @@ export default function BrandChatPanel({
       mutation: ClearBrandChatMutation,
       variables: { tenantId, conversationId: null },
       onCompleted: (res) => {
-        setConfirmClear(false);
         if (res.clearBrandChat.ok) {
           newChat();
           setSessions([]);
@@ -1173,7 +1098,6 @@ export default function BrandChatPanel({
         }
       },
       onError: () => {
-        setConfirmClear(false);
         setNotice("History could not be cleared. Try again.");
       },
     });
@@ -1203,220 +1127,34 @@ export default function BrandChatPanel({
     [turns, view?.brandName],
   );
 
-  const headerActions = (
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <AskSparkDateWindowPill />
-          <AskSparkChannelPill />
-          {hasTerritoryScope ? (
-            <AskSparkTerritoryPill
-              states={territoryScope.states}
-              chains={territoryScope.chains}
-              summaryLabel={territoryScope.summaryLabel}
-            />
-          ) : null}
-        </div>
-        {turns.length > 0 || sessions.length > 0 ? (
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2 min-w-0">
-          {sessions.length > 0 ? (
-            <div ref={threadsMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setThreadsOpen((open) => !open)}
-                disabled={Boolean(pending) || switchingThread}
-                aria-haspopup="menu"
-                aria-expanded={threadsOpen}
-                aria-busy={switchingThread || undefined}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
-                style={{
-                  background: "var(--spark-surface-2)",
-                  color: "var(--spark-text-secondary)",
-                  border: "1px solid var(--spark-border)",
-                }}
-              >
-                <History
-                  size={11}
-                  strokeWidth={1.9}
-                  className={switchingThread ? "opacity-60" : undefined}
-                />
-                {switchingThread ? (
-                  <span
-                    className="inline-flex items-center"
-                    aria-label="Switching conversation"
-                  >
-                    <span className="skeleton-block inline-block h-2.5 w-14 rounded" />
-                  </span>
-                ) : (
-                  <span>Threads ({sessions.length})</span>
-                )}
-                <ChevronDown size={11} strokeWidth={1.9} />
-              </button>
-              {threadsOpen ? (
-                <div
-                  role="menu"
-                  aria-label="Past conversations"
-                  className="spark-popover absolute left-0 mt-1.5 w-64 max-h-64 overflow-y-auto spark-scroll-thin rounded-xl p-1.5 z-30 space-y-0.5"
-                  style={{
-                    background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-border)",
-                    boxShadow: "var(--spark-elev-2)",
-                  }}
-                >
-                  {sessions.map((s) => {
-                    const active = s.conversationId === conversationId;
-                    const ts = formatSessionTimestamp(s.lastAt);
-                    const isDeleting = deletingThreadId === s.conversationId;
-                    return (
-                      <div
-                        key={s.conversationId}
-                        className="w-full flex items-start gap-1 rounded-md transition"
-                        style={{
-                          background: active
-                            ? "var(--spark-surface-2)"
-                            : "transparent",
-                        }}
-                      >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => loadConversation(s.conversationId)}
-                          className="flex-1 min-w-0 flex items-start justify-between gap-2 rounded-md px-2.5 py-2 text-left transition hover:opacity-90 cursor-pointer"
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                          }}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p
-                              className="text-xs font-medium truncate m-0"
-                              style={TEXT}
-                            >
-                              {s.title || "Untitled chat"}
-                            </p>
-                            <p className="text-xs m-0 mt-0.5 tab-num" style={META}>
-                              {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
-                              {ts ? ` · ${ts}` : ""}
-                            </p>
-                          </div>
-                          {active ? (
-                            <Check
-                              size={12}
-                              strokeWidth={2.2}
-                              className="shrink-0 mt-0.5"
-                              style={{ color: "var(--spark-text)" }}
-                            />
-                          ) : null}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid={`brand-chat-delete-thread-${s.conversationId}`}
-                          disabled={Boolean(pending) || isDeleting}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteThread(s.conversationId);
-                          }}
-                          className="shrink-0 mt-1 mr-1 inline-flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-[rgba(var(--spark-ink-rgb),0.08)] disabled:opacity-40 cursor-pointer"
-                          style={{
-                            background: "transparent",
-                            color: "var(--spark-text-meta)",
-                            border: "none",
-                          }}
-                          aria-label={`Delete thread ${s.title || "Untitled chat"}`}
-                          title="Delete thread"
-                        >
-                          <Trash2 size={12} strokeWidth={1.85} aria-hidden="true" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          {turns.length > 0 ? (
-            <span className="text-xs truncate" style={META}>
-              {turns.length} {turns.length === 1 ? "message" : "messages"}
-            </span>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          {turns.length > 0 ? (
-            <>
-              <CopyThreadButton
-                transcript={threadTranscript}
-                disabled={Boolean(pending)}
-              />
-              <button
-                type="button"
-                onClick={newChat}
-                disabled={Boolean(pending)}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text-meta)",
-                  border: "1px solid var(--spark-border)",
-                }}
-                title="Start a fresh conversation"
-              >
-                <RotateCcw size={11} strokeWidth={1.9} />
-                <span>New chat</span>
-              </button>
-            </>
-          ) : null}
-          {confirmClear ? (
-            <span className="inline-flex items-center gap-1.5 text-xs" style={META}>
-              <button
-                type="button"
-                onClick={clearAll}
-                className="rounded-md px-2 py-0.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  background: "rgba(210,72,27,0.12)",
-                  color: "var(--spark-flag-ink, #a8340f)",
-                  border: "none",
-                }}
-              >
-                Clear all
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmClear(false)}
-                className="text-xs underline cursor-pointer"
-                style={{ ...META, background: "transparent", border: "none", padding: 0 }}
-              >
-                Keep
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmClear(true)}
-              disabled={Boolean(pending)}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text-meta)",
-                border: "none",
-              }}
-              title="Clear chat history"
-              aria-label="Clear chat history"
-            >
-              <Trash2 size={12} strokeWidth={1.85} />
-            </button>
-          )}
-        </div>
-      </div>
-        ) : null}
-      </div>
-    );
-
   return (
     <AskSparkPopoverFrame
       open={open}
       title="Ask Spark"
-      contextLabel={pageLabel}
-      subtitle={`Grounded in ${brand}'s approved data`}
-      headerExtra={headerActions}
+      menu={(size) => (
+        <AskSparkMenu
+          testIdPrefix="brand-chat"
+          busy={Boolean(pending)}
+          switching={switchingThread}
+          threads={sessions}
+          activeThreadId={conversationId}
+          deletingThreadId={deletingThreadId}
+          onOpenThread={loadConversation}
+          onDeleteThread={deleteThread}
+          onNewChat={turns.length > 0 ? newChat : undefined}
+          transcript={threadTranscript}
+          clear={
+            turns.length > 0 || sessions.length > 0
+              ? {
+                  label: "Clear chat history",
+                  confirmLabel: "Clear all",
+                  onConfirm: clearAll,
+                }
+              : undefined
+          }
+          size={size}
+        />
+      )}
       onClose={onClose}
     >
       {/* Scrollable thread */}
@@ -1524,7 +1262,6 @@ export default function BrandChatPanel({
                         turn={t}
                         flagged={Boolean(flaggedIds[String(t.id)])}
                         brandName={view?.brandName}
-                        windowLabel={dateWin.label}
                         territoryLabel={
                           territoryScope.active ? territoryScope.summaryLabel : null
                         }
@@ -1650,6 +1387,19 @@ export default function BrandChatPanel({
               </button>
             ) : null}
           </span>
+        </div>
+      ) : null}
+
+      {channelLens !== "all" || hasTerritoryScope ? (
+        <div className="shrink-0 px-3.5 pt-2 flex flex-wrap items-center gap-1.5">
+          <AskSparkChannelPill />
+          {hasTerritoryScope ? (
+            <AskSparkTerritoryPill
+              states={territoryScope.states}
+              chains={territoryScope.chains}
+              summaryLabel={territoryScope.summaryLabel}
+            />
+          ) : null}
         </div>
       ) : null}
 

@@ -345,7 +345,7 @@ describe("Wave 15 Track F1 — Item #4A: Ask Spark State Persistence, Retry & Mo
     expect(clientSrc).toContain("retryLoad");
     expect(clientSrc).toContain("loadAttempt");
     expect(clientSrc).toContain("deleteThread");
-    expect(clientSrc).toContain("brand-chat-delete-thread-");
+    expect(clientSrc).toContain('testIdPrefix="brand-chat"');
     expect(clientSrc).toContain("ClearBrandChatMutation");
     expect(clientSrc).toContain("Clear all");
     expect(clientSrc).toContain('window.matchMedia("(pointer: fine)").matches');
@@ -353,11 +353,15 @@ describe("Wave 15 Track F1 — Item #4A: Ask Spark State Persistence, Retry & Mo
     const adminSrc = read("src/components/ai/AskAiModal.tsx");
     expect(adminSrc).not.toMatch(/\bautoFocus\b/);
     expect(adminSrc).toContain('window.matchMedia("(pointer: fine)").matches');
-    expect(adminSrc).toContain('data-testid="ask-ai-clear-btn"');
-    expect(adminSrc).toContain('data-testid="ask-ai-confirm-clear-btn"');
-    expect(adminSrc).toContain('data-testid="ask-ai-cancel-clear-btn"');
-    expect(adminSrc).toContain("formatSessionTimestamp");
-    expect(adminSrc).toContain("s.lastAt");
+    expect(adminSrc).toContain('testIdPrefix="ask-ai"');
+
+    // Both panels share one history/options menu.
+    const menuSrc = read("src/components/ai/AskSparkMenu.tsx");
+    expect(menuSrc).toContain("-delete-thread-");
+    expect(menuSrc).toContain("-clear-btn`");
+    expect(menuSrc).toContain("-confirm-clear-btn`");
+    expect(menuSrc).toContain("-cancel-clear-btn`");
+    expect(menuSrc).toContain("formatSessionTimestamp(t.lastAt)");
   });
 });
 

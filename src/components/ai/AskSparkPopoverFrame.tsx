@@ -1,5 +1,5 @@
 import React, { memo, useState, type ReactNode } from "react";
-import { Maximize2, Minimize2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { SparkEmblem } from "./SparkEmblem";
 
@@ -39,13 +39,17 @@ export const SparkThinkingDots: React.FC<{ label: string }> = memo(
   },
 );
 
+export interface AskSparkSizeToggle {
+  expanded: boolean;
+  label: string;
+  toggle: () => void;
+}
+
 interface AskSparkPopoverFrameProps {
   open?: boolean;
   title?: string;
-  contextLabel?: string;
-  roleBadge?: string | null;
-  subtitle?: string;
-  headerExtra?: ReactNode;
+  /** The one header control besides close. */
+  menu?: (size: AskSparkSizeToggle) => ReactNode;
   onClose: () => void;
   children: ReactNode;
 }
@@ -58,10 +62,7 @@ interface AskSparkPopoverFrameProps {
 export default function AskSparkPopoverFrame({
   open = true,
   title = "Ask Spark",
-  contextLabel,
-  roleBadge,
-  subtitle,
-  headerExtra,
+  menu,
   onClose,
   children,
 }: AskSparkPopoverFrameProps) {
@@ -71,7 +72,7 @@ export default function AskSparkPopoverFrame({
 
   const widthClass = expanded
     ? "md:w-[560px] md:h-[min(760px,calc(100dvh-4.25rem))]"
-    : "md:w-[424px] md:h-[min(600px,calc(100dvh-5.5rem))]";
+    : "md:w-[400px] md:h-[min(520px,calc(100dvh-5.5rem))]";
 
   return (
     <>
@@ -102,7 +103,7 @@ export default function AskSparkPopoverFrame({
           border: "1px solid var(--spark-border)",
           boxShadow: "var(--spark-elev-2)",
         }}
-        className={`${open ? "spark-ask-popover-enter flex" : "hidden"} fixed z-40 print:hidden left-3 right-3 bottom-[70px] h-[min(74dvh,580px)] md:left-auto md:right-6 md:bottom-6 ${widthClass} max-w-[calc(100vw-1.5rem)] md:max-w-[calc(100vw-2.5rem)] rounded-xl overflow-hidden flex-col`}
+        className={`${open ? "spark-ask-popover-enter flex" : "hidden"} fixed z-40 print:hidden left-3 right-3 bottom-[70px] h-[min(66dvh,520px)] md:left-auto md:right-6 md:bottom-6 ${widthClass} max-w-[calc(100vw-1.5rem)] md:max-w-[calc(100vw-2.5rem)] rounded-xl overflow-hidden flex-col`}
       >
         {/* Mobile drag-handle cue */}
         <div
@@ -118,89 +119,36 @@ export default function AskSparkPopoverFrame({
 
         {/* Header strip */}
         <header
-          className="shrink-0 px-3.5 py-2.5"
+          className="shrink-0 px-3.5 py-2"
           style={{
-            background:
-              "linear-gradient(180deg, rgba(var(--spark-ink-rgb),0.035) 0%, transparent 100%)",
             borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
           }}
         >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-start gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <span
-                className="inline-flex h-7 w-7 mt-0.5 shrink-0 items-center justify-center rounded-lg"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px]"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
-                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.16)",
                 }}
               >
-                <SparkEmblem size={14} />
+                <SparkEmblem size={13} />
               </span>
-
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <h2
-                    className="text-[14.5px] font-semibold tracking-tight truncate"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    {title}
-                  </h2>
-                  {contextLabel ? (
-                    <span
-                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium truncate max-w-[130px]"
-                      style={{
-                        background: "var(--spark-surface-2)",
-                        color: "var(--spark-text-secondary)",
-                        border: "1px solid var(--spark-border)",
-                      }}
-                    >
-                      {contextLabel}
-                    </span>
-                  ) : null}
-                  {roleBadge ? (
-                    <span
-                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium shrink-0"
-                      style={{
-                        background: "rgba(var(--spark-ink-rgb),0.08)",
-                        color: "var(--spark-text)",
-                      }}
-                    >
-                      {roleBadge}
-                    </span>
-                  ) : null}
-                </div>
-                {subtitle ? (
-                  <p
-                    title={subtitle}
-                    className="text-xs leading-snug line-clamp-2 mt-0.5"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {subtitle}
-                  </p>
-                ) : null}
-              </div>
+              <h2
+                className="text-sm font-semibold tracking-tight truncate"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {title}
+              </h2>
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => setExpanded((prev) => !prev)}
-                className="hidden md:inline-flex h-7 w-7 items-center justify-center rounded-lg transition hover:opacity-80 active:scale-95 cursor-pointer"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text-meta)",
-                  border: "1px solid transparent",
-                }}
-                title={expanded ? "Compact size" : "Expand pop-up"}
-                aria-label={expanded ? "Compact Ask Spark pop-up" : "Expand Ask Spark pop-up"}
-              >
-                {expanded ? (
-                  <Minimize2 size={14} strokeWidth={1.85} />
-                ) : (
-                  <Maximize2 size={14} strokeWidth={1.85} />
-                )}
-              </button>
+              {menu?.({
+                expanded,
+                label: expanded ? "Compact size" : "Expand pop-up",
+                toggle: () => setExpanded((prev) => !prev),
+              })}
               <button
                 type="button"
                 onClick={onClose}
@@ -217,8 +165,6 @@ export default function AskSparkPopoverFrame({
               </button>
             </div>
           </div>
-
-          {headerExtra ? <div className="mt-2">{headerExtra}</div> : null}
         </header>
 
         {/* Body + Sticky Composer supplied by children */}
