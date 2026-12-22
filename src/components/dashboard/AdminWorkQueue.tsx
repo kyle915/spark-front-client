@@ -373,7 +373,7 @@ const GroupRow: React.FC<{
         size={13}
         strokeWidth={2}
         aria-hidden="true"
-        className={`shrink-0 self-start mt-[3px] -ml-1 -mr-[3px] text-spark-meta transition-transform motion-reduce:transition-none ${row.open ? "rotate-90" : ""}`}
+        className={`shrink-0 self-start mt-[3px] -ml-0.5 -mr-[5px] text-spark-meta transition-transform motion-reduce:transition-none ${row.open ? "rotate-90" : ""}`}
       />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] leading-snug m-0 font-medium break-words text-spark-text">

@@ -135,7 +135,7 @@ const ACTIVITY_VIEWS: ReadonlyArray<{
 ];
 
 /** Short enough for the summary, KPIs and whole chart to share a 900px-tall screen. */
-const STAGE_CHART_HEIGHT = 216;
+const STAGE_CHART_HEIGHT = 188;
 
 const SALES_VIEWS: ReadonlyArray<{ key: SalesStageView; label: string }> = [
   { key: "products", label: "By Product" },
@@ -2029,6 +2029,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const [chartToolsSlot, setChartToolsSlot] = useState<HTMLElement | null>(null);
   const showWeeklyView = isActivityKpi && effectiveActivityView === "velocity";
   // Phones hide the row of chart switches; the same choices live in the More menu.
   const viewIcon = <BarChart3 size={13.5} strokeWidth={1.75} />;
@@ -2090,6 +2091,8 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       friendlyDates,
     ],
   );
+  // The dates already sit in the header above.
+  const chartNote = stageCopy.subtitle.replace(friendlyDates, "").replace(/^\s*·?\s*/, "");
 
   const benchmarkSummary = useMemo(
     () =>
@@ -2358,9 +2361,9 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         ariaLabel="Program KPI chart switcher"
       />
 
-      <div className="p-4 lg:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
+      <div className="p-4 lg:px-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="min-w-0 max-sm:flex-1 sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-3">
             <h3
               className="display text-base sm:text-lg font-semibold m-0"
               style={{ color: "var(--spark-text)" }}
@@ -2368,13 +2371,13 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               {stageCopy.title}
             </h3>
             <p
-              className="text-xs mt-0.5 m-0 leading-relaxed"
+              className="text-xs max-sm:mt-0.5 m-0 leading-relaxed"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              {stageCopy.subtitle}
+              {chartNote ? <span>{chartNote}</span> : null}
               {showWeeklyView ? (
                 <>
-                  {" · "}
+                  {chartNote ? " · " : null}
                   <span className="[@media(hover:none)]:hidden">Hover any week to compare</span>
                   <span className="hidden [@media(hover:none)]:inline">Tap a week</span>
                 </>
@@ -2390,7 +2393,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
             />
           ) : null}
           {isActivityKpi ? (
-            <div className="flex flex-wrap items-center gap-2 max-w-full max-sm:hidden">
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
               {effectiveActivityView === "velocity" ? (
                 <>
                   <button
@@ -2398,7 +2401,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                     data-testid="stage-compare-prior-toggle"
                     aria-pressed={comparePrior}
                     onClick={toggleComparePrior}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`max-sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs whitespace-nowrap cursor-pointer transition-colors ${
                       comparePrior ? "font-semibold" : "font-medium"
                     }`}
                     style={
@@ -2437,7 +2440,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                     data-testid="stage-benchmark-toggle"
                     aria-pressed={showBenchmark}
                     onClick={() => setShowBenchmark((prev) => !prev)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`max-sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs whitespace-nowrap cursor-pointer transition-colors ${
                       showBenchmark ? "font-semibold" : "font-medium"
                     }`}
                     style={
@@ -2471,8 +2474,9 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                 value={effectiveActivityView}
                 onChange={setActivityView}
                 options={visibleActivityViews}
-                className="max-w-full overflow-x-auto"
+                className="max-w-full overflow-x-auto max-sm:!hidden"
               />
+              {showWeeklyView ? <div ref={setChartToolsSlot} /> : null}
             </div>
           ) : (
             <LeafTabs
@@ -2481,7 +2485,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               value={salesView}
               onChange={setSalesView}
               options={SALES_VIEWS}
-              className="max-w-full overflow-x-auto max-sm:hidden"
+              className="max-w-full overflow-x-auto max-sm:!hidden"
             />
           )}
         </div>
@@ -2549,6 +2553,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   hideAskAboutChart={hideHeaderActions}
                   height={STAGE_CHART_HEIGHT}
                   phoneTools={stagePhoneTools}
+                  toolsSlot={chartToolsSlot}
                 />
               ) : (
                 <ConsumersPerWeek
@@ -2562,6 +2567,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   hideAskAboutChart={hideHeaderActions}
                   height={STAGE_CHART_HEIGHT}
                   phoneTools={stagePhoneTools}
+                  toolsSlot={chartToolsSlot}
                 />
               )
             ) : effectiveActivityView === "stores" ? (

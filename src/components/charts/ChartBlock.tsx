@@ -79,6 +79,7 @@ export default function ChartBlock({
   expandable = true,
   autoHeight = false,
   phoneTools = NO_TOOLS,
+  toolsSlot,
   children,
 }: {
   title: string;
@@ -109,6 +110,8 @@ export default function ChartBlock({
   autoHeight?: boolean;
   /** Controls the caller hides on phones; offered in this chart's More menu instead. */
   phoneTools?: readonly ChartTool[];
+  /** The caller already shows a title row: put this chart's controls in it, not in a second row. */
+  toolsSlot?: HTMLElement | null;
   children: ReactNode;
 }) {
   const [mode, setMode] = useState<"chart" | "table">(defaultMode);
@@ -366,7 +369,10 @@ export default function ChartBlock({
     );
   };
 
+  const inCallerRow = toolsSlot !== undefined;
+
   const renderControls = (inModal: boolean) => {
+    const tableInMenu = inCallerRow && !inModal;
     const viewAction = mode === "chart" ? headerAction : null;
     const tools: ChartTool[] = phoneTools.map((tool) => ({ ...tool, phoneOnly: true }));
     if (hasTable) {
@@ -375,7 +381,7 @@ export default function ChartBlock({
         label: mode === "chart" ? "Show table" : "Show chart",
         icon: <Table2 size={13.5} strokeWidth={1.75} />,
         onSelect: () => switchMode(mode === "chart" ? "table" : "chart"),
-        phoneOnly: true,
+        phoneOnly: !tableInMenu,
       });
     }
     if (canSavePng) {
@@ -421,7 +427,7 @@ export default function ChartBlock({
     return (
       <div className="flex items-center gap-1.5 flex-wrap shrink-0 print:hidden">
         {viewAction ? <div className="max-sm:hidden">{viewAction}</div> : null}
-        {hasTable ? (
+        {hasTable && !tableInMenu ? (
           <div className="pill-group max-sm:!hidden" role="group" aria-label={`${title} view`}>
             <button
               type="button"
@@ -721,15 +727,22 @@ export default function ChartBlock({
 
   return (
     <figure className="m-0">
-      <div className="mb-1.5 flex items-center justify-between gap-x-2 gap-y-1.5 flex-wrap">
-        <figcaption
-          className="text-[13px] font-medium min-w-0"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          {title}
-        </figcaption>
-        {headerAction || hasTable || expandable || canSavePng || phoneTools.length > 0 ? renderControls(false) : null}
-      </div>
+      {inCallerRow ? (
+        <>
+          <figcaption className="sr-only">{title}</figcaption>
+          {toolsSlot ? createPortal(renderControls(false), toolsSlot) : null}
+        </>
+      ) : (
+        <div className="mb-1.5 flex items-center justify-between gap-x-2 gap-y-1.5 flex-wrap">
+          <figcaption
+            className="text-[13px] font-medium min-w-0"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            {title}
+          </figcaption>
+          {headerAction || hasTable || expandable || canSavePng || phoneTools.length > 0 ? renderControls(false) : null}
+        </div>
+      )}
 
       {headline ? <div className="mb-2">{headline}</div> : null}
 

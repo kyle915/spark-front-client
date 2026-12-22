@@ -26,7 +26,7 @@ const RepeatVisitLine: React.FC<{
   return (
     <p
       data-testid="client-home-repeat-visits"
-      className="text-sm m-0 tab-num text-spark-secondary"
+      className="text-sm tab-num text-spark-secondary"
     >
       {sentence}{" "}
       <Link

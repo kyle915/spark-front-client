@@ -61,11 +61,11 @@ export const RebookBlock: React.FC<{
   return (
     <div
       data-testid="client-home-rebook"
-      className="w-full flex flex-wrap items-center gap-x-5 gap-y-2.5"
+      className="w-full flex flex-wrap items-center gap-x-5 gap-y-2"
     >
       <div className="shrink-0">
         <h3 className="text-sm font-medium m-0 text-spark-text">Rebook these stores</h3>
-        <p className="text-xs m-0 mt-0.5 text-spark-meta">Results from {periodLabel}</p>
+        <p className="text-xs m-0 mt-0.5 text-spark-meta">{periodLabel}</p>
       </div>
       <ul className="list-none m-0 p-0 flex-1 min-w-[min(100%,260px)] grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-2">
         {stores.map((store) => (

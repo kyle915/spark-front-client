@@ -1439,7 +1439,7 @@ const ClientInner: React.FC = () => {
                     data-present-hide="true"
                     data-testid="client-home-needs-decision"
                     aria-label="Needs your decision"
-                    className="spark-card px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3"
+                    className="spark-card px-4 py-3 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-3 sm:gap-y-1"
                   >
                     <h2 className="text-sm font-semibold m-0 text-spark-text">
                       Needs your decision

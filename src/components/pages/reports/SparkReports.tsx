@@ -1951,6 +1951,7 @@ function ProgramReportBodyInner({
     () => sectionForHash()?.band ?? initialUrlPatch.lens ?? "overview",
   );
   const [forceMountBands, setForceMountBands] = useState(false);
+  const bandResetKey = `${startYmd}|${endYmd}|${crossChain}|${crossState}`;
   // Paper carries every lens, not only the one on screen.
   const [printing, setPrinting] = useState(false);
   const reportRootRef = useRef<HTMLDivElement | null>(null);
@@ -2745,7 +2746,7 @@ function ProgramReportBodyInner({
   return (
       <ReportsRangeContext.Provider value={range}>
         <TerritoryScopeOverrideProvider value={reportScopeOverride}>
-        <div ref={reportRootRef} className="space-y-6 w-full spark-fade-in spark-scale">
+        <div ref={reportRootRef} className="space-y-6 w-full spark-fade-in spark-scale [&_[id^=report-]]:scroll-mt-24">
           {/* Print-only executive masthead */}
           <header
             className="hidden print:flex items-center justify-between pb-4 mb-6"
@@ -3911,10 +3912,7 @@ function ProgramReportBodyInner({
           ) : null}
 
           {showBand("overview") && tenantId ? (
-            <DeferredReportBand
-              forceMount={forceMountBands || printing}
-              minHeight={132}
-            >
+            <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={132}>
               <Suspense
                 fallback={
                   <div
@@ -4129,7 +4127,7 @@ function ProgramReportBodyInner({
           ) : null}
 
           {showBand("stores") && tenantId ? (
-            <DeferredReportBand forceMount={forceMountBands || printing} minHeight={260}>
+            <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
               <Suspense fallback={<PanelSkeleton label="Loading recap totals" />}>
                 <RecapFieldTotalsSection
                   tenantId={tenantId}
@@ -4144,7 +4142,7 @@ function ProgramReportBodyInner({
 
           {showBand("stores") && tenantId ? (
             <div id="report-efficiency" className="spark-print-keep">
-              <DeferredReportBand forceMount={forceMountBands || printing} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <Suspense fallback={<PanelSkeleton label="Loading field efficiency" />}>
                   <FieldEfficiencySection
                     tenantId={tenantId}
@@ -4177,7 +4175,7 @@ function ProgramReportBodyInner({
           ) : null}
 
           {showBand("stores") && tenantId ? (
-            <DeferredReportBand forceMount={forceMountBands || printing} minHeight={260}>
+            <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
               <Suspense fallback={<PanelSkeleton label="Loading repeat-store analysis" />}>
                 <CohortAndRepeatSection
                   tenantId={tenantId}
@@ -4201,7 +4199,7 @@ function ProgramReportBodyInner({
               <h3 className="display font-bold mb-3" style={{ letterSpacing: "-0.02em" }}>
                 Where we activated
               </h3>
-              <DeferredReportBand forceMount={forceMountBands || printing} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <Suspense fallback={<PanelSkeleton label="Loading the map" />}>
                   <TenantGeoHeatmap
                     tenantId={tenantId}
@@ -4221,7 +4219,7 @@ function ProgramReportBodyInner({
 
           {showBand("shelf") && tenantId ? (
             <section className="spark-card p-5 sm:p-6 spark-print-keep space-y-6" id="report-themes">
-              <DeferredReportBand forceMount={forceMountBands || printing} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <Suspense
                   fallback={
                     <div
@@ -4268,6 +4266,7 @@ function ProgramReportBodyInner({
           ) : null}
           {showBand("photos") ? (
             <DeferredReportBand
+              resetKey={bandResetKey}
               forceMount={forceMountBands || printing}
               minHeight={260}
               anchorId="report-photos"
@@ -4288,7 +4287,7 @@ function ProgramReportBodyInner({
               className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-5 border-t border-spark-hairline spark-print-keep"
               id="report-competitors"
             >
-              <DeferredReportBand forceMount={forceMountBands || printing} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <section className="min-w-0">
                   <Suspense fallback={<PanelSkeleton label="Loading competitor mentions" />}>
                     <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
@@ -4304,7 +4303,7 @@ function ProgramReportBodyInner({
           ) : null}
           {showBand("shelf") && tenantId ? (
             <div id="report-shelf" className="spark-print-keep">
-              <DeferredReportBand forceMount={forceMountBands || printing} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <Suspense fallback={<PanelSkeleton label="Loading shelf summary" />}>
                   <OnShelfSummary tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
                 </Suspense>

@@ -193,6 +193,8 @@ type Window = {
   /** Suppress the inline "Ask about this chart" trigger (e.g. Client Home). */
   hideAskAboutChart?: boolean;
   phoneTools?: readonly ChartTool[];
+  /** See ChartBlock: the caller's title row, where the chart controls go. */
+  toolsSlot?: HTMLElement | null;
 };
 
 /** Keeps one chart's failed or slow query from taking the page with it. */
@@ -251,6 +253,7 @@ export const WeeklyPlot: React.FC<{
   hideAskAboutChart?: boolean;
   /** Stage controls hidden on phones, offered in the chart's More menu instead. */
   phoneTools?: readonly ChartTool[];
+  toolsSlot?: HTMLElement | null;
   /** Optional initial hovered week index (useful for deterministic previews/tests). */
   initialHoveredIndex?: number | null;
   /** Optional initial selected week index opening the Week Drill-Down sheet. */
@@ -271,6 +274,7 @@ export const WeeklyPlot: React.FC<{
   showBenchmark = true,
   hideAskAboutChart = false,
   phoneTools,
+  toolsSlot,
   initialHoveredIndex = null,
   initialSelectedWeekIndex = null,
 }) => {
@@ -753,6 +757,8 @@ export const WeeklyPlot: React.FC<{
         ...base,
         onHover,
         onClick,
+        // The legend row already leaves headroom above the bars.
+        ...(alignedPrior ? { layout: { padding: { top: 0, right: 8 } } } : {}),
         plugins: {
           ...base.plugins,
           tooltip: silentTooltip,
@@ -1045,6 +1051,7 @@ export const WeeklyPlot: React.FC<{
         onModeChange={handleModeChange}
         onPlotMouseLeave={resetHover}
         phoneTools={phoneTools}
+        toolsSlot={toolsSlot}
         headerAction={
           spikeMeta ? (
             <div className="pill-group" role="group" aria-label="Y-axis scale">
@@ -1393,6 +1400,7 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
   showBenchmark = true,
   hideAskAboutChart = false,
   phoneTools,
+  toolsSlot,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   return (
@@ -1410,6 +1418,7 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
       showBenchmark={showBenchmark}
       hideAskAboutChart={hideAskAboutChart}
       phoneTools={phoneTools}
+      toolsSlot={toolsSlot}
     />
   );
 };
@@ -1432,6 +1441,7 @@ const WeeklyCompared: React.FC<
   showBenchmark = true,
   hideAskAboutChart = false,
   phoneTools,
+  toolsSlot,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const priorBreakdown = useConsumerBreakdown(tenantId, priorStartDate, priorEndDate);
@@ -1452,6 +1462,7 @@ const WeeklyCompared: React.FC<
       showBenchmark={showBenchmark}
       hideAskAboutChart={hideAskAboutChart}
       phoneTools={phoneTools}
+      toolsSlot={toolsSlot}
     />
   );
 };
