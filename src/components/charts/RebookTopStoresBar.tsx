@@ -62,17 +62,22 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
           className="text-xs font-semibold m-0"
           style={{ color: "var(--spark-text)" }}
         >
-          Turn your {cleanNames.length} {noun} into {nextMonth.monthLabel}&rsquo;s
-          wave
+          Turn{" "}
+          {cleanNames.length === 1
+            ? cleanNames[0]
+            : `your ${cleanNames.length} ${noun}`}{" "}
+          into {nextMonth.monthLabel}&rsquo;s wave
         </p>
-        <p
-          className="text-xs m-0 mt-0.5 truncate"
-          style={{ color: "var(--spark-text-meta)" }}
-          title={cleanNames.join(", ")}
-        >
-          {cleanNames.slice(0, 4).join(" · ")}
-          {cleanNames.length > 4 ? ` +${cleanNames.length - 4} more` : ""}
-        </p>
+        {cleanNames.length > 1 ? (
+          <p
+            className="text-xs m-0 mt-0.5 truncate"
+            style={{ color: "var(--spark-text-meta)" }}
+            title={cleanNames.join(", ")}
+          >
+            {cleanNames.slice(0, 4).join(" · ")}
+            {cleanNames.length > 4 ? ` +${cleanNames.length - 4} more` : ""}
+          </p>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -99,7 +104,9 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
           title={`Open Account Map Wave Builder pre-loaded with these doors for ${nextMonth.monthLabel}`}
         >
           <Repeat size={13} strokeWidth={2} aria-hidden="true" />
-          <span>Re-book top stores</span>
+          <span>
+            {cleanNames.length === 1 ? "Re-book this store" : "Re-book top stores"}
+          </span>
         </Link>
       </div>
     </div>

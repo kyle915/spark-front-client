@@ -1,4 +1,4 @@
-import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import { workspaceBrandName } from "@/utils/tenantDisplayName";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
@@ -99,7 +99,14 @@ import {
   type ActiveTerritoryScope,
 } from "@/store/territoryStore";
 import PilotPeriodBar from "./PilotPeriodBar";
-import { resolvePilotPeriod, type PilotRangeKey } from "./pilotPeriodFilter";
+import {
+  buyerDeckPeriod,
+  buyerReportPeriodLabel,
+  resolveBuyerReportPeriod,
+  type PilotRangeKey,
+} from "./pilotPeriodFilter";
+import { formatCalendarDate } from "@/utils/calendarDate";
+import { isUnknownGroup } from "@/utils/unknownGroup";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
@@ -147,6 +154,8 @@ export const BuyerReportKeyTakeaways: React.FC<{
       const upv = computeUnitsPerVisit(r.repObservedUnits, r.visitCount);
       if (
         upv != null &&
+        upv > 0 &&
+        !isUnknownGroup(r.storeLabel) &&
         (!topStore ||
           upv > topStore.upv ||
           (upv === topStore.upv &&
@@ -156,7 +165,7 @@ export const BuyerReportKeyTakeaways: React.FC<{
       }
 
       const banner = (r.retailerBanner || "").trim();
-      if (banner) {
+      if (!isUnknownGroup(banner)) {
         const key = banner.toLowerCase();
         const prev = bannerAgg.get(key);
         if (prev) {
@@ -174,6 +183,9 @@ export const BuyerReportKeyTakeaways: React.FC<{
       }
     }
 
+    // Nothing sold, so nothing stands out.
+    if (!topStore) return null;
+
     const topBanner = Array.from(bannerAgg.values())
       .filter((b) => b.visits > 0)
       .sort((a, b) => b.units / b.visits - a.units / a.visits || b.units - a.units)[0] ?? null;
@@ -190,14 +202,13 @@ export const BuyerReportKeyTakeaways: React.FC<{
 
     let opportunityHeadline = "";
     let opportunityDetail = "";
-    if (pendingRecommendations.length > 0) {
+    if (pendingRecommendations.length > 0 && pendingRecommendations[0].repObservedUnits > 0) {
       const lead = pendingRecommendations[0];
       opportunityHeadline = `${pendingRecommendations.length} ${
         pendingRecommendations.length === 1 ? "door" : "doors"
       } ready for action`;
       opportunityDetail = `Lead recommendation: ${lead.storeLabel} (${lead.repObservedUnits.toLocaleString("en-US")} units observed)`;
     } else if (
-      topStore &&
       medianUnitsPerVisit != null &&
       medianUnitsPerVisit > 0 &&
       topStore.upv >= medianUnitsPerVisit * 1.2
@@ -217,9 +228,9 @@ export const BuyerReportKeyTakeaways: React.FC<{
       }`;
       opportunityDetail = `${totalAdj.toLocaleString("en-US")} adjusted register units matched in window`;
     } else {
-      const highestVolume = [...rows].sort(
-        (a, b) => b.repObservedUnits - a.repObservedUnits,
-      )[0];
+      const highestVolume = rows
+        .filter((r) => !isUnknownGroup(r.storeLabel))
+        .sort((a, b) => b.repObservedUnits - a.repObservedUnits)[0];
       opportunityHeadline = `Top volume: ${highestVolume.storeLabel}`;
       opportunityDetail = `${highestVolume.repObservedUnits.toLocaleString("en-US")} observed units across ${highestVolume.visitCount} ${
         highestVolume.visitCount === 1 ? "visit" : "visits"
@@ -252,20 +263,16 @@ export const BuyerReportKeyTakeaways: React.FC<{
         <p
           className="text-xs font-bold m-0 mt-1 truncate"
           style={{ color: "var(--spark-text)" }}
-          title={summary.topStore?.row.storeLabel}
+          title={summary.topStore.row.storeLabel}
         >
-          {summary.topStore
-            ? `${summary.topStore.row.storeLabel} · ${summary.topStore.upv.toFixed(1)} u/visit`
-            : "—"}
+          {`${summary.topStore.row.storeLabel} · ${summary.topStore.upv.toFixed(1)} u/visit`}
         </p>
         <p className="text-xs m-0 mt-0.5 truncate" style={META}>
           {summary.topBanner
             ? `Top banner: ${summary.topBanner.label} (${(
                 summary.topBanner.units / summary.topBanner.visits
               ).toFixed(1)} u/visit)`
-            : summary.topStore
-              ? `${summary.topStore.row.retailerBanner || summary.topStore.row.market || "Retail"} · ${summary.topStore.row.repObservedUnits.toLocaleString("en-US")} observed`
-              : "No visits recorded"}
+            : `${summary.topStore.row.retailerBanner || summary.topStore.row.market || "Retail"} · ${summary.topStore.row.repObservedUnits.toLocaleString("en-US")} observed`}
         </p>
       </div>
 
@@ -348,9 +355,8 @@ const BuyerReportBody: React.FC<{
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const showAlert = useAlertStore((s) => s.showAlert);
   const tenantId = useAuthStore((s) => s.tenantId);
-  const brandLabel = useAuthStore(
-    (s) => tenantDisplayName(s.tenantMeta?.requestUrlName, s.tenantSlug) || "Brand",
-  );
+  const requestUrlName = useAuthStore((s) => s.tenantMeta?.requestUrlName);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const [rowSearch, setRowSearch] = useState("");
   const [quickFilter, setQuickFilter] = useState<BuyerReportQuickFilter>("all");
   const [sortKey, setSortKey] = useState<
@@ -376,6 +382,8 @@ const BuyerReportBody: React.FC<{
   );
   const ws = data?.workspaceOverview;
   const report = data?.weeklyBuyerStoreReport;
+  const brandLabel =
+    workspaceBrandName(ws?.tenantName, requestUrlName, tenantSlug) || "Brand";
   const actions = data?.storeRecommendationActions ?? [];
 
   const [commitRespond] = useMutation<RespondActionType>(
@@ -623,7 +631,8 @@ const BuyerReportBody: React.FC<{
 
   const topRebookStoreNames = useMemo(
     () =>
-      [...reportRows]
+      reportRows
+        .filter((r) => (r.repObservedUnits ?? 0) > 0 && !isUnknownGroup(r.storeLabel))
         .sort((a, b) => (b.repObservedUnits ?? 0) - (a.repObservedUnits ?? 0))
         .slice(0, 12)
         .map((r) => r.storeLabel)
@@ -636,6 +645,8 @@ const BuyerReportBody: React.FC<{
   }
 
   const canManageDigest = Boolean(ws.canManagePos || ws.isBrandAdmin);
+  const periodLabel = buyerReportPeriodLabel(report.periodStart, report.periodEnd);
+  const deckPeriod = buyerDeckPeriod(report.periodStart, report.periodEnd);
   const liveDigestEnabled = ws.buyerWeeklyDigestEnabled ?? digestEnabled;
 
   const handleCreateRebook = (row: (typeof sortedReportRows)[number]) => {
@@ -673,8 +684,9 @@ const BuyerReportBody: React.FC<{
     <div className="space-y-5 w-full">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
         <span className="tab-num" style={META}>
-          Period {report.periodStart} → {report.periodEnd} ·{" "}
-          <strong style={{ color: "var(--spark-text)" }}>{report.totalVisits}</strong> visits · Supported spend{" "}
+          {periodLabel} ·{" "}
+          <strong style={{ color: "var(--spark-text)" }}>{report.totalVisits}</strong>{" "}
+          {report.totalVisits === 1 ? "visit" : "visits"} · Supported spend{" "}
           <strong style={{ color: "var(--spark-text)" }}>${report.totalSupportedCost}</strong>
         </span>
         <div className="flex flex-wrap items-center gap-2">
@@ -719,8 +731,7 @@ const BuyerReportBody: React.FC<{
                 onClick={async () => {
                   const brief = formatBuyerReportActionBrief(filteredReportRows, {
                     brandName: brandLabel,
-                    periodStart: report.periodStart,
-                    periodEnd: report.periodEnd,
+                    periodLabel,
                     totalVisits: report.totalVisits,
                     totalSupportedCost: report.totalSupportedCost,
                     retailerFilter,
@@ -763,8 +774,8 @@ const BuyerReportBody: React.FC<{
                       (scope.active && scope.states.length === 1
                         ? scope.states[0]
                         : ""),
-                    startDate: report.periodStart || undefined,
-                    endDate: report.periodEnd || undefined,
+                    startDate: deckPeriod.periodStart || undefined,
+                    endDate: deckPeriod.periodEnd || undefined,
                   });
                 }}
                 className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
@@ -807,7 +818,7 @@ const BuyerReportBody: React.FC<{
           {topRebookStoreNames.length > 0 ? (
             <RebookTopStoresBar
               storeNames={topRebookStoreNames}
-              noun="top buyer-report stores"
+              noun="top stores"
             />
           ) : null}
         </div>
@@ -1473,10 +1484,12 @@ const BuyerReportBody: React.FC<{
                       Owner: <strong className="mono">{act.ownerEmail}</strong>
                     </span>
                   )}
-                  {act.targetDate && <span className="tab-num">Target: {act.targetDate}</span>}
+                  {act.targetDate && <span className="tab-num">Target: {formatCalendarDate(act.targetDate)}</span>}
                   {act.holdReason && <span>Hold reason: {act.holdReason}</span>}
                   {act.nextReviewDate && (
-                    <span className="tab-num">Next review: {act.nextReviewDate}</span>
+                    <span className="tab-num">
+                      Next review: {formatCalendarDate(act.nextReviewDate)}
+                    </span>
                   )}
                 </div>
 
@@ -1792,7 +1805,7 @@ const BuyerReportBody: React.FC<{
           <Suspense fallback={null}>
             <ShelfOosRadarCard
               tenantId={String(tenantId)}
-              brandName={ws.tenantName}
+              brandName={brandLabel}
               startDate={periodStart ?? report.periodStart}
               endDate={periodEnd ?? report.periodEnd}
               retailerFilter={retailerFilter}
@@ -1803,9 +1816,9 @@ const BuyerReportBody: React.FC<{
       ) : null}
 
       <BuyerPitchDeckShareCard
-        brandName={ws.tenantName}
-        periodStart={periodStart ?? report.periodStart}
-        periodEnd={periodEnd ?? report.periodEnd}
+        brandName={brandLabel}
+        periodStart={deckPeriod.periodStart}
+        periodEnd={deckPeriod.periodEnd}
         retailerFilter={retailerFilter}
         onRetailerFilterChange={setRetailerFilter}
         marketFilter={marketFilter}
@@ -1821,7 +1834,7 @@ const BuyerReportBody: React.FC<{
             open={digestSheetOpen}
             onOpenChange={setDigestSheetOpen}
             side="right"
-            eyebrow={`Buyer report · ${ws.tenantName}`}
+            eyebrow={`Buyer report · ${brandLabel}`}
             title="Monday weekly buyer digest"
           >
             <div className="space-y-5">
@@ -2617,10 +2630,6 @@ function withBuyerPeriodQuery(
 
 export const BuyerReportPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
-  const tenantName = useAuthStore(
-    (s) =>
-      tenantDisplayName(s.tenantMeta?.requestUrlName, s.tenantSlug) || "Your brand",
-  );
   const [searchParams, setSearchParams] = useSearchParams();
   const sharedPeriod = useReportingPeriodStore((s) => s.period);
   const setSharedPeriod = useReportingPeriodStore((s) => s.setPeriod);
@@ -2744,7 +2753,7 @@ export const BuyerReportPage: React.FC = () => {
   const setMode = useTerritoryStore((s) => s.setMode);
 
   const { periodStart, periodEnd } = useMemo(
-    () => resolvePilotPeriod(range, customStart, customEnd),
+    () => resolveBuyerReportPeriod(range, customStart, customEnd),
     [range, customStart, customEnd],
   );
 
@@ -2767,7 +2776,14 @@ export const BuyerReportPage: React.FC = () => {
         { fetchPolicy: "network-only" },
       ).toPromise();
       if (res?.exportWeeklyBuyerReport) {
-        triggerExportDownload(res.exportWeeklyBuyerReport);
+        triggerExportDownload(
+          range === "all"
+            ? {
+                ...res.exportWeeklyBuyerReport,
+                filename: `buyer-store-report-all-time.${format}`,
+              }
+            : res.exportWeeklyBuyerReport,
+        );
       }
     } finally {
       setExportingFormat(null);
@@ -2793,7 +2809,6 @@ export const BuyerReportPage: React.FC = () => {
       </div>
 
       <SparkPageHeader
-        eyebrow={`Weekly buyer & budget view · ${tenantName}`}
         title="Store performance, recommendations & actions"
         support="Store velocity, POS lift, and next-step notes."
         action={

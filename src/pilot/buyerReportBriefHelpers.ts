@@ -57,8 +57,7 @@ export function formatBuyerReportActionBrief(
   rows: readonly BuyerReportRowLike[],
   meta: {
     brandName?: string | null;
-    periodStart: string;
-    periodEnd: string;
+    periodLabel: string;
     totalVisits: number;
     totalSupportedCost: string | number;
     retailerFilter?: string;
@@ -79,7 +78,7 @@ export function formatBuyerReportActionBrief(
   const totalObserved = rows.reduce((sum, r) => sum + (r.repObservedUnits ?? 0), 0);
 
   const lines: string[] = [
-    `${brand} — Buyer Store Summary & Action Brief (${meta.periodStart} to ${meta.periodEnd}${scopeLabel})`,
+    `${brand} — Buyer Store Summary & Action Brief (${meta.periodLabel}${scopeLabel})`,
     `Overview: ${rows.length} door${rows.length === 1 ? "" : "s"} · ${meta.totalVisits.toLocaleString("en-US")} visits · ${totalObserved.toLocaleString("en-US")} observed units · $${meta.totalSupportedCost} supported spend · ${posMatchedCount} POS-matched`,
   ];
 

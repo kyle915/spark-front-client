@@ -36,7 +36,11 @@ import { UsersQuery } from "@/api/queries/UsersQuery";
 import { ComplianceDocumentsQueueQuery } from "@/api/queries/ComplianceDocumentsQueries";
 import { ClientsQuery } from "@/api/queries/ClientsQuery";
 import { AdminClientDirectoryQuery } from "@/api/queries/AdminClientDirectoryQuery";
-import { resolvePilotPeriod, type PilotRangeKey } from "@/pilot/pilotPeriodFilter";
+import {
+  resolveBuyerReportPeriod,
+  resolvePilotPeriod,
+  type PilotRangeKey,
+} from "@/pilot/pilotPeriodFilter";
 import {
   periodToPilotPeriodKey,
   useReportingPeriodStore,
@@ -96,7 +100,10 @@ const VALID_DEMO_COST_GROUPS = new Set([
   "month",
 ]);
 
-function resolvePilotPrefetchPeriod(urlParams: URLSearchParams): {
+function resolvePilotPrefetchPeriod(
+  urlParams: URLSearchParams,
+  resolve = resolvePilotPeriod,
+): {
   periodStart: string | null;
   periodEnd: string | null;
 } {
@@ -120,7 +127,7 @@ function resolvePilotPrefetchPeriod(urlParams: URLSearchParams): {
       range = "all";
     }
   }
-  return resolvePilotPeriod(
+  return resolve(
     range,
     urlParams.get("from") ?? "",
     urlParams.get("to") ?? "",
@@ -547,7 +554,10 @@ export function prefetchRouteDataOnIntent(
   }
 
   if (path === "/buyer-report") {
-    const { periodStart, periodEnd } = resolvePilotPrefetchPeriod(urlParams);
+    const { periodStart, periodEnd } = resolvePilotPrefetchPeriod(
+      urlParams,
+      resolveBuyerReportPeriod,
+    );
     void fetchQuery(environment, PilotQueriesBuyerReportPageQuery, {
       periodStart,
       periodEnd,
