@@ -49,7 +49,6 @@ import CampaignUpload from "@/public/receipts/CampaignUpload";
 import ReceiptUpload from "@/public/receipts/ReceiptUpload";
 import { PitchSlideFilmstrip } from "@/public/pitch/PublicPitch";
 import {
-  SPARK_ILLUSTRATIONS,
   SPARK_STUDIO_SPECIMENS,
 } from "@/shared/sparkIllustrationRegistry";
 
@@ -229,20 +228,14 @@ describe("Wave 15 Track F3 — Item #8: Consumer Rebates, Brand Kit Studio Speci
     expect(specimenBadges.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("wires brand-setup illustration in BrandKitPage and talent illustration in ReadinessRosterTab", () => {
+  it("renders the BrandKitPage empty state without an illustration", () => {
     const brandKitHtml = renderToStaticMarkup(
       <MemoryRouter>
         <BrandKitPage />
       </MemoryRouter>,
     );
-    expect(brandKitHtml).toContain(SPARK_ILLUSTRATIONS["brand-setup"].src);
-    expect(brandKitHtml).toContain('data-spark-illustration="brand-setup"');
-
-    const brandKitSrc = read("src/components/pages/brand-kit/BrandKitPage.tsx");
-    expect(brandKitSrc).toContain('illustration="brand-setup"');
-
-    const rosterSrc = read("src/components/pages/brand-kit/ReadinessRosterTab.tsx");
-    expect(rosterSrc).toContain('illustration="talent"');
+    expect(brandKitHtml).toContain("spark-empty");
+    expect(brandKitHtml).not.toContain("data-spark-illustration");
   });
 
   it("flattens PublicPitch loading shell, adds pitch-folio Passcode Gate, editorial fallback cover, and dark-stage projector Presentation Mode with collapsible filmstrip", () => {

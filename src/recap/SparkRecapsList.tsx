@@ -22,8 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer, useEscapeClose } from "@/hooks/useEscapeClose";
-import { cleanEventName, formatRecapDisplayDate } from "@/utils/eventLabel";
-import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
+import { formatRecapDisplayDate } from "@/utils/eventLabel";
+import { storePlace } from "./storePlace";
 import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import {
   useMutation,
@@ -155,6 +155,7 @@ import {
   ghostBtn,
   isRenderablePhotoUrl,
   quickStaffNeedsReview14d,
+  recapTotalsComplete,
   readRecapsScrollTop,
   recapHref,
   recapTriageReasonBuckets,
@@ -361,8 +362,9 @@ export const RecapCard: React.FC<{
   needsEyesWhy?: string | null;
   merchandisingSignals?: readonly RecapMerchandisingSignal[] | null;
   brandName?: string | null;
+  eventAddress?: string | null;
   activePipeline?: StatusKey;
-}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy, merchandisingSignals, brandName, activePipeline }) => {
+}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy, merchandisingSignals, brandName, eventAddress, activePipeline }) => {
   const baLabel = useBaLabel();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -386,11 +388,12 @@ export const RecapCard: React.FC<{
     brandName !== undefined
       ? brandName
       : tenantDisplayName(authRequestUrlName, authTenantSlug) || null;
-  const displayTitleInfo = formatEventDisplayTitle({
-    rawName: recap.name,
+  const store = storePlace({
+    title: recap.name,
+    retailerName: recap.retailerName,
+    address: eventAddress,
     state: recap.stateCode,
     brandName: resolvedBrandName,
-    forClient: isClient,
   });
   const displayTitle = isClient
     ? formatClientSafeRecapTitle(recap.name, {
@@ -432,9 +435,7 @@ export const RecapCard: React.FC<{
   );
   const displayDate = formatRecapDisplayDate(recap.eventDate, recap.date);
   const dateKindLabel = recap.eventDate ? "Event" : "Filed";
-  const cardHeading = displayTitleInfo.title || (displayDate
-    ? cleanEventName(displayTitle) || displayTitle
-    : displayTitle);
+  const cardHeading = store.name || displayTitle;
   const hideRedundantPhotoStatus =
     (isClient && status.tone === "done") ||
     (activePipeline === "needs_review" &&
@@ -695,7 +696,9 @@ export const RecapCard: React.FC<{
               used to open with a bare em-dash. Retailer is kept but only when
               it's real. */}
           {baLabel(recap.baName) || "Unattributed"}
-          {recap.retailerName && recap.retailerName !== "—" ? (
+          {recap.retailerName &&
+          recap.retailerName !== "—" &&
+          recap.retailerName !== cardHeading ? (
             <>
               {" · "}
               <button
@@ -725,10 +728,10 @@ export const RecapCard: React.FC<{
             ""
           )}
         </span>
-        {recap.stateCode ? (
+        {store.place ? (
           <span className="shrink-0 whitespace-nowrap">
             {" · "}
-            {recap.stateCode}
+            {store.place}
           </span>
         ) : null}
       </div>
@@ -3399,21 +3402,24 @@ export default function SparkRecapsList() {
               {" · "}
               <span style={{ color: "var(--spark-text-meta)" }}>{windowLabel}</span>
             </span>
-            {demoteEngWhenConvIsLime(
-              recapListKpis({
-                filteredTotal: meta.filteredTotal,
-                loaded: meta.loaded,
-                total: meta.total,
-                engagements: meta.totalConsumers,
-                sold: meta.totalProducts,
-                conversionEngagements: meta.conversionConsumers,
-                conversionSold: meta.conversionProducts,
-                conversionDryDemos: meta.conversionDryDemos,
-                notInTotals: meta.notInTotals,
-                recapType: activationFilter,
-              }),
+            {(recapTotalsComplete(meta)
+              ? demoteEngWhenConvIsLime(
+                  recapListKpis({
+                    filteredTotal: meta.filteredTotal,
+                    loaded: meta.loaded,
+                    total: meta.total,
+                    engagements: meta.totalConsumers,
+                    sold: meta.totalProducts,
+                    conversionEngagements: meta.conversionConsumers,
+                    conversionSold: meta.conversionProducts,
+                    conversionDryDemos: meta.conversionDryDemos,
+                    notInTotals: meta.notInTotals,
+                    recapType: activationFilter,
+                  }),
+                )
+              : []
             )
-              .filter((k) => k.label !== "Recaps")
+              .filter((k) => k.label !== "In view")
               .map((k) => (
                 <span key={k.label} className="inline-flex items-center gap-1 whitespace-nowrap">
                   <strong

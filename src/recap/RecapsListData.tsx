@@ -77,7 +77,7 @@ import {
   type CachedRecapListKinds,
 } from "./recapListKindsCache";
 import { formatClientSafeRecapTitle } from "./clientRecapTitle";
-import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
+import { storePlace } from "./storePlace";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { formatRecapDisplayDate } from "@/utils/eventLabel";
 import {
@@ -119,6 +119,7 @@ export type RecapCardProps = {
   needsEyesWhy?: string | null;
   merchandisingSignals?: readonly RecapMerchandisingSignal[] | null;
   brandName?: string | null;
+  eventAddress?: string | null;
   activePipeline?: StatusKey;
 };
 
@@ -175,45 +176,13 @@ type RecapsListFetchedBaseProps = RecapsListInnerSharedProps & {
   setShareTarget: Dispatch<SetStateAction<Recap | null>>;
 };
 
-function scanResultParts(recap: Recap): {
-  primary: string;
-  secondary: string | null;
-  mobile: string;
-} {
-  const hasEng = recap.engagements != null;
-  const hasSold = recap.productsSold != null;
-  if (hasEng && hasSold) {
-    const engText = `${recap.engagements!.toLocaleString("en-US")} eng`;
-    const soldText = `${recap.productsSold!.toLocaleString("en-US")} sold`;
-    return {
-      primary: engText,
-      secondary: soldText,
-      mobile: engText,
-    };
-  }
-  if (hasEng) {
-    const n = recap.engagements!;
-    return {
-      primary: `${n.toLocaleString("en-US")} ${n === 1 ? "engagement" : "engagements"}`,
-      secondary: null,
-      mobile: `${n.toLocaleString("en-US")} eng`,
-    };
-  }
-  if (hasSold) {
-    const soldText = `${recap.productsSold!.toLocaleString("en-US")} sold`;
-    return {
-      primary: soldText,
-      secondary: null,
-      mobile: soldText,
-    };
-  }
-  return { primary: "—", secondary: null, mobile: "—" };
-}
+const scanCount = (value: number | null | undefined): string =>
+  value == null ? "—" : value.toLocaleString("en-US");
 
 const SCAN_GRID_WITH_STATUS =
-  "md:grid md:grid-cols-[40px_minmax(0,1.8fr)_104px_minmax(0,0.9fr)_124px_108px] md:items-center md:gap-3";
+  "md:grid md:grid-cols-[40px_minmax(0,1.8fr)_104px_minmax(0,0.9fr)_72px_56px_108px] md:items-center md:gap-3";
 const SCAN_GRID_NO_STATUS =
-  "md:grid md:grid-cols-[40px_minmax(0,2fr)_104px_minmax(0,1fr)_124px] md:items-center md:gap-3";
+  "md:grid md:grid-cols-[40px_minmax(0,2fr)_104px_minmax(0,1fr)_72px_56px] md:items-center md:gap-3";
 
 const RecapCompactRow: React.FC<{
   recap: Recap;
@@ -262,29 +231,37 @@ const RecapCompactRow: React.FC<{
     archivedAt: recap.archivedAt,
     isClient,
   });
-  const display = formatEventDisplayTitle({
-    rawName: recap.name,
-    retailerName:
-      recap.retailerName && recap.retailerName !== "—"
-        ? recap.retailerName
-        : null,
-    address: eventAddress ?? null,
+  const display = storePlace({
+    title: recap.name,
+    retailerName: recap.retailerName,
+    address: eventAddress,
     state: recap.stateCode,
-    brandName: brandName ?? null,
-    forClient: isClient,
+    brandName,
   });
   const displayDate = formatRecapDisplayDate(recap.eventDate, recap.date);
   const ambassador = baLabel(recap.baName) || "Unattributed";
-  const result = scanResultParts(recap);
-  const rowTitle = display.title || recap.name || "Untitled recap";
+  const mobileResult = [
+    recap.engagements != null ? `${scanCount(recap.engagements)} engaged` : null,
+    recap.productsSold != null ? `${scanCount(recap.productsSold)} sold` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const rowTitle = display.name || "Untitled recap";
+  const storedTitle = isClient
+    ? formatClientSafeRecapTitle(recap.name, {
+        brandName,
+        retailerName: recap.retailerName,
+      })
+    : recap.name;
   const line = scanRecapLine({
     who: ambassador,
     activation: recapActivationFilterLabel(recap.recapType),
     date: displayDate,
     status: status.text,
     engagements: recap.engagements,
+    sold: recap.productsSold,
   });
-  const ariaSummary = `${rowTitle}${display.subtitle ? `, ${display.subtitle}` : ""} · ${line}`;
+  const ariaSummary = `${rowTitle}${display.place ? `, ${display.place}` : ""} · ${line}`;
   const statusColor =
     status.tone === "attention"
       ? "var(--spark-flag-ink, var(--spark-orange))"
@@ -297,7 +274,7 @@ const RecapCompactRow: React.FC<{
       : status.tone === "done"
         ? "rgba(var(--spark-ok-rgb), 0.12)"
         : "rgba(var(--spark-ink-rgb), 0.06)";
-  const mobileMeta = [display.subtitle, displayDate || "No date", ambassador]
+  const mobileMeta = [display.place, displayDate || "No date", ambassador]
     .filter(Boolean)
     .join(" · ");
 
@@ -361,7 +338,7 @@ const RecapCompactRow: React.FC<{
         to={href}
         onClick={(e) => onOpenRecap?.(recap, e)}
         aria-label={ariaSummary}
-        title={needsEyesWhy ? `${ariaSummary}. ${needsEyesWhy}` : ariaSummary}
+        title={[storedTitle, needsEyesWhy].filter(Boolean).join(". ")}
         className={`flex-1 min-w-0 no-underline text-inherit rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--spark-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--spark-bg)] ${
           showStatusCol ? SCAN_GRID_WITH_STATUS : SCAN_GRID_NO_STATUS
         } flex items-center gap-3`}
@@ -392,46 +369,46 @@ const RecapCompactRow: React.FC<{
           )}
         </div>
 
-        {/* Store title + City, ST (and mobile compact second line) */}
+        {/* Store over City, ST; on phones the other columns stack under it */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-baseline justify-between gap-2 min-w-0 md:block">
-            <p
-              className="min-w-0 truncate text-sm font-medium leading-tight m-0"
-              style={{ color: "var(--spark-text)" }}
-            >
-              {rowTitle}
-            </p>
-            <span
-              className="md:hidden shrink-0 text-xs font-semibold tab-num whitespace-nowrap"
-              style={{ color: "var(--spark-text)" }}
-            >
-              {result.mobile}
-            </span>
-          </div>
-          {display.subtitle ? (
+          <p
+            className="min-w-0 truncate text-sm font-medium leading-tight m-0"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {rowTitle}
+          </p>
+          {display.place ? (
             <p
               className="hidden md:block truncate text-xs leading-tight mt-0.5 m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              {display.subtitle}
+              {display.place}
             </p>
           ) : null}
-          <div className="md:hidden flex items-center justify-between gap-2 min-w-0 mt-0.5">
-            <p
-              className="min-w-0 truncate text-xs leading-tight m-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              {mobileMeta}
-            </p>
-            {showStatusCol ? (
+          <p
+            className="md:hidden min-w-0 truncate text-xs leading-tight mt-0.5 m-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {mobileMeta}
+          </p>
+          {mobileResult || showStatusCol ? (
+            <div className="md:hidden flex items-center justify-between gap-2 min-w-0 mt-1">
               <span
-                className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium leading-none whitespace-nowrap"
-                style={{ color: statusColor, background: statusBg }}
+                className="text-xs font-medium tab-num whitespace-nowrap"
+                style={{ color: "var(--spark-text)" }}
               >
-                {status.text}
+                {mobileResult}
               </span>
-            ) : null}
-          </div>
+              {showStatusCol ? (
+                <span
+                  className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium leading-none whitespace-nowrap"
+                  style={{ color: statusColor, background: statusBg }}
+                >
+                  {status.text}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {/* Date (desktop) */}
@@ -450,23 +427,17 @@ const RecapCompactRow: React.FC<{
           {ambassador}
         </span>
 
-        {/* Result (desktop) */}
-        <div className="hidden md:flex md:flex-col md:items-end md:justify-center min-w-0">
+        {[recap.engagements, recap.productsSold].map((value, i) => (
           <span
-            className="text-xs font-semibold tab-num whitespace-nowrap leading-tight"
-            style={{ color: "var(--spark-text)" }}
+            key={i === 0 ? "engaged" : "sold"}
+            className="hidden md:block text-right text-sm tab-num whitespace-nowrap"
+            style={{
+              color: value == null ? "var(--spark-text-meta)" : "var(--spark-text)",
+            }}
           >
-            {result.primary}
+            {scanCount(value)}
           </span>
-          {result.secondary ? (
-            <span
-              className="text-xs tab-num whitespace-nowrap leading-tight mt-0.5"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              {result.secondary}
-            </span>
-          ) : null}
-        </div>
+        ))}
 
         {/* Status (desktop, only when list mixes statuses) */}
         {showStatusCol ? (
@@ -1115,10 +1086,11 @@ const RecapsListFetched: React.FC<
   }, [hasMore, loadingMore, loadMoreError, loadMore, recaps.length]);
 
   useEffect(() => {
-    const counted = aggregateRows(recaps);
+    // The rows on screen, so the sums describe the count beside them.
+    const counted = aggregateRows(filtered);
     const totalConsumers = counted.reduce((s, r) => s + (r.engagements ?? 0), 0);
     const totalProducts = counted.reduce((s, r) => s + (r.productsSold ?? 0), 0);
-    const conversion = sumConversionBases(recaps);
+    const conversion = sumConversionBases(filtered);
     onMeta({
       retailers,
       states,
@@ -1136,7 +1108,7 @@ const RecapsListFetched: React.FC<
       conversionConsumers: conversion.engagements,
       conversionProducts: conversion.sold,
       conversionDryDemos: conversion.dryDemos,
-      notInTotals: recaps.length - counted.length,
+      notInTotals: filtered.length - counted.length,
     });
   }, [
     retailers,
@@ -1144,8 +1116,8 @@ const RecapsListFetched: React.FC<
     baNames,
     data?.recaps?.totalCount,
     customData?.customRecaps?.totalCount,
-    recaps,
-    filtered.length,
+    recaps.length,
+    filtered,
     hasMore,
     loadingMore,
     loadMoreError,
@@ -1347,7 +1319,8 @@ const RecapsListFetched: React.FC<
               <span>Store</span>
               <span>Date</span>
               <span>Ambassador</span>
-              <span className="text-right">Result</span>
+              <span className="text-right">Engaged</span>
+              <span className="text-right">Sold</span>
               {showStatusCol ? <span className="text-right">Status</span> : null}
             </div>
           </div>
@@ -1386,6 +1359,7 @@ const RecapsListFetched: React.FC<
           key={r.uuid}
           recap={r}
           brandName={brandDisplayName}
+          eventAddress={addressByUuid[r.uuid] ?? null}
           activePipeline={pipeline}
           selected={selectedIds.has(r.id)}
           onToggleSelect={() => onToggleSelected(r.id)}

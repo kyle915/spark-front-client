@@ -34,17 +34,27 @@ import { useAlertStore } from "@/store/alertStore";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
 import useSparkRole from "@/hooks/useSparkRole";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { setAppearance, useAppearance } from "@/theme/appearance";
-import { hasUnseenWhatsNewBadge } from "./whatsNewBadge";
+import { feedbackMailto, hasUnseenWhatsNewBadge } from "./whatsNewBadge";
+import { routeTitleFor } from "./routeTitles";
+import { pageUsesTerritory } from "./territoryPages";
+import { TerritoryMobileMenuSection } from "./TerritoryControl";
+import { useNotificationBellStore } from "./notificationBellStore";
+import { PublicLinkMenuItem } from "./PublicLinkMenuItem";
 const TenantPicker = lazy(() => import("./TenantPicker"));
+const LazyTerritoryMobileSheet = lazy(() => import("./TerritoryMobileSheet"));
 import {
+  ArrowLeftRight,
+  Bell,
   ChevronDown,
   ChevronRight,
   Compass,
   Keyboard,
   LogOut,
   Mail,
+  MessageSquare,
   Moon,
   MoreHorizontal,
   PanelLeftClose,
@@ -1176,7 +1186,10 @@ export const SparkSidebar: React.FC = () => {
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { isClient } = useSparkRole();
+  const { isClient, setRole, canToggleRole } = useSparkRole();
+  const unreadNotifications = useNotificationBellStore((s) => s.unread);
+  const openNotifications = useNotificationBellStore((s) => s.setOpen);
+  const [territorySheetOpen, setTerritorySheetOpen] = useState(false);
   const appearance = useAppearance();
   const workspaceEpoch = useWorkspaceEpoch();
   const { open, setOpen, collapsed, toggleCollapsed } = useMobileNav();
@@ -1655,6 +1668,37 @@ export const SparkSidebar: React.FC = () => {
           </Link>
         </div>
 
+        {/* Phones have no room for these in the top bar. */}
+        <div className="md:hidden px-3 pb-1 shrink-0">
+          <button
+            type="button"
+            data-testid="sidebar-notifications"
+            onClick={() => {
+              setOpen(false);
+              openNotifications(true);
+            }}
+            className="spark-focus-ring w-full flex items-center gap-2.5 min-h-[var(--spark-hit,44px)] px-2.5 rounded-[8px] text-sm text-left cursor-pointer hover:bg-white/[0.07]"
+            style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
+          >
+            <Bell size={16} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+            <span className="flex-1">Notifications</span>
+            {unreadNotifications > 0 ? (
+              <span className="text-xs font-semibold tab-num">
+                {unreadNotifications} unread
+              </span>
+            ) : null}
+          </button>
+          {isClient && pageUsesTerritory(pathname) ? (
+            <TerritoryMobileMenuSection
+              onEdit={() => {
+                setOpen(false);
+                setTerritorySheetOpen(true);
+              }}
+              onToggleDone={() => setOpen(false)}
+            />
+          ) : null}
+        </div>
+
         {/* Nav — collapsed by default except pinned groups and the section
             containing the active route. Counts on chip badges come from
             useSidebarCounts (suspends on first load). */}
@@ -1821,6 +1865,23 @@ export const SparkSidebar: React.FC = () => {
                     style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
                   />
                   <div className="space-y-0.5">
+                    {canToggleRole ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          setOpen(false);
+                          setRole(isClient ? "admin" : "client");
+                          navigate(isClient ? "/" : "/client-dashboard");
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                        style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
+                      >
+                        <ArrowLeftRight size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+                        <span>{isClient ? "View as admin" : "View as client"}</span>
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       role="menuitem"
@@ -1908,6 +1969,15 @@ export const SparkSidebar: React.FC = () => {
                         {appearance === "light" ? "Light" : "Dark"}
                       </span>
                     </button>
+                    <Suspense fallback={null}>
+                      <PublicLinkMenuItem
+                        onDone={() => {
+                          setAccountOpen(false);
+                          setOpen(false);
+                        }}
+                        className="hover:bg-white/[0.08]"
+                      />
+                    </Suspense>
                     <button
                       type="button"
                       role="menuitem"
@@ -1922,6 +1992,24 @@ export const SparkSidebar: React.FC = () => {
                       <HelpCircle size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
                       <span>Help &amp; Support</span>
                     </button>
+                    <a
+                      role="menuitem"
+                      href={feedbackMailto({
+                        pageTitle: routeTitleFor(pathname, { isClient })?.title ?? "Spark",
+                        // Path only — query strings can carry filter values.
+                        pageUrl: `${window.location.origin}${pathname}`,
+                        clientName: tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug),
+                      })}
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      style={{ textDecoration: "none", color: "#f2f3ee" }}
+                    >
+                      <MessageSquare size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+                      <span>Send feedback</span>
+                    </a>
                   </div>
                   <div
                     className="my-1"
@@ -1953,6 +2041,14 @@ export const SparkSidebar: React.FC = () => {
 
         {collapsed ? <RailTooltip tip={railTip} /> : null}
       </aside>
+      {isClient && territorySheetOpen ? (
+        <Suspense fallback={null}>
+          <LazyTerritoryMobileSheet
+            open={territorySheetOpen}
+            onOpenChange={setTerritorySheetOpen}
+          />
+        </Suspense>
+      ) : null}
     </RailTipContext.Provider>
   );
 };

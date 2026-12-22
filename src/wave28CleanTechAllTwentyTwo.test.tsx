@@ -165,11 +165,13 @@ describe("Wave 28 — All 22 P0 + P1 + P2 Clean-Tech Design, UX, Visual Integrit
     const modalSrc = readRepo("src/components/ai/AskAiModal.tsx");
     expect(modalSrc).toContain('data-testid="ask-ai-retry-turn-btn"');
     expect(modalSrc).toContain('data-testid="ask-ai-edit-prompt-btn"');
-    expect(modalSrc).toContain('data-testid="ask-spark-copy-thread-btn"');
-    expect(modalSrc).toContain("ask-ai-delete-thread-");
+    expect(modalSrc).toContain("<AskSparkMenu");
 
     const panelSrc = readRepo("src/components/ai/BrandChatPanel.tsx");
-    expect(panelSrc).toContain('data-testid="ask-spark-copy-thread-btn"');
+    expect(panelSrc).toContain("<AskSparkMenu");
+    const menuSrc = readRepo("src/components/ai/AskSparkMenu.tsx");
+    expect(menuSrc).toContain('data-testid="ask-spark-copy-thread-btn"');
+    expect(menuSrc).toContain("-delete-thread-");
   });
 
   it("P0-7 & P1-8 (Recaps): short-circuits offline BA photo uploads, adds queue recovery, upgrades SparkRecapCreate & adds mobile Approve Clean / Send back", () => {

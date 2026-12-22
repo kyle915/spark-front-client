@@ -45,7 +45,8 @@ describe("light-paper selected Sample format / SKU chips", () => {
     );
   });
 
-  it("keeps RecapChoiceChip on the green paper class", () => {
-    expect(fieldRows).toContain('className="recap-choice-chip"');
+  it("reads chosen products as plain text, not chips", () => {
+    expect(fieldRows).toContain("RecapChoiceList");
+    expect(fieldRows).not.toContain("recap-choice-chip");
   });
 });

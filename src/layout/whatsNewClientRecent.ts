@@ -14,6 +14,29 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s110",
+    date: "December 21, 2026",
+    title: "Easier on your phone",
+    items: [
+      "Simpler top bar — On a phone, the top bar shows the menu, your brand and search. Notifications, territory and your account are in the menu.",
+      "Bigger buttons — Buttons and menus on phones are large enough to tap the first time, and date ranges open as one menu.",
+      "Territory only where it works — Pin territory shows on the pages it filters and stays out of the way on the rest.",
+      "Ask Spark shows its dates — Answers list the dates they cover when Spark queried a date range. New chat, past chats and copy are in one menu.",
+      "Clear empty pages — An empty page says why it is empty, such as filters hiding requests, with a button to fix it.",
+    ],
+  },
+  {
+    id: "2026-12-21s109",
+    date: "December 21, 2026",
+    title: "Easier recaps and photos",
+    items: [
+      "Photos beside the answers — Open a recap on a computer and the photos are on the left with the results on the right, so you can check one against the other without scrolling.",
+      "Store names you can read — Lists, recaps and photos show the store first and the city under it, such as Total Wine over Madison, WI. Hover over the name for the full address.",
+      "Totals you can trust — The totals above the recap list appear once every matching recap has loaded, so they are never a partial sum.",
+      "One row of photo filters — Search, dates and a Filters menu sit on one line above the photos, and photos fill their tiles.",
+    ],
+  },
+  {
     id: "2026-12-21s108",
     date: "December 21, 2026",
     title: "Cleaner and more private shared recap pages",

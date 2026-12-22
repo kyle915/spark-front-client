@@ -40,8 +40,6 @@ export const TerritoryControl: React.FC = () => {
     setOpen(false);
   };
 
-  const isActiveTerritory = hasSaved && territory.mode === "territory";
-
   return (
     <div
       ref={containerRef}
@@ -58,7 +56,7 @@ export const TerritoryControl: React.FC = () => {
           onMouseEnter={warmPicker}
           onFocus={warmPicker}
           onClick={() => setOpen((v) => !v)}
-          className="spark-focus-ring inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-[8px] text-xs font-medium transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+          className="spark-focus-ring inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] text-xs font-medium transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
           style={{
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",
@@ -66,57 +64,10 @@ export const TerritoryControl: React.FC = () => {
           }}
         >
           <MapPin size={13} strokeWidth={1.85} aria-hidden="true" />
-          <span className="hidden sm:inline">Pin territory</span>
+          <span>Pin territory</span>
         </button>
       ) : (
-        <>
-          {isActiveTerritory ? (
-            <button
-              type="button"
-              data-testid="territory-mobile-active-badge"
-              aria-expanded={open}
-              aria-haspopup="dialog"
-              aria-label={`Active territory filter: ${summaryLabel || "My Territory"}`}
-              title={`My Territory · ${summaryLabel}`}
-              onMouseEnter={warmPicker}
-              onFocus={warmPicker}
-              onClick={() => setOpen((v) => !v)}
-              className="spark-focus-ring sm:hidden inline-flex items-center gap-1.5 h-8 px-2 rounded-[8px] text-xs font-semibold max-w-[132px] transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
-              style={{
-                border: "1px solid var(--spark-border)",
-                background: "var(--spark-surface)",
-                color: "var(--spark-text)",
-              }}
-            >
-              <span
-                aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ background: "var(--spark-lime)" }}
-              />
-              <span className="truncate">{summaryLabel || "Territory"}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-testid="territory-mobile-trigger"
-              aria-expanded={open}
-              aria-haspopup="dialog"
-              aria-label="Territory filter (All National)"
-              title="Edit or activate pinned territory"
-              onMouseEnter={warmPicker}
-              onFocus={warmPicker}
-              onClick={() => setOpen((v) => !v)}
-              className="spark-focus-ring sm:hidden inline-flex items-center justify-center w-8 h-8 rounded-[8px] transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
-              style={{
-                border: "1px solid var(--spark-border)",
-                background: "var(--spark-surface)",
-                color: "var(--spark-text-secondary)",
-              }}
-            >
-              <MapPin size={13} strokeWidth={1.85} aria-hidden="true" />
-            </button>
-          )}
-          <div className="hidden sm:inline-flex items-center gap-1">
+        <div className="inline-flex items-center gap-1">
           <div
             role="group"
             aria-label="Territory view scope"
@@ -205,14 +156,13 @@ export const TerritoryControl: React.FC = () => {
             <SlidersHorizontal size={13} strokeWidth={1.85} aria-hidden="true" />
           </button>
         </div>
-        </>
       )}
 
       {open ? (
         <div
           role="dialog"
           aria-label="My Territory"
-          className="spark-popover fixed inset-x-3 top-14 sm:inset-x-auto sm:absolute sm:left-0 sm:top-full sm:mt-2 z-50 sm:w-[380px] max-w-[calc(100vw-1.5rem)] p-4 rounded-2xl shadow-xl"
+          className="spark-popover absolute left-0 top-full mt-2 z-50 w-[380px] p-4 rounded-2xl shadow-xl"
           style={{
             background: "var(--spark-surface)",
             border: "1px solid var(--spark-border)",
@@ -243,98 +193,45 @@ export const TerritoryControl: React.FC = () => {
   );
 };
 
+/** Territory rows for the dark phone menu, where the top-bar control is hidden. */
 export const TerritoryMobileMenuSection: React.FC<{
   onEdit: () => void;
   onToggleDone: () => void;
 }> = ({ onEdit, onToggleDone }) => {
   const { territory, hasSaved, summaryLabel, setMode } = useTerritory();
+  const pinned = hasSaved && territory.mode === "territory";
+  const row =
+    "spark-focus-ring flex items-center gap-2.5 min-h-[var(--spark-hit,44px)] px-2.5 rounded-[8px] text-sm text-left cursor-pointer hover:bg-white/[0.07]";
+  const rowStyle = { background: "transparent", border: "none", color: "#f2f3ee" };
   return (
-    <div
-      className="mt-2 sm:hidden rounded-xl p-2.5 space-y-2"
-      style={{
-        border: "1px solid var(--spark-border)",
-        background: "var(--spark-surface-2)",
-      }}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className="inline-flex items-center gap-1.5 text-xs font-semibold"
-          style={{ color: "var(--spark-text)" }}
-        >
-          <MapPin size={13} strokeWidth={1.85} />
-          Territory
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        onClick={onEdit}
+        className={`${row} flex-1 min-w-0`}
+        style={rowStyle}
+      >
+        <MapPin size={16} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
+        <span className="truncate">
+          {hasSaved
+            ? pinned
+              ? `Territory: ${summaryLabel}`
+              : "Territory: all national"
+            : "Pin territory"}
         </span>
+      </button>
+      {hasSaved ? (
         <button
           type="button"
-          onClick={onEdit}
-          className="text-xs font-semibold underline cursor-pointer"
-          style={{ color: "var(--spark-text-secondary)" }}
+          onClick={() => {
+            setMode(pinned ? "national" : "territory");
+            onToggleDone();
+          }}
+          className={`${row} shrink-0 underline underline-offset-2`}
+          style={rowStyle}
         >
-          {hasSaved ? "Edit" : "Pin territory"}
+          {pinned ? "Show all" : "Use mine"}
         </button>
-      </div>
-      {hasSaved ? (
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("territory");
-              onToggleDone();
-            }}
-            className="inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-[8px] text-xs truncate cursor-pointer"
-            style={
-              territory.mode === "territory"
-                ? {
-                    background: "var(--spark-surface)",
-                    color: "var(--spark-text)",
-                    boxShadow: "var(--spark-elev-1)",
-                    border: "1px solid var(--spark-border)",
-                    fontWeight: 600,
-                  }
-                : {
-                    background: "transparent",
-                    color: "var(--spark-text-secondary)",
-                    border: "1px solid transparent",
-                    fontWeight: 500,
-                  }
-            }
-          >
-            {territory.mode === "territory" ? (
-              <span
-                aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ background: "var(--spark-lime)" }}
-              />
-            ) : null}
-            <span className="truncate">{summaryLabel || "My Territory"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("national");
-              onToggleDone();
-            }}
-            className="inline-flex items-center justify-center h-8 px-2 rounded-[8px] text-xs cursor-pointer"
-            style={
-              territory.mode === "national"
-                ? {
-                    background: "var(--spark-surface)",
-                    color: "var(--spark-text)",
-                    boxShadow: "var(--spark-elev-1)",
-                    border: "1px solid var(--spark-border)",
-                    fontWeight: 600,
-                  }
-                : {
-                    background: "transparent",
-                    color: "var(--spark-text-secondary)",
-                    border: "1px solid transparent",
-                    fontWeight: 500,
-                  }
-            }
-          >
-            All National
-          </button>
-        </div>
       ) : null}
     </div>
   );

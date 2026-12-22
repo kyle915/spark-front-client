@@ -12,7 +12,7 @@ import {
   type ProgramOption,
 } from "./eventTypeDescriptor";
 
-export const PROGRAM_STEP_TITLE = "Step 1 · Select your event type";
+export const PROGRAM_STEP_TITLE = "Select your event type";
 
 export const PROGRAM_MISSING_ERROR = "Select your event type above ↑";
 

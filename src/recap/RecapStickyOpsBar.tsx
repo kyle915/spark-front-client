@@ -174,7 +174,10 @@ export function RecapStickyOpsBar({
   const firstDangerKey = menuActions.find((a) => a.tone === "danger")?.key;
 
   return (
-    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-3 z-40 mt-4 flex justify-center pointer-events-none">
+    <>
+    {/* On phones the window scrolls, not <main>, so sticky never engages. */}
+    <div className="h-16 md:hidden print:hidden" aria-hidden />
+    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-3 max-md:fixed max-md:inset-x-0 z-40 mt-4 flex justify-center pointer-events-none">
       <div
         ref={rootRef}
         className="recap-sticky-ops pointer-events-auto relative max-w-full"
@@ -331,6 +334,7 @@ export function RecapStickyOpsBar({
       </div>
       </div>
     </div>
+    </>
   );
 }
 

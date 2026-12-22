@@ -18,6 +18,8 @@ import {
   safeButtonAccent,
 } from "./checkinStyles";
 import type { Photo, PhotoBucket } from "./checkinTypes";
+import { isNavigatorOffline } from "./offlineRecap";
+import { PHOTO_STATUS_LABEL, photoTileStatus } from "./photoTileStatus";
 import { DEFAULT_QUICK_PHOTO_SLOTS, slotActionLabel } from "./oneHandedCheckin";
 
 export type PhotoExampleKind = "receipt" | "shelf" | "setup" | "sampling";
@@ -704,10 +706,10 @@ export function PhotoFileInputs({
   );
 }
 
-/** Uploaded slots get a solid green frame. Empty tiles stay a quiet hairline. */
+/** Saved slots get a solid green frame. Empty tiles stay a quiet hairline. */
 function photoSlotFrame(
   state: Photo["state"],
-  opts: { offlineQueued?: boolean } = {},
+  opts: { waiting?: boolean } = {},
 ): CSSProperties {
   switch (state) {
     case "done":
@@ -716,7 +718,7 @@ function photoSlotFrame(
         boxShadow: "0 0 0 2px rgba(22, 101, 52, 0.2)",
       };
     case "failed":
-      return opts.offlineQueued
+      return opts.waiting
         ? { border: "2.5px solid #b45309" }
         : { border: "2.5px solid #9b2c14" };
     case "uploading":
@@ -731,7 +733,7 @@ function photoSlotFrame(
 /** Compact corner status pill so the photo itself stays clearly visible. */
 function photoStatusChip(
   state: Photo["state"],
-  opts: { iconOnly?: boolean; offlineQueued?: boolean } = {},
+  opts: { waiting?: boolean } = {},
 ): CSSProperties {
   const base: CSSProperties = {
     position: "absolute",
@@ -743,7 +745,7 @@ function photoStatusChip(
     gap: 3,
     minHeight: 22,
     minWidth: 22,
-    padding: opts.iconOnly ? 0 : "0 7px",
+    padding: "0 7px",
     maxWidth: "calc(100% - 12px)",
     borderRadius: 999,
     fontSize: 12,
@@ -762,7 +764,7 @@ function photoStatusChip(
     case "failed":
       return {
         ...base,
-        background: opts.offlineQueued
+        background: opts.waiting
           ? "rgba(180, 83, 9, 0.94)"
           : "rgba(155, 44, 20, 0.94)",
       };
@@ -841,15 +843,17 @@ function renderPhotoThumbnails({
         {photos.map((p) => {
           const isVideo = p.file.type.startsWith("video/");
           const isBlocked = Boolean(blockedPhotoIds?.has(p.id));
-          const isOfflineQueued = p.state === "failed" && Boolean(p.failedOffline) && !p.unrecoverable;
+          const status = photoTileStatus(p, isNavigatorOffline());
+          // Not sent yet, but it goes again by itself: amber, not red.
+          const isHeld = p.state === "failed" && status === "waiting";
+          const statusLabel = tf(lang, PHOTO_STATUS_LABEL[status]);
           const frame = isBlocked
             ? blockedFrame
-            : photoSlotFrame(p.state, { offlineQueued: isOfflineQueued });
-          const isCompactCheck = !isBlocked && p.state === "done" && !isVideo;
+            : photoSlotFrame(p.state, { waiting: isHeld });
           const tileReason =
             p.state === "failed"
               ? p.failReason?.trim() ||
-                (isOfflineQueued
+                (isHeld
                   ? tf(lang, "Queued offline — uploads when back online")
                   : tf(lang, "Upload failed — tap Retry"))
               : null;
@@ -857,7 +861,7 @@ function renderPhotoThumbnails({
             <div
               key={p.id}
               data-photo-blocked={isBlocked ? "multiple_receipts" : undefined}
-              data-photo-state={isOfflineQueued ? "offline-queued" : p.state}
+              data-photo-state={status}
               style={{ minWidth: 0 }}
             >
               <div
@@ -877,7 +881,7 @@ function renderPhotoThumbnails({
                       height: "100%",
                       objectFit: "cover",
                       borderRadius: 10,
-                      opacity: p.state === "done" ? 1 : isOfflineQueued ? 0.82 : 0.55,
+                      opacity: p.state === "done" ? 1 : isHeld ? 0.82 : 0.55,
                       ...frame,
                       background: "#111",
                       display: "block",
@@ -892,7 +896,7 @@ function renderPhotoThumbnails({
                       height: "100%",
                       objectFit: "cover",
                       borderRadius: 10,
-                      opacity: p.state === "done" ? 1 : isOfflineQueued ? 0.82 : 0.55,
+                      opacity: p.state === "done" ? 1 : isHeld ? 0.82 : 0.55,
                       ...frame,
                       display: "block",
                     }}
@@ -907,7 +911,7 @@ function renderPhotoThumbnails({
                         ? "#fee2e2"
                         : p.state === "done"
                           ? "#e7f6df"
-                          : isOfflineQueued
+                          : isHeld
                             ? "#fef3c7"
                             : "#e7e5e4",
                       ...frame,
@@ -916,40 +920,14 @@ function renderPhotoThumbnails({
                 )}
                 <span
                   data-testid="photo-status-pill"
-                  aria-label={
-                    isBlocked
-                      ? "2+ receipts"
-                      : p.state === "done"
-                        ? isVideo
-                          ? tf(lang, "Video uploaded")
-                          : tf(lang, "Uploaded")
-                        : isOfflineQueued
-                          ? tf(lang, "Queued offline")
-                          : p.state === "failed"
-                            ? tf(lang, "Upload failed")
-                            : tf(lang, "Uploading")
-                  }
-                  title={isCompactCheck ? tf(lang, "Uploaded") : tileReason ?? undefined}
+                  title={tileReason ?? undefined}
                   style={
                     isBlocked
                       ? { ...photoStatusChip(p.state), background: "#b91c1c" }
-                      : photoStatusChip(p.state, {
-                          iconOnly: isCompactCheck,
-                          offlineQueued: isOfflineQueued,
-                        })
+                      : photoStatusChip(p.state, { waiting: isHeld })
                   }
                 >
-                  {isBlocked
-                    ? "2+ receipts"
-                    : p.state === "done"
-                      ? isVideo
-                        ? "✓ Video"
-                        : "✓"
-                      : isOfflineQueued
-                        ? tf(lang, "Queued offline")
-                        : p.state === "failed"
-                          ? tf(lang, "Failed")
-                          : tf(lang, "Uploading")}
+                  {isBlocked ? "2+ receipts" : statusLabel}
                 </span>
                 {canMove ? (
                   <button
@@ -1018,7 +996,7 @@ function renderPhotoThumbnails({
                       fontSize: 12,
                       lineHeight: 1.3,
                       fontWeight: 600,
-                      color: isOfflineQueued ? "#92400e" : "#991b1b",
+                      color: isHeld ? "#92400e" : "#991b1b",
                       overflowWrap: "anywhere",
                     }}
                   >
@@ -1035,11 +1013,11 @@ function renderPhotoThumbnails({
                         minHeight: 44,
                         padding: "8px 10px",
                         borderRadius: 8,
-                        border: isOfflineQueued
+                        border: isHeld
                           ? "1px solid rgba(180, 83, 9, 0.4)"
                           : "1px solid rgba(153, 27, 27, 0.4)",
-                        background: isOfflineQueued ? "#fffbeb" : "#fef2f2",
-                        color: isOfflineQueued ? "#92400e" : "#991b1b",
+                        background: isHeld ? "#fffbeb" : "#fef2f2",
+                        color: isHeld ? "#92400e" : "#991b1b",
                         fontSize: 12.5,
                         fontWeight: 700,
                         cursor: "pointer",

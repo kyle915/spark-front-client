@@ -13,6 +13,8 @@ type TenantLogoProps = TenantLogoInput & {
   variant?: "chip" | "header";
   /** Header fallback text: `dark` for spark-form chrome, `light` for cream check-in. */
   tone?: "dark" | "light";
+  /** What a header without artwork shows: initials, or the readable name. */
+  fallback?: "initials" | "name";
 };
 
 /**
@@ -24,6 +26,7 @@ export function TenantLogo({
   active = false,
   variant = "chip",
   tone = "dark",
+  fallback = "initials",
   ...input
 }: TenantLogoProps) {
   const candidates = tenantLogoCandidates(input);
@@ -81,7 +84,8 @@ export function TenantLogo({
 
   if (variant === "header") {
     if (showFallback) {
-      const headerInitials = tenantInitials(input.name);
+      const headerInitials =
+        fallback === "initials" ? tenantInitials(input.name) : null;
       return (
         <span
           className="h-9 min-w-[2.25rem] px-2.5 rounded-[8px] text-xs font-semibold inline-flex items-center justify-center shrink-0"

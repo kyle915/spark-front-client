@@ -306,3 +306,36 @@ export function trackerExportScope(loaded: number, matching: number): string {
   }
   return loadedLabel;
 }
+
+export type TrackerEmptyReason =
+  | { kind: "none-yet" }
+  | { kind: "territory" }
+  | { kind: "hidden"; text: string };
+
+/**
+ * Why the tracker shows no rows. ``total`` counts every request for the brand
+ * (inside the pinned territory) with no other filter; null when unknown.
+ */
+export function trackerEmptyReason({
+  total,
+  territoryActive,
+  moreToLoad,
+}: {
+  total: number | null;
+  territoryActive: boolean;
+  moreToLoad: boolean;
+}): TrackerEmptyReason {
+  // Type, recap and REQ-number filters only see loaded pages, so a match may
+  // still be on a later page and a "hidden" number would be wrong.
+  if (moreToLoad) {
+    return { kind: "hidden", text: "No matches in the rows loaded so far" };
+  }
+  if (total == null) {
+    return { kind: "hidden", text: "No requests match these filters" };
+  }
+  if (total === 0) return { kind: territoryActive ? "territory" : "none-yet" };
+  return {
+    kind: "hidden",
+    text: `${total.toLocaleString("en-US")} hidden by filters`,
+  };
+}

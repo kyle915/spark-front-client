@@ -84,6 +84,7 @@ export function buildDeckHtml(opts: BuildDeckOptions): string {
         };
 
   const hero = opts.photos[0];
+  const heroLoc = hero ? photoCaption(hero, opts.brandName) : "";
   const coverHtml =
     includeCover && hero
       ? `
@@ -124,7 +125,7 @@ export function buildDeckHtml(opts: BuildDeckOptions): string {
       </div>
       <p class="cover-hero-caption">
         <b>${esc(hero.category || "Lead activation")}</b>
-        ${photoCaption(hero) ? `<span> · ${esc(photoCaption(hero))}</span>` : ""}
+        ${heroLoc ? `<span> · ${esc(heroLoc)}</span>` : ""}
       </p>
     </div>
   </div>
@@ -146,7 +147,7 @@ export function buildDeckHtml(opts: BuildDeckOptions): string {
   <div class="grid">
     ${page
       .map((p) => {
-        const loc = photoCaption(p);
+        const loc = photoCaption(p, opts.brandName);
         const note = (p.caption || "").trim();
         const store = storeLabel(p.store);
         return `<figure>

@@ -1,7 +1,7 @@
 /**
  * Scan rows on the recaps list are one line: who filed it, the activation,
- * the date, the status, and engagements. Sold and the card chrome stay on
- * Cards.
+ * the date, the status, engagements, and units sold when there are any on
+ * file.
  */
 export function scanRecapLine(parts: {
   who: string;
@@ -9,6 +9,7 @@ export function scanRecapLine(parts: {
   date: string;
   status: string;
   engagements: number | null;
+  sold?: number | null;
 }): string {
   const who = parts.who.trim() || "Unattributed";
   const activation = parts.activation.trim() || "Activation";
@@ -20,5 +21,9 @@ export function scanRecapLine(parts: {
       : `${parts.engagements.toLocaleString("en-US")} ${
           parts.engagements === 1 ? "engagement" : "engagements"
         }`;
-  return [who, activation, date, status, engagements].join(" · ");
+  const sold =
+    parts.sold == null ? null : `${parts.sold.toLocaleString("en-US")} sold`;
+  return [who, activation, date, status, engagements, sold]
+    .filter(Boolean)
+    .join(" · ");
 }

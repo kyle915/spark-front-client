@@ -54,7 +54,7 @@ import { requestsHubTabsFor } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
-import SparkEmptyState from "@/shared/SparkEmptyState";
+import TrackerEmptyState from "./TrackerEmptyState";
 import {
   ArrowDown,
   ArrowUp,
@@ -734,8 +734,7 @@ const TrackerTable: React.FC<{
   selectionEnabled?: boolean;
   blockingOverlayOpen?: boolean;
   kbdHintsOpen?: boolean;
-  hasActiveFilters?: boolean;
-  onClearFilters?: () => void;
+  emptyState?: React.ReactNode;
   onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onClone?: (row: Row) => void;
   onAssignBa?: (row: Row) => void;
@@ -754,8 +753,7 @@ const TrackerTable: React.FC<{
   selectionEnabled,
   blockingOverlayOpen = false,
   kbdHintsOpen = false,
-  hasActiveFilters = false,
-  onClearFilters,
+  emptyState,
   onRowPatched,
   onClone,
   onAssignBa,
@@ -1097,32 +1095,7 @@ const TrackerTable: React.FC<{
     <div className="spark-card spark-tracker-shell overflow-hidden">
       <div className="md:hidden">
         {rows.length === 0 ? (
-          <SparkEmptyState
-            className="border-0 rounded-none"
-            title={hasActiveFilters ? "No events match your filters" : "No scheduled requests yet"}
-            body={
-              hasActiveFilters
-                ? "Your active status, date, search, or market filters are hiding results."
-                : "Requests you create appear here once saved. Walk-up check-ins live under Walk-ups."
-            }
-            action={
-              hasActiveFilters ? (
-                onClearFilters ? (
-                  <button
-                    type="button"
-                    onClick={onClearFilters}
-                    className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold cursor-pointer"
-                  >
-                    Clear filters
-                  </button>
-                ) : undefined
-              ) : (
-                <Link to="/requests/create" className="spark-btn-primary !px-3.5 !py-1.5 !text-xs font-semibold no-underline">
-                  Create Request
-                </Link>
-              )
-            }
-          />
+          emptyState
         ) : (
           <ul className="divide-y" style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}>
             {visibleRows.map((r, rowIdx) => {
@@ -1465,32 +1438,7 @@ const TrackerTable: React.FC<{
             {rows.length === 0 && (
               <tr>
                 <td colSpan={colCount} className="p-0">
-                  <SparkEmptyState
-                    className="border-0 rounded-none"
-                    title={hasActiveFilters ? "No events match your filters" : "No scheduled requests yet"}
-                    body={
-                      hasActiveFilters
-                        ? "Your active status, date, search, or market filters are hiding results."
-                        : "Requests you create appear here once saved. Walk-up check-ins live under Walk-ups."
-                    }
-                    action={
-                      hasActiveFilters ? (
-                        onClearFilters ? (
-                          <button
-                            type="button"
-                            onClick={onClearFilters}
-                            className="spark-btn-ghost !px-3.5 !py-1.5 !text-xs font-semibold cursor-pointer"
-                          >
-                            Clear filters
-                          </button>
-                        ) : undefined
-                      ) : (
-                        <Link to="/requests/create" className="spark-btn-primary !px-3.5 !py-1.5 !text-xs font-semibold no-underline">
-                          Create Request
-                        </Link>
-                      )
-                    }
-                  />
+                  {emptyState}
                 </td>
               </tr>
             )}
@@ -2433,8 +2381,7 @@ const MasterTrackerInner: React.FC<{
   onToggleSelectAllVisible?: () => void;
   selectionEnabled?: boolean;
   blockingOverlayOpen?: boolean;
-  hasActiveFilters?: boolean;
-  onClearFilters?: () => void;
+  onClearFilters: () => void;
   rowEdits?: Record<string, TrackerQuickEditPatch>;
   onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onNotesOpened?: () => void;
@@ -2467,7 +2414,6 @@ const MasterTrackerInner: React.FC<{
   onToggleSelectAllVisible,
   selectionEnabled,
   blockingOverlayOpen = false,
-  hasActiveFilters = false,
   onClearFilters,
   rowEdits,
   onRowPatched,
@@ -2740,8 +2686,15 @@ const MasterTrackerInner: React.FC<{
         selectionEnabled={selectionEnabled}
         blockingOverlayOpen={blockingOverlayOpen}
         kbdHintsOpen={kbdHintsOpen}
-        hasActiveFilters={hasActiveFilters}
-        onClearFilters={onClearFilters}
+        emptyState={
+          <TrackerEmptyState
+            tenantId={tenantId ?? null}
+            territoryArgs={territoryArgs}
+            territoryActive={territoryScope.active}
+            moreToLoad={hasMore}
+            onClearFilters={onClearFilters}
+          />
+        }
         onRowPatched={onRowPatched}
         onClone={onClone}
         onAssignBa={onAssignBa}
@@ -4485,11 +4438,6 @@ export default function MasterTracker() {
                   onToggleSelectAllVisible={toggleSelectAllVisible}
                   selectionEnabled={isAdmin}
                   kbdHintsOpen={kbdHintsOpen}
-                  hasActiveFilters={
-                    activeStatus !== "all" ||
-                    Boolean(search.trim()) ||
-                    refineActiveCount > 0
-                  }
                   onClearFilters={() => {
                     setSearchInput("");
                     startFilterTransition(() => {

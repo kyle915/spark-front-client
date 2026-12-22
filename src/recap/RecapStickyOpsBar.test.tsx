@@ -72,6 +72,7 @@ describe("RecapStickyOpsBar markup", () => {
 
   it("centers stickily inside main instead of fixed to the full viewport", () => {
     expect(html).toContain("sticky bottom-");
+    expect(html).toContain("max-md:fixed");
     expect(html).toContain("md:bottom-3");
     expect(html).toContain("justify-center");
     expect(html).not.toContain("fixed left-1/2");
