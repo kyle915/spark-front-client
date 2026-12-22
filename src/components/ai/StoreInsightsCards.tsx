@@ -410,9 +410,10 @@ const RecommendationRow: React.FC<{
       {/* Additive deterministic evidence strip */}
       <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs" style={META}>
         {item.visitCount != null && (
-          <span className="mono">{item.visitCount} visits</span>
+          <span className="mono">
+            {item.visitCount} {item.visitCount === 1 ? "visit" : "visits"}
+          </span>
         )}
-        {item.comparisonPeriod && <span>· {item.comparisonPeriod}</span>}
         {item.supportedCost && Number(item.supportedCost) > 0 ? (
           <span className="mono">· Supported cost ${item.supportedCost}</span>
         ) : null}

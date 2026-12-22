@@ -26,7 +26,7 @@ export function completionSteps(d: Completion): CompletionStep[] {
     return { key, label, count, lost: lost > 0 ? `${demos(lost)} ${reason}` : null, to };
   };
   return [
-    step("booked", "Booked", d.booked, d.booked, ""),
+    step("booked", "Booked or walk-up", d.booked, d.booked, ""),
     step("worked", "Worked", d.worked, d.booked, "with no check-in or recap"),
     step("filed", "Recap filed", d.filed, d.worked, "still owe a recap", "/recaps/missing"),
     step("approved", "Recap approved", d.approved, d.filed, "waiting for approval", "/recaps"),

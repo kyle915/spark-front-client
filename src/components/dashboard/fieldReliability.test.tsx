@@ -34,6 +34,12 @@ describe("team reliability", () => {
     expect(html).toContain("1 recap never filed");
   });
 
+  it("shows only recaps for a brand that uses walk-up check-in", () => {
+    const html = render({ scheduledShifts: 0, checkedInShifts: 0, onTimeCheckIns: 0 });
+    expect(html).toContain("30 of 40 demos");
+    expect(html).not.toContain("Checked in on time");
+  });
+
   it("is not drawn when nothing was measured", () => {
     expect(render({ scheduledShifts: 0, demosDueRecap: 0 })).toBe("");
   });

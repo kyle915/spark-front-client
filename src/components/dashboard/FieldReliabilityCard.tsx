@@ -28,7 +28,8 @@ export const FieldReliabilityCardView: React.FC<{ data: Reliability }> = ({
   if (data.scheduledShifts === 0 && data.demosDueRecap === 0) return null;
   const noCheckIn = data.scheduledShifts - data.checkedInShifts;
   const rows = [
-    {
+    // Walk-up demos start when somebody checks in, so only booked shifts can be late.
+    data.scheduledShifts > 0 && {
       key: "check-in",
       label: "Checked in on time",
       value: reliabilityFigure(data.onTimeCheckIns, data.checkedInShifts),
@@ -36,16 +37,16 @@ export const FieldReliabilityCardView: React.FC<{ data: Reliability }> = ({
       extra: noCheckIn > 0 ? `${noCheckIn.toLocaleString("en-US")} never checked in` : null,
       to: "/live-board",
     },
-    {
+    data.demosDueRecap > 0 && {
       key: "recap",
       label: "Recap in within a day",
       value: reliabilityFigure(data.recapsWithinDay, data.demosDueRecap),
       detail: `${data.recapsWithinDay.toLocaleString("en-US")} of ${plural(data.demosDueRecap, "demo")}`,
       extra:
         data.recapsMissing > 0 ? `${plural(data.recapsMissing, "recap")} never filed` : null,
-      to: "/recaps",
+      to: "/recaps/missing",
     },
-  ];
+  ].filter((row) => row !== false);
   return (
     <section
       aria-label="Team reliability"
@@ -53,12 +54,12 @@ export const FieldReliabilityCardView: React.FC<{ data: Reliability }> = ({
       className="spark-card spark-stat-band space-y-3"
     >
       <p className="spark-kpi-label">Reliability · last {data.days} days</p>
-      <div className="grid grid-cols-2 gap-3">
+      <div className={rows.length > 1 ? "grid grid-cols-2 gap-3" : ""}>
         {rows.map((row) => (
           <Link
             key={row.key}
             to={row.to}
-            className="rounded-xl p-2.5 -m-1 no-underline transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
+            className="block rounded-xl p-2.5 -m-1 no-underline transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
           >
             <p className="text-sm m-0" style={{ color: "var(--spark-text-secondary)" }}>
               {row.label}

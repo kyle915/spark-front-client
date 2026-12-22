@@ -51,6 +51,16 @@ type Report = CampaignCostQueryType["response"]["campaignCost"];
 type Row = Report["rows"][number];
 
 type CostPeriodPreset = "30d" | "90d" | "ytd" | "custom";
+/** Shifts with no rate card have no price yet, which is not the same as $0. */
+function unbilledFigure(r: {
+  unbilledEventsCount: number;
+  unbilledEstimatedRevenue: number;
+}): string {
+  return r.unbilledEventsCount > 0 && r.unbilledEstimatedRevenue <= 0
+    ? "No rate card"
+    : money(r.unbilledEstimatedRevenue);
+}
+
 type CostMarginTriage = "all" | "low_margin" | "unbilled";
 type SortDir = "asc" | "desc";
 type CostSortKey =
@@ -194,7 +204,7 @@ function buildCampaignMarginBrief(args: {
     `Billable revenue: ${revStr}`,
     `Total cost: ${money(totals.totalCost)} (Labor ${money(totals.labor)} + Spend ${money(totals.spend)})`,
     `Gross margin: ${marginStr}`,
-    `Unbilled exposure: ${money(totals.unbilledEstimatedRevenue)} (${totals.unbilledEventsCount} shift${totals.unbilledEventsCount === 1 ? "" : "s"})`,
+    `Unbilled exposure: ${unbilledFigure(totals)} (${totals.unbilledEventsCount} shift${totals.unbilledEventsCount === 1 ? "" : "s"})`,
   ];
 
   if (lowMarginBrands.length > 0) {
@@ -214,7 +224,7 @@ function buildCampaignMarginBrief(args: {
       .slice(0, 3)
       .map(
         (r) =>
-          `${r.tenantName} (${r.unbilledEventsCount} shift${r.unbilledEventsCount === 1 ? "" : "s"}, ${money(r.unbilledEstimatedRevenue)})`,
+          `${r.tenantName} (${r.unbilledEventsCount} shift${r.unbilledEventsCount === 1 ? "" : "s"}, ${unbilledFigure(r)})`,
       )
       .join("; ");
     lines.push(`Top unbilled exposure: ${topUnbilled}`);
@@ -866,7 +876,7 @@ const Inner: React.FC<{
                     : "var(--spark-text)",
               }}
             >
-              {money(visibleStats.unbilledEstimatedRevenue)}
+              {unbilledFigure(visibleStats)}
             </p>
             <p
               className="mono text-xs mt-1 mb-0"
@@ -1614,7 +1624,7 @@ const Inner: React.FC<{
                         {visibleStats.unbilledEventsCount === 1 ? "" : "s"}
                       </span>
                       <div className="mono text-xs font-medium">
-                        {money(visibleStats.unbilledEstimatedRevenue)}
+                        {unbilledFigure(visibleStats)}
                       </div>
                     </div>
                   ) : (
