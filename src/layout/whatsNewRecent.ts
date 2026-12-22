@@ -20,7 +20,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
       "The Spark phone app is retired. Ambassadors check in, check out and send recaps from the web link for their event, and there is nothing to download.",
       "Adding an ambassador to a shift books them right away. The \"Send invite\" option is gone, because offers could only be accepted in the app.",
       "The Nudge button on missing recaps tells you to text or call the ambassador, since it only ever reached the app.",
-      "Spark no longer accepts government IDs or driver's licenses. Alcohol, food handler and other certificates work as before.",
+      "Spark no longer accepts government IDs or driver's licenses, and brands can no longer require them. Alcohol, food handler and other certificates work as before.",
     ],
   },
   {
