@@ -363,6 +363,7 @@ const Grid: React.FC<{
                   <div className="opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                     <CopyBrandedCardButton
                       variant="overlay"
+                      className="max-sm:[&>span]:sr-only"
                       card={{
                         kind: "field-photo",
                         photoUrl: p.url,
@@ -415,7 +416,7 @@ const Grid: React.FC<{
                 </div>
                 <LikeBurst
                   active={on}
-                  className={`absolute top-2 left-2 z-10 rounded-lg transition-opacity ${
+                  className={`absolute! top-2 left-2 z-10 rounded-lg transition-opacity ${
                     on || selected.size > 0
                       ? "opacity-100"
                       : "opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-within:opacity-100"
@@ -706,6 +707,7 @@ const TerritoryPhotoGrid: React.FC<{
                   <div className="opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                     <CopyBrandedCardButton
                       variant="overlay"
+                      className="max-sm:[&>span]:sr-only"
                       card={{
                         kind: "field-photo",
                         photoUrl: p.url,
@@ -758,7 +760,7 @@ const TerritoryPhotoGrid: React.FC<{
                 </div>
                 <LikeBurst
                   active={on}
-                  className={`absolute top-2 left-2 z-10 rounded-lg transition-opacity ${
+                  className={`absolute! top-2 left-2 z-10 rounded-lg transition-opacity ${
                     on || selected.size > 0
                       ? "opacity-100"
                       : "opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-within:opacity-100"

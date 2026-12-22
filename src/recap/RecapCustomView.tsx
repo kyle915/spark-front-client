@@ -2589,18 +2589,20 @@ const RecapCustomViewInner = ({
                     .join(" · ")}
                 </p>
               </div>
-              <RecapDetailTabs
-                value={detailTab}
-                onChange={setDetailTab}
-                photoCount={flatImages.length}
-              />
+              <div data-no-print="">
+                <RecapDetailTabs
+                  value={detailTab}
+                  onChange={setDetailTab}
+                  photoCount={flatImages.length}
+                />
+              </div>
             </div>
           </div>
 
           <div
             className={
               photosBeside
-                ? "grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start"
+                ? "grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start print:block"
                 : undefined
             }
           >

@@ -1614,7 +1614,7 @@ const SparkRecapInner: React.FC<{
       <div
         className={
           photosBeside
-            ? "grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start"
+            ? "grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start print:block"
             : undefined
         }
       >
