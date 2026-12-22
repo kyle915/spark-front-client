@@ -22,8 +22,6 @@ const inputStyle: CSSProperties = {
 const CREDENTIAL_LABELS: Record<string, string> = {
   alcohol_cert: "Alcohol Server Cert (TABC / TIPS)",
   food_handler: "Food Handler Card",
-  government_id: "Government ID",
-  drivers_license: "Driver's License",
   certification: "Brand / Industry Certification",
   other: "Other Credential",
 };

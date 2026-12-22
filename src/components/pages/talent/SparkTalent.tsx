@@ -854,8 +854,6 @@ const TalentInner: React.FC = () => {
                 Alcohol Server Cert (TABC / TIPS)
               </option>
               <option value="food_handler">Food Handler Card</option>
-              <option value="government_id">Government ID</option>
-              <option value="drivers_license">Driver&apos;s License</option>
               <option value="certification">Other Certification</option>
             </select>
           </div>
