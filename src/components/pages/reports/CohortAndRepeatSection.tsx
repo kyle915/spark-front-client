@@ -2021,7 +2021,11 @@ export const CohortAndRepeatSection: React.FC<{
   onCrossFilterState,
   onOpenProofPack,
 }) => {
-  const [tab, setTab] = useState<"cohort" | "repeat">("cohort");
+  const [tab, setTab] = useState<"cohort" | "repeat">(() =>
+    typeof window !== "undefined" && window.location.hash === "#report-repeat"
+      ? "repeat"
+      : "cohort",
+  );
   const [groupBy, setGroupBy] = useState<"retailer" | "market">("retailer");
 
   return (
