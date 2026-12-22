@@ -2768,8 +2768,6 @@ export default function TrainingHub() {
                   : [
                       { docType: "alcohol_cert", label: "Alcohol Server Cert (TABC / TIPS)" },
                       { docType: "food_handler", label: "Food Handler Card" },
-                      { docType: "government_id", label: "Government ID" },
-                      { docType: "drivers_license", label: "Driver's License" },
                       { docType: "certification", label: "Other Certification" },
                     ]
                 ).map((opt) => (
