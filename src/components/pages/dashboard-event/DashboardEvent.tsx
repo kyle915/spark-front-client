@@ -1,3 +1,4 @@
+import { FieldReliabilityCard } from "@/components/dashboard/FieldReliabilityCard";
 import React, {
   lazy,
   Suspense,
@@ -562,6 +563,17 @@ function DashboardInner() {
                 <StaffingGlanceCard key={opsRefreshKey} />
               </Suspense>
             </ErrorBoundary>
+            {isAdmin && !isClient ? (
+              <ErrorBoundary fallback={null}>
+                <Suspense
+                  fallback={
+                    <CompactSkeletonStrip height={132} label="Loading reliability" />
+                  }
+                >
+                  <FieldReliabilityCard key={opsRefreshKey} />
+                </Suspense>
+              </ErrorBoundary>
+            ) : null}
           </div>
           <ErrorBoundary fallback={null}>
             <Suspense

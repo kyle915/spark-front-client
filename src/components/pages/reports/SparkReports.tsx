@@ -114,7 +114,7 @@ import type { Chart as ChartJS } from "chart.js";
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
 import type { WeeklyOverlayMetric } from "@/components/charts/ConsumerCharts";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
-import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
+import { pickTopStoresForWave, storeKeysByLabel } from "@/components/charts/rebookTopStores";
 import { ChannelComparisonStrip } from "@/components/charts/ProgramPerformanceStage";
 import type { TenantChannelSplitData } from "@/components/charts/programPerformanceHelpers";
 import { buildTrackerUrlParams } from "@/requests/masterTrackerFilters";
@@ -139,7 +139,11 @@ const ReportsRebookTopStores: React.FC<{
   if (storeNames.length === 0) return null;
   return (
     <div className="print:hidden">
-      <RebookTopStoresBar storeNames={storeNames} noun="top stores" />
+      <RebookTopStoresBar
+        storeNames={storeNames}
+        storeKeys={storeKeysByLabel(breakdown?.byStore ?? [])}
+        noun="top stores"
+      />
     </div>
   );
 };

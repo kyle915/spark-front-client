@@ -11,6 +11,7 @@
  * Approvals / map lazy-load. Legacy /insights redirects here (#performance).
  */
 
+import PaceToGoalHero from "@/components/insights/PaceToGoalHero";
 import ClientProgramSnapshot, {
   type ClientPurchaseIntentSummary,
 } from "./ClientProgramSnapshot";
@@ -1496,6 +1497,13 @@ const ClientInner: React.FC = () => {
                       onSummaryChange={setStageSummary}
                     />
                   </div>
+                ) : null}
+
+                {/* Progress to this year's target, only once one is set */}
+                {tenantId && program !== "field" ? (
+                  <ErrorBoundary fallback={null}>
+                    <PaceToGoalHero tenantId={tenantId} onlyWithTarget />
+                  </ErrorBoundary>
                 ) : null}
 
                 {/* 5. Compact horizontal recent photos carousel */}

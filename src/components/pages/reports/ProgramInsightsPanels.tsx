@@ -1,3 +1,6 @@
+import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
+import { storeKeysByLabel } from "@/components/charts/rebookTopStores";
+import { StoreConversionScatter } from "./StoreConversionScatter";
 import { Suspense, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
@@ -754,7 +757,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
 const ACTION_BUCKETS = [
   {
     key: "scale_rebook",
-    label: "Scale / Rebook",
+    label: "Rebook",
     tone: "var(--spark-ok-ink)",
     bg: "var(--spark-ok-bg)",
   },
@@ -772,9 +775,15 @@ const ACTION_BUCKETS = [
   },
   {
     key: "deprioritize",
-    label: "Deprioritize",
+    label: "Pause",
     tone: "var(--spark-text-secondary)",
     bg: "var(--spark-surface-2)",
+  },
+  {
+    key: "needs_data",
+    label: "Needs more data",
+    tone: "var(--spark-text-meta)",
+    bg: "transparent",
   },
 ] as const;
 
@@ -789,11 +798,25 @@ export const StoreActionMatrixPanel: React.FC<{
   const rows = data.rows ?? [];
   if (rows.length === 0) return null;
 
+  // The list arrives best sellers first within each action.
+  const rebook = rows.filter((r) => r.bucket === "scale_rebook").slice(0, 15);
+  const rebookVisits = rebook.reduce((n, r) => n + r.visitsCount, 0);
+  const rebookUnits = rebook.reduce((n, r) => n + r.unitsSold, 0);
+  // Branches of one chain share a name, so number the repeats to keep each one.
+  const seenRebook = new Map<string, number>();
+  const rebookStores = rebook.map((r) => {
+    const base = [r.storeName, r.state].filter(Boolean).join(", ");
+    const nth = (seenRebook.get(base) ?? 0) + 1;
+    seenRebook.set(base, nth);
+    return { label: nth > 1 ? `${base} (${nth})` : base, storeKey: r.storeKey };
+  });
+
   const counts: Record<string, number> = {
     scale_rebook: data.scaleCount,
     restock_first: data.restockCount,
     fix_placement_price: data.fixPlacementCount,
     deprioritize: data.deprioritizeCount,
+    needs_data: data.needsDataCount,
   };
 
   const visible =
@@ -810,11 +833,12 @@ export const StoreActionMatrixPanel: React.FC<{
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div>
           <p className="label-mini m-0">
-            Store action matrix · shelf readiness × conversion
+            What to do at each store
           </p>
           <p className="text-xs mt-1 m-0" style={metaStyle}>
-            {data.totalStores} store{data.totalStores === 1 ? "" : "s"} grouped
-            by on-shelf readiness and demo conversion
+            {data.totalStores} store{data.totalStores === 1 ? "" : "s"} sorted by
+            conversion and shelf stock. A store needs 30 samples before it gets
+            a recommendation
             {data.medianConversionPct != null
               ? ` (${data.medianConversionPct.toFixed(1)}% median conversion)`
               : ""}
@@ -865,6 +889,25 @@ export const StoreActionMatrixPanel: React.FC<{
         })}
       </div>
 
+      {rebook.length > 0 ? (
+        <div className="mb-4 print:hidden space-y-1.5">
+          <RebookTopStoresBar
+            storeNames={rebookStores.map((r) => r.label)}
+            storeKeys={storeKeysByLabel(rebookStores)}
+            noun="stores worth rebooking"
+          />
+          {rebookVisits > 0 ? (
+            <p className="text-xs m-0" style={metaStyle}>
+              These stores averaged {(rebookUnits / rebookVisits).toFixed(1)} units
+              sold per demo over {rebookVisits.toLocaleString("en-US")} demo
+              {rebookVisits === 1 ? "" : "s"} in this period.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <StoreConversionScatter rows={rows} median={data.medianConversionPct} />
+
       <div className="overflow-x-auto -mx-1 px-1">
         <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
           <thead>
@@ -876,7 +919,9 @@ export const StoreActionMatrixPanel: React.FC<{
             >
               <th className="text-left font-medium py-2 pr-3">Store</th>
               <th className="text-left font-medium py-2 px-2">Action</th>
-              <th className="text-right font-medium py-2 px-2">Conv %</th>
+              <th className="text-right font-medium py-2 px-2">Samples</th>
+              <th className="text-right font-medium py-2 px-2">Sold</th>
+              <th className="text-right font-medium py-2 px-2">Conversion</th>
               <th className="text-right font-medium py-2 px-2">In-stock</th>
               <th className="text-right font-medium py-2 px-2">Facings</th>
               <th className="text-right font-medium py-2 pl-2">Buyer proof</th>
@@ -944,7 +989,16 @@ export const StoreActionMatrixPanel: React.FC<{
                       {bucketInfo.label}
                     </span>
                   </td>
-                  <td className="py-2.5 px-2 text-right tab-num font-semibold whitespace-nowrap">
+                  <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
+                    {row.conversionBase.toLocaleString("en-US")}
+                  </td>
+                  <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
+                    {row.unitsSold.toLocaleString("en-US")}
+                  </td>
+                  <td
+                    className="py-2.5 px-2 text-right tab-num font-semibold whitespace-nowrap"
+                    style={row.bucket === "needs_data" ? metaStyle : undefined}
+                  >
                     {row.conversionPct != null
                       ? `${row.conversionPct.toFixed(1)}%`
                       : "—"}

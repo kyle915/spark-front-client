@@ -19,6 +19,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
     items: [
       "View as Client — The Program report now counts approved recaps only in client view, the same as a brand user sees. Before, it included recaps still waiting for review.",
       "Units per dollar — The ROI leaderboard only rates demos that have a recorded cost, so demos nobody has costed no longer make spend look better than it was.",
+      "Rate cards — On Campaign Cost, use Set rate card beside a brand to enter what Ignite bills per demo. Nothing is filled in for you. It feeds the unbilled estimate, the margin, and new draft invoices.",
+      "Reliability — The admin home shows how many shifts checked in on time and how many recaps came in within a day over the last 30 days, for the brand you have open.",
       "Admin lists — The work queue shows the store name instead of the full check-in title, Timesheet comes first under Payroll, and Remove is quieter on the Team page.",
     ],
   },

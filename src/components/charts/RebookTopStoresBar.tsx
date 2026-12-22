@@ -10,6 +10,8 @@ import {
 } from "./rebookTopStores";
 
 export interface RebookTopStoresBarProps {
+  /** Exact-location keys by store name, so the map picks the right branch. */
+  storeKeys?: Readonly<Record<string, string>>;
   storeNames: ReadonlyArray<string>;
   /** Optional descriptor such as "top-converting stores" or "top retailers". */
   noun?: string;
@@ -22,6 +24,7 @@ export interface RebookTopStoresBarProps {
  */
 export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
   storeNames,
+  storeKeys,
   noun = "top stores",
   compact = false,
 }) => {
@@ -35,7 +38,7 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
 
   if (cleanNames.length === 0) return null;
 
-  const waveHref = buildRebookWaveHref(cleanNames, nextMonth);
+  const waveHref = buildRebookWaveHref(cleanNames, nextMonth, storeKeys);
   const planHref = torch
     ? "/field-marketing"
     : buildTopStoresPlanHref({

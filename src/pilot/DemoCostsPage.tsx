@@ -88,8 +88,9 @@ const OK_BANNER_STYLE = {
 const FEE_BASE_OPTIONS = [
   { key: "product", label: "Product purchases" },
   { key: "demo_fee", label: "Demo fee" },
-  { key: "supplies", label: "Supplies" },
-  { key: "travel_parking_tolls", label: "Travel / parking" },
+  { key: "extra_hours", label: "Extra hours" },
+  { key: "mileage", label: "Mileage" },
+  { key: "parking", label: "Parking" },
 ] as const;
 
 const GROUP_BY_LABELS: Record<string, string> = {
@@ -295,8 +296,11 @@ const DemoCostsBody: React.FC<{
     ws?.providers[0]?.uuid ?? "",
   );
   const [agName, setAgName] = useState("Standard Retail Rate Card");
-  const [agDemoFee, setAgDemoFee] = useState("225.00");
-  const [agAdminPct, setAgAdminPct] = useState("10.00");
+  const [agDemoFee, setAgDemoFee] = useState("");
+  const [agAdminPct, setAgAdminPct] = useState("");
+  const [agHours, setAgHours] = useState("");
+  const [agExtraHour, setAgExtraHour] = useState("");
+  const [agMileage, setAgMileage] = useState("");
   const [agBases, setAgBases] = useState<string[]>(["product"]);
 
   const [lineVisitUuid, setLineVisitUuid] = useState(visits[0]?.uuid ?? "");
@@ -1076,9 +1080,9 @@ const DemoCostsBody: React.FC<{
                         providerUuid: agProviderUuid,
                         name: agName.trim(),
                         contractedDemoFee: agDemoFee.trim() || null,
-                        includedHours: "4.00",
-                        extraHourRate: "45.00",
-                        mileageRate: "0.67",
+                        includedHours: agHours.trim() || "0",
+                        extraHourRate: agExtraHour.trim() || null,
+                        mileageRate: agMileage.trim() || null,
                         adminFeePercent: agAdminPct.trim() || "0.00",
                         adminFeeBases: agBases,
                         taxPercent: "0.00",
@@ -1122,6 +1126,33 @@ const DemoCostsBody: React.FC<{
                       <input
                         value={agDemoFee}
                         onChange={(e) => setAgDemoFee(e.target.value)}
+                        className="spark-input w-full px-3 py-2 rounded-lg text-xs tab-num"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span style={META}>Hours included</span>
+                      <input
+                        inputMode="decimal"
+                        value={agHours}
+                        onChange={(e) => setAgHours(e.target.value)}
+                        className="spark-input w-full px-3 py-2 rounded-lg text-xs tab-num"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span style={META}>Each extra hour ($)</span>
+                      <input
+                        inputMode="decimal"
+                        value={agExtraHour}
+                        onChange={(e) => setAgExtraHour(e.target.value)}
+                        className="spark-input w-full px-3 py-2 rounded-lg text-xs tab-num"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span style={META}>Per mile ($)</span>
+                      <input
+                        inputMode="decimal"
+                        value={agMileage}
+                        onChange={(e) => setAgMileage(e.target.value)}
                         className="spark-input w-full px-3 py-2 rounded-lg text-xs tab-num"
                       />
                     </label>
@@ -1221,10 +1252,10 @@ const DemoCostsBody: React.FC<{
                       <option value="demo_fee">Demo fee</option>
                       <option value="extra_hours">Extra hours</option>
                       <option value="product">Product purchase</option>
-                      <option value="supplies">Supplies</option>
-                      <option value="travel_parking_tolls">Parking / tolls</option>
+                      <option value="parking">Parking / tolls</option>
+                      <option value="shipping">Shipping</option>
                       <option value="mileage">Mileage</option>
-                      <option value="credit_deduction">Credit / deduction (-)</option>
+                      <option value="credit">Credit / deduction (-)</option>
                     </select>
                     <input
                       type="text"
@@ -1403,10 +1434,9 @@ const DemoCostsBody: React.FC<{
                       >
                         <option value="demo_fee">Demo fee</option>
                         <option value="product">Product purchases</option>
-                        <option value="supplies">Supplies</option>
-                        <option value="travel_parking_tolls">Travel / parking</option>
-                        <option value="admin_fee">Admin fee</option>
-                        <option value="other">Other</option>
+                        <option value="parking">Parking / tolls</option>
+                        <option value="shipping">Shipping</option>
+                        <option value="service_admin_fee">Admin fee</option>
                       </select>
                       <select
                         aria-label="Allocation mode"
