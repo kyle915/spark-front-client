@@ -16,6 +16,9 @@ import ClientProgramSnapshot, {
   type ClientPurchaseIntentSummary,
 } from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
+import RebookDecision from "./RebookDecision";
+import RepeatVisitLine from "./RepeatVisitLine";
+import { canCreateRequests } from "./clientHomeInsights";
 import {
   readClientDashboardTabFromHash,
   resolveClientDashboardLegacyHash,
@@ -1423,7 +1426,15 @@ const ClientInner: React.FC = () => {
                 </section>
 
                 {/* 3. Needs your decision (hidden when empty; excludes Ignite's internal overdue recaps) */}
-                {hasClientActions ? (
+                <RebookDecision
+                  enabled={Boolean(tenantId) && program !== "field" && canCreateRequests(user)}
+                  tenantId={tenantIdStr}
+                  startDate={horizonWindow.startDate}
+                  endDate={horizonWindow.endDate}
+                  {...territoryFilterArgs(scope)}
+                  periodLabel={horizonWindow.heading}
+                >
+                  {(rebook) => hasClientActions || rebook ? (
                   <section
                     data-present-hide="true"
                     data-testid="client-home-needs-decision"
@@ -1433,6 +1444,7 @@ const ClientInner: React.FC = () => {
                     <h2 className="text-sm font-semibold m-0 text-spark-text">
                       Needs your decision
                     </h2>
+                    {hasClientActions ? (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
                       {counts.approvals > 0 ? (
                         <button
@@ -1481,8 +1493,11 @@ const ClientInner: React.FC = () => {
                         </button>
                       ) : null}
                     </div>
+                    ) : null}
+                    {rebook}
                   </section>
-                ) : null}
+                  ) : null}
+                </RebookDecision>
 
                 {/* 4. Only metrics that apply to this brand, then one chart */}
                 {tenantId ? (
@@ -1506,6 +1521,19 @@ const ClientInner: React.FC = () => {
                 {tenantId && program !== "field" ? (
                   <ErrorBoundary fallback={null}>
                     <PaceToGoalHero tenantId={tenantId} onlyWithTarget />
+                  </ErrorBoundary>
+                ) : null}
+
+                {tenantId ? (
+                  <ErrorBoundary fallback={null}>
+                    <Suspense fallback={null}>
+                      <RepeatVisitLine
+                        tenantId={tenantIdStr}
+                        startDate={horizonWindow.startDate}
+                        endDate={horizonWindow.endDate}
+                        {...territoryFilterArgs(scope)}
+                      />
+                    </Suspense>
                   </ErrorBoundary>
                 ) : null}
 
