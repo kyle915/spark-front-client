@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Bell } from "lucide-react";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
@@ -7,6 +8,7 @@ import {
   postNotificationGql,
   readSeenAnnouncementsTimestamp,
 } from "./notificationBellApi";
+import { useNotificationBellStore } from "./notificationBellStore";
 
 /**
  * Topbar notification & announcements bell.
@@ -27,10 +29,10 @@ const ANNOUNCEMENT_UNREAD_Q = `query AnnUnread($since: String, $tenantId: ID) {
 export default function NotificationBell() {
   const { isAdmin } = useSparkRole();
   const tenantId = useAuthStore((s) => s.tenantId);
-  const [open, setOpen] = useState(false);
-  const [unread, setUnread] = useState(0);
+  const { open, unread, setOpen, setUnread } = useNotificationBellStore();
   const [popoverBusy, setPopoverBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   const warmPopover = useCallback(() => {
     void loadNotificationBellPopover().catch(() => {});
@@ -58,7 +60,7 @@ export default function NotificationBell() {
     } catch {
       /* silent — a transient failure shouldn't break the header */
     }
-  }, [tenantId]);
+  }, [tenantId, setUnread]);
 
   // Poll the unread badge every 30s while visible; catch up immediately on tab return.
   useEffect(() => {
@@ -87,20 +89,64 @@ export default function NotificationBell() {
 
   const handleClose = useCallback(() => {
     setOpen(false);
-  }, []);
+  }, [setOpen]);
+
+  // The store outlives sign-out; the next person must not inherit the badge.
+  useEffect(
+    () => () => {
+      setOpen(false);
+      setUnread(0);
+    },
+    [setOpen, setUnread],
+  );
 
   useDismissableLayer(open, handleClose, ref, {
     priority: LAYER_PRIORITY.MENU,
     saving: popoverBusy,
+    ignoreRefs: [sheetRef],
   });
 
   const handleUnreadCleared = useCallback(() => {
     setUnread(0);
-  }, []);
+  }, [setUnread]);
 
   const handleRefreshCount = useCallback(() => {
     void refreshCount();
   }, [refreshCount]);
+
+  const panel = open ? (
+    <Suspense
+      fallback={
+        <div
+          className="fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:top-auto sm:mt-2 w-full sm:w-[396px] sm:max-w-[calc(100vw-2rem)] rounded-t-2xl sm:rounded-xl p-5 z-50 text-center text-xs"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            boxShadow: "var(--spark-elev-2)",
+            color: "var(--spark-text-meta)",
+          }}
+        >
+          Loading notifications…
+        </div>
+      }
+    >
+      <LazyNotificationBellPopover
+        isAdmin={isAdmin}
+        tenantId={tenantId}
+        onClose={handleClose}
+        onUnreadCleared={handleUnreadCleared}
+        onRefreshCount={handleRefreshCount}
+        onBusyChange={setPopoverBusy}
+      />
+    </Suspense>
+  ) : null;
+  // Below md the bell is hidden and the phone menu opens the sheet. It has to
+  // leave the header there: the header's backdrop-filter would otherwise trap
+  // its fixed positioning.
+  const phone =
+    open &&
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(max-width: 767px)").matches);
 
   return (
     <div className="relative" ref={ref}>
@@ -109,8 +155,8 @@ export default function NotificationBell() {
         data-testid="notification-bell-trigger"
         onMouseEnter={warmPopover}
         onFocus={warmPopover}
-        onClick={() => setOpen((v) => !v)}
-        className="spark-focus-ring relative w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors hover:bg-[var(--spark-surface-2)] active:scale-95 cursor-pointer"
+        onClick={() => setOpen(!open)}
+        className="spark-focus-ring relative hidden md:flex w-8 h-8 rounded-[8px] items-center justify-center transition-colors hover:bg-[var(--spark-surface-2)] active:scale-95 cursor-pointer"
         style={{
           color: open ? "var(--spark-text)" : "var(--spark-text-secondary)",
           border: "1px solid transparent",
@@ -135,32 +181,14 @@ export default function NotificationBell() {
         )}
       </button>
 
-      {open && (
-        <Suspense
-          fallback={
-            <div
-              className="fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:top-auto sm:mt-2 w-full sm:w-[396px] sm:max-w-[calc(100vw-2rem)] rounded-t-2xl sm:rounded-xl p-5 z-50 text-center text-xs"
-              style={{
-                background: "var(--spark-surface)",
-                border: "1px solid var(--spark-border)",
-                boxShadow: "var(--spark-elev-2)",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              Loading notifications…
-            </div>
-          }
-        >
-          <LazyNotificationBellPopover
-            isAdmin={isAdmin}
-            tenantId={tenantId}
-            onClose={handleClose}
-            onUnreadCleared={handleUnreadCleared}
-            onRefreshCount={handleRefreshCount}
-            onBusyChange={setPopoverBusy}
-          />
-        </Suspense>
-      )}
+      {phone && panel
+        ? createPortal(
+            <div ref={sheetRef} className="fixed top-0 right-3 z-50">
+              {panel}
+            </div>,
+            document.body,
+          )
+        : panel}
     </div>
   );
 }
