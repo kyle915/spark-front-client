@@ -719,7 +719,7 @@ const Inner: React.FC<{
           >
             {`${unstaffed} shift${unstaffed === 1 ? "" : "s"} unstaffed`}
           </span>
-        ) : (
+        ) : shifts.length > 0 ? (
           <span
             className="inline-flex items-center gap-1.5 text-xs font-medium"
             style={{ color: "var(--spark-ok-ink)" }}
@@ -731,14 +731,16 @@ const Inner: React.FC<{
             />
             All shifts staffed
           </span>
-        )}
+        ) : null}
         <span
           className="text-xs font-medium tab-num"
           style={{ color: "var(--spark-text-meta)" }}
         >
-          {isCountFiltered
-            ? `${shifts.length} of ${allShifts.length} shifts this week`
-            : `${shifts.length} shift${shifts.length === 1 ? "" : "s"} this week`}
+          {allShifts.length === 0
+            ? "No shifts this week"
+            : isCountFiltered
+              ? `${shifts.length} of ${allShifts.length} shifts this week`
+              : `${shifts.length} shift${shifts.length === 1 ? "" : "s"} this week`}
         </span>
         <div className="ml-auto flex items-center gap-2 flex-wrap">
           <button
