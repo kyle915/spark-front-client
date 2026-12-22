@@ -489,9 +489,9 @@ test.describe("Admin Workbenches: Calendar By-BA, Talent Table/Bulk, Inbox Split
       await seedSparkSession(page, {
         appearance: mode,
         authenticated: true,
-        persona: "admin-multi",
+        persona: "client-single",
       });
-      await installMockGraphql(page, { persona: "admin-multi" });
+      await installMockGraphql(page, { persona: "client-single" });
 
       await page.goto("/inbox", { waitUntil: "domcontentloaded" });
       await expect(page.getByText("Central Market").first()).toBeVisible({
@@ -549,9 +549,9 @@ test.describe("Admin Workbenches: Calendar By-BA, Talent Table/Bulk, Inbox Split
     await seedSparkSession(page, {
       appearance: "light",
       authenticated: true,
-      persona: "admin-multi",
+      persona: "client-single",
     });
-    await installMockGraphql(page, { persona: "admin-multi" });
+    await installMockGraphql(page, { persona: "client-single" });
 
     await page.goto("/inbox", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Central Market").first()).toBeVisible({

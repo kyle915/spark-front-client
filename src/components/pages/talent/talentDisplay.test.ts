@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { displayEmail, talentMatches, talentName, talentPlace } from "./talentDisplay";
+import { displayEmail } from "@/utils/personDisplay";
+import { talentMatches, talentName, talentPlace } from "./talentDisplay";
 
 const walkup = {
   firstName: "",

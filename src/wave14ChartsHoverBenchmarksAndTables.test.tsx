@@ -518,6 +518,29 @@ describe("Wave 14 #4A: Sticky headers/columns & Key Takeaways on DemoCosts, Buye
     expect(src).toContain("<BuyerReportKeyTakeaways");
   });
 
+  it("names no standout store when nothing sold", () => {
+    const html = renderToStaticMarkup(
+      <BuyerReportKeyTakeaways
+        rows={[
+          {
+            storeLabel: "H-E-B Mueller",
+            retailerBanner: "H-E-B",
+            market: "Austin, TX",
+            visitCount: 2,
+            repObservedUnits: 0,
+            adjustedRegisterUnits: null,
+            recommendationSummary: "Rebook weekend slot",
+            recommendationId: "rec-1",
+            currentActionType: null,
+          },
+        ]}
+        avgUnitsPerVisit={0}
+        medianUnitsPerVisit={0}
+      />,
+    );
+    expect(html).toBe("");
+  });
+
   it("renders sticky column 1 in SkuComparisonMatrix & SkuScorecardTable plus deterministic Key Takeaways strip", () => {
     const items: SkuScorecardItemLike[] = [
       {

@@ -22,3 +22,21 @@ export function tenantDisplayName(
 }
 
 const SHORT_UPPER = new Set(["thc", "ld", "tw", "usa"]);
+
+const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)+$/;
+
+/**
+ * The brand's name for the screen. Some workspaces were saved with their
+ * request-form slug as the name ("botx-mark-anthony-brands"); those read as
+ * the brand, never as the slug.
+ */
+export function workspaceBrandName(
+  name: string | null | undefined,
+  requestUrlName?: string | null,
+  tenantSlug?: string | null,
+): string {
+  const raw = (name ?? "").trim();
+  if (raw && !SLUG_RE.test(raw)) return raw;
+  const slug = tenantSlug && tenantSlug !== raw && tenantSlug !== requestUrlName ? tenantSlug : null;
+  return tenantDisplayName(raw || requestUrlName, slug);
+}

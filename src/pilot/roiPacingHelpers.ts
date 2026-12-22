@@ -1,6 +1,21 @@
 /** Pure helpers for budget pacing UI — kept free of Relay so Vitest can
  * exercise them without `__generated__` artifacts. */
 
+import { isUnknownGroup } from "@/utils/unknownGroup";
+
+/**
+ * False while any past visit has no labor cost: spend is then receipts only,
+ * so every figure divided by it must stay hidden.
+ */
+export function laborCostsComplete(
+  pacing:
+    | { readonly visitCount: number; readonly laborMissingVisits?: number | null }
+    | null
+    | undefined,
+): boolean {
+  return (pacing?.laborMissingVisits ?? 0) === 0;
+}
+
 export type PaceStatus =
   | "on_track"
   | "under_booked"
@@ -147,9 +162,7 @@ function parseFiniteNumber(raw: string | number | null | undefined): number | nu
 }
 
 export function formatRoiGroupDisplayLabel(label: string): string {
-  return label.trim().toLowerCase() === "unknown"
-    ? "Unassigned / Direct"
-    : label;
+  return isUnknownGroup(label) ? "Store not matched" : label;
 }
 
 /**
@@ -212,7 +225,7 @@ export function computeMonthEndVarianceReadout(args: {
         ? `${formatPaceMoney(String(Math.abs(paceDelta)))} under pace`
         : "right on pace";
 
-  const paceNote = `Spent ${formatPaceMoney(String(spent))} vs. ${formatPaceMoney(String(expectedToDate))} elapsed-month pace (${paceDeltaCopy} · day ${elapsedDays}/${daysInMonth})`;
+  const paceNote = `Spent ${formatPaceMoney(String(spent))} vs. ${formatPaceMoney(String(expectedToDate))} elapsed-month pace (${paceDeltaCopy} · day ${elapsedDays} of ${daysInMonth})`;
 
   return {
     eomVariance,
@@ -365,7 +378,7 @@ export function computeRowEfficiencyIndex(
 /**
  * Filters and sorts ROI leaderboard rows across all 9 columns.
  * Missing (`null` / empty / non-finite) metric values always sort last in
- * both `asc` and `desc` order.
+ * both `asc` and `desc` order, and the unmatched group sorts below everything.
  */
 export function sortAndFilterRoiLeaderboard<T extends RoiLeaderboardRowLike>(
   rows: readonly T[],
@@ -410,6 +423,9 @@ export function sortAndFilterRoiLeaderboard<T extends RoiLeaderboardRowLike>(
   };
 
   filtered.sort((a, b) => {
+    const unknownDiff =
+      Number(isUnknownGroup(a.groupLabel)) - Number(isUnknownGroup(b.groupLabel));
+    if (unknownDiff !== 0) return unknownDiff;
     if (sortKey === "groupLabel") {
       const cmp = formatRoiGroupDisplayLabel(a.groupLabel).localeCompare(
         formatRoiGroupDisplayLabel(b.groupLabel),
@@ -449,6 +465,7 @@ export function formatRoiReallocationBrief(args: {
   costPerNtbTrier?: string | null;
   rows: readonly RoiLeaderboardRowLike[];
   baseline: WorkspaceEfficiencyBaseline;
+  costsComplete?: boolean;
 }): string {
   const {
     month,
@@ -464,6 +481,7 @@ export function formatRoiReallocationBrief(args: {
     costPerNtbTrier,
     rows,
     baseline,
+    costsComplete = true,
   } = args;
 
   const variance = computeMonthEndVarianceReadout({
@@ -480,7 +498,7 @@ export function formatRoiReallocationBrief(args: {
     groupBy === "market" ? "Market" : groupBy === "sku" ? "SKU" : "Retailer";
   const lines: string[] = [
     `Budget Pacing & ROI Reallocation Brief — ${month.slice(0, 7)} (By ${groupTitle})`,
-    `Budget: Target ${formatPaceMoney(targetAmount)} · Spent ${formatPaceMoney(spentAmount)} · Committed ${formatPaceMoney(committedAmount)} · Projected ${formatPaceMoney(projectedAmount)}`,
+    `Budget: Target ${formatPaceMoney(targetAmount)} · Spent ${formatPaceMoney(spentAmount)}${costsComplete ? "" : " (labor not included)"} · Committed ${formatPaceMoney(committedAmount)} · Projected ${formatPaceMoney(projectedAmount)}`,
   ];
 
   if (variance) {
@@ -500,18 +518,24 @@ export function formatRoiReallocationBrief(args: {
   if (ntbSharePct != null) {
     avgParts.push(`${ntbSharePct.toFixed(1)}% NTB`);
   }
-  if (costPerNtbTrier) {
+  if (costsComplete && costPerNtbTrier) {
     avgParts.push(`${formatPaceMoney(costPerNtbTrier)} / NTB trier`);
   }
   if (avgParts.length > 0) {
     lines.push(`Workspace Baseline: ${avgParts.join(" · ")}`);
   }
 
+  if (!costsComplete) {
+    lines.push("Cost rates appear once every visit has its demo fee.");
+    return lines.join("\n");
+  }
+
   const scored = rows
     .map((r) => ({ row: r, eff: computeRowEfficiencyIndex(r, baseline) }))
     .filter((x) => x.eff.ratio != null);
 
-  const leaders = [...scored]
+  const leaders = scored
+    .filter((x) => !isUnknownGroup(x.row.groupLabel))
     .filter((x) => (x.eff.ratio ?? 0) >= 1.05)
     .sort((a, b) => (b.eff.ratio ?? 0) - (a.eff.ratio ?? 0))
     .slice(0, 3);

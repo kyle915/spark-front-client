@@ -32,12 +32,6 @@ export const resolvePeopleTab = (
   return "people";
 };
 
-export const parseRecapRecipientsList = (raw: string): string[] =>
-  raw
-    .split(/[,;\n]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
 export const filterRmmCandidates = (
   rows: PersonRow[],
   query: string,

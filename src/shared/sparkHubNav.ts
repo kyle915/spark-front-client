@@ -52,8 +52,11 @@ export const PEOPLE_HUB_TABS: readonly HubTabItem[] = [
   },
   { label: "Compliance", to: "/people/compliance", adminOnly: true },
   { label: "Talent", to: "/talent" },
+  { label: "Leaderboard", to: "/people?tab=leaderboard", adminOnly: true },
+  { label: "Reliability", to: "/people?tab=reliability", adminOnly: true },
   { label: "Jobs", to: "/jobs", adminOnly: true },
   { label: "Favorites", to: "/favorites" },
+  { label: "Notifications", to: "/people?tab=routing", adminOnly: true },
 ];
 
 export const PAYROLL_HUB_TABS: readonly HubTabItem[] = [

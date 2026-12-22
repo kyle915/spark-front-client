@@ -22,6 +22,7 @@ import { pitchPublicUrl } from "@/utils/publicHosts";
 import { thumbUrl } from "@/utils/thumb";
 import { fetchPublicPitchPayload } from "@/public/pitch/pitchDeckTypes";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { formatFriendlyDateRange } from "@/components/charts/programPerformanceHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const FIELD_STYLE = {
@@ -393,7 +394,7 @@ const DecksList: React.FC<
 
         <label className="space-y-1">
           <span className="font-medium" style={META}>
-            Deck date range (inherits report window)
+            Deck date range
           </span>
           <div className="grid grid-cols-2 gap-1.5">
             <input
@@ -609,7 +610,7 @@ const DecksList: React.FC<
                 {deck.buyerName ? ` · ${deck.buyerName}` : ""}
               </p>
               <p className="tab-num" style={META}>
-                {deck.periodStart} → {deck.periodEnd}
+                {formatFriendlyDateRange(deck.periodStart, deck.periodEnd)}
                 {deck.retailerFilter ? ` · ${deck.retailerFilter}` : ""}
                 {deck.revokedAt
                   ? " · revoked"
