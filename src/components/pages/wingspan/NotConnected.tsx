@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router";
 
 export const WingspanNotConnected: React.FC<{ message: string }> = ({
   message,
@@ -35,6 +36,9 @@ export const WingspanNotConnected: React.FC<{ message: string }> = ({
           this workspace. Until then, approve hours and mark pay periods
           paid on the Timesheet.
         </p>
+        <Link to="/timesheet" className="spark-btn-ghost inline-flex mt-3 no-underline">
+          Open Timesheet
+        </Link>
         <details className="mt-3">
           <summary
             className="text-xs cursor-pointer"

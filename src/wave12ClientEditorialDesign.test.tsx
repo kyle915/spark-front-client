@@ -197,8 +197,8 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
     const kpisSlice = reports.slice(kpisIdx, briefIdx);
     expect(kpisSlice).toContain("<LeafTabs");
     expect(kpisSlice).toContain('ariaLabel="Primary weekly chart metric"');
-    expect(kpisSlice).toContain('aria-label="Secondary overlay metric"');
-    expect(kpisSlice).toContain('aria-label="Overlay metric options"');
+    expect(kpisSlice).toContain('aria-label="Second weekly chart"');
+    expect(kpisSlice).toContain('aria-label="Second chart options"');
     expect(kpisSlice).not.toContain("+ Overlay:");
     expect(kpisSlice).not.toContain("rgba(239, 90, 42, 0.14)");
 

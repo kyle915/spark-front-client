@@ -46,7 +46,6 @@ import { useAppearance } from "@/theme/appearance";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import {
-  BUDGET_PNL_SUBTABS,
   REPORTS_HUB_TABS,
   type HubTabItem,
 } from "@/shared/sparkHubNav";
@@ -1666,16 +1665,11 @@ export const RoiPacingPage: React.FC = () => {
     () => withForwardedPeriodQuery(REPORTS_HUB_TABS, "/roi-pacing", searchParams),
     [searchParams],
   );
-  const subTabs = useMemo(
-    () => withForwardedPeriodQuery(BUDGET_PNL_SUBTABS, "/roi-pacing", searchParams),
-    [searchParams],
-  );
 
   return (
     <div className="space-y-5 w-full spark-scale">
       <div className="flex flex-wrap items-center gap-2">
         <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
-        <SparkHubTabs tabs={subTabs} ariaLabel="Budget & P&L views" />
       </div>
       <SparkPageHeader
         eyebrow="Demo budget · Spend vs pace"

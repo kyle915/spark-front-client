@@ -719,10 +719,11 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
   );
 };
 
-const Inner: React.FC<{ tenantId: string; chromeless?: boolean }> = ({
-  tenantId,
-  chromeless = false,
-}) => {
+const Inner: React.FC<{
+  tenantId: string;
+  chromeless?: boolean;
+  onlyWithTarget?: boolean;
+}> = ({ tenantId, chromeless = false, onlyWithTarget = false }) => {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
   const scope = useActiveTerritoryScope();
@@ -747,13 +748,20 @@ const Inner: React.FC<{ tenantId: string; chromeless?: boolean }> = ({
 
   const primary = useMemo(() => {
     const items = goals?.items ?? [];
+    if (onlyWithTarget) {
+      return (
+        items.find((i) => i.metric === PRIMARY && i.target > 0) ??
+        items.find((i) => i.target > 0) ??
+        null
+      );
+    }
     return (
       items.find((i) => i.metric === PRIMARY) ??
       items.find((i) => i.target > 0) ??
       items[0] ??
       null
     );
-  }, [goals]);
+  }, [goals, onlyWithTarget]);
 
   const openEdit = () => {
     setDraft(primary && primary.target > 0 ? String(primary.target) : "");
@@ -803,7 +811,7 @@ const Inner: React.FC<{ tenantId: string; chromeless?: boolean }> = ({
     });
   };
 
-  if (!goals) return null;
+  if (!goals || (onlyWithTarget && !primary)) return null;
 
   return (
     <PaceToGoalHeroView
@@ -824,7 +832,7 @@ const Inner: React.FC<{ tenantId: string; chromeless?: boolean }> = ({
       scheduledDemosRemaining={primary?.scheduledDemosRemaining}
       chromeless={chromeless}
       onOpenReports={chromeless ? undefined : () => navigate("/reports")}
-      onEditTarget={primary ? openEdit : undefined}
+      onEditTarget={primary && !onlyWithTarget ? openEdit : undefined}
       editor={
         editing && primary ? (
           <div
@@ -884,14 +892,21 @@ const Inner: React.FC<{ tenantId: string; chromeless?: boolean }> = ({
 export default function PaceToGoalHero({
   tenantId,
   chromeless = false,
+  onlyWithTarget = false,
 }: {
   tenantId: string;
   /** Skip outer spark-card when nested in a connected bento. */
   chromeless?: boolean;
+  /** Read-only, and nothing at all until somebody has set a target. */
+  onlyWithTarget?: boolean;
 }) {
   return (
     <Suspense fallback={null}>
-      <Inner tenantId={tenantId} chromeless={chromeless} />
+      <Inner
+        tenantId={tenantId}
+        chromeless={chromeless}
+        onlyWithTarget={onlyWithTarget}
+      />
     </Suspense>
   );
 }

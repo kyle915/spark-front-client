@@ -1421,7 +1421,7 @@ const Inner: React.FC<{
                           onClick={() => setRemoving(p)}
                           className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
                           style={{
-                            color: "var(--spark-danger-ink, var(--spark-orange))",
+                            color: "var(--spark-text-meta)",
                           }}
                         >
                           <Trash2 size={12} aria-hidden="true" />
@@ -1648,7 +1648,7 @@ const Inner: React.FC<{
                             onClick={() => setRemoving(p)}
                             className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1"
                             style={{
-                              color: "var(--spark-danger-ink, var(--spark-orange))",
+                              color: "var(--spark-text-meta)",
                             }}
                           >
                             <Trash2 size={12} aria-hidden="true" />

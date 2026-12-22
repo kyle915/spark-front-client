@@ -42,6 +42,14 @@ export const ProgramPerformanceStageQuery = graphql`
         kind
         consumers
         recaps
+        storeKey
+      }
+      retailerCount
+      byRetailer {
+        label
+        kind
+        consumers
+        recaps
       }
       byState {
         label
@@ -69,6 +77,14 @@ export const ProgramPerformanceStageQuery = graphql`
         recaps
       }
       byStore {
+        label
+        kind
+        consumers
+        recaps
+        storeKey
+      }
+      retailerCount
+      byRetailer {
         label
         kind
         consumers

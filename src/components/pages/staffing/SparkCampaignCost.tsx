@@ -1,3 +1,4 @@
+import { RateCardSheet } from "./RateCardSheet";
 import {
   Suspense,
   useCallback,
@@ -25,7 +26,7 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
-import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
+import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { CampaignCostQuery } from "@/api/queries/CampaignCostQuery";
 import type { CampaignCostQuery as CampaignCostQueryType } from "@api/queries/__generated__/CampaignCostQuery.graphql";
 import { ClientLiveTokenQuery } from "@/api/queries/ClientLiveTokenQuery";
@@ -251,10 +252,12 @@ const Inner: React.FC<{
   initialSearch?: string;
 }> = ({ startDate, endDate, initialFilter, initialSearch = "" }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const [rateCardBrand, setRateCardBrand] = useState<Row | null>(null);
+  const [fetchKey, setFetchKey] = useState(0);
   const data = useLazyLoadQuery<CampaignCostQueryType>(
     CampaignCostQuery,
     { startDate, endDate },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-and-network", fetchKey },
   );
   const report = data?.campaignCost;
   const rows: Row[] = useMemo(
@@ -742,6 +745,15 @@ const Inner: React.FC<{
 
   return (
     <>
+      <RateCardSheet
+        brand={rateCardBrand}
+        onClose={() => setRateCardBrand(null)}
+        onSaved={(name) => {
+          setRateCardBrand(null);
+          setFetchKey((k) => k + 1);
+          showAlert(`Saved the rate card for ${name}.`, "success");
+        }}
+      />
       {/* Live agency financial KPI strip */}
       <div className="spark-card overflow-hidden mb-5">
         <div
@@ -1132,6 +1144,14 @@ const Inner: React.FC<{
                         className="spark-input w-full mt-1 text-right rounded-lg px-2 py-1 text-xs tab-num"
                       />
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setRateCardBrand(r)}
+                      className="text-xs font-medium underline underline-offset-2 mt-1 bg-transparent border-0 p-0 cursor-pointer"
+                      style={{ color: "var(--spark-link)" }}
+                    >
+                      {r.billableRevenue != null ? "Edit rate card" : "Set rate card"}
+                    </button>
                   </div>
 
                   <div>
@@ -1445,6 +1465,14 @@ const Inner: React.FC<{
                           className="spark-input w-28 text-right rounded-lg px-2 py-1 text-xs tab-num"
                         />
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setRateCardBrand(r)}
+                        className="text-xs font-medium underline underline-offset-2 mt-1 bg-transparent border-0 p-0 cursor-pointer"
+                        style={{ color: "var(--spark-link)" }}
+                      >
+                        {r.billableRevenue != null ? "Edit rate card" : "Set rate card"}
+                      </button>
                     </td>
                     <td
                       className="px-3 py-2.5 text-right font-semibold whitespace-nowrap tab-num min-w-[132px]"
@@ -1676,10 +1704,6 @@ export default function SparkCampaignCost() {
       <div className="space-y-6 w-full max-w-[1600px]">
         <div className="space-y-2">
           <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Reports views" />
-          <SparkHubTabs
-            tabs={BUDGET_PNL_SUBTABS}
-            ariaLabel="Budget and P&L views"
-          />
         </div>
 
         <SparkPageHeader

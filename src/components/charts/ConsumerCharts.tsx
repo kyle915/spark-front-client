@@ -35,6 +35,7 @@ import type { StoreLinksQuery as StoreLinksQueryType } from "@api/queries/__gene
 import { TenantSkuPulseQuery } from "@/api/queries/TenantSkuPulseQuery";
 import type { TenantSkuPulseQuery as TenantSkuPulseQueryType } from "@api/queries/__generated__/TenantSkuPulseQuery.graphql";
 import { linksForLabels } from "@/lib/storeProfile";
+import { recentDecline } from "@/components/charts/recentDecline";
 import {
   barTitle,
   findProvisionalWeekIndex,
@@ -178,7 +179,7 @@ type Window = {
   hideRestingHeadline?: boolean;
   /** Optional plot height override in px. */
   height?: number;
-  /** Optional secondary right-axis metric overlay (Pinterest / Google Ads style). */
+  /** Optional second measure, drawn as its own chart under this one (never a second axis). */
   overlayMetric?: WeeklyOverlayMetric;
   /** Optional Monday-aligned weekly units & conversion series for dual-axis overlay. */
   weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>;
@@ -351,6 +352,55 @@ export const WeeklyPlot: React.FC<{
     [breakdown?.byWeek, overlayMetric, weeklyUnitsSeries],
   );
 
+  const companionDatasets = useMemo<ChartDataset<"bar", Array<number | null>>[]>(() => {
+    void appearance;
+    if (!alignedOverlay) return [];
+    const fill = seriesColor(0);
+    return [
+      {
+        type: "bar",
+        label: alignedOverlay.label,
+        data: alignedOverlay.values,
+        backgroundColor: alignedOverlay.values.map((_, i) =>
+          provisionalIdx !== null && i >= provisionalIdx ? colorWithAlpha(fill, 0.35) : fill,
+        ),
+        maxBarThickness: 28,
+        borderRadius: 4,
+        borderSkipped: "bottom",
+        categoryPercentage: 0.72,
+        barPercentage: 0.88,
+      },
+    ];
+  }, [alignedOverlay, provisionalIdx, appearance]);
+  const companionOptions = useMemo(() => {
+    void appearance;
+    const base = chartOptions<"bar">({ legend: false });
+    const pct = Boolean(alignedOverlay?.isPercent);
+    const y = base.scales?.y;
+    return {
+      ...base,
+      scales: {
+        ...base.scales,
+        y: {
+          ...y,
+          min: 0,
+          ticks: {
+            ...(y && "ticks" in y ? y.ticks : {}),
+            maxTicksLimit: 4,
+            callback: (val: string | number) => (pct ? `${val}%` : `${val}`),
+          },
+        },
+      },
+    } as ChartOptions<"bar">;
+  }, [alignedOverlay?.isPercent, appearance]);
+  const decline = useMemo(
+    () =>
+      metric === "sampled"
+        ? recentDecline(breakdown?.byWeek ?? [], provisionalIdx)
+        : null,
+    [metric, breakdown?.byWeek, provisionalIdx],
+  );
+
   const nonZeroWeeks = useMemo(
     () =>
       trend.values.filter(
@@ -425,24 +475,6 @@ export const WeeklyPlot: React.FC<{
           borderDash: [4, 4],
         });
       }
-      if (alignedOverlay) {
-        const overlayStroke = seriesColor(0);
-        out.push({
-          type: "line",
-          label: alignedOverlay.label,
-          data: alignedOverlay.values,
-          yAxisID: "y1",
-          borderColor: overlayStroke,
-          backgroundColor: colorWithAlpha(overlayStroke, 0.14),
-          borderWidth: 2,
-          borderDash: [5, 3],
-          pointRadius: 2.5,
-          pointHoverRadius: 4.5,
-          tension: 0.25,
-          spanGaps: true,
-          fill: false,
-        });
-      }
       return out;
     }
 
@@ -478,7 +510,6 @@ export const WeeklyPlot: React.FC<{
     trend.values,
     provisionalIdx,
     alignedPrior,
-    alignedOverlay,
     priorShortLabel,
     axisCopy.measure,
     appearance,
@@ -638,7 +669,7 @@ export const WeeklyPlot: React.FC<{
     // keep Chart.js tooltip external as a no-op so hoverCrosshairPlugin stays active
     // without painting Chart.js's built-in #14160f canvas tooltip.
     const base = chartOptions<"bar">({
-      legend: Boolean((alignedPrior || alignedOverlay) && !focusTypical),
+      legend: Boolean(alignedPrior && !focusTypical),
       externalTooltip: false,
     });
     const baseXTicks =
@@ -701,28 +732,6 @@ export const WeeklyPlot: React.FC<{
         scales: {
           ...base.scales,
           x: xAxisWithProvisional,
-          ...(alignedOverlay
-            ? {
-                y1: {
-                  type: "linear",
-                  display: true,
-                  position: "right",
-                  min: 0,
-                  grid: { drawOnChartArea: false },
-                  border: { display: false },
-                  ticks: {
-                    color: seriesColor(0),
-                    maxTicksLimit: 5,
-                    font: {
-                      family: "'JetBrains Mono', ui-monospace, monospace",
-                      size: 12,
-                    },
-                    callback: (val) =>
-                      alignedOverlay.isPercent ? `${val}%` : `${val}`,
-                  },
-                },
-              }
-            : {}),
         },
       } as ChartOptions<"bar">;
     }
@@ -776,7 +785,6 @@ export const WeeklyPlot: React.FC<{
     trend.labels,
     provisionalIdx,
     alignedPrior,
-    alignedOverlay,
     appearance,
     setHoveredIndexSafe,
   ]);
@@ -1253,6 +1261,40 @@ export const WeeklyPlot: React.FC<{
           </SparkSheet>
         </Suspense>
       )}
+      {alignedOverlay ? (
+        <figure className="m-0 pt-2" data-testid="weekly-companion-chart">
+          <figcaption className="text-xs font-semibold mb-1" style={SECONDARY}>
+            {alignedOverlay.label} per week
+          </figcaption>
+          <div className="relative w-full" style={{ height: 132 }}>
+            <Suspense fallback={null}>
+              <LazyBarCanvas
+                key={`${appearance}-companion-${overlayMetric}`}
+                aria-label={`${alignedOverlay.label} per week: ${trend.labels.length} weeks`}
+                data={{ labels: trend.labels, datasets: companionDatasets }}
+                options={companionOptions}
+                plugins={[lastValue]}
+              />
+            </Suspense>
+          </div>
+        </figure>
+      ) : null}
+      {decline ? (
+        <p
+          className="text-xs m-0"
+          style={SECONDARY}
+          data-testid="weekly-recent-decline"
+        >
+          <span className="font-semibold" style={{ color: "var(--spark-orange)" }}>
+            Down {decline.pct}% lately.
+          </span>{" "}
+          {count(decline.recent)} sampled in the last two full weeks shown, against{" "}
+          {count(decline.before)} in the two before.
+          {decline.fewerRecaps
+            ? ` Fewer demos too: ${count(decline.recentRecaps)} against ${count(decline.beforeRecaps)}.`
+            : ""}
+        </p>
+      ) : null}
       {focusTypical && spikeMeta ? (
         <p className="text-xs" style={META}>
           Y-axis zoomed to {count(spikeMeta.axisMax)} for typical weeks; peak week (
@@ -1581,7 +1623,15 @@ const StoreInner: React.FC<Window> = ({
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const axisCopy = metricAxisTitle("store", metric);
-  const [hrefByLabel, setHrefByLabel] = useState<Record<string, string>>({});
+  const [linkedByLabel, setHrefByLabel] = useState<Record<string, string>>({});
+  // A placed store carries its own page key; names are only a fallback.
+  const hrefByLabel = useMemo(() => {
+    const out = { ...linkedByLabel };
+    for (const row of breakdown?.byStore ?? []) {
+      if (row.storeKey) out[row.label] = `/store/${row.storeKey}`;
+    }
+    return out;
+  }, [linkedByLabel, breakdown]);
   const { split, liftedUnlinked } = useMemo(() => {
     const rawRows = transformSplitRowsByMetric(breakdown?.byStore ?? [], metric);
     const hasNamed = rawRows.some(
@@ -1659,29 +1709,6 @@ const StoreInner: React.FC<Window> = ({
             storeName: bar.label,
             fallbackTitle: bar.label,
           });
-        }}
-        renderBarAction={(bar) => {
-          if (bar.venue || bar.context) return null;
-          const banner = extractRetailerBannerName(bar.label);
-          if (!banner) return null;
-          return (
-            <button
-              type="button"
-              onClick={() =>
-                useBuyerPackStore.getState().openBuyerPack({
-                  retailer: banner,
-                  tenantId,
-                  startDate,
-                  endDate,
-                  autoGenerate: true,
-                })
-              }
-              className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
-              title={`Build a 1-click Buyer Pitch Pack for ${banner}`}
-            >
-              Build Buyer Pack
-            </button>
-          );
         }}
       />
       {liftedUnlinked > 0 ? (
@@ -1840,7 +1867,9 @@ const RetailerInner: React.FC<
       string,
       { label: string; consumers: number; recaps: number }
     >();
-    for (const row of breakdown?.byStore ?? []) {
+    // Chain totals come from the server: the store list is a top-N, so adding
+    // it up by chain would miss every store past the cut-off.
+    for (const row of breakdown?.byRetailer ?? breakdown?.byStore ?? []) {
       if (row.kind === "missing" || row.kind === "other") continue;
       const banner =
         extractRetailerBannerName(row.label)?.trim() || row.label.trim();

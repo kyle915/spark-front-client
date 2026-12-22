@@ -14,6 +14,19 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s107",
+    date: "December 21, 2026",
+    title: "Store-by-store numbers and simpler report tabs",
+    items: [
+      "Real stores, not just chains — Doors hit and the Stores chart now count each location, such as Total Wine in Omaha and Total Wine in Orlando. Chain totals are on the Retailers tab.",
+      "ROI and buyer reports match your recaps — Units sold and visits on Budget Pacing and the Buyer Report now come from your approved recaps, so they agree with the Program report.",
+      "Clearer charts — Units sold and conversion can be added as their own weekly chart under the first one, and a note appears when the last two full weeks fell by 20% or more.",
+      "Four report tabs — Results, Stores, Products, and Budget, with the pages for each right underneath.",
+      "What to do at each store — A new chart shows samples against conversion for every store, with advice to rebook, restock, fix, or pause. A store needs 30 samples before it gets advice, and one click plans next month at the stores worth rebooking.",
+      "Home shows what matters — Units sold per demo replaces average samples per event, and your yearly goal shows progress and the projected finish once a target is set.",
+    ],
+  },
+  {
     id: "2026-12-21s106",
     date: "December 21, 2026",
     title: "Client-safe Excel export with clickable photo links",

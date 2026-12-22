@@ -105,15 +105,31 @@ export function pickTopStoresForWave(
 export function buildRebookWaveHref(
   storeNames: ReadonlyArray<string>,
   window: NextMonthWindow = computeNextMonthWindow(),
+  storeKeys: Readonly<Record<string, string | null | undefined>> = {},
 ): string {
   const clean = storeNames.map((s) => s.trim()).filter(Boolean).slice(0, 15);
-  const qs = new URLSearchParams({
-    wave: "1",
-    waveNames: clean.join("|"),
-    waveStart: window.startDate,
-    waveEnd: window.endDate,
-  });
+  // A key picks the exact location. A chain's name would match any branch, so
+  // it is only sent for stores that have no key.
+  const keys = clean.map((s) => storeKeys[s]).filter((k): k is string => Boolean(k));
+  const names = clean.filter((s) => !storeKeys[s]);
+  const qs = new URLSearchParams({ wave: "1" });
+  if (keys.length > 0) qs.set("waveStores", keys.join(","));
+  if (names.length > 0) qs.set("waveNames", names.join("|"));
+  qs.set("waveStart", window.startDate);
+  qs.set("waveEnd", window.endDate);
   return `/account-map?${qs.toString()}`;
+}
+
+/** Name to exact-location key, for the stores that have one. */
+export function storeKeysByLabel(
+  rows: ReadonlyArray<{ label: string; storeKey?: string | null }>,
+): Record<string, string> {
+  return Object.fromEntries(
+    rows
+      // Only keys the map knows; an address or "name|TX" fallback is neither.
+      .filter((r) => /^[a-z]\d+$/i.test(r.storeKey ?? ""))
+      .map((r) => [r.label.trim(), r.storeKey as string]),
+  );
 }
 
 /**

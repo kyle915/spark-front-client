@@ -25,7 +25,7 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
-import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
+import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { EventPnlQuery } from "@/api/queries/EventPnlQuery";
 import type { EventPnlQuery as EventPnlQueryType } from "@api/queries/__generated__/EventPnlQuery.graphql";
 import { useAlertStore } from "@/store/alertStore";
@@ -1377,10 +1377,6 @@ const SparkPnl: React.FC = () => {
       <div className="w-full max-w-[1600px] space-y-5 spark-scale">
         <div className="flex flex-wrap items-center gap-2">
           <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
-          <SparkHubTabs
-            tabs={BUDGET_PNL_SUBTABS}
-            ariaLabel="Budget & P&L views"
-          />
         </div>
         <SparkPageHeader
           eyebrow="Budget & P&L · Internal"

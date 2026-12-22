@@ -1,3 +1,4 @@
+import { formatRecapFieldLabel } from "@/recap/recapFieldLabel";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { TenantRecapFieldTotalsQuery } from "@/api/queries/TenantRecapFieldTotalsQuery";
@@ -174,7 +175,7 @@ const Body: React.FC<Props> = ({ tenantId, startDate, endDate, states, chains })
                       style={{ borderBottom: "1px solid var(--spark-hairline)" }}
                     >
                       <dt className="text-sm min-w-0">
-                        {f.label}
+                        {formatRecapFieldLabel(f.label)}
                         <span
                           className="block text-xs"
                           style={{ color: "var(--spark-text-meta)" }}
@@ -253,7 +254,7 @@ export const SampledQuestionNote: React.FC<Props> = (props) => {
       <ul className="m-0 p-0 list-none flex flex-col gap-1">
         {parts.map((field) => (
           <li key={field.label} className="text-sm flex flex-wrap gap-x-2">
-            <span>{field.label}</span>
+            <span>{formatRecapFieldLabel(field.label)}</span>
             <span className="tabular-nums font-medium">{fieldTotalValue(field)}</span>
             <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
               {fieldTotalNote(field, perStoreDay)}

@@ -65,7 +65,7 @@ import {
   type ChannelLens,
 } from "@/store/channelLensStore";
 import { RebookTopStoresBar } from "./RebookTopStoresBar";
-import { pickTopStoresForWave } from "./rebookTopStores";
+import { pickTopStoresForWave, storeKeysByLabel } from "./rebookTopStores";
 import {
   aggregateSkuSalesBreakdown,
   buildChannelBreakdownRows,
@@ -175,8 +175,9 @@ export interface ConversionBaseNote {
 }
 
 /**
- * Formats the eligible-base note for Conversion % so clients immediately see
- * why the denominator differs from total consumers sampled (e.g. dry/non-retail demos).
+ * What conversion is measured against. The base is samples handed out at
+ * retail and on-premise demos (people sampled when a recap has no sample
+ * count), so it can be higher or lower than the people sampled total.
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function formatConversionBaseNote(args: {
@@ -189,13 +190,12 @@ export function formatConversionBaseNote(args: {
     return { tileNote: "retail & on-premise", exclusionNote: null };
   }
   if (totalSampled > 0 && convEngagements !== totalSampled) {
-    const excludedCount = Math.max(0, totalSampled - convEngagements);
     return {
-      tileNote: `${sold.toLocaleString("en-US")} sold / ${convEngagements.toLocaleString("en-US")} eligible tastings`,
+      tileNote: `${sold.toLocaleString("en-US")} sold / ${convEngagements.toLocaleString("en-US")} samples`,
       exclusionNote:
-        excludedCount > 0
-          ? `Excludes ${excludedCount.toLocaleString("en-US")} dry/non-retail ${excludedCount === 1 ? "sample" : "samples"}`
-          : "Retail & on-premise selling demos only",
+        convEngagements > totalSampled
+          ? "Counts samples, and one person can take several"
+          : "Retail & on-premise demos only",
     };
   }
   return {
@@ -1657,6 +1657,11 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                 ? "on-premise recaps"
                 : "retail & on-premise recaps";
 
+    // Same recaps as units sold, so the two always belong together.
+    const demosWithSales = conv?.recaps ?? 0;
+    const unitsPerDemo =
+      sold > 0 && demosWithSales > 0 ? (sold / demosWithSales).toFixed(1) : null;
+
     return [
       {
         key: "sampled",
@@ -1688,7 +1693,9 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                 formatPercentDelta(sold, conv?.previousSold, priorLabel),
                 uniformSublabel,
               ),
-              note: unitsSoldNote,
+              note: unitsPerDemo
+                ? `${unitsPerDemo} per demo · ${unitsSoldNote}`
+                : unitsSoldNote,
               title: "Inspect units sold by product and retailer",
               infoTip: STAGE_KPI_INFO_TIPS.sold,
               explainSlot: (
@@ -1753,18 +1760,23 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           />
         ),
       },
-      {
-        key: "avg",
-        label: "Avg / event",
-        figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
-        delta: toUniformBandDelta(
-          formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
-          uniformSublabel,
-        ),
-        note: "sampled per event",
-        title: "Plot average sampled per event",
-        infoTip: STAGE_KPI_INFO_TIPS.avg,
-      },
+      // With sales to show, units per demo says more than samples per event.
+      ...(sellingApplies && unitsPerDemo
+        ? []
+        : [
+            {
+              key: "avg" as const,
+              label: "Avg / event",
+              figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
+              delta: toUniformBandDelta(
+                formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
+                uniformSublabel,
+              ),
+              note: "sampled per event",
+              title: "Plot average sampled per event",
+              infoTip: STAGE_KPI_INFO_TIPS.avg,
+            },
+          ]),
     ];
   }, [
     hideSalesMetrics,
@@ -1777,6 +1789,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     totalRecaps,
     priorSampled,
     priorLabel,
+    conv?.recaps,
     uniformSublabel,
     totalEvents,
     sold,
@@ -2504,6 +2517,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                         kind: s.kind,
                       })),
                     )}
+                    storeKeys={storeKeysByLabel(breakdown?.byStore ?? [])}
                     noun="top-performing stores"
                   />
                 ) : null}

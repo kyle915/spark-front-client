@@ -166,6 +166,7 @@ describe("ProgramInsightsPanels SSR rendering", () => {
             restockCount: 0,
             fixPlacementCount: 0,
             deprioritizeCount: 0,
+            needsDataCount: 0,
             rows: [
               {
                 storeKey: "heb-1",
@@ -176,6 +177,7 @@ describe("ProgramInsightsPanels SSR rendering", () => {
                 auditedVisits: 4,
                 consumersSampled: 210,
                 unitsSold: 90,
+                conversionBase: 210,
                 conversionPct: 42.9,
                 inStockPct: 100,
                 avgFacings: 4,
@@ -231,7 +233,7 @@ describe("ProgramInsightsPanels SSR rendering", () => {
     expect(html).toContain("Retailer price dispersion");
     expect(html).toContain("2 missing price tags");
     expect(html).toContain("Tropical Lime");
-    expect(html).toContain("Scale / Rebook");
+    expect(html).toContain("Rebook (1)");
     expect(html).toContain("Buyer pack");
     expect(html).toContain("+3 facings");
     expect(html).toContain("Before and after shelf photo comparison slider");

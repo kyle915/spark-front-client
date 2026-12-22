@@ -86,7 +86,7 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(resolveDistinctEventCount(null)).toBe(0);
     });
 
-    it("renders distinct Events run, across-recaps sub-note, distinct Avg / event, and Purchase Intent badge", () => {
+    it("renders distinct Events run, across-recaps sub-note, units per demo, and Purchase Intent badge", () => {
       mockUseLazyLoadQuery.mockReturnValue({
         currentBreakdown: {
           total: 835,
@@ -156,20 +156,20 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(html).toContain("12 approved recaps");
       // Events run delta: 10 vs 8 = +25% (would be +20% if using recaps 12 vs 10)
       expect(html).toContain("+25%");
-      // Avg / event: round(835 / 10) = 84 vs round(600 / 8) = 75 -> +12%
-      expect(html).toContain("84");
-      expect(html).toContain("+12%");
+      // With sales, units per demo replaces avg per event: 674 / 11 recaps
+      expect(html).toContain("61.3 per demo");
+      expect(html).not.toContain("Avg / event");
       // Eligible conversion denominator note beside Conversion %
       expect(html).toContain('data-testid="conversion-eligible-base-note"');
-      expect(html).toContain("674 sold / 785 eligible tastings");
-      expect(html).toContain("Excludes 50 dry/non-retail samples");
-      // Purchase Intent surfaced cleanly in the top header strip without altering the 5 KPI tabs
+      expect(html).toContain("674 sold / 785 samples");
+      expect(html).toContain("Retail &amp; on-premise demos only");
+      // Purchase Intent surfaced cleanly in the top header strip without altering the 4 KPI tabs
       expect(html).toContain('data-testid="stage-purchase-intent-badge"');
       expect(html).toContain("Purchase intent");
       expect(html).toContain("82%");
       expect(html).toContain("1,000 asked");
-      expect(html.match(/data-testid="fused-kpi-explainer-slot"/g)?.length).toBe(5);
-      expect(html.match(/data-testid="fused-kpi-info-trigger"/g)?.length).toBe(2);
+      expect(html.match(/data-testid="fused-kpi-explainer-slot"/g)?.length).toBe(4);
+      expect(html.match(/data-testid="fused-kpi-info-trigger"/g)?.length).toBe(1);
     });
   });
 
@@ -282,7 +282,7 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
   });
 
   describe("4. Eligible conversion population clarity beside Conversion %", () => {
-    it("explains eligible tastings denominator and excluded dry/non-retail samples", () => {
+    it("says the base is samples, which can be more than people sampled", () => {
       expect(
         formatConversionBaseNote({
           sold: 674,
@@ -290,8 +290,8 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
           totalSampled: 835,
         }),
       ).toEqual({
-        tileNote: "674 sold / 785 eligible tastings",
-        exclusionNote: "Excludes 50 dry/non-retail samples",
+        tileNote: "674 sold / 785 samples",
+        exclusionNote: "Retail & on-premise demos only",
       });
 
       expect(
@@ -301,8 +301,19 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
           totalSampled: 201,
         }),
       ).toEqual({
-        tileNote: "100 sold / 200 eligible tastings",
-        exclusionNote: "Excludes 1 dry/non-retail sample",
+        tileNote: "100 sold / 200 samples",
+        exclusionNote: "Retail & on-premise demos only",
+      });
+
+      expect(
+        formatConversionBaseNote({
+          sold: 458,
+          convEngagements: 2049,
+          totalSampled: 1794,
+        }),
+      ).toEqual({
+        tileNote: "458 sold / 2,049 samples",
+        exclusionNote: "Counts samples, and one person can take several",
       });
 
       expect(
@@ -334,8 +345,8 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(stageSrc).toContain('data-testid="conversion-eligible-base-note"');
 
       const reportsSrc = readSrc("src/components/pages/reports/SparkReports.tsx");
-      expect(reportsSrc).toContain("eligible tastings");
-      expect(reportsSrc).toContain("dry/non-retail");
+      expect(reportsSrc).toContain("Counts samples, and one person can take several");
+      expect(reportsSrc).toContain("Retail & on-premise demos only");
     });
   });
 

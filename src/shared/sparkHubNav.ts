@@ -4,6 +4,8 @@ export interface HubTabItem {
   exact?: boolean;
   adminOnly?: boolean;
   matchPaths?: readonly string[];
+  /** Tabs with a group show as one tab per group, then that group's pages. */
+  group?: string;
 }
 
 export const SCHEDULE_HUB_TABS: readonly HubTabItem[] = [
@@ -55,48 +57,36 @@ export const PEOPLE_HUB_TABS: readonly HubTabItem[] = [
 ];
 
 export const PAYROLL_HUB_TABS: readonly HubTabItem[] = [
-  { label: "Hours", to: "/payroll", adminOnly: true },
   { label: "Timesheet", to: "/timesheet", adminOnly: true },
+  { label: "Pay cycles", to: "/payroll", adminOnly: true },
   { label: "Receipts", to: "/receipts", adminOnly: true },
   { label: "Receipt checks", to: "/receipt-checks", adminOnly: true },
   { label: "Payments", to: "/payments", adminOnly: true },
 ];
 
+/**
+ * Four questions a reader brings: how did it go, which stores, which
+ * products, what did it cost. Each group opens on its first page.
+ */
 export const REPORTS_HUB_TABS: readonly HubTabItem[] = [
-  { label: "Program", to: "/reports", exact: true },
-  { label: "SKU Scorecard", to: "/reports/sku-scorecard" },
-  {
-    label: "Store & Buyer",
-    to: "/buyer-report",
-    matchPaths: ["/buyer-report", "/retailer-pos"],
-  },
-  { label: "Shelf & Voice", to: "/shelf-voice" },
-  { label: "Rebates & Trial", to: "/reports/rebates" },
-  { label: "Field Sampling", to: "/field-sampling-report" },
-  {
-    label: "Budget & P&L",
-    to: "/roi-pacing",
-    matchPaths: ["/roi-pacing", "/demo-costs", "/pnl", "/campaign-cost"],
-  },
-  { label: "Weekly Summaries", to: "/weekly-summaries", adminOnly: true },
+  { group: "Results", label: "Program", to: "/reports", exact: true },
+  { group: "Results", label: "Field Sampling", to: "/field-sampling-report" },
+  { group: "Results", label: "Weekly Summaries", to: "/weekly-summaries", adminOnly: true },
+  { group: "Stores", label: "Buyer Report", to: "/buyer-report" },
+  { group: "Stores", label: "Retailer POS & Lift", to: "/retailer-pos" },
+  { group: "Stores", label: "Shelf & Voice", to: "/shelf-voice" },
+  { group: "Products", label: "SKU Scorecard", to: "/reports/sku-scorecard" },
+  { group: "Products", label: "Rebates & Trial", to: "/reports/rebates" },
+  { group: "Budget", label: "Budget Pacing", to: "/roi-pacing" },
+  { group: "Budget", label: "Demo Costs", to: "/demo-costs" },
+  { group: "Budget", label: "Event P&L", to: "/pnl", adminOnly: true },
+  { group: "Budget", label: "Campaign Cost", to: "/campaign-cost", adminOnly: true },
 ];
 
 export const PHOTOS_HUB_TABS: readonly HubTabItem[] = [
   { label: "All Photos", to: "/photos" },
   { label: "Curated Wall", to: "/photo-wall" },
   { label: "Deck Pins", to: "/photo-wall?pinned=1" },
-];
-
-export const STORE_BUYER_SUBTABS: readonly HubTabItem[] = [
-  { label: "Buyer Report", to: "/buyer-report" },
-  { label: "Retailer POS & Lift", to: "/retailer-pos" },
-];
-
-export const BUDGET_PNL_SUBTABS: readonly HubTabItem[] = [
-  { label: "Budget Pacing", to: "/roi-pacing" },
-  { label: "Demo Costs", to: "/demo-costs" },
-  { label: "Event P&L", to: "/pnl", adminOnly: true },
-  { label: "Campaign Cost", to: "/campaign-cost", adminOnly: true },
 ];
 
 export const BILLING_HUB_TABS: readonly HubTabItem[] = [

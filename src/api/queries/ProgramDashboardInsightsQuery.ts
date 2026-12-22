@@ -85,6 +85,7 @@ export const ProgramDashboardInsightsQuery = graphql`
         restockCount
         fixPlacementCount
         deprioritizeCount
+        needsDataCount
         rows {
           storeKey
           storeName
@@ -94,6 +95,7 @@ export const ProgramDashboardInsightsQuery = graphql`
           auditedVisits
           consumersSampled
           unitsSold
+          conversionBase
           conversionPct
           inStockPct
           avgFacings

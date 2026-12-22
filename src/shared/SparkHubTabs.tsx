@@ -12,6 +12,21 @@ import { prefetchRouteChunk } from "@/routes/routeChunkPrefetch";
 import { useAuthStore } from "@/store/authStore";
 import type { HubTabItem } from "./sparkHubNav";
 
+/** Tabs folded by ``group`` in first-seen order; null when they have none. */
+function groupHubTabs(
+  tabs: readonly HubTabItem[],
+): { name: string; tabs: HubTabItem[] }[] | null {
+  if (!tabs.some((t) => t.group)) return null;
+  const out: { name: string; tabs: HubTabItem[] }[] = [];
+  for (const tab of tabs) {
+    const name = tab.group ?? tab.label;
+    const found = out.find((g) => g.name === name);
+    if (found) found.tabs.push(tab);
+    else out.push({ name, tabs: [tab] });
+  }
+  return out;
+}
+
 export const SparkHubTabs: React.FC<{
   tabs: readonly HubTabItem[];
   ariaLabel: string;
@@ -122,6 +137,59 @@ export const SparkHubTabs: React.FC<{
   }, [measure]);
 
   if (visible.length <= 1) return null;
+
+  const groups = groupHubTabs(visible);
+  if (groups) {
+    const current =
+      groups.find((g) => g.tabs.some((t) => t.to === activeKey)) ?? null;
+    return (
+      <div className="space-y-2 max-w-full print:hidden">
+        <nav
+          aria-label={ariaLabel}
+          className="spark-hub-tabs max-w-full overflow-x-auto spark-scroll-fade"
+        >
+          {groups.map((g) => {
+            const active = g === current;
+            const to = g.tabs[0].to;
+            return (
+              <Link
+                key={g.name}
+                to={to}
+                onMouseEnter={() => warmTab(to, active)}
+                onFocus={() => warmTab(to, active)}
+                aria-current={active ? "true" : undefined}
+                className={`spark-hub-tab whitespace-nowrap no-underline ${active ? "is-active" : ""}`}
+              >
+                {g.name}
+              </Link>
+            );
+          })}
+        </nav>
+        {current && current.tabs.length > 1 ? (
+          <nav
+            aria-label={`${current.name} reports`}
+            className="pill-group max-w-full overflow-x-auto"
+          >
+            {current.tabs.map((tab) => {
+              const active = isTabActive(tab);
+              return (
+                <Link
+                  key={tab.to}
+                  to={tab.to}
+                  onMouseEnter={() => warmTab(tab.to, active)}
+                  onFocus={() => warmTab(tab.to, active)}
+                  aria-current={active ? "page" : undefined}
+                  className={`pill-btn whitespace-nowrap no-underline ${active ? "on" : ""}`}
+                >
+                  {tab.label}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <nav

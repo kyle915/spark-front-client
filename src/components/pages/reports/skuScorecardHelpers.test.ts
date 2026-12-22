@@ -246,7 +246,7 @@ describe("R12 SparkHubTabs longest-match fix & route wiring", () => {
     );
 
     expect(html).toContain(
-      'aria-current="page" class="spark-hub-tab whitespace-nowrap no-underline is-active" href="/reports/sku-scorecard"',
+      'aria-current="page" class="pill-btn whitespace-nowrap no-underline on" href="/reports/sku-scorecard"',
     );
     expect(html).toContain(
       'class="spark-hub-tab whitespace-nowrap no-underline " href="/reports"',
@@ -267,7 +267,7 @@ describe("R12 SparkHubTabs longest-match fix & route wiring", () => {
     );
 
     expect(html).toContain(
-      'aria-current="page" class="spark-hub-tab whitespace-nowrap no-underline is-active" href="/reports"',
+      'aria-current="page" class="pill-btn whitespace-nowrap no-underline on" href="/reports"',
     );
     expect(html).toContain(
       'class="spark-hub-tab whitespace-nowrap no-underline " href="/reports/sku-scorecard"',

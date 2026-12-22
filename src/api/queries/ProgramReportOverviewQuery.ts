@@ -77,6 +77,14 @@ export const ProgramReportOverviewQuery = graphql`
         kind
         consumers
         recaps
+        storeKey
+      }
+      retailerCount
+      byRetailer {
+        label
+        kind
+        consumers
+        recaps
       }
       byState {
         label
@@ -103,6 +111,14 @@ export const ProgramReportOverviewQuery = graphql`
         recaps
       }
       byStore {
+        label
+        kind
+        consumers
+        recaps
+        storeKey
+      }
+      retailerCount
+      byRetailer {
         label
         kind
         consumers

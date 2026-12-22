@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BUDGET_PNL_SUBTABS, HUB_PARENT_BY_PREFIX } from "@/shared/sparkHubNav";
+import { REPORTS_HUB_TABS, HUB_PARENT_BY_PREFIX } from "@/shared/sparkHubNav";
 import { routeTitleFor } from "@/layout/routeTitles";
 import { COMMAND_PALETTE_ROUTES } from "@/layout/commandPaletteActions";
 import { hasRouteChunkPrefetch } from "@/routes/routeChunkPrefetch";
@@ -48,11 +48,11 @@ describe("Tier 2 (#4, #5, #6) & Tier 3 (#7) frontend integration guardrails", ()
     expect(routes).toContain('<Navigate to="/account-map" replace />');
     expect(routes).toContain('<Navigate to="/recaps/list" replace />');
 
-    expect(BUDGET_PNL_SUBTABS.some((t) => t.to === "/campaign-cost")).toBe(true);
+    expect(REPORTS_HUB_TABS.some((t) => t.group === "Budget" && t.to === "/campaign-cost")).toBe(true);
     const reportsParent = HUB_PARENT_BY_PREFIX.find((p) => p.hubPath === "/reports");
     expect(reportsParent?.prefixes).toContain("/campaign-cost");
 
-    expect(campaignCost).toContain("BUDGET_PNL_SUBTABS");
+    expect(campaignCost).toContain("REPORTS_HUB_TABS");
     expect(campaignCost).toContain("SparkPageHeader");
     expect(settings).toContain('to="/customize-theme"');
     expect(settings).toContain('to="/legal-acceptances"');

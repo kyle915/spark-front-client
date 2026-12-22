@@ -1,3 +1,4 @@
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
@@ -75,7 +76,6 @@ import PresentModeControl from "@/shared/PresentModeControl";
 const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
 import {
   REPORTS_HUB_TABS,
-  STORE_BUYER_SUBTABS,
   type HubTabItem,
 } from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
@@ -349,7 +349,7 @@ const BuyerReportBody: React.FC<{
   const showAlert = useAlertStore((s) => s.showAlert);
   const tenantId = useAuthStore((s) => s.tenantId);
   const brandLabel = useAuthStore(
-    (s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Brand",
+    (s) => tenantDisplayName(s.tenantMeta?.requestUrlName, s.tenantSlug) || "Brand",
   );
   const [rowSearch, setRowSearch] = useState("");
   const [quickFilter, setQuickFilter] = useState<BuyerReportQuickFilter>("all");
@@ -2618,7 +2618,8 @@ function withBuyerPeriodQuery(
 export const BuyerReportPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
   const tenantName = useAuthStore(
-    (s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Active workspace",
+    (s) =>
+      tenantDisplayName(s.tenantMeta?.requestUrlName, s.tenantSlug) || "Your brand",
   );
   const [searchParams, setSearchParams] = useSearchParams();
   const sharedPeriod = useReportingPeriodStore((s) => s.period);
@@ -2784,23 +2785,11 @@ export const BuyerReportPage: React.FC = () => {
       ),
     [range, customStart, customEnd],
   );
-  const subTabs = useMemo(
-    () =>
-      withBuyerPeriodQuery(
-        STORE_BUYER_SUBTABS,
-        "/buyer-report",
-        range,
-        customStart,
-        customEnd,
-      ),
-    [range, customStart, customEnd],
-  );
 
   return (
     <div className="space-y-5 w-full spark-scale">
       <div data-present-hide="true" className="flex flex-wrap items-center gap-2">
         <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
-        <SparkHubTabs tabs={subTabs} ariaLabel="Store & buyer views" />
       </div>
 
       <SparkPageHeader
