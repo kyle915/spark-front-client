@@ -16,6 +16,7 @@ import {
 import { useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { GetCustomRecapQuery } from "@/api/queries/CustomRecapsQuery";
 import type { CustomRecapsQueryDetailsQuery as CustomRecapDetailQueryType } from "@api/queries/__generated__/CustomRecapsQueryDetailsQuery.graphql";
@@ -150,7 +151,7 @@ export function RecapQuickPeekSheet({
   onPrev,
   onNext,
   isClient,
-  allowClientApprove = false,
+  allowClientApprove: mayApprove = false,
   forceApproved = false,
   approving = false,
   onApprove,
@@ -158,8 +159,8 @@ export function RecapQuickPeekSheet({
   onDecline,
   declining = false,
   onRequestFeedback,
-  onCopyShareLink,
-  onOpenShareModal,
+  onCopyShareLink: copyShareLink,
+  onOpenShareModal: openShareModal,
   onDownloadPdf,
   fullHref,
   onOpenFull,
@@ -203,6 +204,10 @@ export function RecapQuickPeekSheet({
   merchandisingSignals?: readonly { readonly code: string; readonly label: string; readonly source: string }[] | null;
   onRecapUpdated?: (recap: RecapQuickPeekItem) => void;
 }) {
+  const viewOnly = useViewOnly();
+  const allowClientApprove = mayApprove && !viewOnly;
+  const onCopyShareLink = viewOnly ? undefined : copyShareLink;
+  const onOpenShareModal = viewOnly ? undefined : openShareModal;
   const baLabel = useBaLabel();
   const showAlert = useAlertStore((s) => s.showAlert);
   const environment = useRelayEnvironment();

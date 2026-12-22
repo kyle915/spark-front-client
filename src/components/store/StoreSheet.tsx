@@ -79,6 +79,7 @@ import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import { storeDossierPublicUrl } from "@/utils/publicHosts";
 import { rememberWorkspaceJumpRecent } from "@/layout/jumpRecents";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const StoreProfileSkeleton: React.FC = () => (
   <div
@@ -249,6 +250,7 @@ const FirstTimeDoorCard: React.FC<{
       className="space-y-4 py-1"
       data-testid="store-sheet-first-time-door"
     >
+      <CanEdit>
       <div
         data-testid="store-sheet-triage-bar"
         aria-label="Store action and triage controls"
@@ -334,6 +336,7 @@ const FirstTimeDoorCard: React.FC<{
           </a>
         </div>
       </div>
+      </CanEdit>
 
       <div className="spark-card p-5 space-y-4">
         <div className="space-y-2">
@@ -418,6 +421,7 @@ const FirstTimeDoorCard: React.FC<{
         </p>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
+          <CanEdit>
           <button
             type="button"
             onClick={() => {
@@ -433,6 +437,7 @@ const FirstTimeDoorCard: React.FC<{
           >
             Schedule visit
           </button>
+          </CanEdit>
           <Link
             to={mapHref}
             onClick={onClose}
@@ -441,6 +446,7 @@ const FirstTimeDoorCard: React.FC<{
             View on Account Map
           </Link>
           {banner && effectiveTenant ? (
+            <CanEdit>
             <button
               type="button"
               data-testid="first-time-door-buyer-pack-btn"
@@ -460,6 +466,7 @@ const FirstTimeDoorCard: React.FC<{
               <Presentation size={13} strokeWidth={1.85} aria-hidden="true" />
               <span>Build banner Buyer Pack</span>
             </button>
+            </CanEdit>
           ) : null}
           <button
             type="button"
@@ -802,6 +809,7 @@ export const StoreSheet: React.FC = () => {
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
         {repeatDemoHref ? (
+          <CanEdit>
           <button
             type="button"
             data-testid="store-sheet-book-repeat-btn"
@@ -815,8 +823,10 @@ export const StoreSheet: React.FC = () => {
             <CalendarPlus size={13} strokeWidth={1.9} aria-hidden="true" />
             <span>Book Repeat Demo</span>
           </button>
+          </CanEdit>
         ) : null}
         {resolvedMeta?.shareToken ? (
+          <CanEdit>
           <button
             type="button"
             data-testid="store-sheet-copy-dossier-btn"
@@ -831,6 +841,7 @@ export const StoreSheet: React.FC = () => {
             )}
             <span>{dossierCopied ? "Copied" : "Copy Dossier"}</span>
           </button>
+          </CanEdit>
         ) : null}
       </div>
       {fullPageHref ? (
@@ -916,6 +927,7 @@ export const StoreSheet: React.FC = () => {
                       <span>Export CSV</span>
                     </button>
                     {!resolvedMeta.isClient ? (
+                      <CanEdit>
                       <button
                         type="button"
                         role="menuitem"
@@ -934,11 +946,13 @@ export const StoreSheet: React.FC = () => {
                           {resolvedMeta.rebooking ? "Rebooking…" : "Rebook last crew"}
                         </span>
                       </button>
+                      </CanEdit>
                     ) : null}
                     <div className="spark-row-overflow-divider" role="separator" />
                   </>
                 ) : null}
                 {chainBanner ? (
+                  <CanEdit>
                   <button
                     type="button"
                     role="menuitem"
@@ -963,6 +977,7 @@ export const StoreSheet: React.FC = () => {
                     <Presentation size={13} strokeWidth={1.75} aria-hidden="true" />
                     <span>Build Buyer Pack</span>
                   </button>
+                  </CanEdit>
                 ) : null}
                 <Link
                   to={mapHref}

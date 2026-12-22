@@ -81,6 +81,7 @@ import {
 } from "./tableMagnitudeMath";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { TableHairlineMeter } from "./TableHairlineMeter";
+import { CanEdit } from "@/shared/ViewOnly";
 
 export type SkuScorecardItemWithBases = SkuScorecardItemLike & {
   readonly conversionSampledBase?: number | null | undefined;
@@ -2145,6 +2146,7 @@ const SkuScorecardBody: React.FC<{
                         </>
                       )}
                     </button>
+                    <CanEdit>
                     <button
                       type="button"
                       data-testid="sku-build-focused-deck-btn"
@@ -2154,6 +2156,7 @@ const SkuScorecardBody: React.FC<{
                       <Presentation size={12} strokeWidth={1.75} />
                       Build Buyer Deck for Selected SKUs
                     </button>
+                    </CanEdit>
                   </>
                 ) : null}
               </div>
@@ -2337,6 +2340,7 @@ export default function SkuScorecardPage() {
                     value={uiRangeKey}
                     onChange={handleRangeKey}
                   />
+                  <CanEdit>
                   <button
                     type="button"
                     data-testid="toggle-saved-views-btn"
@@ -2360,6 +2364,8 @@ export default function SkuScorecardPage() {
                     <Bookmark size={13.5} strokeWidth={1.85} aria-hidden="true" />
                     <span>Saved views</span>
                   </button>
+                  </CanEdit>
+                  <CanEdit>
                   <SparkGhostButton
                     data-testid="sku-scorecard-pin-proof-btn"
                     onClick={() => {
@@ -2385,6 +2391,7 @@ export default function SkuScorecardPage() {
                   >
                     Pin insight to Buyer Proof Pack
                   </SparkGhostButton>
+                  </CanEdit>
                   <SparkGhostButton
                     data-testid="sku-scorecard-ask-spark-btn"
                     onClick={() => {
@@ -2413,6 +2420,7 @@ export default function SkuScorecardPage() {
 
             {savedViewsOpen && (
               <div className="mb-4">
+                <CanEdit>
                 <SavedViewsDigestBar
                   surface="sku_scorecard"
                   defaultPlaceholder="SKU Scorecard · Last 90 days"
@@ -2433,6 +2441,7 @@ export default function SkuScorecardPage() {
                     if (f.customTo !== undefined) handleCustomTo(f.customTo);
                   }}
                 />
+                </CanEdit>
               </div>
             )}
 

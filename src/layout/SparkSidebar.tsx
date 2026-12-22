@@ -34,6 +34,9 @@ import { useAlertStore } from "@/store/alertStore";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useViewOnly } from "@/hooks/useViewOnly";
+import { CanEdit } from "@/shared/ViewOnly";
+import { viewOnlyPageKind } from "./viewOnlyPages";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { setAppearance, useAppearance } from "@/theme/appearance";
@@ -1369,6 +1372,7 @@ export const SparkSidebar: React.FC = () => {
     tenantSlug,
     tenantMeta?.requestUrlName,
   );
+  const viewOnly = useViewOnly();
   const visibleSections: NavSection[] = SECTIONS.filter(
     (s) => (!s.adminOnly || !isClient) && (!s.clientOnly || isClient),
   ).map((s) => {
@@ -1382,6 +1386,7 @@ export const SparkSidebar: React.FC = () => {
           (!MULTI_AGENCY_SIDEBAR_PATHS.has(it.to) && it.to !== "/demo-costs"),
       );
     }
+    if (viewOnly) items = items.filter((it) => !viewOnlyPageKind(it.to));
     if (s.title === "Recaps") {
       if (!missingRecapsOn) {
         items = items.filter((it) => it.to !== "/recaps/missing");
@@ -1640,6 +1645,7 @@ export const SparkSidebar: React.FC = () => {
           </ErrorBoundary>
         </div>
 
+        <CanEdit>
         <div className="spark-sidebar-cta-wrap px-3 pt-2.5 pb-1 shrink-0">
           <Link
             to="/requests/create"
@@ -1670,6 +1676,7 @@ export const SparkSidebar: React.FC = () => {
             <span className="spark-sidebar-label truncate">{ctaLabel}</span>
           </Link>
         </div>
+        </CanEdit>
 
         {/* Phones have no room for these in the top bar. */}
         <div className="md:hidden px-3 pb-1 shrink-0">

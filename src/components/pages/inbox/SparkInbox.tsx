@@ -18,6 +18,7 @@ import {
   type IEnvironment,
 } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import {
   ArrowRight,
   Check,
@@ -464,6 +465,11 @@ const ClientInbox: React.FC = () => {
   const [bulkDeclineOpen, setBulkDeclineOpen] = useState(false);
   const [bulkDeclineReason, setBulkDeclineReason] = useState("");
   const [briefCopied, setBriefCopied] = useState(false);
+  const viewOnly = useViewOnly();
+  const canDecide = useCallback(
+    (item: Parameters<typeof isInboxItemActionable>[0]) => !viewOnly && isInboxItemActionable(item),
+    [viewOnly],
+  );
   const [selectedUuids, setSelectedUuids] = useState<Set<string>>(new Set());
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
   const [activeUuid, setActiveUuid] = useState<string | null>(null);
@@ -694,7 +700,10 @@ const ClientInbox: React.FC = () => {
 
   const streamTabs: readonly LeafTabOption<InboxHubStream>[] = useMemo(
     () => [
-      { key: "needs_you", label: `Needs You · ${counts.all}` },
+      {
+        key: "needs_you",
+        label: `${viewOnly ? "Open items" : "Needs You"} · ${counts.all}`,
+      },
       {
         key: "activity",
         label:
@@ -710,7 +719,7 @@ const ClientInbox: React.FC = () => {
             : "Client Feedback",
       },
     ],
-    [counts.all, effectiveActivityUnread, feedbackSummary.open],
+    [counts.all, effectiveActivityUnread, feedbackSummary.open, viewOnly],
   );
 
   const loadMorePending = useCallback(async () => {
@@ -1230,12 +1239,12 @@ const ClientInbox: React.FC = () => {
           toggleSelectOne(activeItem.uuid);
         }
       } else if (e.key === "a") {
-        if (activeItem && isInboxItemActionable(activeItem)) {
+        if (activeItem && canDecide(activeItem)) {
           e.preventDefault();
           void handleApprove(activeItem.uuid);
         }
       } else if (e.key === "d") {
-        if (activeItem && isInboxItemActionable(activeItem)) {
+        if (activeItem && canDecide(activeItem)) {
           e.preventDefault();
           setDeclineFor((cur) =>
             cur === activeItem.uuid ? null : activeItem.uuid,
@@ -1268,6 +1277,7 @@ const ClientInbox: React.FC = () => {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     activeStream,
+    canDecide,
     peekIndex,
     items.length,
     activeItem,
@@ -1288,8 +1298,8 @@ const ClientInbox: React.FC = () => {
   );
 
   const bulkApprovableCount = useMemo(
-    () => approvableSelectedUuids(allItems, selectedUuids).length,
-    [allItems, selectedUuids],
+    () => viewOnly ? 0 : approvableSelectedUuids(allItems, selectedUuids).length,
+    [allItems, selectedUuids, viewOnly],
   );
 
   const handleMarkEverythingRead = () => {
@@ -1321,7 +1331,7 @@ const ClientInbox: React.FC = () => {
     { key: "unread", label: "Unread", count: quickCounts.unread },
     {
       key: "needs_action",
-      label: "Needs Action",
+      label: viewOnly ? "Open" : "Needs Action",
       count: quickCounts.needsAction,
     },
   ];
@@ -1352,7 +1362,7 @@ const ClientInbox: React.FC = () => {
           confirmedBaCount: item.confirmedBaCount,
           openShiftsOpen: item.openShiftsOpen,
           fullHref: `/request/view/${item.uuid}`,
-          canApprove: isInboxItemActionable(item),
+          canApprove: canDecide(item),
           isApprovedOptimistic: optimisticallyResolved.has(item.uuid),
         }
       : null;
@@ -1369,14 +1379,22 @@ const ClientInbox: React.FC = () => {
       <SparkPageHeader
         eyebrow={
           effectiveActivityUnread > 0
-            ? `${effectiveActivityUnread} unread · ${counts.all} awaiting action`
+            ? `${effectiveActivityUnread} unread · ${counts.all} ${viewOnly ? "open" : "awaiting action"}`
             : counts.all > 0
-              ? `${counts.all} awaiting action · unified workspace feed`
+              ? `${counts.all} ${viewOnly ? "open" : "awaiting action"} · unified workspace feed`
               : "Unified workspace feed"
         }
         title="Inbox & Activity"
-        support="Actionable approvals, recent workspace updates, and client recap feedback in one feed."
-        infoTip="Use j/k to step through the split-pane queue, x to select, a to approve, d to decline, e to dismiss (with Undo), and Enter to open the full request."
+        support={
+          viewOnly
+            ? "Requests and recaps still open, and recent updates, in one feed."
+            : "Actionable approvals, recent workspace updates, and client recap feedback in one feed."
+        }
+        infoTip={
+          viewOnly
+            ? "Use j/k to step through the split-pane queue, x to select, e to dismiss (with Undo), and Enter to open the full request."
+            : "Use j/k to step through the split-pane queue, x to select, a to approve, d to decline, e to dismiss (with Undo), and Enter to open the full request."
+        }
         action={
           <>
             <LinkedSheetChip />
@@ -1804,7 +1822,7 @@ const ClientInbox: React.FC = () => {
                         const isActiveRow = i === effectiveActiveIndex;
                         const isExiting = exitingUuids.has(it.uuid);
                         const rowPhase = rowPhases[it.uuid] ?? "idle";
-                        const actionable = isInboxItemActionable(it);
+                        const actionable = canDecide(it);
                         const unreadDotColor =
                           it.kind === "sla"
                             ? "var(--spark-orange)"
@@ -1888,7 +1906,11 @@ const ClientInbox: React.FC = () => {
                                   }
                                 }}
                                 className="flex-1 min-w-0 cursor-pointer text-left"
-                                title="Click to inspect and triage (j / k to step, a to approve)"
+                                title={
+                                  viewOnly
+                                    ? "Click to open the details (j / k to step)"
+                                    : "Click to inspect and triage (j / k to step, a to approve)"
+                                }
                               >
                                 <div className="flex items-baseline justify-between gap-2">
                                   <p
@@ -2004,7 +2026,7 @@ const ClientInbox: React.FC = () => {
                                     className="text-xs font-semibold hover:underline cursor-pointer"
                                     style={{ color: meta.tone }}
                                   >
-                                    {meta.cta}
+                                    {viewOnly ? "View" : meta.cta}
                                   </button>
                                 )}
                                 <button
@@ -2355,12 +2377,12 @@ const ClientInbox: React.FC = () => {
                 }}
                 approving={Boolean(active && actingOn?.uuid === active.uuid)}
                 onApprove={
-                  active && isInboxItemActionable(active)
+                  active && canDecide(active)
                     ? (it) => void handleApprove(it.uuid)
                     : undefined
                 }
                 onDecline={
-                  active && isInboxItemActionable(active)
+                  active && canDecide(active)
                     ? (it) => {
                         setDeclineFor(it.uuid);
                         setDeclineReason("");

@@ -1,43 +1,16 @@
-import React, { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import React, { Suspense, useMemo, useState, type ReactNode } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
-import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { ProgramDashboardInsightsQuery } from "@/api/queries/ProgramDashboardInsightsQuery";
 import type { ProgramDashboardInsightsQuery as InsightsQueryType } from "@/api/queries/__generated__/ProgramDashboardInsightsQuery.graphql";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { useDistributorScope } from "@/hooks/useViewOnly";
 import {
   buildRebookWaveHref,
   computeNextMonthWindow,
 } from "@/components/charts/rebookTopStores";
 import { SparkConfirm } from "@/shared/SparkConfirm";
 import { pickRebookStores, type RebookStore } from "./clientHomeInsights";
-
-const DISTRIBUTOR_SCOPE_GQL = `
-  query RebookDistributorScope($tenantId: ID) {
-    myDistributorScope(tenantId: $tenantId) { isDistributorScoped }
-  }
-`;
-
-/** Distributor logins are read-only. Null until known, so the block never flashes. */
-function useIsDistributorScoped(tenantId: string, enabled: boolean): boolean | null {
-  const [answer, setAnswer] = useState<{ tenantId: string; scoped: boolean } | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    executeAuthenticatedGraphQL<{
-      myDistributorScope?: { isDistributorScoped: boolean } | null;
-    }>(DISTRIBUTOR_SCOPE_GQL, { tenantId }, { operationKind: "query" })
-      .then((res) => {
-        const scope = res.data?.myDistributorScope;
-        if (active && scope) setAnswer({ tenantId, scoped: scope.isDistributorScoped });
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [tenantId, enabled]);
-  return answer?.tenantId === tenantId ? answer.scoped : null;
-}
 
 export const RebookBlock: React.FC<{
   stores: ReadonlyArray<RebookStore>;
@@ -126,7 +99,8 @@ const RebookLoader: React.FC<RebookProps> = ({ periodLabel, children, ...variabl
   );
   const rows = data.tenantProgramDashboardInsights?.storeActionMatrix?.rows;
   const stores = useMemo(() => pickRebookStores(rows ?? []), [rows]);
-  const scoped = useIsDistributorScoped(variables.tenantId, stores.length > 0);
+  // Null until known, so the block never flashes for a view-only login.
+  const scoped = useDistributorScope()?.isDistributorScoped;
   return (
     <>
       {children(

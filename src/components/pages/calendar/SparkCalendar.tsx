@@ -80,6 +80,7 @@ import {
   resolveCoverageRailOpen,
   writeCoverageRailPref,
 } from "./calendarStaffingUtils";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const InviteBAModal = lazy(() => import("@/requests/InviteBAModal"));
 const BAProfileModal = lazy(
@@ -569,6 +570,7 @@ const CalendarAgendaView: React.FC<{
                       {dayShifts.length} {dayShifts.length === 1 ? "shift" : "shifts"}
                     </span>
                   </div>
+                  <CanEdit>
                   <button
                     type="button"
                     onClick={() => onScheduleSlot(day)}
@@ -581,6 +583,7 @@ const CalendarAgendaView: React.FC<{
                     <Plus size={12} aria-hidden />
                     <span>Add</span>
                   </button>
+                  </CanEdit>
                 </div>
                 <div className="divide-y divide-[var(--spark-border)]">
                   {dayShifts.map((s) => {
@@ -738,6 +741,7 @@ const TimeGrid: React.FC<{
                   >
                     {d.getDate()}
                   </span>
+                  <CanEdit>
                   <button
                     type="button"
                     onClick={() => onScheduleSlot(d)}
@@ -752,6 +756,7 @@ const TimeGrid: React.FC<{
                   >
                     <Plus size={11} />
                   </button>
+                  </CanEdit>
                 </div>
               );
             })}
@@ -821,6 +826,7 @@ const TimeGrid: React.FC<{
                     const slotKey = `${dayYmd}:${h}`;
                     const isDropOver = dragOverKey === slotKey;
                     return (
+                      <CanEdit key={h}>
                       <button
                         key={h}
                         type="button"
@@ -875,6 +881,7 @@ const TimeGrid: React.FC<{
                           {formatGhostSlotLabel(h)}
                         </span>
                       </button>
+                      </CanEdit>
                     );
                   })}
 
@@ -1319,6 +1326,7 @@ const MonthGrid: React.FC<{
                     >
                       {day.getDate()}
                     </button>
+                    <CanEdit>
                     <button
                       type="button"
                       onClick={() => onScheduleSlot(day)}
@@ -1332,6 +1340,7 @@ const MonthGrid: React.FC<{
                     >
                       <Plus size={11} />
                     </button>
+                    </CanEdit>
                   </div>
                   <div className="space-y-1">
                     {visibleShifts.map((s) => {
@@ -1854,6 +1863,7 @@ const SparkCalendarInner: React.FC<{
                   {orderedShifts.length === 1 ? "shift" : "shifts"} scheduled
                 </p>
               </div>
+              <CanEdit>
               <button
                 type="button"
                 onClick={() => handleScheduleSlot(anchor)}
@@ -1861,15 +1871,22 @@ const SparkCalendarInner: React.FC<{
               >
                 + Add shift
               </button>
+              </CanEdit>
             </div>
             {orderedShifts.length === 0 ? (
               <SparkEmptyState
                 illustration="calendar"
                 illustrationSize="xs"
                 title="No activations scheduled"
-                body="No activations scheduled on this day yet. Click any time slot to schedule a demo."
+                body={
+                  <>
+                    No activations scheduled on this day yet.{" "}
+                    <CanEdit>Click any time slot to schedule a demo.</CanEdit>
+                  </>
+                }
                 className="!border-0 !bg-transparent !py-6 !px-4"
                 action={
+                  <CanEdit>
                   <button
                     type="button"
                     onClick={() => handleScheduleSlot(anchor)}
@@ -1877,6 +1894,7 @@ const SparkCalendarInner: React.FC<{
                   >
                     + Schedule demo
                   </button>
+                  </CanEdit>
                 }
               />
             ) : (
@@ -2564,6 +2582,7 @@ export default function SparkCalendar() {
                 ) : null}
               </button>
             ) : null}
+            <CanEdit>
             <button
               type="button"
               onClick={() => navigate(buildScheduleHref(anchor))}
@@ -2576,6 +2595,7 @@ export default function SparkCalendar() {
               <Plus size={14} strokeWidth={1.85} />
               Schedule demo
             </button>
+            </CanEdit>
             <div ref={moreMenuRef} className="relative">
               <button
                 type="button"

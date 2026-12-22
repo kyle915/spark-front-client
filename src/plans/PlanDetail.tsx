@@ -14,6 +14,7 @@ import React, {
   useState,
 } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import { toSafeExternalHref, toSafeHref } from "@/utils/safeUrl";
 import {
   useLazyLoadQuery,
@@ -117,6 +118,7 @@ import {
   extractStateCodeFromAddress,
 } from "@/shared/usStates";
 import "@/plans/plans.css";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const BuyerProofPackSheet = lazy(
   () => import("@/components/pages/reports/BuyerProofPackSheet"),
@@ -1495,6 +1497,7 @@ const PlanScheduleSection: React.FC<{
                 </button>
               ) : null}
               {isDrop && r.caseDropProofToken ? (
+                <CanEdit>
                 <button
                   type="button"
                   role="menuitem"
@@ -1516,6 +1519,7 @@ const PlanScheduleSection: React.FC<{
                   <QrCode size={12} aria-hidden="true" />
                   <span>QR proof link</span>
                 </button>
+                </CanEdit>
               ) : null}
               <Link
                 to={`/request/view/${r.uuid}`}
@@ -2768,7 +2772,8 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
   const { showAlert } = useAlertStore();
   const { tenantId } = useAuthStore();
   const { isAdmin, isClient } = useSparkRole();
-  const canEditPlan = isAdmin || isClient;
+  const viewOnly = useViewOnly();
+  const canEditPlan = isAdmin || (isClient && !viewOnly);
   const environment = useRelayEnvironment();
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -3152,6 +3157,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
               <PlanMoreMenu label="More plan actions">
                 {(close) => (
                   <>
+                    <CanEdit>
                     <button
                       type="button"
                       role="menuitem"
@@ -3163,6 +3169,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                     >
                       Buyer readout
                     </button>
+                    </CanEdit>
                     {canEditPlan ? (
                       <>
                         <Link

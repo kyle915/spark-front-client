@@ -209,6 +209,8 @@ import { ResolveRecapClientFeedbackMutation } from "@/api/mutations/ResolveRecap
 import type { ResolveRecapClientFeedbackMutation as ResolveRecapClientFeedbackMutationType } from "@/api/mutations/__generated__/ResolveRecapClientFeedbackMutation.graphql";
 import { recapTypeForRow } from "@/lib/activationBucket";
 import { isLetterType, isSignatureType, letterValue, signatureSrc } from "./retailerSignoff";
+import { CanEdit } from "@/shared/ViewOnly";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 const RecapQualityPanel = lazy(() => import("./RecapQualityPanel"));
 const RecapReviewChecks = lazy(() => import("./RecapReviewChecks"));
@@ -645,6 +647,7 @@ const RecapCustomViewInner = ({
   const location = useLocation();
   const navigate = useNavigate();
   const { isAdmin, isClient } = useSparkRole();
+  const viewOnly = useViewOnly();
   // Brand clients see "First L." — never an ambassador's full name.
   const baLabel = useBaLabel();
   const environment = useRelayEnvironment();
@@ -2290,6 +2293,7 @@ const RecapCustomViewInner = ({
                   </span>
                 ) : null}
                 {isClient ? (
+                  <CanEdit>
                   <button
                     type="button"
                     onClick={openShare}
@@ -2299,6 +2303,7 @@ const RecapCustomViewInner = ({
                     <Share2 size={14} strokeWidth={1.85} aria-hidden />
                     <span>Share</span>
                   </button>
+                  </CanEdit>
                 ) : repeatHref ? (
                   <Link
                     to={repeatHref}
@@ -4219,6 +4224,7 @@ const RecapCustomViewInner = ({
                             ) : null}
                           </div>
 
+                          <CanEdit>
                           <button
                             type="button"
                             data-testid="recap-share-album-btn"
@@ -4243,6 +4249,7 @@ const RecapCustomViewInner = ({
                             <Link2 size={13} strokeWidth={1.9} aria-hidden />
                             <span>{sharingAlbum ? "Sharing…" : "Share album"}</span>
                           </button>
+                          </CanEdit>
                         </div>
                       </div>
 
@@ -4558,6 +4565,7 @@ const RecapCustomViewInner = ({
                                         data-no-print=""
                                       >
                                         {isImage && photoWallId ? (
+                                          <CanEdit>
                                           <LikeBurst
                                             active={isPinned}
                                             className="rounded-full"
@@ -4612,6 +4620,7 @@ const RecapCustomViewInner = ({
                                               />
                                             </button>
                                           </LikeBurst>
+                                          </CanEdit>
                                         ) : null}
 
                                         {!isClient && (
@@ -4939,6 +4948,7 @@ const RecapCustomViewInner = ({
                 resolvedAt={recap.clientSignoffResolvedAt}
                 resolvedBy={recap.clientSignoffResolvedBy}
                 busy={isSigningOff}
+                readOnly={viewOnly}
                 approved={recap.approved}
                 onApprove={() => handleApprove(false)}
                 approving={isApproving || approvePhase !== "idle"}
@@ -5444,6 +5454,7 @@ const RecapCustomViewInner = ({
                     : "Generate and download this recap as a PDF"
                 }
               />
+              <CanEdit>
               <button
                 onClick={() => {
                   if (!recap.shareToken) {
@@ -5457,6 +5468,7 @@ const RecapCustomViewInner = ({
               >
                 Share
               </button>
+              </CanEdit>
             </div>
           </div>
 
@@ -5554,6 +5566,7 @@ const RecapCustomViewInner = ({
                     resolvedAt={recap.clientSignoffResolvedAt}
                     resolvedBy={recap.clientSignoffResolvedBy}
                     busy={isSigningOff}
+                    readOnly={viewOnly}
                     approved={recap.approved}
                     onApprove={() => handleApprove(false)}
                     approving={isApproving || approvePhase !== "idle"}

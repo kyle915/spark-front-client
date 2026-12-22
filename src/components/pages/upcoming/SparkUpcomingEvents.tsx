@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpDown,
@@ -351,6 +352,7 @@ const Inner: React.FC<{
   const setMode = useTerritoryStore((s) => s.setMode);
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [refreshKey, setRefreshKey] = useState(0);
+  const viewOnly = useViewOnly();
   const [rescheduleRow, setRescheduleRow] = useState<UpcomingRow | null>(null);
   const [peekKey, setPeekKey] = useState<string | null>(null);
   const [readinessFilter, setReadinessFilter] =
@@ -962,7 +964,7 @@ const Inner: React.FC<{
               activeKey={peekKey}
               onPeek={handleOpenPeek}
               onDownloadIcs={handleExportRowIcs}
-              onReschedule={(row) => setRescheduleRow(row)}
+              onReschedule={viewOnly ? undefined : (row) => setRescheduleRow(row)}
               onPeekStore={peekStore}
             />
           ) : (
@@ -1180,7 +1182,7 @@ const Inner: React.FC<{
                               >
                                 <Store size={13} />
                               </button>
-                              {isUpcomingRowReschedulable(row) ? (
+                              {!viewOnly && isUpcomingRowReschedulable(row) ? (
                                 <button
                                   type="button"
                                   onClick={() => setRescheduleRow(row)}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import { Link } from "react-router";
 import {
   ArrowUpRight,
@@ -384,6 +385,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
   initialEnrichment,
   skipNetworkFetch = false,
 }) => {
+  const viewOnly = useViewOnly();
   const cacheKey = item ? detailCacheKey(item.uuid, item.eventId) : "";
   const [enrichmentState, setEnrichmentState] = useState<{
     key: string;
@@ -484,7 +486,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
   }
 
   const meta = INBOX_KIND_META[item.kind];
-  const actionable = isInboxItemActionable(item);
+  const actionable = !viewOnly && isInboxItemActionable(item);
   const fullHref = `/request/view/${item.uuid}`;
   const hasStore = Boolean(item.venue && item.venue !== "—");
   const marketDisplay = [

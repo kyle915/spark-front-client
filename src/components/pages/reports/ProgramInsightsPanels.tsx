@@ -22,6 +22,7 @@ import {
 } from "@/store/buyerPackStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { CanEdit } from "@/shared/ViewOnly";
 
 export type InsightsData = NonNullable<
   InsightsQueryType["response"]["tenantProgramDashboardInsights"]
@@ -619,6 +620,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       style={hairlineBorder}
                     >
                       <RowRevealAction label={sku.productName}>
+                        <CanEdit>
                         <button
                           type="button"
                           onClick={() =>
@@ -635,6 +637,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                           <Briefcase size={11} aria-hidden />
                           <span>Build SKU Buyer Pack</span>
                         </button>
+                        </CanEdit>
                       </RowRevealAction>
                       <Link
                         to={scorecardHref}
@@ -894,11 +897,13 @@ export const StoreActionMatrixPanel: React.FC<{
 
       {rebook.length > 0 ? (
         <div className="mb-4 print:hidden space-y-1.5">
+          <CanEdit>
           <RebookTopStoresBar
             storeNames={rebookStores.map((r) => r.label)}
             storeKeys={storeKeysByLabel(rebookStores)}
             noun="stores worth rebooking"
           />
+          </CanEdit>
           {rebookVisits > 0 ? (
             <p className="text-xs m-0" style={metaStyle}>
               These stores averaged {(rebookUnits / rebookVisits).toFixed(1)} units
@@ -1028,6 +1033,7 @@ export const StoreActionMatrixPanel: React.FC<{
                   </td>
                   <td className="py-2.5 pl-2 text-right whitespace-nowrap">
                     {banner ? (
+                      <CanEdit>
                       <button
                         type="button"
                         onClick={() =>
@@ -1049,6 +1055,7 @@ export const StoreActionMatrixPanel: React.FC<{
                         <Briefcase size={11} aria-hidden />
                         Buyer pack
                       </button>
+                      </CanEdit>
                     ) : (
                       "—"
                     )}

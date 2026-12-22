@@ -174,6 +174,7 @@ import {
 } from "./recapListHelpers";
 import { RecapsListInner } from "./RecapsListData";
 import { RecapsMobileOverflowMenu } from "./RecapsMobileOverflowMenu";
+import { CanEdit } from "@/shared/ViewOnly";
 
 export type { Recap, RecapMerchandisingSignal, TriageReasonBucket };
 // eslint-disable-next-line react-refresh/only-export-components
@@ -851,6 +852,7 @@ export const RecapCard: React.FC<{
                 Open recap
               </Link>
               {recap.shareToken ? (
+                <CanEdit>
                 <button
                   type="button"
                   role="menuitem"
@@ -863,6 +865,7 @@ export const RecapCard: React.FC<{
                 >
                   Share link
                 </button>
+                </CanEdit>
               ) : null}
               {recap.retailerName && recap.retailerName !== "—" ? (
                 <button
@@ -897,6 +900,7 @@ export const RecapCard: React.FC<{
                 </button>
               ) : null}
               {onPushToPlan && !emptyShell ? (
+                <CanEdit>
                 <button
                   type="button"
                   role="menuitem"
@@ -909,6 +913,7 @@ export const RecapCard: React.FC<{
                 >
                   Push to plan
                 </button>
+                </CanEdit>
               ) : null}
             </div>
           ) : null}

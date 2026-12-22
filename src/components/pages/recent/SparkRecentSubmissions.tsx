@@ -17,6 +17,7 @@ import {
   notifyRequestApprovalChanged,
   subscribeRequestApprovalChanged,
 } from "@/requests/requestApprovalSync";
+import { CanEdit } from "@/shared/ViewOnly";
 
 type RecentRow = NonNullable<
   NonNullable<RequestsQueryType["response"]["requests"]["edges"][number]>["node"]
@@ -300,6 +301,7 @@ const Inner: React.FC = () => {
                 </p>
               </button>
               {r.isPending && !approved && (
+                <CanEdit>
                 <button
                   type="button"
                   disabled={busyId === r.uuid}
@@ -314,6 +316,7 @@ const Inner: React.FC = () => {
                 >
                   {busyId === r.uuid ? "Approving…" : "Approve request"}
                 </button>
+                </CanEdit>
               )}
             </li>
           );
@@ -404,6 +407,7 @@ const Inner: React.FC = () => {
                             {r.status.toUpperCase()}
                           </span>
                           {r.isPending && (
+                            <CanEdit>
                             <button
                               type="button"
                               disabled={busyId === r.uuid}
@@ -425,6 +429,7 @@ const Inner: React.FC = () => {
                             >
                               {busyId === r.uuid ? "APPROVING…" : "APPROVE"}
                             </button>
+                            </CanEdit>
                           )}
                         </span>
                       )}
@@ -466,7 +471,8 @@ export default function SparkRecentSubmissions() {
           </h1>
           <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
             Every request that came in this week, sorted by submission
-            time. Approve pending requests inline — no admin access needed.
+            time.{" "}
+            <CanEdit>Approve pending requests inline — no admin access needed.</CanEdit>
           </p>
         </div>
         <Suspense fallback={<PanelSkeleton label="Loading recent submissions" />}>

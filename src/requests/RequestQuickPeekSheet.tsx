@@ -18,6 +18,7 @@ import SparkSheet from "@/shared/SparkSheet";
 import CopyMicroButton from "@/shared/CopyMicroButton";
 import QuickPeekQueueStepper from "@/shared/QuickPeekQueueStepper";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import { useAuthStore } from "@/store/authStore";
 import { rememberWorkspaceJumpRecent } from "@/layout/jumpRecents";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
@@ -376,9 +377,9 @@ export const RequestQuickPeekSheet: React.FC<{
   total,
   onStep,
   onOpenFull,
-  onEdit,
-  onApprove,
-  onDecline,
+  onEdit: edit,
+  onApprove: approve,
+  onDecline: decline,
   onInviteBa,
   onPostBoard,
   approving = false,
@@ -388,6 +389,10 @@ export const RequestQuickPeekSheet: React.FC<{
 }) => {
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
+  const viewOnly = useViewOnly();
+  const onEdit = viewOnly ? undefined : edit;
+  const onApprove = viewOnly ? undefined : approve;
+  const onDecline = viewOnly ? undefined : decline;
   const tenantId = useAuthStore((s) => s.tenantId);
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
 

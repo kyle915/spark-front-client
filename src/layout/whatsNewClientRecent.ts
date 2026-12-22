@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-22s116",
+    date: "December 22, 2026",
+    title: "Clearer ambassador names and view-only logins",
+    items: [
+      "Ambassadors now show by first name and last initial, such as \"Quinn Z.\", on every page, file and sheet.",
+      "You see ambassadors once Ignite has approved them for your shift.",
+      "Distributor logins are view only. They show that distributor's own demos, requests and recaps, without approve or edit buttons.",
+    ],
+  },
+  {
     id: "2026-12-21s114",
     date: "December 21, 2026",
     title: "Plans are easier to read",

@@ -12,6 +12,7 @@
  */
 
 import RequestActivityTimeline from "@/requests/RequestActivityTimeline";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import { clientSafeBaName } from "@/utils/clientSafeBaName";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
@@ -236,6 +237,7 @@ const Inner: React.FC<{
   backLabel?: string;
 }> = ({ uuid, backTo, backLabel }) => {
   const role = useSparkRole();
+  const viewOnly = useViewOnly();
   const { tenantSlug } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
   const navigate = useNavigate();
@@ -434,9 +436,15 @@ const Inner: React.FC<{
   const hasApprovedRecap = recaps.some((r) => r.approved);
   const cancelTargetId = req?.id || req?.uuid || event.uuid;
   const canCancelEvent =
-    Boolean(cancelTargetId) && !isCancelledOrDeclined && !hasApprovedRecap;
+    !viewOnly &&
+    Boolean(cancelTargetId) &&
+    !isCancelledOrDeclined &&
+    !hasApprovedRecap;
   const canChangeDate =
-    role.isClient && !isCancelledOrDeclined && recaps.length === 0;
+    role.isClient &&
+    !viewOnly &&
+    !isCancelledOrDeclined &&
+    recaps.length === 0;
   const brandName =
     billingEntityName ||
     (tenantSlug ? cleanVenueTitle(tenantSlug.replace(/-/g, " ")) : null);

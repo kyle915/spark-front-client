@@ -103,6 +103,7 @@ import {
 import { AddToDeck, LibraryGrid, LibrarySearchBar } from "./PhotoLibrarySearch";
 import { PhotoTileCaption } from "./PhotoTileCaption";
 import useSparkRole from "@/hooks/useSparkRole";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const PAGE_SIZE = 60;
 
@@ -376,6 +377,7 @@ const Grid: React.FC<{
                     />
                   </div>
                   <LikeBurst active={isPinned} className="rounded-full">
+                    <CanEdit>
                     <button
                       type="button"
                       disabled={isPinning}
@@ -412,6 +414,7 @@ const Grid: React.FC<{
                     >
                       <Pin size={12.5} strokeWidth={2.1} aria-hidden />
                     </button>
+                    </CanEdit>
                   </LikeBurst>
                 </div>
                 <LikeBurst
@@ -720,6 +723,7 @@ const TerritoryPhotoGrid: React.FC<{
                     />
                   </div>
                   <LikeBurst active={isPinned} className="rounded-full">
+                    <CanEdit>
                     <button
                       type="button"
                       disabled={isPinning}
@@ -756,6 +760,7 @@ const TerritoryPhotoGrid: React.FC<{
                     >
                       <Pin size={12.5} strokeWidth={2.1} aria-hidden />
                     </button>
+                    </CanEdit>
                   </LikeBurst>
                 </div>
                 <LikeBurst
@@ -1801,6 +1806,7 @@ const SparkPhotoGallery: React.FC = () => {
                   ) : null}
                 </div>
 
+                <CanEdit>
                 <button
                   type="button"
                   data-testid="gallery-share-album-btn"
@@ -1823,6 +1829,7 @@ const SparkPhotoGallery: React.FC = () => {
                   <Link2 size={13} strokeWidth={1.9} />
                   {sharingAlbum ? "Sharing…" : "Share album"}
                 </button>
+                </CanEdit>
 
                 {chosen.length === 2 ? (
                   <button
@@ -1870,6 +1877,7 @@ const SparkPhotoGallery: React.FC = () => {
                         boxShadow: "0 14px 32px rgba(0, 0, 0, 0.32)",
                       }}
                     >
+                      <CanEdit>
                       <button
                         type="button"
                         role="menuitem"
@@ -1884,6 +1892,7 @@ const SparkPhotoGallery: React.FC = () => {
                         <Pin size={13} strokeWidth={1.9} aria-hidden />
                         <span>{pinningDeck ? "Pinning…" : "Pin for buyer deck"}</span>
                       </button>
+                      </CanEdit>
                       <button
                         type="button"
                         role="menuitem"
@@ -1941,6 +1950,7 @@ const SparkPhotoGallery: React.FC = () => {
                           className="pt-1 mt-1 border-t"
                           style={{ borderColor: "var(--spark-border)" }}
                         >
+                          <CanEdit>
                           <AddToDeck
                             tenantId={String(tenantId)}
                             photoIds={chosen.map((p) => p.id)}
@@ -1949,6 +1959,7 @@ const SparkPhotoGallery: React.FC = () => {
                               showAlert(message, ok ? "success" : "warning");
                             }}
                           />
+                          </CanEdit>
                         </div>
                       ) : null}
                     </div>

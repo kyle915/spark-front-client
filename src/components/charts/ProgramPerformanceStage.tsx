@@ -91,6 +91,7 @@ import {
   type StageKpiTabKey,
   type TenantChannelSplitData,
 } from "./programPerformanceHelpers";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const WeeklyPlot = lazy(() =>
   import("./ConsumerCharts").then((m) => ({
@@ -673,6 +674,7 @@ const SalesAndConversionStageBody: React.FC<{
                       extractRetailerBannerName(row.label) || row.label.trim();
                     if (!banner) return null;
                     return (
+                      <CanEdit>
                       <button
                         type="button"
                         onClick={() =>
@@ -689,6 +691,7 @@ const SalesAndConversionStageBody: React.FC<{
                       >
                         Build Buyer Pack
                       </button>
+                      </CanEdit>
                     );
                   }
                 : undefined
@@ -852,6 +855,7 @@ const SalesAndConversionStageBody: React.FC<{
       ) : null}
 
       {view === "retailers" ? (
+        <CanEdit>
         <RebookTopStoresBar
           storeNames={pickTopStoresForWave(
             rows
@@ -865,6 +869,7 @@ const SalesAndConversionStageBody: React.FC<{
           noun="top-converting retailers"
           compact
         />
+        </CanEdit>
       ) : null}
 
       <div className="flex items-center justify-end">
@@ -2573,6 +2578,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
             ) : effectiveActivityView === "stores" ? (
               <div className="space-y-5">
                 {!isFieldLens ? (
+                  <CanEdit>
                   <RebookTopStoresBar
                     storeNames={pickTopStoresForWave(
                       (breakdown?.byStore ?? []).map((s) => ({
@@ -2584,6 +2590,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                     storeKeys={storeKeysByLabel(breakdown?.byStore ?? [])}
                     noun="top-performing stores"
                   />
+                  </CanEdit>
                 ) : null}
                 {activeChannel === "all" ? (
                   <>

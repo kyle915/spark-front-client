@@ -58,6 +58,7 @@ import {
   computeSnapshotHorizon,
   type ClientSnapshotHorizon,
 } from "./clientSnapshotHelpers";
+import { CanEdit } from "@/shared/ViewOnly";
 
 type ProofFrame = {
   recapId: string;
@@ -592,6 +593,7 @@ export function ClientFieldProofStrip({
                         aria-label={`Actions for ${frame.storeLabel}`}
                       >
                         <LikeBurst active={pinned}>
+                          <CanEdit>
                           <button
                             type="button"
                             aria-pressed={pinned}
@@ -612,7 +614,9 @@ export function ClientFieldProofStrip({
                             <Pin size={12} strokeWidth={2} aria-hidden />
                             <span>{pinned ? "Pinned" : "Pin"}</span>
                           </button>
+                          </CanEdit>
                         </LikeBurst>
+                        <CanEdit>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -628,8 +632,10 @@ export function ClientFieldProofStrip({
                           <Share2 size={12} strokeWidth={2} aria-hidden />
                           <span>Share</span>
                         </button>
+                        </CanEdit>
                       </div>
                       <div className="sm:hidden absolute top-2.5 right-2.5 z-20">
+                        <CanEdit>
                         <button
                           type="button"
                           aria-haspopup="menu"
@@ -647,6 +653,7 @@ export function ClientFieldProofStrip({
                         >
                           <MoreHorizontal size={16} strokeWidth={2} aria-hidden />
                         </button>
+                        </CanEdit>
                         {menuOpen ? (
                           <div
                             role="menu"
@@ -656,6 +663,7 @@ export function ClientFieldProofStrip({
                               border: "1px solid var(--spark-border)",
                             }}
                           >
+                            <CanEdit>
                             <button
                               type="button"
                               role="menuitem"
@@ -670,6 +678,8 @@ export function ClientFieldProofStrip({
                               <Pin size={12.5} strokeWidth={2} aria-hidden />
                               <span>{pinned ? "Unpin" : "Pin"}</span>
                             </button>
+                            </CanEdit>
+                            <CanEdit>
                             <button
                               type="button"
                               role="menuitem"
@@ -684,6 +694,7 @@ export function ClientFieldProofStrip({
                               <Share2 size={12.5} strokeWidth={2} aria-hidden />
                               <span>Share</span>
                             </button>
+                            </CanEdit>
                           </div>
                         ) : null}
                       </div>
@@ -790,6 +801,7 @@ export function ClientFieldProofStrip({
                       className="flex flex-wrap items-center gap-1.5"
                     >
                       <LikeBurst active={pinned}>
+                        <CanEdit>
                         <button
                           type="button"
                           aria-pressed={pinned}
@@ -822,7 +834,9 @@ export function ClientFieldProofStrip({
                           <Pin size={12.5} strokeWidth={2} aria-hidden />
                           <span>{pinned ? "Pinned" : "Pin"}</span>
                         </button>
+                        </CanEdit>
                       </LikeBurst>
+                      <CanEdit>
                       <button
                         type="button"
                         onClick={() => void shareFrameRecap(frame, idx)}
@@ -838,6 +852,7 @@ export function ClientFieldProofStrip({
                         <Share2 size={12.5} strokeWidth={2} aria-hidden />
                         <span>Share</span>
                       </button>
+                      </CanEdit>
                     </div>
                   </div>
                 ) : (
@@ -909,6 +924,7 @@ export function ClientFieldProofStrip({
                       </button>
 
                       <LikeBurst active={pinned}>
+                        <CanEdit>
                         <button
                           type="button"
                           aria-pressed={pinned}
@@ -936,6 +952,7 @@ export function ClientFieldProofStrip({
                           <Pin size={12.5} strokeWidth={2} aria-hidden />
                           <span>{pinned ? "Pinned" : "Pin"}</span>
                         </button>
+                        </CanEdit>
                       </LikeBurst>
 
                       <CopyBrandedCardButton

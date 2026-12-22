@@ -66,6 +66,7 @@ import {
   type ProspectPin,
   type StorePinKpis,
 } from "./accountMapIntelApi";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const PIN_SIZE = 22;
 const HOVER_SIZE = 30;
@@ -374,7 +375,7 @@ function StoreCardBody({
   onStepPin?: (delta: -1 | 1) => void;
   onClose: () => void;
   onOpenProfile?: (store: Store) => void;
-  onSchedule: (store: Store) => void;
+  onSchedule?: (store: Store) => void;
   onOnlyRetailer: (name: string) => void;
   compact?: boolean;
 }) {
@@ -681,9 +682,10 @@ function StoreCardBody({
               Same retailer
             </button>
           )}
+          <CanEdit>
           <button
             type="button"
-            onClick={() => onSchedule(store)}
+            onClick={() => onSchedule?.(store)}
             className="text-xs font-semibold py-2 px-3 rounded-xl text-center cursor-pointer active:scale-[0.98] transition"
             style={{
               background: "var(--spark-lime)",
@@ -693,6 +695,7 @@ function StoreCardBody({
           >
             Schedule visit
           </button>
+          </CanEdit>
         </div>
 
         {/* Footer utility links */}
@@ -714,6 +717,7 @@ function StoreCardBody({
               </a>
             ) : null}
             {!store.unnamed && extractRetailerBannerName(store.name) ? (
+              <CanEdit>
               <button
                 type="button"
                 onClick={() =>
@@ -730,6 +734,7 @@ function StoreCardBody({
               >
                 Build Buyer Pack
               </button>
+              </CanEdit>
             ) : null}
             {intel?.googleMapsUri ? (
               <a
@@ -1143,7 +1148,7 @@ export default function AccountMapView({
   onStepPin?: (delta: -1 | 1) => void;
   onCloseCard: () => void;
   onOpenProfile?: (store: Store) => void;
-  onSchedule: (store: Store) => void;
+  onSchedule?: (store: Store) => void;
   onOnlyRetailer: (name: string) => void;
   activeRoute?: OptimizedRoute | null;
   prospects?: ReadonlyArray<ProspectPin>;

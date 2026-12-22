@@ -177,6 +177,8 @@ import {
   type SampleRow,
 } from "./sparkRecapViewHelpers";
 import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
+import { CanEdit } from "@/shared/ViewOnly";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 const RecapQualityPanel = lazy(() => import("./RecapQualityPanel"));
 const RecapReviewChecks = lazy(() => import("./RecapReviewChecks"));
@@ -268,6 +270,7 @@ const SparkRecapInner: React.FC<{
     [commitDownloadUrl, showAlert],
   );
   const { isAdmin, isClient } = useSparkRole();
+  const viewOnly = useViewOnly();
   // Brand clients see "First L." — never an ambassador's full name.
   const baLabel = useBaLabel();
   const environment = useRelayEnvironment();
@@ -1427,6 +1430,7 @@ const SparkRecapInner: React.FC<{
             return (
               <div className="flex items-center gap-2 flex-wrap" data-no-print="">
                 {isClient ? (
+                  <CanEdit>
                   <button
                     type="button"
                     onClick={openShare}
@@ -1440,6 +1444,7 @@ const SparkRecapInner: React.FC<{
                     <Share2 size={14} strokeWidth={1.85} aria-hidden />
                     <span>Share</span>
                   </button>
+                  </CanEdit>
                 ) : repeatHref ? (
                   <Link
                     to={repeatHref}
@@ -1743,6 +1748,7 @@ const SparkRecapInner: React.FC<{
           resolvedAt={recap.clientSignoffResolvedAt}
           resolvedBy={recap.clientSignoffResolvedBy}
           busy={isSigningOff}
+          readOnly={viewOnly}
           approved={recap.approved}
           onApprove={() => setApproved(true)}
           approving={isApproving || approvePhase !== "idle"}
@@ -2544,6 +2550,7 @@ const SparkRecapInner: React.FC<{
 
       <RecapDetailPanel active={detailTab === "photos"}>
       {/* Upload zone — admin/BA can add photos + receipts on the fly */}
+      <CanEdit>
       <div
         className="spark-card p-6"
         style={{
@@ -2626,6 +2633,7 @@ const SparkRecapInner: React.FC<{
           in the Files grid below as soon as the upload completes.
         </p>
       </div>
+      </CanEdit>
 
       <div className="spark-card p-6">
         {(() => {
@@ -3001,6 +3009,7 @@ const SparkRecapInner: React.FC<{
                         ) : null}
                       </div>
 
+                      <CanEdit>
                       <button
                         type="button"
                         data-testid="recap-share-album-btn"
@@ -3023,6 +3032,7 @@ const SparkRecapInner: React.FC<{
                         <Link2 size={13} strokeWidth={1.9} aria-hidden />
                         <span>{sharingAlbum ? "Sharing…" : "Share album"}</span>
                       </button>
+                      </CanEdit>
                     </div>
                   </div>
 
@@ -3275,6 +3285,7 @@ const SparkRecapInner: React.FC<{
                             </button>
                           ) : null}
                           {isPhoto && fileId ? (
+                            <CanEdit>
                             <LikeBurst active={isPinned} className="rounded-full">
                               <button
                                 type="button"
@@ -3318,6 +3329,7 @@ const SparkRecapInner: React.FC<{
                                 <Pin size={11.5} strokeWidth={2.1} aria-hidden />
                               </button>
                             </LikeBurst>
+                            </CanEdit>
                           ) : null}
                           {isAdmin && fileId ? (
                             <button
@@ -3620,6 +3632,7 @@ const SparkRecapInner: React.FC<{
                       </div>
                     </div>
                     {baId && (
+                      <CanEdit>
                       <div className="mt-2">
                         <p
                           className="mono text-xs mb-1"
@@ -3642,6 +3655,7 @@ const SparkRecapInner: React.FC<{
                           }
                         />
                       </div>
+                      </CanEdit>
                     )}
                   </div>
                 );
@@ -3988,6 +4002,7 @@ const SparkRecapInner: React.FC<{
         />
       ) : null}
       {isClient && !recap.clientSignoffStatus ? (
+        <CanEdit>
         <div
           data-no-print=""
           role="region"
@@ -4046,6 +4061,7 @@ const SparkRecapInner: React.FC<{
             Request changes
           </button>
         </div>
+        </CanEdit>
       ) : null}
     </div>
   );

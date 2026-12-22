@@ -72,6 +72,7 @@ import {
   type FieldPlanSortKey,
 } from "./fieldMarketingBriefHelpers";
 import type { Board, FmEvent } from "./fieldMarketingTypes";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 const LazyFieldMarketingCalendar = lazy(() => import("./FieldMarketingCalendar"));
@@ -999,6 +1000,7 @@ export default function FieldMarketing() {
         title="No field activations planned yet"
         body={`No plan rows${month ? " for this month" : ""}${marketFilter ? " and market" : ""}${tactic ? " and tactic" : ""}. Add to plan to start.`}
         action={
+          <CanEdit>
           <button
             type="button"
             className="spark-btn-primary"
@@ -1006,6 +1008,7 @@ export default function FieldMarketing() {
           >
             + Add to plan
           </button>
+          </CanEdit>
         }
       />
     );
@@ -1573,6 +1576,7 @@ export default function FieldMarketing() {
                   </div>
                 ) : null}
               </div>
+              <CanEdit>
               <button
                 type="button"
                 className="spark-btn-primary !px-3 !py-1.5 !text-xs"
@@ -1580,6 +1584,7 @@ export default function FieldMarketing() {
               >
                 {showPlanForm && !editingId ? "Close form" : "+ Add to plan"}
               </button>
+              </CanEdit>
             </div>
           </div>
 
@@ -1726,6 +1731,7 @@ export default function FieldMarketing() {
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-[0.08em] bg-spark-surface-2 border-b border-spark-border text-spark-meta">
                   <th className="px-3.5 py-2.5 w-10">
+                    <CanEdit>
                     <input
                       type="checkbox"
                       className="h-3.5 w-3.5 rounded cursor-pointer align-middle"
@@ -1737,6 +1743,7 @@ export default function FieldMarketing() {
                       onChange={toggleAllDrafts}
                       aria-label="Select all drafts"
                     />
+                    </CanEdit>
                   </th>
                   <th className="px-3 py-2.5" aria-sort={ariaSortFor("date")}>
                     <button
@@ -1900,6 +1907,7 @@ export default function FieldMarketing() {
                     >
                       <td className="px-3.5 py-3 align-top">
                         {isDraft ? (
+                          <CanEdit>
                           <input
                             type="checkbox"
                             className="h-3.5 w-3.5 rounded mt-0.5 cursor-pointer"
@@ -1908,6 +1916,7 @@ export default function FieldMarketing() {
                             onChange={() => toggleRow(row.id)}
                             aria-label={`Select ${row.name}`}
                           />
+                          </CanEdit>
                         ) : null}
                       </td>
                       <td className="px-3 py-3 align-top whitespace-nowrap tabular-nums">
@@ -2073,6 +2082,7 @@ export default function FieldMarketing() {
                         {renderRowStatusBadges(row, booked, badgeText)}
                       </td>
                       <td className="px-3 py-3 align-top text-right whitespace-nowrap">
+                        <CanEdit>
                         <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap relative">
                           {row.canBook ? (
                             <button
@@ -2200,6 +2210,7 @@ export default function FieldMarketing() {
                             ) : null}
                           </div>
                         </div>
+                        </CanEdit>
                       </td>
                     </tr>
                     {isForecastOpen ? (
@@ -2327,6 +2338,7 @@ export default function FieldMarketing() {
             ) : null}
             {draftRows.length > 0 ? (
               <div className="px-3.5 py-2 bg-spark-surface-2 flex items-center justify-between text-xs text-spark-meta">
+                <CanEdit>
                 <label className="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-spark-text">
                   <input
                     type="checkbox"
@@ -2341,6 +2353,7 @@ export default function FieldMarketing() {
                   />
                   Select all drafts ({draftRows.length})
                 </label>
+                </CanEdit>
                 {selectedDraftIds.length > 0 ? (
                   <span className="tab-num font-medium text-spark-text">
                     {selectedDraftIds.length} selected
@@ -2375,6 +2388,7 @@ export default function FieldMarketing() {
                   {/* Top row: checkbox + date / market / tactic */}
                   <div className="flex items-start gap-2.5">
                     {isDraft ? (
+                      <CanEdit>
                       <input
                         type="checkbox"
                         className="h-4 w-4 rounded mt-0.5 shrink-0 cursor-pointer"
@@ -2383,6 +2397,7 @@ export default function FieldMarketing() {
                         onChange={() => toggleRow(row.id)}
                         aria-label={`Select ${row.name} on mobile`}
                       />
+                      </CanEdit>
                     ) : null}
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-spark-meta tabular-nums">
@@ -2508,6 +2523,7 @@ export default function FieldMarketing() {
                   {renderRowStatusBadges(row, booked, badgeText, true)}
 
                   {/* 1-tap action bar */}
+                  <CanEdit>
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                     {row.canBook ? (
                       <button
@@ -2572,6 +2588,7 @@ export default function FieldMarketing() {
                       <Trash2 size={13.5} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   </div>
+                  </CanEdit>
 
                   {isForecastOpen ? (
                     <div className="rounded-lg p-3 bg-spark-surface-2 border border-spark-border">
@@ -2711,6 +2728,7 @@ export default function FieldMarketing() {
                               : "—"}
                           </td>
                           <td className="px-3 py-2.5 text-right">
+                            <CanEdit>
                             <button
                               type="button"
                               className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
@@ -2719,6 +2737,7 @@ export default function FieldMarketing() {
                             >
                               {restoringId === row.id ? "Restoring…" : "Restore"}
                             </button>
+                            </CanEdit>
                           </td>
                         </tr>
                       ))}

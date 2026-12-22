@@ -65,6 +65,7 @@ import { ApproveRequestMutation } from "@/api/mutations/ApproveRequestMutation";
 import FormDatePicker from "@/shared/FormDatePicker";
 import { cn } from "@/lib/utils";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const PAGE_SIZE = 10;
 
@@ -348,6 +349,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
             <Eye size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
 
+          <CanEdit>
           <button
             type="button"
             className="spark-btn-ghost !p-1.5"
@@ -357,7 +359,9 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
           >
             <Pencil size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
+          </CanEdit>
 
+          <CanEdit>
           <button
             type="button"
             className="spark-btn-ghost !p-1.5 disabled:opacity-35"
@@ -373,7 +377,9 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
           >
             <CalendarDays size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
+          </CanEdit>
 
+          <CanEdit>
           <button
             type="button"
             className="spark-btn-ghost !p-1.5 disabled:opacity-35"
@@ -385,7 +391,9 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
           >
             <CheckCircle2 size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
+          </CanEdit>
 
+          <CanEdit>
           <button
             type="button"
             className="spark-btn-ghost !p-1.5 disabled:opacity-35"
@@ -397,6 +405,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
           >
             <XCircle size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
+          </CanEdit>
         </div>
       );
     },
@@ -809,6 +818,7 @@ const RequestsList = ({ fixedFilters }: RequestsListProps) => {
               : "Manage and review all requests submitted within the system."
           }
           action={
+            <CanEdit>
             <SparkPrimaryButton
               onClick={() => navigate("/event/create")}
               className="!py-2 !px-3.5 !text-xs"
@@ -820,6 +830,7 @@ const RequestsList = ({ fixedFilters }: RequestsListProps) => {
               />
               <span>Create Event</span>
             </SparkPrimaryButton>
+            </CanEdit>
           }
         />
 

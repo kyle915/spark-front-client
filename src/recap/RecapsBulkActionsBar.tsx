@@ -19,6 +19,7 @@ import {
 } from "./recapBulkPdf";
 import type { RecapPhotoZipEntry } from "./recapPhotosZip";
 import type { Recap } from "./SparkRecapsList";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const EmailCampaignReportModal = lazy(() => import("./EmailCampaignReportModal"));
 const ShareRecapsBulkModal = lazy(
@@ -381,6 +382,7 @@ export default function RecapsBulkActionsBar({
           {isBulkArchiving ? "Archiving…" : "Archive selected"}
         </button>
       )}
+      <CanEdit>
       <button
         type="button"
         onClick={() => setBulkShareOpen(true)}
@@ -390,6 +392,7 @@ export default function RecapsBulkActionsBar({
       >
         ↗ Share / Email
       </button>
+      </CanEdit>
       <button
         type="button"
         onClick={() => void downloadSelectedPhotos()}

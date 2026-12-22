@@ -4,6 +4,7 @@
  */
 
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
@@ -682,7 +683,11 @@ const PortfolioInner: React.FC<{
     return (
       <SparkEmptyState
         title="No campaign plans yet"
-        body="A plan groups the stops for one campaign and tracks them from scheduling to results. Start from one of these, or from a blank plan."
+        body={
+          canCreatePlan
+            ? "A plan groups the stops for one campaign and tracks them from scheduling to results. Start from one of these, or from a blank plan."
+            : "A plan groups the stops for one campaign and tracks them from scheduling to results."
+        }
         presets={
           canCreatePlan && onStartPreset
             ? PLAN_TEMPLATE_PRESETS.map((preset) => ({
@@ -946,7 +951,8 @@ export default function PlansList() {
   const environment = useRelayEnvironment();
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const { isAdmin, isClient } = useSparkRole();
-  const canCreatePlan = isAdmin || isClient;
+  const viewOnly = useViewOnly();
+  const canCreatePlan = isAdmin || (isClient && !viewOnly);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 

@@ -50,6 +50,8 @@ const LazyRequestQuickPeekSheet = lazy(
 import { useAuthStore } from "@/store/authStore";
 import { UNDO_WINDOW_MS, useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import { useViewOnly } from "@/hooks/useViewOnly";
+import { CanEdit, ViewOnlyNote } from "@/shared/ViewOnly";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import {
   territoryFilterArgs,
@@ -199,11 +201,15 @@ const isInteractiveSpaceTarget = (el: EventTarget | null): boolean => {
   return Boolean(el.closest("button, a, [role='button'], [role='tab'], [role='checkbox']"));
 };
 
+/** Keys that look rather than decide. */
+const VIEW_ONLY_KEYS = new Set(["next", "prev", "open_peek"]);
+
 const ApprovalsKeyboardTriageFooter: React.FC<{
   activeIndex: number;
   total: number;
   mode: "requests" | "recaps";
 }> = ({ activeIndex, total, mode }) => {
+  const viewOnly = useViewOnly();
   if (total <= 0) return null;
   return (
     <div
@@ -224,6 +230,8 @@ const ApprovalsKeyboardTriageFooter: React.FC<{
           </kbd>
           <span>quick peek</span>
         </span>
+        {viewOnly ? null : (
+          <>
         <span className="text-spark-meta" aria-hidden="true">·</span>
         <span className="inline-flex items-center gap-1.5">
           <kbd className="mono-code px-1.5 py-0.5 rounded border border-spark-border bg-spark-surface-2 text-xs font-medium text-spark-text">
@@ -238,6 +246,8 @@ const ApprovalsKeyboardTriageFooter: React.FC<{
           </kbd>
           <span>{mode === "recaps" ? "request changes" : "decline"}</span>
         </span>
+          </>
+        )}
       </div>
       <span className="tab-num text-spark-meta shrink-0">
         Item {Math.min(activeIndex + 1, total)} of {total}
@@ -292,6 +302,7 @@ const ApprovalRow: React.FC<{
     priority: LAYER_PRIORITY.MENU,
     saving: inFlight,
   });
+  const viewOnly = useViewOnly();
   const hasPhotos = Boolean(row.heroImage) || row.fileCount > 0;
   const numberParts = approvalNumberParts(row.numbers);
 
@@ -384,6 +395,7 @@ const ApprovalRow: React.FC<{
       }}
     >
       <div className="flex items-start gap-3 min-w-0">
+      <CanEdit>
       <input
         type="checkbox"
         checked={selected}
@@ -393,6 +405,7 @@ const ApprovalRow: React.FC<{
         className="w-4 h-4 shrink-0 mt-1"
         style={{ accentColor: "var(--spark-lime)" }}
       />
+      </CanEdit>
       {row.heroImage ? (
         <button
           type="button"
@@ -506,7 +519,11 @@ const ApprovalRow: React.FC<{
           type="button"
           onClick={onQuickPeek}
           className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-transparent text-spark-secondary border border-spark-border hover:text-spark-text"
-          title="Quick peek in side drawer (j / k to step, a to approve)"
+          title={
+            viewOnly
+              ? "Quick peek in side drawer (j / k to step)"
+              : "Quick peek in side drawer (j / k to step, a to approve)"
+          }
         >
           Quick peek
         </button>
@@ -522,9 +539,10 @@ const ApprovalRow: React.FC<{
           }}
           title="Open this recap to review the details"
         >
-          Review
+          {viewOnly ? "View" : "Review"}
         </Link>
 
+        <CanEdit>
         <button
           type="button"
           onClick={() => {
@@ -543,7 +561,8 @@ const ApprovalRow: React.FC<{
         >
           Request changes
         </button>
-        {hasPhotos ? (
+        </CanEdit>
+        {viewOnly ? null : hasPhotos ? (
           <button
             type="button"
             onClick={() => {
@@ -1057,6 +1076,7 @@ const ClientApprovalsMerged: React.FC<{
   // with the same mutation the per-row button uses, one after another, so
   // a failure on one leaves the rest untouched and still selected.
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const viewOnly = useViewOnly();
   const [bulkConfirming, setBulkConfirming] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNote, setBulkNote] = useState<string | null>(null);
@@ -1259,6 +1279,7 @@ const ClientApprovalsMerged: React.FC<{
         if (undoLastPendingSignoff()) e.preventDefault();
         return;
       }
+      if (viewOnly && !VIEW_ONLY_KEYS.has(action)) return;
       e.preventDefault();
       if (action === "next") {
         setFocusedIdx((cur) => stepQuickPeekIndex(cur, filteredRows.length, 1));
@@ -1294,6 +1315,7 @@ const ClientApprovalsMerged: React.FC<{
     peekIndex,
     toggleSelected,
     undoLastPendingSignoff,
+    viewOnly,
   ]);
 
   const runBulk = async () => {
@@ -1481,6 +1503,7 @@ const ClientApprovalsMerged: React.FC<{
       ) : (
         <div className="spark-card overflow-hidden">
           <div className="spark-queue-header flex-wrap">
+            <CanEdit>
             <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-spark-secondary">
               <input
                 type="checkbox"
@@ -1496,8 +1519,10 @@ const ClientApprovalsMerged: React.FC<{
               />
               Select all ({filteredRows.length})
             </label>
+            </CanEdit>
             {filteredWithPhotosKeys.size > 0 &&
             filteredWithPhotosKeys.size < filteredRows.length ? (
+              <CanEdit>
               <button
                 type="button"
                 onClick={() => {
@@ -1512,6 +1537,7 @@ const ClientApprovalsMerged: React.FC<{
                   ? `Deselect with photos (${filteredWithPhotosKeys.size})`
                   : `With photos (${filteredWithPhotosKeys.size})`}
               </button>
+              </CanEdit>
             ) : null}
             <div className="ml-auto flex items-center gap-2">
               <span className="tab-num text-xs">
@@ -2048,6 +2074,7 @@ const RequestApprovalRow: React.FC<{
       }}
     >
       <div className="flex items-start justify-between gap-4 flex-wrap">
+        <CanEdit>
         <input
           type="checkbox"
           checked={selected}
@@ -2057,6 +2084,7 @@ const RequestApprovalRow: React.FC<{
           className="w-4 h-4 shrink-0 mt-1"
           style={{ accentColor: "var(--spark-lime)" }}
         />
+        </CanEdit>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="mono text-xs tab-num text-spark-meta">
@@ -2132,6 +2160,7 @@ const RequestApprovalRow: React.FC<{
           className="flex items-center gap-2 shrink-0 flex-wrap justify-end w-full sm:w-auto"
           onClick={(e) => e.stopPropagation()}
         >
+          <CanEdit>
           <button
             type="button"
             onClick={() => {
@@ -2150,6 +2179,8 @@ const RequestApprovalRow: React.FC<{
           >
             Approve
           </button>
+          </CanEdit>
+          <CanEdit>
           <button
             type="button"
             onClick={() => {
@@ -2167,6 +2198,7 @@ const RequestApprovalRow: React.FC<{
           >
             Decline
           </button>
+          </CanEdit>
           <Link
             to={`/request/view/${row.uuid}`}
             className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition"
@@ -2450,6 +2482,7 @@ const ClientRequestApprovalsInner: React.FC<{
     });
   }, [visible, reqSearch, reqHorizon, reqSort, todayYmd, plus7Ymd]);
 
+  const viewOnly = useViewOnly();
   const [selectedReqIds, setSelectedReqIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -2790,6 +2823,7 @@ const ClientRequestApprovalsInner: React.FC<{
         if (undoLastPendingReqApproval()) e.preventDefault();
         return;
       }
+      if (viewOnly && !VIEW_ONLY_KEYS.has(action)) return;
       e.preventDefault();
       if (action === "next") {
         setFocusedReqIdx((cur) =>
@@ -2825,6 +2859,7 @@ const ClientRequestApprovalsInner: React.FC<{
     reqBulkConfirming,
     toggleSelectedReq,
     undoLastPendingReqApproval,
+    viewOnly,
   ]);
 
   if (visible.length === 0) {
@@ -2840,7 +2875,9 @@ const ClientRequestApprovalsInner: React.FC<{
         body={
           scope.active
             ? "Switch to All National to review requests outside your pinned territory."
-            : "No requests awaiting your approval."
+            : viewOnly
+              ? "No requests waiting for approval."
+              : "No requests awaiting your approval."
         }
         action={
           scope.active ? (
@@ -2979,6 +3016,7 @@ const ClientRequestApprovalsInner: React.FC<{
       ) : (
         <div className="spark-card overflow-hidden">
           <div className="spark-queue-header flex-wrap">
+            <CanEdit>
             <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-spark-secondary">
               <input
                 type="checkbox"
@@ -2995,6 +3033,7 @@ const ClientRequestApprovalsInner: React.FC<{
               />
               Select all ({filteredRequests.length})
             </label>
+            </CanEdit>
             <div className="ml-auto flex items-center gap-2">
               <span className="tab-num text-xs">
                 {selectedRequestRows.length > 0
@@ -3480,10 +3519,15 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
 
   const setMode = useTerritoryStore((s) => s.setMode);
   const resetToNational = useCallback(() => setMode("national"), [setMode]);
+  const viewOnly = useViewOnly();
   const subtitle =
     tab === "requests"
-      ? "New activation requests submitted for your brand. Approve to move into scheduling, or decline with a note."
-      : "Event recaps waiting on your sign-off.";
+      ? viewOnly
+        ? "New activation requests waiting on the brand."
+        : "New activation requests submitted for your brand. Approve to move into scheduling, or decline with a note."
+      : viewOnly
+        ? "Event recaps waiting on the brand's sign-off."
+        : "Event recaps waiting on your sign-off.";
 
   const stageTabOptions = useMemo(
     () =>
@@ -3548,10 +3592,11 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
       ) : (
         <SparkPageHeader
           eyebrow="Approvals"
-          title="Awaiting your approval"
+          title={viewOnly ? "Awaiting approval" : "Awaiting your approval"}
           support={subtitle}
         />
       )}
+      <ViewOnlyNote />
 
       <TerritoryScopeBadge
         scope={scope}

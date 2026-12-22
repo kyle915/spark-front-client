@@ -117,6 +117,8 @@ import {
 // eslint-disable-next-line react-refresh/only-export-components
 export { isNaturalLanguageQuestion };
 import { tenantMatchesQuery } from "./tenantPickerPrefs";
+import { useViewOnly } from "@/hooks/useViewOnly";
+import { viewOnlyPageKind } from "./viewOnlyPages";
 import { switchWorkspace } from "./workspaceSwitch";
 import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 import {
@@ -196,6 +198,15 @@ const AGENCY_ROLES = new Set([
   "provider_rep",
   "field_contributor",
 ]);
+
+/** Actions that book, approve, share or build something for the brand. */
+const WRITE_ACTION_IDS =
+  /^action-(approve-pending|build-buyer-pack|brand-kit-studio|book-repeat-demo|schedule-wave-query|copy-checkin-|copy-public-req|new-req-)/;
+
+/** False for entries a view-only login could open but not use. */
+function openToViewOnly(entry: CommandEntry): boolean {
+  return !WRITE_ACTION_IDS.test(entry.id) && !viewOnlyPageKind(entry.to);
+}
 
 const ENTRIES: CommandEntry[] = [
   { id: "dashboard", label: "Dashboard", clientLabel: "Home", hint: "Ops pulse · pace · program KPIs", clientHint: "Program overview · KPIs · next actions", to: "/", clientTo: "/client-dashboard", Icon: LayoutDashboard, keywords: "home overview work insights kpis analytics" },
@@ -548,6 +559,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     tenantSlug,
     tenantMeta?.requestUrlName,
   );
+  const viewOnly = useViewOnly();
   const [open, setOpen] = useState(initialOpen);
 
   useEffect(() => {
@@ -1655,12 +1667,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       });
     }
 
+    const actions = [
+      ...out,
+      ...searchBuckets.storeRequestActions,
+      ...waveHandoff,
+    ];
     return {
-      actionEntries: [
-        ...out,
-        ...searchBuckets.storeRequestActions,
-        ...waveHandoff,
-      ],
+      actionEntries: viewOnly ? actions.filter(openToViewOnly) : actions,
       askSparkEntry: askEntry,
       canAskSpark,
       bestActionScore: bestScore,
@@ -1690,6 +1703,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     territory.mode,
     setTerritoryMode,
     missingRecapsOn,
+    viewOnly,
   ]);
 
   const { grouped, filtered, indexById } = useMemo(() => {
@@ -1698,6 +1712,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const visible = ENTRIES.filter(
       (e) =>
         !(isClient && (e.adminOnly || e.staffOnly)) &&
+        (!viewOnly || openToViewOnly(e)) &&
         !(e.multiAgencyOnly && !showMultiAgencyLinks) &&
         !(isAgencyUser && e.hideForAgency) &&
         !(e.id === "recaps-missing" && !missingRecapsOn),
@@ -1725,6 +1740,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     const recentEntries: CommandEntry[] = recents
       .filter((row) => {
+        if (viewOnly && viewOnlyPageKind(row.to)) return false;
         if (!q) return true;
         return score(
           { label: row.label, hint: row.hint, keywords: row.to },
@@ -1861,6 +1877,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     showMultiAgencyLinks,
     missingRecapsOn,
     tenantId,
+    viewOnly,
   ]);
 
   const select = (entry: CommandEntry) => {

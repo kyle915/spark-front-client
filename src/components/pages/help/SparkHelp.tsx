@@ -7,6 +7,7 @@
  */
 
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { CanEdit } from "@/shared/ViewOnly";
 import { Link, useLocation } from "react-router";
 import { useMutation } from "react-relay/hooks";
 import { ArrowRight, ExternalLink, Mail, Send } from "lucide-react";
@@ -344,7 +345,11 @@ export default function SparkHelp() {
         <SparkPageHeader
           eyebrow="Help & support"
           title="How can we help?"
-          support="Send the Ignite team a support request, open the Setup Guide, or reach us directly."
+          support={
+            <>
+              Send the Ignite team a support request<CanEdit>, open the Setup Guide,</CanEdit> or reach us directly.
+            </>
+          }
         />
 
         {isAdmin ? (

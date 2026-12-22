@@ -29,6 +29,7 @@ import { LeafTabs } from "@/motion/LeafTabs";
 import { useAuthStore } from "@/store/authStore";
 import NotificationBell from "./NotificationBell";
 import useSparkRole from "@/hooks/useSparkRole";
+import { CanEdit } from "@/shared/ViewOnly";
 import { shouldRedirectRootToClientDashboard } from "@/hooks/sparkRoleAccess";
 import { looksLikeRouteId, usePageCrumb } from "./pageCrumb";
 import { dispatchOpenJump } from "@/motion/opsMotion";
@@ -296,6 +297,7 @@ export const SparkTopbar: React.FC = () => {
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {/* Tablet quick CTA. Phones keep only menu, brand and search here:
             create, territory, notifications and account are in the menu. */}
+        <CanEdit>
         <button
           type="button"
           onClick={() => navigate("/requests/create")}
@@ -314,6 +316,7 @@ export const SparkTopbar: React.FC = () => {
           <span aria-hidden>+</span>
           <span>New</span>
         </button>
+        </CanEdit>
 
         <div
           className="inline-flex items-center box-content h-11 md:box-border md:h-8 rounded-[8px] overflow-hidden"

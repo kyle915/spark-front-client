@@ -80,6 +80,7 @@ import { noteLabel, notesInWeek, useChartNotes } from "./chartNotes";
 import { holidayLabel, holidaysInWeek } from "./usHolidays";
 import type { ChartTool } from "./ChartToolsMenu";
 import { useAppearance } from "@/theme/appearance";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const lastValue = valueLabels("last");
 const nonZeroValues = valueLabels("nonzero");
@@ -1908,6 +1909,7 @@ const ProductInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
         const skuName = extractCleanSkuFocusName(bar.label);
         if (!skuName) return null;
         return (
+          <CanEdit>
           <button
             type="button"
             onClick={() =>
@@ -1923,6 +1925,7 @@ const ProductInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
           >
             Build SKU Buyer Pack
           </button>
+          </CanEdit>
         );
       }}
     />
@@ -2016,6 +2019,7 @@ const RetailerInner: React.FC<
       renderBarAction={(bar) => {
         if (bar.venue || bar.context) return null;
         return (
+          <CanEdit>
           <button
             type="button"
             onClick={() =>
@@ -2032,6 +2036,7 @@ const RetailerInner: React.FC<
           >
             Build Buyer Pack
           </button>
+          </CanEdit>
         );
       }}
     />

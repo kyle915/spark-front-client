@@ -39,6 +39,7 @@ import {
 } from "@/lib/storeProfile";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { approvalNumberParts, type ApprovalNumbers } from "./approvalNumbers";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const LazyLocationMap = lazy(() => import("@/shared/LocationMap"));
 
@@ -234,6 +235,7 @@ const FirstTimeDoorFallback: React.FC<{
             First-time door
           </span>
           {banner ? (
+            <CanEdit>
             <button
               type="button"
               onClick={() =>
@@ -248,11 +250,12 @@ const FirstTimeDoorFallback: React.FC<{
             >
               Build {banner} Buyer Pack
             </button>
+            </CanEdit>
           ) : null}
         </div>
         <p className="text-xs leading-relaxed m-0" style={{ color: "var(--spark-text-meta)" }}>
-          No prior completed recaps are on file for this specific store yet. Check the map
-          and requested SKUs below before approving.
+          No prior completed recaps are on file for this specific store yet.
+          <CanEdit> Check the map and requested SKUs below before approving.</CanEdit>
         </p>
       </div>
 
@@ -323,6 +326,7 @@ const ResolvedStoreProfilePanel: React.FC<{
           </div>
           <div className="flex items-center gap-2">
             {banner ? (
+              <CanEdit>
               <button
                 type="button"
                 onClick={() =>
@@ -337,6 +341,7 @@ const ResolvedStoreProfilePanel: React.FC<{
               >
                 Buyer Pack
               </button>
+              </CanEdit>
             ) : null}
             {fullProfileHref ? (
               <Link

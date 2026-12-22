@@ -9,6 +9,7 @@ import { formatShortEntityCode } from "@/utils/shortEntityCode";
 import ExportReceiptsButton from "./ExportReceiptsButton";
 import ImportConnecteamButton from "./ImportConnecteamButton";
 import type { Recap } from "./SparkRecapsList";
+import { CanEdit } from "@/shared/ViewOnly";
 
 // Index of the "BA Name" column in the CSV / copy-for-Sheets exports.
 // Brand users get the export without it.
@@ -314,6 +315,7 @@ export default function RecapsOpsPopover({
         </button>
       </div>
       <LinkedSheetChip />
+      <CanEdit>
       <button
         type="button"
         onClick={() => {
@@ -328,6 +330,7 @@ export default function RecapsOpsPopover({
           ? "Preparing Excel…"
           : "↓ Export Excel (Client-safe)"}
       </button>
+      </CanEdit>
       <button
         type="button"
         onClick={() => {
@@ -359,7 +362,10 @@ export default function RecapsOpsPopover({
           : "Copy for Sheets"}
       </button>
       <ExportReceiptsButton variant="ghost" />
+      <CanEdit>
       <ImportConnecteamButton variant="ghost" />
+      </CanEdit>
+      <CanEdit>
       <button
         type="button"
         onClick={() => {
@@ -371,6 +377,7 @@ export default function RecapsOpsPopover({
       >
         ↑ Import Provider CSV
       </button>
+      </CanEdit>
       {!isClient && (
         <button
           type="button"

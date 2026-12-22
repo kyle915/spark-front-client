@@ -5,6 +5,7 @@ import { RmmClientsQuery } from "@/api/queries/RmmClientsQuery";
 import type { RmmClientsQuery as RmmClientsQueryType } from "@api/queries/__generated__/RmmClientsQuery.graphql";
 import { dispatchOpenJump } from "@/motion/opsMotion";
 import { BaNameFilter } from "./BaNameFilter";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 const ghostBtn: CSSProperties = {
   background: "transparent",
@@ -104,6 +105,7 @@ export default function RecapsMoreFiltersPopover({
   onWarmOps?: () => void;
 }) {
   const navigate = useNavigate();
+  const viewOnly = useViewOnly();
 
   return (
     <div
@@ -286,7 +288,7 @@ export default function RecapsMoreFiltersPopover({
           className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
           style={ghostBtn}
         >
-          Export / Import…
+          {viewOnly ? "Export…" : "Export / Import…"}
         </button>
       </div>
     </div>
