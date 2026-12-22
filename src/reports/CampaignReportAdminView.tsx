@@ -24,6 +24,8 @@ import {
 import AiMarkdown from "@/components/ai/LazyAiMarkdown";
 import type { AiChart } from "@/components/ai/AiChartView";
 import { campaignReportPublicUrl } from "@/utils/publicHosts";
+import { CanEdit } from "@/shared/ViewOnly";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 const LazyAiChartView = lazy(() => import("@/components/ai/AiChartView"));
 
@@ -236,10 +238,11 @@ const ReportLoaded: React.FC<{ requestId: string }> = ({ requestId }) => {
     }
   }, [shareUrl, showAlert]);
 
+  const viewOnly = useViewOnly();
   const copyExecutiveBrief = useCallback(async () => {
     if (!viewData) return;
     const text = formatCampaignExecutiveBrief(viewData, {
-      shareUrl: shareUrl || undefined,
+      shareUrl: viewOnly ? undefined : shareUrl || undefined,
     });
     try {
       await navigator.clipboard.writeText(text);
@@ -249,7 +252,7 @@ const ReportLoaded: React.FC<{ requestId: string }> = ({ requestId }) => {
     } catch {
       showAlert("Couldn't reach the clipboard — copy manually.", "warning");
     }
-  }, [viewData, shareUrl, showAlert]);
+  }, [viewData, shareUrl, showAlert, viewOnly]);
 
   const downloadActivationsCsv = useCallback(() => {
     if (!viewData || viewData.events.length === 0) return;
@@ -296,6 +299,7 @@ const ReportLoaded: React.FC<{ requestId: string }> = ({ requestId }) => {
           ← Back
         </button>
         <div className="flex gap-2 flex-wrap">
+          <CanEdit>
           <button
             type="button"
             onClick={copyLink}
@@ -313,6 +317,7 @@ const ReportLoaded: React.FC<{ requestId: string }> = ({ requestId }) => {
           >
             {copied ? "✓ Copied public link" : "Copy public link"}
           </button>
+          </CanEdit>
           <button
             type="button"
             data-testid="admin-report-copy-brief-btn"

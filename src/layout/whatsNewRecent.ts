@@ -12,6 +12,19 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-22s116o",
+    date: "December 22, 2026",
+    title: "What clients and distributors see",
+    staffOnly: true,
+    items: [
+      "Clients see ambassadors as \"Quinn Z.\" with no email, phone, address, photo or resume. Your own pages still show full details.",
+      "Client sheets, Excel files and PDFs use the short name too, for everyone who opens them.",
+      "Applicants appear to a client only after you approve them. Notes to staff stay out of client reports and decks.",
+      "Distributor logins are view only and show only their own demos. Weekly summaries, decks and brand averages are off for them.",
+      "A client can staff, invite and rate only ambassadors who have worked with or applied to their brand.",
+    ],
+  },
+  {
     id: "2026-12-21s115o",
     date: "December 21, 2026",
     title: "Everything ambassadors do is now on the web",
@@ -301,6 +314,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-22s116o",
+  "2026-12-22s116",
   "2026-12-21s115o",
   "2026-12-21s114o",
   "2026-12-21s114",

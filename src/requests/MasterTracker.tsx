@@ -10,6 +10,7 @@ import React, {
   useTransition,
 } from "react";
 import { createPortal } from "react-dom";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import type { TrackerViewSnapshot } from "./TrackerSavedViews";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { DeclineRequestMutation } from "@/api/mutations/DeclineRequestMutation";
@@ -164,6 +165,7 @@ import {
   VALID_TRACKER_RECAP_FILTERS,
   type TrackerRecapFilter,
 } from "./trackerDispatchBrief";
+import { CanEdit } from "@/shared/ViewOnly";
 
 /**
  * Spark v2 — Master Tracker
@@ -816,6 +818,7 @@ const TrackerTable: React.FC<{
   // `approveRequest` enforces tenant membership + blocks BAs (same as the
   // emailed link), so it's safe for clients. Uses typed Relay mutation so
   // the normalized store stays consistent across views.
+  const viewOnly = useViewOnly();
   const approveRow = async (row: Row) => {
     setApprovingId(row.uuid);
     try {
@@ -1203,7 +1206,8 @@ const TrackerTable: React.FC<{
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {(slug === "pending" || slug === "queue") &&
+                        {!viewOnly &&
+                        (slug === "pending" || slug === "queue") &&
                         !approvedIds.has(r.uuid) &&
                         !declinedIds.has(r.uuid) ? (
                           <>
@@ -1774,7 +1778,8 @@ const TrackerTable: React.FC<{
                     onPointerDown={(e) => e.stopPropagation()}
                   >
                     <div className="inline-flex items-center justify-end gap-1">
-                      {(r.statusSlug === "pending" || r.statusSlug === "queue") &&
+                      {!viewOnly &&
+                      (r.statusSlug === "pending" || r.statusSlug === "queue") &&
                       !approvedIds.has(r.uuid) &&
                       !declinedIds.has(r.uuid) ? (
                         <>
@@ -1982,6 +1987,7 @@ const TrackerTable: React.FC<{
               : undefined
           }
           onApprove={
+            !viewOnly &&
             (rowMenu.row.statusSlug === "pending" ||
               rowMenu.row.statusSlug === "queue") &&
             !approvedIds.has(rowMenu.row.uuid) &&
@@ -1992,6 +1998,7 @@ const TrackerTable: React.FC<{
               : undefined
           }
           onDecline={
+            !viewOnly &&
             (rowMenu.row.statusSlug === "pending" ||
               rowMenu.row.statusSlug === "queue") &&
             !approvedIds.has(rowMenu.row.uuid) &&
@@ -2036,7 +2043,9 @@ const TrackerTable: React.FC<{
             });
           }}
           onReport={() => navigate(`/report-view/${rowMenu.row.uuid}`)}
-          onClone={onClone ? () => onClone(rowMenu.row) : undefined}
+          onClone={
+            onClone && !viewOnly ? () => onClone(rowMenu.row) : undefined
+          }
           onAssignBa={onAssignBa ? () => onAssignBa(rowMenu.row) : undefined}
           onPostBoard={onPostBoard ? () => onPostBoard(rowMenu.row) : undefined}
           onDelete={onDelete ? () => onDelete(rowMenu.row) : undefined}
@@ -3566,6 +3575,7 @@ export default function MasterTracker() {
                     boxShadow: "var(--spark-elev-2, 0 14px 40px rgba(0,0,0,0.28))",
                   }}
                 >
+                  <CanEdit>
                   <button
                     type="button"
                     role="menuitem"
@@ -3581,6 +3591,7 @@ export default function MasterTracker() {
                       ? "Approving pending…"
                       : `Approve all pending (${pendingRowsInView.length})`}
                   </button>
+                  </CanEdit>
                   {!isClient ? (
                     <>
                       <button
@@ -3729,6 +3740,7 @@ export default function MasterTracker() {
             {/* The topbar already carries Create Request on every page; the
                 page only adds its own button when it can pre-fill a plan. */}
             {planId ? (
+              <CanEdit>
               <SparkPrimaryButton
                 onClick={() =>
                   navigate(
@@ -3738,6 +3750,7 @@ export default function MasterTracker() {
               >
                 Add request to plan
               </SparkPrimaryButton>
+              </CanEdit>
             ) : null}
             </>
           }

@@ -116,6 +116,7 @@ import {
   formatDistributorShelfFixDigest,
 } from "./shelfFixPackHelpers";
 import { TableHairlineMeter } from "./TableHairlineMeter";
+import { CanEdit, CanEditPanel } from "@/shared/ViewOnly";
 
 const everyPercentValue = valueLabels("all", percentLabel);
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -1069,6 +1070,7 @@ const ShelfVoiceBody: React.FC<{
                     <span>Copy buyer brief</span>
                   </button>
 
+                  <CanEdit>
                   <button
                     type="button"
                     role="menuitem"
@@ -1095,6 +1097,7 @@ const ShelfVoiceBody: React.FC<{
                         : "Build Buyer Deck"}
                     </span>
                   </button>
+                  </CanEdit>
 
                   <div
                     className="my-1 border-t"
@@ -2445,6 +2448,7 @@ export const ShelfVoicePage: React.FC = () => {
                   onCustomEndChange={handleCustomEndChange}
                   ariaLabel="Shelf and voice date window"
                 />
+                <CanEdit>
                 <button
                   type="button"
                   data-testid="shelf-voice-pin-proof-btn"
@@ -2481,6 +2485,8 @@ export const ShelfVoicePage: React.FC = () => {
                 >
                   Pin insight to Buyer Proof Pack
                 </button>
+                </CanEdit>
+                <CanEdit>
                 <button
                   type="button"
                   data-testid="toggle-saved-views-btn"
@@ -2504,6 +2510,7 @@ export const ShelfVoicePage: React.FC = () => {
                   <Bookmark size={13.5} strokeWidth={1.85} aria-hidden="true" />
                   <span>Saved views</span>
                 </button>
+                </CanEdit>
                 <button
                   type="button"
                   data-testid="shelf-voice-ask-spark-btn"
@@ -2542,6 +2549,7 @@ export const ShelfVoicePage: React.FC = () => {
 
           {savedViewsOpen && (
             <div className="mb-4">
+              <CanEdit>
               <SavedViewsDigestBar
                 surface="shelf_voice"
                 defaultPlaceholder="Shelf OOS & MSRP Drift · Last 90d"
@@ -2562,15 +2570,18 @@ export const ShelfVoicePage: React.FC = () => {
                   setMsrpInput(f.targetMsrp ?? "");
                 }}
               />
+              </CanEdit>
             </div>
           )}
 
           <Suspense fallback={null}>
+            <CanEditPanel>
             <RegionalAlertsCard
               tenantId={String(tenantId)}
               suggestedStates={headerSnap?.suggestedStates ?? []}
               activeTargetMsrp={activeTargetMsrp}
             />
+            </CanEditPanel>
           </Suspense>
 
           <Suspense

@@ -11,6 +11,7 @@ import {
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
 import { computeBulletGoalMetrics } from "./pacingAndFunnelMath";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 /**
  * Pace-to-goal hero: horizontal bullet bar with a shared vertical Year elapsed
@@ -763,6 +764,7 @@ const Inner: React.FC<{
     );
   }, [goals, onlyWithTarget]);
 
+  const viewOnly = useViewOnly();
   const openEdit = () => {
     setDraft(primary && primary.target > 0 ? String(primary.target) : "");
     setEditing(true);
@@ -832,7 +834,9 @@ const Inner: React.FC<{
       scheduledDemosRemaining={primary?.scheduledDemosRemaining}
       chromeless={chromeless}
       onOpenReports={chromeless ? undefined : () => navigate("/reports")}
-      onEditTarget={primary && !onlyWithTarget ? openEdit : undefined}
+      onEditTarget={
+        primary && !onlyWithTarget && !viewOnly ? openEdit : undefined
+      }
       editor={
         editing && primary ? (
           <div

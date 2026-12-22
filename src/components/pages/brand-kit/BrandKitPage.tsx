@@ -44,6 +44,8 @@ import {
   formatMsrpDisplay,
   formatPrepKindLabel,
 } from "./brandKitHelpers";
+import { useViewOnly } from "@/hooks/useViewOnly";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const BrandKitSkeleton: React.FC = () => (
   <div aria-busy="true" aria-label="Loading Brand Kit" className="space-y-6">
@@ -130,6 +132,7 @@ const PendingFieldQaPanel: React.FC<{
             Pending Field Q&amp;A &amp; FAQ Drafts ({unanswered.length})
           </h2>
         </div>
+        <CanEdit>
         <button
           type="button"
           onClick={onOpenQaTab}
@@ -137,6 +140,7 @@ const PendingFieldQaPanel: React.FC<{
         >
           Review &amp; promote →
         </button>
+        </CanEdit>
       </div>
       <ul className="space-y-1.5 m-0 p-0 list-none text-xs">
         {unanswered.slice(0, 3).map((q, idx) => (
@@ -184,6 +188,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     setSearchParams(nextParams, { replace: true });
   };
   const [fetchKey, setFetchKey] = useState(0);
+  const viewOnly = useViewOnly();
   const [proposeOpen, setProposeOpen] = useState(false);
   const [packingVisualZip, setPackingVisualZip] = useState(false);
 
@@ -198,13 +203,17 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const kit = data.brandKit;
   const combinedHistory = [...kit.pendingProposals, ...kit.recentProposals];
 
-  const tabs: Array<{ id: BrandKitTab; label: string; icon: React.ReactNode }> = [
+  const allTabs: Array<{ id: BrandKitTab; label: string; icon: React.ReactNode }> = [
     { id: "kit", label: "Pitch, SKUs & FAQs", icon: <BookOpen size={14} /> },
     { id: "studio", label: "Visual Studio", icon: <Aperture size={14} strokeWidth={1.65} /> },
     { id: "training", label: "Training & Quiz", icon: <GraduationCap size={14} /> },
     { id: "qa", label: "BA Q&A & Gaps", icon: <HelpCircle size={14} /> },
     { id: "roster", label: "Readiness Roster", icon: <Users size={14} /> },
   ];
+  // The other tabs only build or edit the kit.
+  const tabs = viewOnly
+    ? allTabs.filter((t) => t.id === "kit" || t.id === "qa")
+    : allTabs;
 
   const idealSetupResource = kit.prepLinks.find(
     (link) =>
@@ -323,10 +332,12 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 </>
               )}
             </button>
+            <CanEdit>
             <SparkPrimaryButton onClick={() => setProposeOpen(true)}>
               <PencilLine size={14} strokeWidth={1.9} />
               Propose kit update
             </SparkPrimaryButton>
+            </CanEdit>
           </div>
         }
       />
@@ -473,7 +484,9 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               </p>
             ) : (
               <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-                No field talking points published yet. Click{" "}
+                No field talking points published yet.
+                <CanEdit>
+                {" "}Click{" "}
                 <button
                   type="button"
                   onClick={() => setProposeOpen(true)}
@@ -483,6 +496,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   Propose update
                 </button>{" "}
                 to share key flavor callouts and promo messaging with Ignite.
+                </CanEdit>
               </p>
             )}
           </section>
@@ -615,6 +629,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                             {sku.description}
                           </p>
                         ) : null}
+                        <CanEdit>
                         <button
                           type="button"
                           onClick={() => setTab("studio", sku.id)}
@@ -624,6 +639,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                           <Aperture size={11} strokeWidth={1.65} />
                           {sku.imageUrl ? "Refresh studio packshot" : "Create studio packshot"}
                         </button>
+                        </CanEdit>
                       </div>
                     </div>
                   );
@@ -648,6 +664,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   Ideal Tasting Table Setup
                 </h2>
               </div>
+              <CanEdit>
               <button
                 type="button"
                 onClick={() => setTab("studio")}
@@ -656,6 +673,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               >
                 {idealSetupResource ? "Regenerate" : "Generate"}
               </button>
+              </CanEdit>
             </div>
             {idealSetupResource && toSafeHref(idealSetupResource.url) ? (
               <div className="space-y-2">
@@ -688,9 +706,9 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 className="text-xs m-0 leading-relaxed"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                Generate a visual tasting table reference card in Visual Studio
-                so ambassadors match your ideal ice, cup, and SKU layout on
-                every shift.
+                {viewOnly
+                  ? "No tasting table picture has been added yet."
+                  : "Generate a visual tasting table reference card in Visual Studio so ambassadors match your ideal ice, cup, and SKU layout on every shift."}
               </p>
             )}
           </section>
@@ -800,6 +818,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           </section>
 
           {/* Proposal History */}
+          {viewOnly && combinedHistory.length === 0 ? null : (
           <section className="spark-card p-6 space-y-4">
             <h2 className="text-base font-semibold">Proposal history</h2>
             {combinedHistory.length === 0 ? (
@@ -854,6 +873,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               </ul>
             )}
           </section>
+          )}
         </div>
       </div>
         </>

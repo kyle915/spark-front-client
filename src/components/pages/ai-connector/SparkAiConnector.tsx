@@ -29,6 +29,8 @@ import {
   formatToolLatency,
   summarizeAiToolUsage,
 } from "./aiToolUsageHelpers";
+import { CanEdit, CanEditPanel } from "@/shared/ViewOnly";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 const meta = { color: "var(--spark-text-meta)" } as const;
 
@@ -300,13 +302,18 @@ function Connections() {
 }
 
 export default function SparkAiConnector() {
+  const viewOnly = useViewOnly();
   return (
     <Layout>
       <div className="space-y-6 max-w-4xl">
         <SparkPageHeader
           eyebrow="Integrations & Data Portability"
-          title="AI connector, data sync & webhooks"
-          support="Connect Claude or ChatGPT via the Spark MCP server, sync clean tabs to Google Sheets, download a Full Brand Data Pack (.xlsx), or stream signed webhooks."
+          title={viewOnly ? "AI connector" : "AI connector, data sync & webhooks"}
+          support={
+            viewOnly
+              ? "Connect Claude or ChatGPT via the Spark MCP server."
+              : "Connect Claude or ChatGPT via the Spark MCP server, sync clean tabs to Google Sheets, download a Full Brand Data Pack (.xlsx), or stream signed webhooks."
+          }
           action={
             <SparkGhostLink to="/setup-guide#webhooks">
               Setup guide &amp; HMAC snippets →
@@ -314,13 +321,17 @@ export default function SparkAiConnector() {
           }
         />
 
+        <CanEdit>
         <DataSyncPanel />
+        </CanEdit>
 
         <Suspense fallback={<PanelSkeleton label="Loading AI connections" />}>
           <Connections />
         </Suspense>
 
+        <CanEditPanel>
         <WebhooksPanel />
+        </CanEditPanel>
 
         <section className="spark-card p-5 space-y-3">
           <h2 className="text-lg font-semibold">Claude</h2>

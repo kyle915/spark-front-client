@@ -37,6 +37,7 @@ import {
   computeRateTintAlpha,
   rateCellTintStyle,
 } from "./tableMagnitudeMath";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const Query = graphql`
   query FieldEfficiencySectionQuery(
@@ -473,6 +474,7 @@ export const EfficiencyTable: React.FC<{
                         </button>
                         {extractRetailerBannerName(displayLabel) ? (
                           <RowRevealAction label={displayLabel}>
+                            <CanEdit>
                             <button
                               type="button"
                               onClick={() =>
@@ -489,6 +491,7 @@ export const EfficiencyTable: React.FC<{
                             >
                               Build Buyer Pack
                             </button>
+                            </CanEdit>
                           </RowRevealAction>
                         ) : null}
                       </div>
@@ -1398,6 +1401,7 @@ const Body: React.FC<{
             endDate={props.endDate}
           />
           {props.hideRebook ? null : (
+            <CanEdit>
             <RebookTopStoresBar
               storeNames={pickTopStoresForWave(
                 stores.map((s) => ({
@@ -1408,6 +1412,7 @@ const Body: React.FC<{
               )}
               noun="top-converting stores"
             />
+            </CanEdit>
           )}
         </div>
       ) : null}

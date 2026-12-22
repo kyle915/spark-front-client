@@ -4,6 +4,7 @@ import { PageTransition } from "./PageTransition";
 import SparkSidebar from "./SparkSidebar";
 import SparkTopbar from "./SparkTopbar";
 import SparkMobileDock from "./SparkMobileDock";
+import ViewOnlyGate from "./ViewOnlyGate";
 import AskSparkHost from "@/components/ai/AskSparkHost";
 import UpdateBanner from "@/components/UpdateBanner";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -15,6 +16,7 @@ import { useBuyerPackStore } from "@/store/buyerPackStore";
 import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
 import { jumpOriginFromEvent, type JumpOrigin } from "@/motion/opsMotion";
 import { applyAppearance, holdAppearance, readAppearance } from "@/theme/appearance";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 // Lazy-load heavy shell overlays so CommandPalette (JumpSearchQuery + 900L)
 // and StoreSheet (vaul + SparkStoreProfile) stay out of the root App bundle
@@ -74,6 +76,7 @@ function StoreSheetHost() {
 }
 
 function BuyerPackHost() {
+  const viewOnly = useViewOnly();
   const target = useBuyerPackStore((s) => s.target);
   const closeBuyerPack = useBuyerPackStore((s) => s.closeBuyerPack);
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
@@ -83,7 +86,7 @@ function BuyerPackHost() {
     if (target) setMounted(true);
   }, [target]);
 
-  if (!mounted) return null;
+  if (!mounted || viewOnly) return null;
   const resolvedTenantId =
     target?.tenantId !== undefined ? target.tenantId : (tenantId ? String(tenantId) : null);
   const resolvedBrandName =
@@ -179,11 +182,13 @@ function LayoutChromeInner({ children }: LayoutProps) {
         >
           <PageTransition>
             <div className="min-h-full p-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-6 lg:p-9">
-              <ErrorBoundary key={`${location.pathname}:${tenantId ?? ""}`}>
-                {children || (
-                  <h1 className="text-lg font-semibold">Dashboard</h1>
-                )}
-              </ErrorBoundary>
+              <ViewOnlyGate>
+                <ErrorBoundary key={`${location.pathname}:${tenantId ?? ""}`}>
+                  {children || (
+                    <h1 className="text-lg font-semibold">Dashboard</h1>
+                  )}
+                </ErrorBoundary>
+              </ViewOnlyGate>
             </div>
           </PageTransition>
         </main>

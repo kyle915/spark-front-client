@@ -1,54 +1,14 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Building2 } from "lucide-react";
-import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
-import { useAuthStore } from "@/store/authStore";
+import { useDistributorScope } from "@/hooks/useViewOnly";
 import { formatDistributorScopeLabel } from "./distributorScopeLabel";
-
-type ScopePayload = {
-  isDistributorScoped: boolean;
-  distributorIds: string[];
-  distributorNames: string[];
-};
-
-const MY_DISTRIBUTOR_SCOPE_GQL = `
-  query TopbarDistributorScope($tenantId: ID) {
-    myDistributorScope(tenantId: $tenantId) {
-      isDistributorScoped
-      distributorIds
-      distributorNames
-    }
-  }
-`;
 
 /**
  * Subtle topbar pill shown to broker / distributor-scoped client logins so
  * they immediately see their read-only distributor filter is active.
  */
 export const DistributorScopeBadge: React.FC = () => {
-  const tenantId = useAuthStore((s) => s.tenantId);
-  const [scope, setScope] = useState<ScopePayload | null>(null);
-
-  useEffect(() => {
-    if (!tenantId || import.meta.env.VITEST) return;
-    let active = true;
-    executeAuthenticatedGraphQL<{ myDistributorScope?: ScopePayload | null }>(
-      MY_DISTRIBUTOR_SCOPE_GQL,
-      { tenantId },
-      { operationKind: "query" },
-    )
-      .then((res) => {
-        if (!active) return;
-        const payload = res.data?.myDistributorScope;
-        setScope(payload?.isDistributorScoped ? payload : null);
-      })
-      .catch(() => {
-        if (active) setScope(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [tenantId]);
-
+  const scope = useDistributorScope();
   if (!scope?.isDistributorScoped) return null;
 
   const label = formatDistributorScopeLabel(scope.distributorNames);

@@ -88,6 +88,7 @@ import {
   snoozeAction,
   type ActionTriageMap,
 } from "@/components/pages/client-dashboard/recommendedActionsTriage";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const STORE_TRIAGE_SYNC_EVENT = "spark:action-triage-updated";
 
@@ -771,6 +772,7 @@ export const StoreProfileContent: React.FC<{
   });
 
   const storeTriageBar = (
+    <CanEdit>
     <div
       data-testid="store-profile-triage-bar"
       aria-label="Store action and triage controls"
@@ -854,10 +856,12 @@ export const StoreProfileContent: React.FC<{
         </a>
       </div>
     </div>
+    </CanEdit>
   );
 
   const actionBar = (
     <div className="flex flex-wrap items-center gap-2">
+      <CanEdit>
       <button
         type="button"
         data-testid="store-repeat-best-visit-btn"
@@ -871,6 +875,7 @@ export const StoreProfileContent: React.FC<{
       >
         {bestVisit ? "Repeat best visit" : "Schedule visit"}
       </button>
+      </CanEdit>
 
       <button
         type="button"
@@ -888,6 +893,7 @@ export const StoreProfileContent: React.FC<{
       </button>
 
       {!inDrawer && buyerDeckRetailer ? (
+        <CanEdit>
         <button
           type="button"
           data-testid="store-profile-buyer-deck-btn"
@@ -898,9 +904,11 @@ export const StoreProfileContent: React.FC<{
           <Presentation size={13} strokeWidth={1.85} aria-hidden="true" />
           <span>Build Buyer Deck</span>
         </button>
+        </CanEdit>
       ) : null}
 
       {store.shareToken ? (
+        <CanEdit>
         <button
           type="button"
           onClick={async () => {
@@ -919,6 +927,7 @@ export const StoreProfileContent: React.FC<{
           {dossierCopied ? <Check size={13} strokeWidth={2.2} /> : <Link2 size={13} strokeWidth={1.85} />}
           <span>{dossierCopied ? "Dossier link copied" : "Share dossier"}</span>
         </button>
+        </CanEdit>
       ) : null}
 
       <div ref={moreActionsRef} className="relative">

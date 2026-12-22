@@ -12,6 +12,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type UIEvent,
 } from "react";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import {
   ChevronDown,
   Compass,
@@ -134,6 +135,7 @@ import {
   type OptimizedRoute,
   type ProspectPin,
 } from "./accountMapIntelApi";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const loadAccountMapView = () => import("./AccountMapView");
 const AccountMapView = lazy(loadAccountMapView);
@@ -371,9 +373,10 @@ export const StoreRow = memo(function StoreRow({
   hasFieldSignal?: boolean;
   overdueDays?: number | null;
   onHoverChange: (key: string | null) => void;
-  onToggleWave: (store: Store) => void;
+  /** Left out for view-only logins, who cannot plan a wave. */
+  onToggleWave?: (store: Store) => void;
   onShowOnMap: (key: string) => void;
-  onSchedule: (store: Store) => void;
+  onSchedule?: (store: Store) => void;
   onOpenProfile: (store: Store) => void;
   onRegisterRow: (key: string, el: HTMLLIElement | null) => void;
 }) {
@@ -431,19 +434,21 @@ export const StoreRow = memo(function StoreRow({
       }}
     >
       <div className="flex items-start gap-2 px-3 py-2.5 min-w-0">
-        <label
-          className="pt-0.5 flex items-center cursor-pointer shrink-0"
-          title={`Select ${store.name} for multi-store wave`}
-        >
-          <input
-            type="checkbox"
-            checked={checkedForWave}
-            onChange={() => onToggleWave(store)}
-            aria-label={`Select ${store.name}`}
-            className="w-3.5 h-3.5 rounded-[4px] cursor-pointer"
-            style={{ accentColor: "var(--spark-text)" }}
-          />
-        </label>
+        {onToggleWave ? (
+          <label
+            className="pt-0.5 flex items-center cursor-pointer shrink-0"
+            title={`Select ${store.name} for multi-store wave`}
+          >
+            <input
+              type="checkbox"
+              checked={checkedForWave}
+              onChange={() => onToggleWave(store)}
+              aria-label={`Select ${store.name}`}
+              className="w-3.5 h-3.5 rounded-[4px] cursor-pointer"
+              style={{ accentColor: "var(--spark-text)" }}
+            />
+          </label>
+        ) : null}
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-1.5 min-w-0">
             <button
@@ -461,11 +466,12 @@ export const StoreRow = memo(function StoreRow({
               </p>
             </button>
             <div className="flex items-center gap-1 shrink-0">
+              <CanEdit>
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onSchedule(store);
+                  onSchedule?.(store);
                 }}
                 className={`inline-flex items-center px-1.5 py-0.5 rounded-[6px] text-xs font-medium transition-[opacity,background-color] cursor-pointer hover:bg-[var(--spark-surface-2)] ${
                   selected
@@ -480,6 +486,7 @@ export const StoreRow = memo(function StoreRow({
               >
                 Schedule
               </button>
+              </CanEdit>
               <button
                 type="button"
                 aria-label="Store details"
@@ -622,6 +629,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [selectedWaveMap, setSelectedWaveMap] = useState<Map<string, WaveTargetStore>>(
     () => new Map(),
   );
+  const viewOnly = useViewOnly();
   const [waveSheetOpen, setWaveSheetOpen] = useState(false);
   const [waveSheetMounted, setWaveSheetMounted] = useState(false);
   useEffect(() => {
@@ -1562,6 +1570,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   );
 
   useEffect(() => {
+    if (viewOnly) return;
     let prefill = parseAiWaveParams(searchParams);
     let fromSessionStorage = false;
     if (!prefill && searchParams.has("waveStores")) {
@@ -1637,6 +1646,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     stores,
     toWaveStore,
     truncation.truncated,
+    viewOnly,
   ]);
 
   const planWaveReady = isPlanWaveAsyncReady({
@@ -1647,6 +1657,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   });
 
   useEffect(() => {
+    if (viewOnly) return;
     const planWave = parsePlanWaveParams(searchParams);
     if (!planWave || !planWaveReady) return;
     if (
@@ -1694,6 +1705,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setSearchParams,
     toWaveStore,
     truncation.truncated,
+    viewOnly,
   ]);
 
   const toggleWaveStore = useCallback((target: WaveTargetStore) => {
@@ -2020,9 +2032,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         support="One pin per store. Coverage counts filed recaps only: sampled is one visit, repeat is two or more."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <CanEdit>
             <div className="hidden sm:flex items-center gap-2">
               {stores.length > 0 ? <AccountUploader list={list} quiet /> : null}
             </div>
+            </CanEdit>
+            <CanEdit>
             <SparkPrimaryButton
               onPointerEnter={() => {
                 void loadBuyerProofPackSheet().catch(() => {});
@@ -2038,6 +2053,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 ? `Generate buyer readout · ${buyerPackInitialRetailer}`
                 : "Generate buyer readout"}
             </SparkPrimaryButton>
+            </CanEdit>
             {stores.length > 0 || listStores.length > 0 ? (
               <div ref={mobileMoreRef} className="relative sm:hidden">
                 <button
@@ -2062,7 +2078,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                       boxShadow: "var(--spark-elev-2)",
                     }}
                   >
-                    {stores.length > 0 ? (
+                    {stores.length > 0 && !viewOnly ? (
                       <div
                         className="px-2 py-1.5 rounded-lg"
                         style={{ background: "var(--spark-surface-2)" }}
@@ -2419,6 +2435,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           </div>
           <div className="flex items-center gap-2.5">
             {selectedWaveList.length > 0 ? (
+              <CanEdit>
               <button
                 type="button"
                 onPointerEnter={() => {
@@ -2436,6 +2453,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               >
                 Launch Wave Schedule →
               </button>
+              </CanEdit>
             ) : null}
             <button
               type="button"
@@ -2469,6 +2487,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           </div>
           <div className="flex items-center gap-2">
             {filtered.length > 0 && filtered.length <= 100 ? (
+              <CanEdit>
               <button
                 type="button"
                 onClick={() => selectManyWaveStores(filtered.map(toWaveStore))}
@@ -2476,6 +2495,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               >
                 Select {filtered.length} for wave
               </button>
+              </CanEdit>
             ) : null}
             <button
               type="button"
@@ -2684,12 +2704,14 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   onStepPin={stepPin}
                   onCloseCard={closeCard}
                   onOpenProfile={openProfile}
-                  onSchedule={schedule}
+                  onSchedule={viewOnly ? undefined : schedule}
                   onOnlyRetailer={onlyRetailer}
                   activeRoute={activeRoute}
                   prospects={showProspects ? prospects : EMPTY_PROSPECTS}
-                  onAddProspectToRoster={handleAddProspectToRoster}
-                  onScheduleProspect={scheduleProspect}
+                  onAddProspectToRoster={
+                    viewOnly ? undefined : handleAddProspectToRoster
+                  }
+                  onScheduleProspect={viewOnly ? undefined : scheduleProspect}
                   addingProspectId={addingProspectId}
                   pinColorMode={pinColorMode}
                   signalKeys={signalStoreKeys}
@@ -2849,6 +2871,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     ) &&
                     channelFilter !== "event" &&
                     tenantId ? (
+                      <CanEdit>
                       <button
                         type="button"
                         data-testid="account-map-rail-buyer-deck-btn"
@@ -2866,6 +2889,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         <FileText size={11} aria-hidden="true" />
                         <span>Deck</span>
                       </button>
+                      </CanEdit>
                     ) : null}
                     <button
                       type="button"
@@ -2909,6 +2933,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             ) : null}
 
             {listStores.length > 0 ? (
+              <CanEdit>
               <div
                 data-testid="account-map-rail-wave-bar"
                 className="pt-1.5 space-y-1.5"
@@ -2963,6 +2988,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   </p>
                 ) : null}
               </div>
+              </CanEdit>
             ) : null}
           </div>
           {listStores.length === 0 ? (
@@ -2983,7 +3009,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 </button>
               ) : !filtering ? (
                 <div className="mt-3">
+                  <CanEdit>
                   <AccountUploader list={list} quiet />
+                  </CanEdit>
                 </div>
               ) : null}
             </div>
@@ -3017,9 +3045,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                           : null
                       }
                       onHoverChange={setHoveredKey}
-                      onToggleWave={toggleWaveFromStoreRow}
+                      onToggleWave={viewOnly ? undefined : toggleWaveFromStoreRow}
                       onShowOnMap={showOnMap}
-                      onSchedule={schedule}
+                      onSchedule={viewOnly ? undefined : schedule}
                       onOpenProfile={openProfile}
                       onRegisterRow={registerRowEl}
                     />
@@ -3054,9 +3082,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         : null
                     }
                     onHoverChange={setHoveredKey}
-                    onToggleWave={toggleWaveFromStoreRow}
+                    onToggleWave={viewOnly ? undefined : toggleWaveFromStoreRow}
                     onShowOnMap={showOnMap}
-                    onSchedule={schedule}
+                    onSchedule={viewOnly ? undefined : schedule}
                     onOpenProfile={openProfile}
                     onRegisterRow={registerRowEl}
                   />
@@ -3205,6 +3233,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         >
                           {active ? "Filtering" : "Banner"}
                         </span>
+                        <CanEdit>
                         <button
                           type="button"
                           onClick={() => {
@@ -3220,6 +3249,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         >
                           Buyer Pack
                         </button>
+                        </CanEdit>
                       </div>
                     </div>
                   );
@@ -3256,7 +3286,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 });
               }
             }}
-            onToggleWaveKey={(sig) => {
+            onToggleWaveKey={viewOnly ? undefined : (sig) => {
               if (!sig.storeKey) return;
               const matched = stores.find((s) => s.key === sig.storeKey);
               toggleWaveStore(
@@ -3280,14 +3310,14 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         <SampleNextList
           tenantId={tenantId}
           selectedKeys={selectedWaveKeys}
-          onToggleStore={toggleWaveStore}
-          onSelectStores={selectManyWaveStores}
+          onToggleStore={viewOnly ? undefined : toggleWaveStore}
+          onSelectStores={viewOnly ? undefined : selectManyWaveStores}
           refreshKey={waveRefreshKey}
         />
       </Suspense>
 
       {/* Floating Wave Builder Island */}
-      {selectedWaveList.length > 0 ? (
+      {!viewOnly && selectedWaveList.length > 0 ? (
         <div className="spark-floating-bulk-bar fixed bottom-5 left-4 right-4 md:left-72 md:right-6 z-30 flex justify-center pointer-events-none">
           <div
             role="region"
@@ -3352,7 +3382,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         </div>
       ) : null}
 
-      {waveSheetMounted || waveSheetOpen ? (
+      {!viewOnly && (waveSheetMounted || waveSheetOpen) ? (
         <Suspense fallback={null}>
           <WaveScheduleSheet
             open={waveSheetOpen}

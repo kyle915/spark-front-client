@@ -108,6 +108,8 @@ import {
   type ClientSnapshotHorizon,
   type SnapshotHorizonWindow,
 } from "./clientSnapshotHelpers";
+import { useViewOnly } from "@/hooks/useViewOnly";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const loadProgramReportModule = () =>
   import("@/components/pages/reports/SparkReports");
@@ -648,6 +650,7 @@ const ClientInner: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
+  const viewOnly = useViewOnly();
   const { tenantId, tenantSlug, tenantMeta, user } = useAuthStore();
   const userStorageKey = String(user?.uuid || user?.id || user?.email || "anon");
   const presetStorageKey = useMemo(
@@ -1308,6 +1311,7 @@ const ClientInner: React.FC = () => {
                         <Download size={13} strokeWidth={1.75} aria-hidden="true" />
                         <span>CSV</span>
                       </button>
+                      <CanEdit>
                       <button
                         type="button"
                         role="menuitem"
@@ -1325,6 +1329,7 @@ const ClientInner: React.FC = () => {
                         )}
                         <span>Share executive snapshot</span>
                       </button>
+                      </CanEdit>
                       <button
                         type="button"
                         role="menuitem"
@@ -1391,10 +1396,11 @@ const ClientInner: React.FC = () => {
                     data-present-hide="true"
                     data-testid="client-home-needs-decision"
                     aria-label="Needs your decision"
+                    {...(viewOnly ? { "aria-label": "Open items" } : null)}
                     className="spark-card px-4 py-3 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-3 sm:gap-y-1"
                   >
                     <h2 className="text-sm font-semibold m-0 text-spark-text">
-                      Needs your decision
+                      {viewOnly ? "Open items" : "Needs your decision"}
                     </h2>
                     {hasClientActions ? (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
@@ -1423,7 +1429,7 @@ const ClientInner: React.FC = () => {
                             approval{counts.approvals === 1 ? "" : "s"} waiting
                           </span>
                           <span className="text-xs font-medium ml-1 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text text-spark-text">
-                            Review
+                            {viewOnly ? "View" : "Review"}
                           </span>
                         </button>
                       ) : null}
@@ -1582,7 +1588,7 @@ const ClientInner: React.FC = () => {
             open={approvalsOpen}
             onOpenChange={setApprovalsOpen}
             title="Approvals"
-            eyebrow="Needs you"
+            eyebrow={viewOnly ? "View only" : "Needs you"}
             side="right"
             size="lg"
           >

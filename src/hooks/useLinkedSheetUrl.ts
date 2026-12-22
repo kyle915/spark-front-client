@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { LinkedSheetQuery } from "@/api/queries/LinkedSheetQuery";
 import type { LinkedSheetQuery as LinkedSheetQueryType } from "@api/queries/__generated__/LinkedSheetQuery.graphql";
@@ -68,6 +69,7 @@ export function useLinkedSheetUrl(): {
     }
   });
 
+  const viewOnly = useViewOnly();
   const [commit, saving] = useMutation<SetLinkedSheetMutationType>(
     SetLinkedSheetMutation,
   );
@@ -76,7 +78,7 @@ export function useLinkedSheetUrl(): {
   // push it up. Runs once per tenant. After this we never read from
   // localStorage as the source of truth.
   useEffect(() => {
-    if (!tenantId || !node) return;
+    if (!tenantId || !node || viewOnly) return;
     if (backendUrl) return;
     if (!localUrl) return;
     commit({
@@ -92,7 +94,8 @@ export function useLinkedSheetUrl(): {
 
   // Pick the freshest value. Backend wins after resolution; local
   // pre-fetch only matters during the initial paint.
-  const url = backendUrl || localUrl || "";
+  // The sheet holds the whole brand, so a view-only login is not offered it.
+  const url = viewOnly ? "" : backendUrl || localUrl || "";
 
   const setUrl = useCallback(
     async (next: string): Promise<{ ok: boolean; message?: string }> => {

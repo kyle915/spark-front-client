@@ -53,6 +53,7 @@ import {
   upsertClientChannelWebhook,
   type ClientChannelWebhook,
 } from "./digestTerritoryAndWebhooks";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 type EmailPrefsTab = "alerts" | "territory" | "channels";
 
@@ -1116,7 +1117,11 @@ const SparkEmailPreferences: React.FC = () => {
   const { isClient } = useSparkRole();
   const audience = emailPrefsAudience(isClient);
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = parseEmailPrefsTab(searchParams.get("tab"));
+  // Team channels belong to the whole brand, so a view-only login skips them.
+  const viewOnly = useViewOnly();
+  const requestedTab = parseEmailPrefsTab(searchParams.get("tab"));
+  const activeTab =
+    viewOnly && requestedTab === "channels" ? "alerts" : requestedTab;
 
   const handleTabChange = useCallback(
     (next: EmailPrefsTab) => {
@@ -1143,7 +1148,9 @@ const SparkEmailPreferences: React.FC = () => {
           title="Email preferences"
           eyebrow="Account"
           support={
-            email
+            viewOnly
+              ? "Choose which emails Spark sends you, and scope digests by territory."
+              : email
               ? `Choose which emails Spark sends to ${email}, scope digests by territory, and connect team channel alerts.`
               : "Choose which emails Spark sends you, scope digests by territory, and connect team channel alerts."
           }
@@ -1154,7 +1161,11 @@ const SparkEmailPreferences: React.FC = () => {
             ariaLabel="Email preference sections"
             value={activeTab}
             onChange={handleTabChange}
-            options={EMAIL_PREFS_TABS}
+            options={
+              viewOnly
+                ? EMAIL_PREFS_TABS.filter((t) => t.key !== "channels")
+                : EMAIL_PREFS_TABS
+            }
           />
         </div>
 

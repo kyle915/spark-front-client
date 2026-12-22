@@ -66,6 +66,7 @@ import {
 } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 import type { EventStatusFilterEnum } from "@api/queries/__generated__/EventsQuery.graphql";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const PAGE_SIZE = 10;
 
@@ -365,6 +366,7 @@ const EventsListInner = ({
           >
             <Eye size={15} strokeWidth={1.85} aria-hidden="true" />
           </button>
+          <CanEdit>
           <button
             type="button"
             className="spark-btn-ghost !p-1.5"
@@ -374,8 +376,10 @@ const EventsListInner = ({
           >
             <Pencil size={15} strokeWidth={1.85} aria-hidden="true" />
           </button>
+          </CanEdit>
           {isArchivedView ? null : (
             <>
+              <CanEdit>
               <button
                 type="button"
                 className="spark-btn-ghost !p-1.5 disabled:opacity-35"
@@ -389,6 +393,8 @@ const EventsListInner = ({
               >
                 <CheckCircle2 size={15} strokeWidth={1.85} aria-hidden="true" />
               </button>
+              </CanEdit>
+              <CanEdit>
               <button
                 type="button"
                 className="spark-btn-ghost !p-1.5 disabled:opacity-35"
@@ -402,6 +408,8 @@ const EventsListInner = ({
               >
                 <XCircle size={15} strokeWidth={1.85} aria-hidden="true" />
               </button>
+              </CanEdit>
+              <CanEdit>
               <button
                 type="button"
                 className="spark-btn-ghost !p-1.5 disabled:opacity-35"
@@ -415,6 +423,8 @@ const EventsListInner = ({
               >
                 <PauseCircle size={15} strokeWidth={1.85} aria-hidden="true" />
               </button>
+              </CanEdit>
+              <CanEdit>
               <button
                 type="button"
                 className="spark-btn-ghost !p-1.5 disabled:opacity-35"
@@ -428,6 +438,7 @@ const EventsListInner = ({
               >
                 <Archive size={15} strokeWidth={1.85} aria-hidden="true" />
               </button>
+              </CanEdit>
             </>
           )}
         </div>

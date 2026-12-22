@@ -62,6 +62,8 @@ import {
   useTerritoryStore,
   type ActiveTerritoryScope,
 } from "@/store/territoryStore";
+import { CanEdit } from "@/shared/ViewOnly";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 const PAGE_SIZE = 60;
 
@@ -911,6 +913,7 @@ const PhotoWallBody: React.FC<{
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <CanEdit>
             <button
               type="button"
               disabled={
@@ -924,6 +927,8 @@ const PhotoWallBody: React.FC<{
               <Pin size={12.5} strokeWidth={2} aria-hidden />
               <span>{batchPinning ? "Updating…" : "Pin for Buyer Deck"}</span>
             </button>
+            </CanEdit>
+            <CanEdit>
             <button
               type="button"
               disabled={
@@ -936,6 +941,7 @@ const PhotoWallBody: React.FC<{
             >
               <span>Unpin</span>
             </button>
+            </CanEdit>
             <button
               type="button"
               disabled={Boolean(zipProgress) || selectedPhotos.length === 0}
@@ -1068,6 +1074,7 @@ const PhotoWallBody: React.FC<{
                       </div>
                     ) : null}
                     <LikeBurst active={photo.isPinned} className="rounded-full">
+                      <CanEdit>
                       <button
                         type="button"
                         disabled={pinInFlight || batchPinning}
@@ -1100,6 +1107,7 @@ const PhotoWallBody: React.FC<{
                         <Pin size={11.5} strokeWidth={2.1} aria-hidden />
                         <span>{photo.isPinned ? "Pinned" : "Pin"}</span>
                       </button>
+                      </CanEdit>
                     </LikeBurst>
                   </div>
                 </div>
@@ -1445,6 +1453,7 @@ export const PhotoWallPage: React.FC = () => {
     showAlert,
   ]);
 
+  const viewOnly = useViewOnly();
   const buildDeckHref = useMemo(() => {
     const qs = new URLSearchParams({ deck: "1" });
     if (debounced.retailer) qs.set("retailer", debounced.retailer);
@@ -1457,10 +1466,14 @@ export const PhotoWallPage: React.FC = () => {
       <SparkHubTabs tabs={PHOTOS_HUB_TABS} ariaLabel="Photo views" />
 
       <SparkPageHeader
-        eyebrow="Photos · Buyer pitch curation"
-        title="Curate demo proof for buyer decks"
+        eyebrow={viewOnly ? "Photos" : "Photos · Buyer pitch curation"}
+        title={viewOnly ? "Photo wall" : "Curate demo proof for buyer decks"}
         support={
-          summary.loaded ? (
+          viewOnly ? (
+            summary.loaded ? (
+              `${summary.visibleCount} of ${summary.total} approved demo photos.`
+            ) : undefined
+          ) : summary.loaded ? (
             scope.active ? (
               <>
                 Showing <strong className="mono tab-num">{summary.visibleCount}</strong> in{" "}
@@ -1482,6 +1495,7 @@ export const PhotoWallPage: React.FC = () => {
         action={
           <div className="flex items-center gap-2 flex-wrap">
             {summary.visibleCount > 0 ? (
+              <CanEdit>
               <button
                 type="button"
                 data-testid="photo-wall-share-album-btn"
@@ -1494,6 +1508,7 @@ export const PhotoWallPage: React.FC = () => {
                   {summary.sharingAlbum ? "Creating link…" : "Share Album"}
                 </span>
               </button>
+              </CanEdit>
             ) : null}
             {summary.visibleCount > 0 ? (
               <button

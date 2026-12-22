@@ -2,6 +2,7 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { TenantCheckinCodeQuery } from "@/api/queries/TenantCheckinCodeQuery";
 import type { TenantCheckinCodeQuery as TenantCheckinCodeQueryType } from "@api/queries/__generated__/TenantCheckinCodeQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import {
   resolvePublicFormLink,
   type PublicFormLink,
@@ -18,11 +19,15 @@ import {
  */
 export function usePublicFormLink(): PublicFormLink | null {
   const { user, tenantId, tenantUuid, tenantMeta } = useAuthStore();
+  const viewOnly = useViewOnly();
   const data = useLazyLoadQuery<TenantCheckinCodeQueryType>(
     TenantCheckinCodeQuery,
     { userUuid: user?.uuid ?? null },
     { fetchPolicy: "store-or-network" },
   );
+
+  // The public form books demos, which a view-only login does not do.
+  if (viewOnly) return null;
 
   const nodes = (data?.tenants?.edges ?? [])
     .map((e) => e?.node)

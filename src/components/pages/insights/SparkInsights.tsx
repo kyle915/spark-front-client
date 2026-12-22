@@ -89,6 +89,7 @@ import type { ExecutiveSummaryQuery as ExecutiveSummaryQueryType } from "@api/qu
 import { TenantGoalsQuery } from "@/api/queries/TenantGoalsQuery";
 import type { TenantGoalsQuery as TenantGoalsQueryType } from "@api/queries/__generated__/TenantGoalsQuery.graphql";
 import environment from "@/api/relay/environment";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const TenantKpiCharts = lazy(() => import("@/components/ai/TenantKpiCharts"));
 const FeedbackThemes = lazy(() => import("@/components/charts/FeedbackThemes"));
@@ -919,12 +920,14 @@ export function InsightsBody({
 
           {!omitNarration ? (
             <div className="insights-store-slot min-w-0">
+              <CanEdit>
               <StoreInsightsCards tenantId={tenantId} />
+              </CanEdit>
             </div>
           ) : null}
         </div>
 
-        {!omitNarration ? <WeeklySummaryCard tenantId={tenantId} /> : null}
+        {!omitNarration ? <CanEdit><WeeklySummaryCard tenantId={tenantId} /></CanEdit> : null}
       </div>
     ) : null;
 
@@ -976,7 +979,9 @@ export function InsightsBody({
       ) : null}
 
       {tenantId && omitStage && !omitNarration && (
+        <CanEdit>
         <WeeklySummaryCard tenantId={tenantId} />
+        </CanEdit>
       )}
 
       {/* Merged Client Home Overview bar: replaces duplicate ExecutiveInsightsStrip /

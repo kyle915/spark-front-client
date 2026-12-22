@@ -20,6 +20,7 @@ import {
   SetGoalsMutation,
   type SetGoalsMutationType,
 } from "@/api/mutations/SetGoalsMutation";
+import { CanEdit } from "@/shared/ViewOnly";
 
 type GoalRow = {
   id: string;
@@ -418,6 +419,7 @@ const GoalsList = () => {
               render: (row) => {
                 const editLabel = `Edit goal for ${row.userName || "RMM"} (${row.year})`;
                 return (
+                  <CanEdit>
                   <button
                     type="button"
                     className="spark-btn-ghost !p-1.5"
@@ -427,6 +429,7 @@ const GoalsList = () => {
                   >
                     <Pencil className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                   </button>
+                  </CanEdit>
                 );
               },
             }}

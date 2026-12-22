@@ -14,6 +14,7 @@ import type { PilotMutationsCreateStoreActionMutation as CreateStoreActionMutati
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { formatDistributorRestockBrief } from "@/lib/storeProfile";
 import { useAlertStore } from "@/store/alertStore";
+import { CanEdit } from "@/shared/ViewOnly";
 
 export interface StoreFieldSignalsData {
   hasSignals?: boolean;
@@ -496,6 +497,7 @@ export const StoreFieldSignalsStrip: React.FC<{
                   </button>
 
                   {canRecordAction && tenantId && storeKey ? (
+                    <CanEdit>
                     <StoreSignalActionControls
                       tenantId={tenantId}
                       storeKey={storeKey}
@@ -507,6 +509,7 @@ export const StoreFieldSignalsStrip: React.FC<{
                       lightTheme={lightTheme}
                       border={border}
                     />
+                    </CanEdit>
                   ) : null}
                 </div>
               ) : null}

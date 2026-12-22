@@ -5,9 +5,11 @@ import type { MyReportSubscriptionQuery as QueryType } from "@api/queries/__gene
 import { SetMyReportSubscriptionMutation } from "@/api/mutations/SetMyReportSubscriptionMutation";
 import type { SetMyReportSubscriptionMutation as MutationType } from "@api/mutations/__generated__/SetMyReportSubscriptionMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const viewOnly = useViewOnly();
   const data = useLazyLoadQuery<QueryType>(
     MyReportSubscriptionQuery,
     { tenantId },
@@ -36,6 +38,9 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       onError: () => showAlert("Couldn't update your subscription.", "error"),
     });
   };
+
+  // The report covers the whole brand: a view-only login can only leave it.
+  if (viewOnly && !subscribed) return null;
 
   return (
     <label

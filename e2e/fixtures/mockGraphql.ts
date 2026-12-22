@@ -10,6 +10,8 @@ export interface MockGraphqlOptions {
   initialPrefs?: Record<string, unknown>;
   /** Optional artificial delay (ms) keyed by GraphQL operation name to test async race guards. */
   operationDelayMs?: Partial<Record<string, number>>;
+  /** Brands (tenant ids) on which this person is a view-only distributor login. */
+  distributorTenantIds?: readonly string[];
 }
 
 const TENANT_A = {
@@ -187,6 +189,7 @@ interface MockGraphqlState {
   prefs: Record<string, unknown>;
   brandKit: MockBrandKitState;
   requestStatuses: Record<string, { slug: string; name: string }>;
+  distributorTenantIds: readonly string[];
 }
 
 function isoDateOffset(daysFromToday: number): string {
@@ -316,6 +319,18 @@ function buildGraphqlData(
   variables: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const op = operationName;
+
+  if (queryText.includes("myDistributorScope")) {
+    const scoped = state.distributorTenantIds.includes(
+      String(variables.tenantId ?? ""),
+    );
+    return {
+      myDistributorScope: {
+        isDistributorScoped: scoped,
+        distributorNames: scoped ? ["Northline Distributing"] : [],
+      },
+    };
+  }
 
   if (op === "MeQuery" || /\bme\s*\{/.test(queryText)) {
     const isClient = persona === "client-single";
@@ -3916,7 +3931,8 @@ export async function installMockGraphql(
       pendingProposals: [],
       recentProposals: [],
     },
-    requestStatuses: {},
+      requestStatuses: {},
+    distributorTenantIds: options.distributorTenantIds ?? [],
   };
   const persistedQueries = new Map<string, string>();
 

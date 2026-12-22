@@ -9,6 +9,7 @@ import { BrandTrainingStudioQuery } from "@/api/queries/BrandTrainingStudioQueri
 import type { BrandTrainingStudioQueriesStudioQuery as StudioQueryType } from "@api/queries/__generated__/BrandTrainingStudioQueriesStudioQuery.graphql";
 import { PromoteBaQuestionToFaqMutation } from "@/api/mutations/BrandTrainingStudioMutations";
 import type { BrandTrainingStudioMutationsPromoteFaqMutation as PromoteType } from "@api/mutations/__generated__/BrandTrainingStudioMutationsPromoteFaqMutation.graphql";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const FIELD_STYLE: React.CSSProperties = {
   background: "var(--spark-field-bg, var(--spark-surface-2))",
@@ -135,6 +136,7 @@ export const BrandQaFlywheelTab: React.FC<{
                         <CheckCircle2 size={12} /> {isAdmin ? "Added to FAQs" : "Proposed"}
                       </span>
                     ) : (
+                      <CanEdit>
                       <button
                         type="button"
                         onClick={() => {
@@ -151,6 +153,7 @@ export const BrandQaFlywheelTab: React.FC<{
                         <ArrowUpRight size={13} />
                         {isAdmin ? "Promote to FAQ" : "Propose FAQ"}
                       </button>
+                      </CanEdit>
                     )}
                   </div>
 

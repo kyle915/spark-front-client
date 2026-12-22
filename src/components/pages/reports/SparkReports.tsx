@@ -143,11 +143,13 @@ const ReportsRebookTopStores: React.FC<{
   if (storeNames.length === 0) return null;
   return (
     <div className="print:hidden">
+      <CanEdit>
       <RebookTopStoresBar
         storeNames={storeNames}
         storeKeys={storeKeysByLabel(breakdown?.byStore ?? [])}
         noun="top stores"
       />
+      </CanEdit>
     </div>
   );
 };
@@ -177,6 +179,8 @@ import {
   type ReportChartMetric,
 } from "./programReportHelpers";
 import { DeferredReportBand } from "./DeferredReportBand";
+import { CanEdit } from "@/shared/ViewOnly";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 const BuyerProofPackSheet = lazy(() => import("./BuyerProofPackSheet"));
 const TenantGeoHeatmap = lazy(() => import("@/components/ai/TenantGeoHeatmap"));
@@ -1980,6 +1984,7 @@ function ProgramReportBodyInner({
   const [overlayMetric, setOverlayMetric] = useState<WeeklyOverlayMetric>("none");
   const [accountTab, setAccountTab] = useState<AccountBreakdownTab>("stores");
   const [productTab, setProductTab] = useState<ProductBreakdownTab>("skus");
+  const viewOnly = useViewOnly();
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [shareSheetMounted, setShareSheetMounted] = useState(false);
@@ -2535,7 +2540,9 @@ function ProgramReportBodyInner({
           aria-label="More report actions: export and share"
         >
           <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden />
-          <span className="max-sm:hidden">Export &amp; share</span>
+          <span className="max-sm:hidden">
+            {viewOnly ? "Export" : <>Export &amp; share</>}
+          </span>
         </SparkGhostButton>
 
         <div
@@ -2548,6 +2555,7 @@ function ProgramReportBodyInner({
           }}
         >
           {briefHasContent && !briefRequest ? null : (
+            <CanEdit>
             <button
               type="button"
               role="menuitem"
@@ -2559,6 +2567,7 @@ function ProgramReportBodyInner({
               <FileText size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
               <span>Generate executive readout</span>
             </button>
+            </CanEdit>
           )}
 
           {isStaffView && !briefHasContent ? (
@@ -2634,6 +2643,7 @@ function ProgramReportBodyInner({
             </Link>
           ) : null}
 
+          <CanEdit>
           <button
             type="button"
             role="menuitem"
@@ -2649,7 +2659,9 @@ function ProgramReportBodyInner({
             <Lock size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
             <span>Share a frozen copy</span>
           </button>
+          </CanEdit>
 
+          <CanEdit>
           <button
             type="button"
             role="menuitem"
@@ -2664,12 +2676,14 @@ function ProgramReportBodyInner({
             <Share2 size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
             <span>Share live link &amp; schedule</span>
           </button>
+          </CanEdit>
 
           <div
             className="my-1 border-t border-spark-hairline sm:hidden"
           />
 
           {tenantId ? (
+            <CanEdit>
             <button
               type="button"
               role="menuitem"
@@ -2682,6 +2696,7 @@ function ProgramReportBodyInner({
               <Bookmark size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
               <span>{savedViewsOpen ? "Hide saved views" : "Saved views"}</span>
             </button>
+            </CanEdit>
           ) : null}
 
           <div
@@ -2696,6 +2711,7 @@ function ProgramReportBodyInner({
         </div>
       </div>
 
+      <CanEdit>
       <SparkPrimaryButton
         className={embedded ? "!py-1 !px-2.5 !text-xs" : ""}
         onClick={() => {
@@ -2707,6 +2723,7 @@ function ProgramReportBodyInner({
       >
         Generate buyer readout
       </SparkPrimaryButton>
+      </CanEdit>
     </>
   );
 
@@ -3021,6 +3038,7 @@ function ProgramReportBodyInner({
                 </div>
 
                 {tenantId ? (
+                  <CanEdit>
                   <button
                     type="button"
                     aria-expanded={savedViewsOpen}
@@ -3034,6 +3052,7 @@ function ProgramReportBodyInner({
                     <Bookmark size={12.5} strokeWidth={1.9} aria-hidden />
                     <span>Saved views</span>
                   </button>
+                  </CanEdit>
                 ) : null}
 
               </div>
@@ -3093,6 +3112,7 @@ function ProgramReportBodyInner({
           {tenantId && savedViewsOpen ? (
             <div className="print:hidden">
               <Suspense fallback={<PanelSkeleton label="Loading saved views" />}>
+                <CanEdit>
                 <SavedViewsDigestBar
                 surface="program_report"
                 currentFilters={{
@@ -3128,6 +3148,7 @@ function ProgramReportBodyInner({
                 }}
                 defaultPlaceholder="e.g. Executive Weekly Program Summary"
               />
+                </CanEdit>
               </Suspense>
             </div>
           ) : null}
@@ -3699,6 +3720,7 @@ function ProgramReportBodyInner({
                   }
                 >
                   <Suspense fallback={null}>
+                    <CanEdit>
                     <ProgramBriefCard
                       tenantId={tenantId}
                       startDate={startYmd}
@@ -3710,6 +3732,7 @@ function ProgramReportBodyInner({
                       canWrite={!customIncomplete}
                       request={briefRequest}
                     />
+                    </CanEdit>
                   </Suspense>
                 </ErrorBoundary>
               </div>
@@ -3946,10 +3969,14 @@ function ProgramReportBodyInner({
                   extraStates={territoryArgs.states}
                   onCrossFilterChain={toggleCrossChain}
                   onCrossFilterState={toggleCrossState}
-                  onOpenProofPack={(packScope) => {
-                    setBuyerPackScope(packScope);
-                    setBuyerPackOpen(true);
-                  }}
+                  onOpenProofPack={
+                    viewOnly
+                      ? undefined
+                      : (packScope) => {
+                          setBuyerPackScope(packScope);
+                          setBuyerPackOpen(true);
+                        }
+                  }
                 />
               </Suspense>
             </DeferredReportBand>
@@ -4142,10 +4169,12 @@ function ProgramReportBodyInner({
 
                       <div className="print:hidden">
               <Suspense fallback={null}>
+                <CanEdit>
                 <RecapDecksCard
                   tenantId={tenantId ? String(tenantId) : null}
                   staffView={isStaffView}
                 />
+                </CanEdit>
               </Suspense>
             </div>
           </div>
@@ -4154,6 +4183,7 @@ function ProgramReportBodyInner({
         {/* Docked Share & Schedule studio drawer */}
         {shareSheetOpen || shareSheetMounted ? (
           <Suspense fallback={null}>
+            <CanEdit>
             <SparkSheet
               open={shareSheetOpen}
               onOpenChange={openShareSheet}
@@ -4218,11 +4248,13 @@ function ProgramReportBodyInner({
                 </div>
               </div>
             </SparkSheet>
+            </CanEdit>
           </Suspense>
         ) : null}
 
         {buyerPackOpen ? (
           <Suspense fallback={null}>
+            <CanEdit>
             <BuyerProofPackSheet
               open={buyerPackOpen}
               onOpenChange={(nextOpen) => {
@@ -4236,6 +4268,7 @@ function ProgramReportBodyInner({
               initialRetailer={buyerPackScope?.retailer || crossChain || ""}
               initialMarket={buyerPackScope?.market || crossState || ""}
             />
+            </CanEdit>
           </Suspense>
         ) : null}
         </TerritoryScopeOverrideProvider>

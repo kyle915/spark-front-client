@@ -1,4 +1,5 @@
 import RequestActivityTimeline from "./RequestActivityTimeline";
+import { useViewOnly } from "@/hooks/useViewOnly";
 import {
   Fragment,
   lazy,
@@ -52,7 +53,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
-import environment from "@/api/relay/environment";
+import environment, { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import {
   applyRequestDecisionToStore,
   notifyRequestApprovalChanged,
@@ -87,6 +88,7 @@ import {
   pickYmd,
   venueLocalToUtcIso,
 } from "@/utils/venueTimezone";
+import { CanEdit } from "@/shared/ViewOnly";
 
 const LocationMap = lazy(() => import("@shared/LocationMap"));
 const ShiftReplayPanel = lazy(() => import("./ShiftReplayPanel"));
@@ -618,29 +620,25 @@ async function callApprovalMutation(
 ): Promise<{ success: boolean; message: string }> {
   const inputType =
     mutation === "approveRequest" ? "ApproveRequestInput" : "DeclineRequestInput";
-  const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-    },
-    body: JSON.stringify({
-      query: `
-        mutation Run($input: ${inputType}!) {
-          ${mutation}(input: $input) {
-            success
-            message
-          }
+  // Names the brand on screen, which a login with several brands needs.
+  const json = await executeAuthenticatedGraphQL<
+    Record<string, { success: boolean; message: string } | null>
+  >(
+    `
+      mutation Run($input: ${inputType}!) {
+        ${mutation}(input: $input) {
+          success
+          message
         }
-      `,
-      variables,
-    }),
-  });
-  const json = await res.json();
+      }
+    `,
+    variables,
+    { operationKind: "mutation" },
+  );
   if (json.errors?.length) {
     return {
       success: false,
-      message: json.errors.map((e: { message: string }) => e.message).join("; "),
+      message: json.errors.map((e) => e.message).join("; "),
     };
   }
   const r = json?.data?.[mutation];
@@ -761,6 +759,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const { tenantId, tenantSlug } = useAuthStore();
   const role = useSparkRole();
+  const viewOnly = useViewOnly();
   const [refreshKey, setRefreshKey] = useState(0);
   const load = () => setRefreshKey((k) => k + 1);
   useEffect(() => {
@@ -1039,8 +1038,8 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
       (s) => s.key === "shift_complete" && s.state === "done",
     );
 
-  const canApprove = slug === "pending";
-  const canDecline = slug === "pending";
+  const canApprove = !viewOnly && slug === "pending";
+  const canDecline = canApprove;
   const isCancelledOrDeclined = [
     "declined",
     "cancelled",
@@ -1048,7 +1047,8 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
     "suspended",
     "done",
   ].includes(slug);
-  const canCancelEvent = !isCancelledOrDeclined && !hasApprovedRecap;
+  const canCancelEvent =
+    !viewOnly && !isCancelledOrDeclined && !hasApprovedRecap;
 
   const repeatDemoHref = buildRepeatDemoHref({
     isAuthenticated: true,
@@ -1065,7 +1065,8 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
   });
 
   const showRepeatPrimary = Boolean(
-    !canApprove &&
+    !viewOnly &&
+      !canApprove &&
       repeatDemoHref &&
       (slug === "approved" ||
         slug === "scheduled" ||
@@ -1784,6 +1785,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                   boxShadow: "var(--spark-elev-2, 0 12px 28px rgba(0,0,0,0.16))",
                 }}
               >
+                <CanEdit>
                 <button
                   type="button"
                   role="menuitem"
@@ -1797,6 +1799,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                   <Pencil size={13} strokeWidth={1.8} aria-hidden="true" />
                   <span>Edit request</span>
                 </button>
+                </CanEdit>
                 {role.isAdmin && eventForInvite ? (
                   <button
                     type="button"
@@ -1812,6 +1815,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                     <span>Invite BA</span>
                   </button>
                 ) : null}
+                <CanEdit>
                 <button
                   type="button"
                   role="menuitem"
@@ -1825,6 +1829,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                   <Copy size={13} strokeWidth={1.8} aria-hidden="true" />
                   <span>Duplicate request</span>
                 </button>
+                </CanEdit>
                 <button
                   type="button"
                   role="menuitem"
@@ -2184,11 +2189,13 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
               )}
             </section>
           ) : (
+            <CanEdit>
             <NotesLoader
               requestUuid={String(request.uuid)}
               requestLabel={reqId}
               isAdmin={false}
             />
+            </CanEdit>
           )}
         </div>
 
