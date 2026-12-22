@@ -81,10 +81,7 @@ import {
 } from "./spendAmount";
 import { useAuthStore } from "@/store/authStore";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
-import { RecapReviewChecksQuery } from "@/api/queries/RecapReviewChecksQuery";
-import type { RecapReviewChecksQuery as RecapReviewChecksQueryType } from "@api/queries/__generated__/RecapReviewChecksQuery.graphql";
-import { reviewCheckCounts, withoutStaffOnlyChecks } from "./reviewCheckDisplay";
-import { recapConversionChip, type RecapKpiRow } from "@/shared/sparkStat";
+import type { RecapKpiRow } from "@/shared/sparkStat";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { RecapStoreLink } from "@/components/store/StoreLinks";
 import {
@@ -151,7 +148,6 @@ import {
   Package,
   Pin,
   Share2,
-  ShieldCheck,
   ShoppingCart,
   Users,
   List,
@@ -171,9 +167,11 @@ import useBaLabel from "@/hooks/useBaLabel";
 import { ClientTenantRecapBrand } from "@/recap/TenantBrandedRecap";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { clientRecapKpis } from "@/recap/clientRecapKpis";
-import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
+import { RecapPhotoLead } from "@/recap/RecapPhotoLead";
+import { storePlace } from "@/recap/storePlace";
+import { PAPER_FLAG_INK } from "@/recap/paperFlagInk";
 import {
-  RecapChoiceChip,
+  RecapChoiceList,
   RecapFieldBlockLabel,
   RecapFieldRow,
   RecapFieldStack,
@@ -276,31 +274,6 @@ const PushToPlanButton = lazy(() => import("@/field/PushToPlanButton"));
  * Isolated non-blocking loader for tenant FileRecapCategoriesQuery so initial
  * custom recap render never waterfalls behind upload-category metadata.
  */
-const RecapReviewFlagCountSync: React.FC<{
-  recapId: string;
-  isCustom: boolean;
-  conversion: RecapKpiRow;
-  onCountChange: (count: number) => void;
-}> = ({ recapId, isCustom, conversion, onCountChange }) => {
-  const data = useLazyLoadQuery<RecapReviewChecksQueryType>(
-    RecapReviewChecksQuery,
-    { recapId, isCustom },
-    { fetchPolicy: "store-or-network" },
-  );
-  const { isAdmin, canToggleRole } = useSparkRole();
-  const isStaff = isAdmin && canToggleRole;
-  const flagged = useMemo(() => {
-    const checks = withoutStaffOnlyChecks(data?.recapReviewChecks, isStaff);
-    const counts = reviewCheckCounts(checks);
-    const conv = recapConversionChip(conversion);
-    return counts.flagged + (conv.status === "flag" ? 1 : 0);
-  }, [data, isStaff, conversion]);
-  useEffect(() => {
-    onCountChange(flagged);
-  }, [flagged, onCountChange]);
-  return null;
-};
-
 const FileRecapCategoriesLoader: React.FC<{
   tenantId: string;
   onLoaded: (options: FileRecapCategoryOption[]) => void;
@@ -1929,9 +1902,6 @@ const RecapCustomViewInner = ({
   const [shareOpen, setShareOpen] = useState(false);
   const [staffReviewOpen, setStaffReviewOpen] = useState(false);
   const [activeReviewFlagCount, setActiveReviewFlagCount] = useState(0);
-  useEffect(() => {
-    setActiveReviewFlagCount(0);
-  }, [recap?.id]);
   const reviewConversionRow = useMemo<RecapKpiRow>(
     () => ({
       requestType: null,
@@ -1966,25 +1936,19 @@ const RecapCustomViewInner = ({
     [authTenantMeta?.requestUrlName, authTenantSlug],
   );
 
-  const displayTitleInfo = useMemo(() => {
-    if (!recap) {
-      return { title: "", subtitle: null as string | null, originalName: "" };
-    }
-    return formatEventDisplayTitle({
-      rawName: recap.name ?? "",
-      retailerName: recap.eventRetailer ?? recap.retailer?.name ?? null,
-      address: recap.eventAddress ?? null,
-      city: recap.eventCity ?? null,
-      state: recap.eventState ?? recap.state?.name ?? null,
-      brandName: clientBrandName,
-      forClient: isClient,
-    });
-  }, [isClient, recap, clientBrandName]);
-  const displayRecapName = displayTitleInfo.title || (recap?.name ?? "");
-  const showStoredNameLine =
-    !isClient &&
-    Boolean(displayTitleInfo.originalName) &&
-    displayTitleInfo.originalName !== displayRecapName;
+  const reviewStore = useMemo(
+    () =>
+      storePlace({
+        title: recap?.name || recap?.eventVenue || recap?.location?.name,
+        retailerName: recap?.eventRetailer ?? recap?.retailer?.name,
+        address: recap?.eventAddress,
+        city: recap?.eventCity,
+        state: recap?.eventState ?? recap?.state?.name,
+        brandName: clientBrandName,
+      }),
+    [recap, clientBrandName],
+  );
+  const displayRecapName = reviewStore.name;
 
   const handleDownloadPhotos = useCallback(async () => {
     if (flatImages.length === 0) {
@@ -2179,30 +2143,9 @@ const RecapCustomViewInner = ({
     );
   }
 
-  const placeParts: string[] = [];
-  for (const part of [
-    recap.eventRetailer ?? recap.retailer?.name,
-    recap.eventVenue ?? recap.location?.name,
-    recap.eventCity,
-    recap.eventState ?? recap.state?.name,
-  ]) {
-    const clean = (part ?? "").trim();
-    if (
-      clean &&
-      !placeParts.some((p) => p.toLowerCase() === clean.toLowerCase())
-    ) {
-      placeParts.push(clean);
-    }
-  }
-  const place = placeParts.join(" · ");
-  const previewStoreLabel = (
-    displayRecapName ||
-    recap.eventRetailer ||
-    recap.retailer?.name ||
-    recap.eventVenue ||
-    recap.location?.name ||
-    ""
-  ).trim();
+  const previewStoreLabel = [reviewStore.name, reviewStore.place]
+    .filter(Boolean)
+    .join(" · ");
   const rawPreviewDate = formatDate(recap.event?.date ?? recap.eventDate ?? null);
   const previewDateLabel =
     rawPreviewDate && rawPreviewDate !== "—" ? rawPreviewDate : "";
@@ -2218,6 +2161,81 @@ const RecapCustomViewInner = ({
     </Suspense>
   ) : null;
 
+  // Beside the checks when one is flagged, otherwise a quiet line at the end.
+  const staffReview = (
+    <section aria-label="Staff review" data-no-print="" className="print:hidden">
+      <button
+        type="button"
+        data-testid="recap-staff-review-toggle"
+        aria-expanded={staffReviewOpen}
+        aria-controls="recap-staff-review-panels"
+        onClick={() => setStaffReviewOpen((open) => !open)}
+        className="inline-flex items-center gap-1 py-1 text-xs font-medium bg-transparent border-0 cursor-pointer hover:underline"
+        style={{ color: "var(--spark-text-secondary)" }}
+      >
+        <span>Staff review</span>
+        <ChevronDown
+          size={14}
+          strokeWidth={2}
+          className={staffReviewOpen ? "rotate-180" : ""}
+          aria-hidden
+        />
+      </button>
+      {staffReviewOpen ? (
+        <div
+          id="recap-staff-review-panels"
+          className="spark-card mt-2 p-4 space-y-4"
+        >
+          <Suspense fallback={null}>
+            <RecapReviewChecks
+              recapId={recap.id}
+              isCustom={true}
+              conversion={reviewConversionRow}
+              showWhenClear
+            />
+          </Suspense>
+          <div data-review-warnings={activeReviewFlagCount}>
+            <Suspense fallback={null}>
+              <RecapQualityPanel recapId={recap.id} isCustom={true} />
+            </Suspense>
+            {activeReviewFlagCount > 0 ? (
+              <p
+                className="text-xs mt-2 mb-0 font-medium"
+                style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
+              >
+                Photo &amp; fields completeness score — {activeReviewFlagCount}{" "}
+                active review check{activeReviewFlagCount === 1 ? "" : "s"} above
+                still need a look.
+              </p>
+            ) : null}
+          </div>
+          <Suspense fallback={null}>
+            <RecapPhotoReusePanel recapId={recap.id} isCustom />
+          </Suspense>
+          <Suspense fallback={null}>
+            <RecapAiQaCard
+              recapId={recap.id}
+              isCustom={true}
+              activeFlagCount={activeReviewFlagCount}
+              presentPhotoCategories={flatImages
+                .map((f) => f.fileRecapCategory?.name ?? "")
+                .filter(Boolean)}
+            />
+          </Suspense>
+          <Suspense fallback={null}>
+            <RecapBestPhotosPanel recapId={recap.id} />
+          </Suspense>
+          <Suspense fallback={null}>
+            <RecapShelfPanel recapId={recap.id} />
+          </Suspense>
+        </div>
+      ) : null}
+    </section>
+  );
+
+  const photosBeside =
+    !isEditingValues && detailTab !== "photos" && flatImages.length > 0;
+
   const inner = (
     <>
       {!isClient && fileCategoryTenantId !== "0" ? (
@@ -2230,7 +2248,9 @@ const RecapCustomViewInner = ({
           </Suspense>
         </ErrorBoundary>
       ) : null}
-      <div className="space-y-3 max-w-7xl pb-6 recap-min-type">
+      {/* On screen the toolbar already says where and in what state this recap
+          is, so the logo and status header is for print only. */}
+      <div className="space-y-3 max-w-7xl pb-6 recap-min-type [@media_screen]:[&_.recap-doc-header]:hidden!">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <RecapDetailBackLink to={backToListUrl}>
               ← {backLabel}
@@ -2290,26 +2310,6 @@ const RecapCustomViewInner = ({
                     <span>Rebook store →</span>
                   </Link>
                 ) : null}
-                <DownloadRingButton
-                  onClick={handleGeneratePdf}
-                  busy={isGeneratingPdf}
-                  idleLabel={existingPdfUrl ? "Download PDF" : "PDF"}
-                  busyLabel="Generating…"
-                  doneLabel="PDF ready"
-                  successCount={pdfDoneCount}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap cursor-pointer"
-                  style={{
-                    background: "var(--spark-text)",
-                    color: "var(--spark-bg)",
-                    border: "1px solid var(--spark-text)",
-                    opacity: isGeneratingPdf ? 0.5 : 1,
-                  }}
-                  title={
-                    existingPdfUrl
-                      ? "Download the ready PDF (regenerates if missing)"
-                      : "Generate and download this recap as a PDF"
-                  }
-                />
                 <div ref={moreActionsRef} className="relative">
                   <button
                     type="button"
@@ -2322,7 +2322,9 @@ const RecapCustomViewInner = ({
                     style={ghostBtn}
                   >
                     <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden />
-                    <span>Export &amp; more</span>
+                    <span>
+                      {isGeneratingPdf ? "Generating PDF…" : <>Export &amp; more</>}
+                    </span>
                   </button>
                   {moreActionsOpen ? (
                     <div
@@ -2335,6 +2337,25 @@ const RecapCustomViewInner = ({
                         boxShadow: "0 12px 28px rgba(20, 22, 15, 0.16)",
                       }}
                     >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreActionsOpen(false);
+                          handleGeneratePdf();
+                        }}
+                        disabled={isGeneratingPdf}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[var(--spark-surface-2)] cursor-pointer disabled:opacity-45"
+                        style={{ color: "var(--spark-text)" }}
+                        title={
+                          existingPdfUrl
+                            ? "Download the ready PDF (regenerates if missing)"
+                            : "Generate and download this recap as a PDF"
+                        }
+                      >
+                        <FileText size={14} strokeWidth={1.85} aria-hidden />
+                        <span>{existingPdfUrl ? "Download PDF" : "PDF"}</span>
+                      </button>
                       {flatImages.length > 0 ? (
                         <button
                           type="button"
@@ -2506,137 +2527,6 @@ const RecapCustomViewInner = ({
             </Suspense>
           ) : null}
 
-          {!isClient && (
-            <Suspense fallback={null}>
-              <RecapReviewChecks
-                recapId={recap.id}
-                isCustom={true}
-                conversion={reviewConversionRow}
-              />
-            </Suspense>
-          )}
-
-          {!isClient && (
-            <Suspense fallback={null}>
-              <RecapReceiptsPanel recapId={recap.id} />
-            </Suspense>
-          )}
-
-          {!isClient && (
-            <section
-              aria-label="Staff Review"
-              data-no-print=""
-              className="spark-card overflow-hidden print:hidden"
-            >
-              <button
-                type="button"
-                data-testid="recap-staff-review-toggle"
-                aria-expanded={staffReviewOpen}
-                aria-controls="recap-staff-review-panels"
-                onClick={() => setStaffReviewOpen((open) => !open)}
-                className="w-full flex items-center justify-between gap-3 px-4 py-2 text-left bg-transparent border-0 cursor-pointer transition hover:opacity-90"
-                style={{ color: "var(--spark-text)" }}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <ShieldCheck
-                    size={14}
-                    strokeWidth={1.85}
-                    style={{ color: "var(--spark-text-meta)" }}
-                    aria-hidden
-                  />
-                  <p className="text-xs sm:text-sm font-semibold m-0 shrink-0">Staff Review</p>
-                  <span
-                    className="text-xs truncate hidden sm:inline"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    · Quality checks, photo reuse, AI QA, featured photos &amp; shelf audit
-                  </span>
-                </div>
-                <span
-                  className="inline-flex items-center gap-1 text-xs font-medium shrink-0"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  <span>{staffReviewOpen ? "Hide" : "Inspect"}</span>
-                  <ChevronDown
-                    size={14}
-                    strokeWidth={2}
-                    className={`transition-transform duration-150 ${staffReviewOpen ? "rotate-180" : ""}`}
-                    aria-hidden
-                  />
-                </span>
-              </button>
-              {staffReviewOpen ? (
-                <div
-                  id="recap-staff-review-panels"
-                  className="divide-y border-t"
-                  style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
-                >
-                  <ErrorBoundary fallback={null}>
-                    <Suspense fallback={null}>
-                      <RecapReviewFlagCountSync
-                        recapId={recap.id}
-                        isCustom={true}
-                        conversion={reviewConversionRow}
-                        onCountChange={setActiveReviewFlagCount}
-                      />
-                    </Suspense>
-                  </ErrorBoundary>
-                  <div className="p-4 space-y-2">
-                    <div
-                      data-review-warnings={activeReviewFlagCount}
-                      className={
-                        activeReviewFlagCount > 0
-                          ? "rounded-[18px] ring-1 ring-amber-500/35 opacity-95"
-                          : undefined
-                      }
-                    >
-                      <Suspense fallback={null}>
-                        <RecapQualityPanel recapId={recap.id} isCustom={true} />
-                      </Suspense>
-                    </div>
-                    {activeReviewFlagCount > 0 ? (
-                      <p
-                        className="text-xs m-0 px-1 font-medium"
-                        style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
-                      >
-                        Photo &amp; fields completeness score — {activeReviewFlagCount}{" "}
-                        active review check{activeReviewFlagCount === 1 ? "" : "s"} above
-                        still need a look.
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="p-4">
-                    <Suspense fallback={null}>
-                      <RecapPhotoReusePanel recapId={recap.id} isCustom />
-                    </Suspense>
-                  </div>
-                  <div className="p-4">
-                    <Suspense fallback={null}>
-                      <RecapAiQaCard
-                        recapId={recap.id}
-                        isCustom={true}
-                        activeFlagCount={activeReviewFlagCount}
-                        presentPhotoCategories={flatImages
-                          .map((f) => f.fileRecapCategory?.name ?? "")
-                          .filter(Boolean)}
-                      />
-                    </Suspense>
-                  </div>
-                  <div className="p-4">
-                    <Suspense fallback={null}>
-                      <RecapBestPhotosPanel recapId={recap.id} />
-                    </Suspense>
-                  </div>
-                  <div className="p-4">
-                    <Suspense fallback={null}>
-                      <RecapShelfPanel recapId={recap.id} />
-                    </Suspense>
-                  </div>
-                </div>
-              ) : null}
-            </section>
-          )}
-
           <RecapDocument status={recap.approved ? "APPROVED" : "DRAFT"}>
           <div className="space-y-4">
           <div className="spark-card p-4 sm:p-5">
@@ -2684,6 +2574,7 @@ const RecapCustomViewInner = ({
                   <h1
                     className="spark-title text-2xl sm:text-[1.85rem] font-semibold"
                     style={{ letterSpacing: "-0.03em" }}
+                    title={recap.name || undefined}
                   >
                     {displayRecapName}
                   </h1>
@@ -2691,111 +2582,55 @@ const RecapCustomViewInner = ({
                 <p className="mt-1 recap-doc-kicker">
                   {[
                     "Field recap",
-                    displayTitleInfo.subtitle ?? (place || null),
+                    reviewStore.place,
                     formatDate(recap.event?.date ?? recap.eventDate ?? null),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
-                {showStoredNameLine ? (
-                  <p
-                    className="mt-1 text-xs m-0"
-                    style={{ color: "var(--recap-muted, #5c6154)" }}
-                    data-no-print=""
-                  >
-                    Stored name: {displayTitleInfo.originalName}
-                  </p>
-                ) : null}
               </div>
+              <RecapDetailTabs
+                value={detailTab}
+                onChange={setDetailTab}
+                photoCount={flatImages.length}
+              />
             </div>
           </div>
 
-          {/* Photos first: the recap leads with what the activation looked
-              like. Up to five photos; any tile opens the full-size viewer,
-              the last one jumps to the Photos tab when there are more. */}
-          {!isEditingValues && flatImages.length > 0 ? (
-            <div
-              className="grid gap-2"
-              data-no-print=""
-              style={{
-                // 1 photo: full width. 2: side by side. 3: one large + two
-                // stacked. 4+: one large + a 2×2 block (the 4th spans the
-                // bottom row when there are exactly four).
-                gridTemplateColumns:
-                  flatImages.length === 1
-                    ? "1fr"
-                    : flatImages.length === 2
-                      ? "repeat(2, minmax(0, 1fr))"
-                      : flatImages.length === 3
-                        ? "repeat(3, minmax(0, 1fr))"
-                        : "repeat(4, minmax(0, 1fr))",
-                gridAutoRows:
-                  flatImages.length <= 2
-                    ? "minmax(220px, 42vh)"
-                    : "minmax(110px, 19vh)",
-              }}
-            >
-              {flatImages.slice(0, 5).map((file, i) => {
-                const src = displaySrc(file);
-                const more = i === 4 ? flatImages.length - 5 : 0;
-                const lead = i === 0 && flatImages.length > 2;
-                const wide = flatImages.length === 4 && i === 3;
-                return (
-                  <button
-                    key={file.id}
-                    type="button"
-                    onClick={() =>
-                      more > 0 ? setDetailTab("photos") : setPreviewIndex(i)
-                    }
-                    aria-label={
-                      more > 0
-                        ? `See all ${flatImages.length} photos`
-                        : `Open photo ${i + 1} of ${flatImages.length}`
-                    }
-                    className="relative overflow-hidden rounded-xl"
-                    style={{
-                      gridColumn: lead || wide ? "span 2" : undefined,
-                      gridRow: lead ? "span 2" : undefined,
-                      background: "var(--spark-surface-2, rgba(20, 22, 15, 0.06))",
-                      padding: 0,
-                      border: "none",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <RecapPhotoImg
-                      displayUrl={src}
-                      rawUrl={rawSrc(file)}
-                      width={800}
-                      eager
-                      alt={file.name || "Recap photo"}
-                      className="w-full h-full"
-                      imgClassName={more > 0 ? "blur-[2px] scale-105" : undefined}
-                    />
-                    {more > 0 ? (
-                      <span
-                        className="absolute inset-0 grid place-items-center text-base font-semibold backdrop-blur-[2px]"
-                        style={{
-                          background: "rgba(10, 11, 13, 0.52)",
-                          color: "#ffffff",
-                          textShadow: "0 1px 4px rgba(0, 0, 0, 0.45)",
-                        }}
-                      >
-                        +{more} more
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
+          <div
+            className={
+              photosBeside
+                ? "grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start"
+                : undefined
+            }
+          >
+          {photosBeside ? (
+            <div className="lg:sticky lg:top-4">
+              <RecapPhotoLead
+                photos={flatImages.map((file) => ({
+                  key: file.id,
+                  displayUrl: displaySrc(file),
+                  rawUrl: rawSrc(file),
+                  alt: file.name || "Recap photo",
+                }))}
+                onOpen={setPreviewIndex}
+                onSeeAll={() => setDetailTab("photos")}
+              />
             </div>
           ) : null}
-
+          <div className="@container min-w-0 space-y-4" style={PAPER_FLAG_INK}>
+          <div className="empty:hidden space-y-1" data-no-print="">
+            <Suspense fallback={null}>
+              <RecapReviewChecks
+                recapId={recap.id}
+                isCustom={true}
+                conversion={reviewConversionRow}
+                onFlagCount={setActiveReviewFlagCount}
+              />
+            </Suspense>
+            {activeReviewFlagCount > 0 ? staffReview : null}
+          </div>
           <RecapDetailChrome>
-            <RecapDetailTabs
-              value={detailTab}
-              onChange={setDetailTab}
-              photoCount={flatImages.length}
-            />
-
             {!isEditingValues && (() => {
               const peopleEngagedCount =
                 typeof recap.peopleEngaged === "number" && recap.peopleEngaged > 0
@@ -2842,6 +2677,12 @@ const RecapCustomViewInner = ({
             })()}
           </RecapDetailChrome>
 
+          <div data-no-print="">
+            <Suspense fallback={null}>
+              <RecapReceiptsPanel recapId={recap.id} />
+            </Suspense>
+          </div>
+
           <RecapDetailPanel
             active={isRecapBodyTab(detailTab) || isEditingValues}
           >
@@ -2873,7 +2714,7 @@ const RecapCustomViewInner = ({
           {/* ======================================================
           KPI GRID + FIELD BODY (full Overview read)
           ====================================================== */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <div className="grid grid-cols-1 @3xl:grid-cols-2 gap-6">
             <KpiCardContainer
               title="Information"
               icon={<Users className="w-3.5 h-3.5" style={lime} />}
@@ -3160,10 +3001,10 @@ const RecapCustomViewInner = ({
               recap.customRecapSalePerformance.length > 0 && (
                 <KpiCardContainer
                   title="Sales Performance"
-                  className="md:col-span-2"
+                  className="@3xl:col-span-2"
                   icon={<ShoppingCart className="w-3.5 h-3.5" style={lime} />}
                 >
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 @xl:grid-cols-2 @3xl:grid-cols-3 gap-4">
                     {recap.customRecapSalePerformance.map((sale) => (
                       <div
                         key={sale.id}
@@ -3206,7 +3047,7 @@ const RecapCustomViewInner = ({
             {isEditingValues ? (
               <KpiCardContainer
                 title="Product Samples"
-                className="md:col-span-2"
+                className="@3xl:col-span-2"
                 icon={<Package className="w-3.5 h-3.5" style={lime} />}
               >
                 <p className="text-sm mb-3" style={muted}>
@@ -3240,10 +3081,10 @@ const RecapCustomViewInner = ({
               recap.customRecapProductSample.length > 0 && (
                 <KpiCardContainer
                   title="Product Samples"
-                  className="md:col-span-2"
+                  className="@3xl:col-span-2"
                   icon={<Package className="w-3.5 h-3.5" style={lime} />}
                 >
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 @xl:grid-cols-2 @3xl:grid-cols-3 gap-4">
                     {recap.customRecapProductSample.map((sample) => (
                       <div
                         key={sample.id}
@@ -3293,7 +3134,7 @@ const RecapCustomViewInner = ({
               <KpiCardContainer
                 key={section.name}
                 title={section.name}
-                className="md:col-span-2"
+                className="@3xl:col-span-2"
                 icon={<List className="w-3.5 h-3.5" style={lime} />}
               >
                 {(() => {
@@ -3384,7 +3225,7 @@ const RecapCustomViewInner = ({
                       )}
                       {blockFields.length > 0 && (
                         <div
-                          className={`grid grid-cols-1 xl:grid-cols-2 gap-4 ${
+                          className={`grid grid-cols-1 @xl:grid-cols-2 gap-4 ${
                             metricFields.length > 0 ? "mt-4" : ""
                           }`}
                         >
@@ -3402,7 +3243,7 @@ const RecapCustomViewInner = ({
                       return (
                         <div
                           key={field.id}
-                          className="rounded-xl p-4 space-y-2 xl:col-span-2"
+                          className="rounded-xl p-4 space-y-2 @xl:col-span-2"
                           style={inset}
                         >
                           {!recapLabelsMatch(field.name, section.name) && (
@@ -3440,7 +3281,7 @@ const RecapCustomViewInner = ({
                       return (
                         <div
                           key={field.id}
-                          className="rounded-xl p-4 space-y-2 xl:col-span-2"
+                          className="rounded-xl p-4 space-y-2 @xl:col-span-2"
                           style={inset}
                         >
                           {!recapLabelsMatch(field.name, section.name) && (
@@ -3514,7 +3355,7 @@ const RecapCustomViewInner = ({
                       return (
                         <div
                           key={field.id}
-                          className="rounded-xl p-4 space-y-3 xl:col-span-2"
+                          className="rounded-xl p-4 space-y-3 @xl:col-span-2"
                           style={inset}
                         >
                           {!recapLabelsMatch(field.name, section.name) && (
@@ -3800,11 +3641,7 @@ const RecapCustomViewInner = ({
                               </div>
                             )
                           ) : selected.length > 0 ? (
-                            <div className="flex flex-wrap gap-2">
-                              {selected.map((v) => (
-                                <RecapChoiceChip key={v} label={v} />
-                              ))}
-                            </div>
+                            <RecapChoiceList labels={selected} />
                           ) : (
                             <p className="text-sm md:text-base" style={faint}>
                               —
@@ -3830,7 +3667,7 @@ const RecapCustomViewInner = ({
                     return (
                       <div
                         key={field.id}
-                        className={`rounded-xl p-4 space-y-2 ${isLongText ? "xl:col-span-2" : ""}`}
+                        className={`rounded-xl p-4 space-y-2 ${isLongText ? "@xl:col-span-2" : ""}`}
                         style={inset}
                       >
                         {!recapLabelsMatch(field.name, section.name) && (
@@ -3969,18 +3806,13 @@ const RecapCustomViewInner = ({
               const recapBrandName =
                 tenantDisplayName(authTenantMeta?.requestUrlName, authTenantSlug) ||
                 "Brand Partner";
-              const recapCollageTitle =
-                recap.name ||
-                recap.eventRetailer ||
-                recap.retailer?.name ||
-                recap.eventVenue ||
-                "Field Activation";
+              const recapCollageTitle = displayRecapName || "Field activation";
               const formattedDate = formatDate(
                 recap.event?.date ?? recap.eventDate ?? null,
               );
               const recapCollageSubtitle =
                 [
-                  place || null,
+                  reviewStore.place,
                   formattedDate && formattedDate !== "—" && formattedDate !== "-"
                     ? formattedDate
                     : null,
@@ -5141,6 +4973,9 @@ const RecapCustomViewInner = ({
           )}
           </RecapDetailPanel>
           </div>
+          </div>
+          {activeReviewFlagCount > 0 ? null : staffReview}
+          </div>
           </RecapDocument>
       </div>
 
@@ -5648,7 +5483,7 @@ const RecapCustomViewInner = ({
             <p className="mt-1 recap-doc-kicker">
               {[
                 recap.isThirdParty ? "3rd Party Recap" : "Field recap",
-                displayTitleInfo.subtitle ?? (place || null),
+                reviewStore.place,
                 formatDate(recap.event?.date ?? recap.eventDate ?? null),
               ]
                 .filter(Boolean)

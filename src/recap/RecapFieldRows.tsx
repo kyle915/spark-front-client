@@ -65,9 +65,18 @@ export function RecapFieldBlockLabel({ label }: { label: string }) {
   );
 }
 
-/** Selected Sample format / Product / SKU chip on light paper (green fill). */
-export function RecapChoiceChip({ label }: { label: string }) {
-  return <span className="recap-choice-chip">{formatRecapProductName(label)}</span>;
+/** Chosen Sample format / Product / SKU values, as plain text. */
+export function RecapChoiceList({ labels }: { labels: readonly string[] }) {
+  return (
+    <ul
+      className="list-none m-0 p-0 space-y-0.5 text-sm font-medium leading-snug break-words"
+      style={{ color: "var(--recap-text, #14160f)" }}
+    >
+      {labels.map((label) => (
+        <li key={label}>{formatRecapProductName(label)}</li>
+      ))}
+    </ul>
+  );
 }
 
 export type RecapShareField = {
@@ -156,9 +165,7 @@ export function RecapShareFieldSections({
                             {formatRecapFieldLabel(f.name)}
                           </span>
                         )}
-                        {choices.map((choice) => (
-                          <RecapChoiceChip key={choice} label={choice} />
-                        ))}
+                        <RecapChoiceList labels={choices} />
                       </div>
                     );
                   }
