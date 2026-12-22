@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 
 export interface StoreConversionPoint {
@@ -12,7 +12,7 @@ export interface StoreConversionPoint {
   readonly bucket: string;
 }
 
-const W = 720;
+const DEFAULT_WIDTH = 720;
 const H = 260;
 const PAD = { left: 44, right: 16, top: 14, bottom: 36 };
 
@@ -43,6 +43,19 @@ export const StoreConversionScatter: React.FC<{
   median: number | null | undefined;
 }> = ({ rows, median }) => {
   const [active, setActive] = useState<StoreConversionPoint | null>(null);
+  // Drawn at its real width, so axis text stays readable on a phone.
+  const [W, setWidth] = useState(DEFAULT_WIDTH);
+  const frame = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watcher = new ResizeObserver(([entry]) => {
+      const next = Math.round(entry.contentRect.width);
+      if (next > 0) setWidth(next);
+    });
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [rows.length]);
   const points = rankableStores(rows);
   if (points.length < 4) return null;
 
@@ -60,7 +73,7 @@ export const StoreConversionScatter: React.FC<{
     });
 
   return (
-    <figure className="m-0 mb-4" data-testid="store-conversion-scatter">
+    <figure ref={frame} className="m-0 mb-4" data-testid="store-conversion-scatter">
       <figcaption
         className="text-xs mb-2 min-h-[1.25rem]"
         style={{ color: "var(--spark-text-secondary)" }}
@@ -72,7 +85,9 @@ export const StoreConversionScatter: React.FC<{
       </figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-auto block"
+        width={W}
+        height={H}
+        className="block max-w-full"
         role="group"
         aria-label="Stores by samples and conversion"
       >
@@ -124,6 +139,9 @@ export const StoreConversionScatter: React.FC<{
               textAnchor="end"
               fontSize={12}
               fill="var(--spark-text-secondary)"
+              stroke="var(--spark-surface)"
+              strokeWidth={4}
+              paintOrder="stroke"
             >
               Median {median.toFixed(1)}%
             </text>

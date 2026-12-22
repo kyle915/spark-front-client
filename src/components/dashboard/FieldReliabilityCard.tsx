@@ -33,7 +33,7 @@ export const FieldReliabilityCardView: React.FC<{ data: Reliability }> = ({
       label: "Checked in on time",
       value: reliabilityFigure(data.onTimeCheckIns, data.checkedInShifts),
       detail: `${data.onTimeCheckIns.toLocaleString("en-US")} of ${plural(data.checkedInShifts, "check-in")}`,
-      extra: noCheckIn > 0 ? `${plural(noCheckIn, "shift")} with no check-in` : null,
+      extra: noCheckIn > 0 ? `${noCheckIn.toLocaleString("en-US")} never checked in` : null,
       to: "/live-board",
     },
     {

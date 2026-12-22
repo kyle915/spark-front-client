@@ -30,7 +30,7 @@ describe("team reliability", () => {
   it("shows the base and what is missing", () => {
     const html = render();
     expect(html).toContain("41 of 48 check-ins");
-    expect(html).toContain("2 shifts with no check-in");
+    expect(html).toContain("2 never checked in");
     expect(html).toContain("1 recap never filed");
   });
 
