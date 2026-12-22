@@ -820,6 +820,10 @@ const ComplianceQueueInner: React.FC = () => {
     () => visibleIds.filter((id) => selectedIds.has(id)),
     [visibleIds, selectedIds],
   );
+  const selectedScannable = useMemo(
+    () => rows.filter((d) => selectedIds.has(d.id) && canAiScan(d)),
+    [rows, selectedIds],
+  );
   const allVisibleSelected =
     visibleIds.length > 0 && selectedVisibleIds.length === visibleIds.length;
   const someVisibleSelected =
@@ -1111,12 +1115,8 @@ const ComplianceQueueInner: React.FC = () => {
   };
 
   const handleBulkAiScan = async () => {
-    if (bulkProgress || selectedVisibleIds.length === 0) return;
-    const targets = rows.filter((d) => selectedVisibleIds.includes(d.id) && canAiScan(d));
-    if (targets.length === 0) {
-      showAlert("IDs and other personal documents are not scanned. Select certificates.", "info");
-      return;
-    }
+    if (bulkProgress || selectedScannable.length === 0) return;
+    const targets = selectedScannable;
     setBulkProgress({ mode: "scan", done: 0, total: targets.length });
     const { succeeded, failed } = await runBoundedComplianceBatch(
       targets,
@@ -1703,16 +1703,18 @@ const ComplianceQueueInner: React.FC = () => {
                           </a>
                         </>
                       ) : null}
-                      <button
-                        type="button"
-                        disabled={busy || scanning}
-                        onClick={() => handleAiScan(doc.id)}
-                        className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        title="Run AI vision/PDF credential inspection"
-                      >
-                        <ScanSearch size={12} />
-                        {scanningId === doc.id ? "Scanning…" : ai?.checked ? "Re-scan" : "AI Scan"}
-                      </button>
+                      {canAiScan(doc) ? (
+                        <button
+                          type="button"
+                          disabled={busy || scanning}
+                          onClick={() => handleAiScan(doc.id)}
+                          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          title="Run AI vision/PDF credential inspection"
+                        >
+                          <ScanSearch size={12} />
+                          {scanningId === doc.id ? "Scanning…" : ai?.checked ? "Re-scan" : "AI Scan"}
+                        </button>
+                      ) : null}
                       {doc.verificationStatus !== "verified" ? (
                         <>
                           <input
@@ -1874,20 +1876,22 @@ const ComplianceQueueInner: React.FC = () => {
               <X size={13} strokeWidth={2} aria-hidden />
             </button>
             <span className="spark-floating-bulk-divider" aria-hidden="true" />
-            <button
-              type="button"
-              data-testid="compliance-bulk-scan-btn"
-              onClick={() => void handleBulkAiScan()}
-              disabled={bulkBusy}
-              className="spark-floating-bulk-secondary"
-            >
-              <ScanSearch size={14} strokeWidth={1.75} aria-hidden />
-              <span className="tab-num">
-                {bulkProgress?.mode === "scan"
-                  ? `Scanning ${bulkProgress.done}/${bulkProgress.total}…`
-                  : `Bulk AI Scan (${selectedVisibleIds.length})`}
-              </span>
-            </button>
+            {selectedScannable.length > 0 ? (
+              <button
+                type="button"
+                data-testid="compliance-bulk-scan-btn"
+                onClick={() => void handleBulkAiScan()}
+                disabled={bulkBusy}
+                className="spark-floating-bulk-secondary"
+              >
+                <ScanSearch size={14} strokeWidth={1.75} aria-hidden />
+                <span className="tab-num">
+                  {bulkProgress?.mode === "scan"
+                    ? `Scanning ${bulkProgress.done}/${bulkProgress.total}…`
+                    : `Bulk AI Scan (${selectedScannable.length})`}
+                </span>
+              </button>
+            ) : null}
             <button
               type="button"
               data-testid="compliance-bulk-verify-btn"
