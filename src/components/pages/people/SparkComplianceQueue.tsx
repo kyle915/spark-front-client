@@ -1,3 +1,4 @@
+import { displayContact } from "@/utils/personDisplay";
 import React, {
   lazy,
   startTransition,
@@ -273,7 +274,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
               </button>
               {doc.ambassadorEmail ? (
                 <span style={{ color: "var(--spark-text-meta)" }}>
-                  · {doc.ambassadorEmail}
+                  · {displayContact(doc.ambassadorEmail)}
                 </span>
               ) : null}
             </div>
@@ -683,7 +684,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
   );
 };
 
-const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+const ComplianceQueueInner: React.FC = () => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const tenantId = useAuthStore((s) => s.tenantId);
   const relayEnv = useRelayEnvironment();
@@ -1202,16 +1203,11 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
 
   const body = (
     <div className={`space-y-5 ${selectedVisibleIds.length > 0 ? "pb-28 md:pb-20" : ""}`}>
-      {!embedded ? (
-        <>
-          <SparkHubTabs tabs={PEOPLE_HUB_TABS} ariaLabel="People sections" />
-          <SparkPageHeader
-            eyebrow="People & talent"
-            title="Compliance Review Queue"
-            support="Verify uploaded TABC/TIPS, food handler, and ID credentials across all ambassadors, spot expiring certificates, and archive invalid uploads."
-          />
-        </>
-      ) : null}
+      <SparkHubTabs tabs={PEOPLE_HUB_TABS} ariaLabel="People sections" />
+      <SparkPageHeader
+        title="Compliance"
+        support="Verify uploaded TABC/TIPS, food handler, and ID credentials across all ambassadors, spot expiring certificates, and archive invalid uploads."
+      />
 
       {/* Fused clickable KPI + status filter strip */}
       <div
@@ -1364,7 +1360,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
               const csvRows: unknown[][] = [
                 [
                   "Ambassador",
-                  "Email",
+                  "Contact",
                   "Document Type",
                   "Title",
                   "Verification Status",
@@ -1375,7 +1371,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                 ],
                 ...rows.map((d) => [
                   d.ambassadorName,
-                  d.ambassadorEmail,
+                  displayContact(d.ambassadorEmail),
                   d.docTypeLabel,
                   d.title || d.originalFilename || d.docTypeLabel,
                   d.verificationStatus,
@@ -1593,7 +1589,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                         </div>
                         <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
                           {doc.title || doc.originalFilename || doc.docTypeLabel}
-                          {doc.ambassadorEmail ? ` · ${doc.ambassadorEmail}` : ""}
+                          {displayContact(doc.ambassadorEmail) ? ` · ${displayContact(doc.ambassadorEmail)}` : ""}
                           {doc.verifiedByName ? ` · Reviewed by ${doc.verifiedByName}` : ""}
                         </p>
                         {doc.rejectionReason ? (
@@ -1970,10 +1966,10 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     </div>
   );
 
-  return embedded ? body : <Layout>{body}</Layout>;
+  return <Layout>{body}</Layout>;
 };
 
-export const ComplianceQueuePanel: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => (
+const ComplianceQueuePanel: React.FC = () => (
   <ErrorBoundary
     fallback={
       <div className="spark-card p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
@@ -1988,11 +1984,11 @@ export const ComplianceQueuePanel: React.FC<{ embedded?: boolean }> = ({ embedde
         </div>
       }
     >
-      <ComplianceQueueInner embedded={embedded} />
+      <ComplianceQueueInner />
     </Suspense>
   </ErrorBoundary>
 );
 
 export default function SparkComplianceQueue() {
-  return <ComplianceQueuePanel embedded={false} />;
+  return <ComplianceQueuePanel />;
 }

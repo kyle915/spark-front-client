@@ -2,13 +2,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import {
-  DefaultRmmSelector,
-  PeopleTabsSwitcher,
-} from "./peopleRoutingControls";
+import { PEOPLE_HUB_TABS } from "@/shared/sparkHubNav";
+import { DefaultRmmSelector } from "./peopleRoutingControls";
+import PersonRowMenu from "./PersonRowMenu";
 import {
   filterRmmCandidates,
-  parseRecapRecipientsList,
   resolvePeopleTab,
   type PersonRow,
 } from "./peopleRoutingHelpers";
@@ -44,31 +42,37 @@ describe("People & Today ergonomics", () => {
     expect(todaySource).not.toContain("BA · — · —");
   });
 
-  it("renders People and Notifications & Routing tabs in SparkPeople", () => {
+  it("puts every People section in one tab row, with one Compliance", () => {
     const peopleSource = readFileSync(
       resolve(__dirname, "./SparkPeople.tsx"),
       "utf8",
     );
-    expect(peopleSource).toContain("PeopleTabsSwitcher");
+    expect(peopleSource).toContain("<SparkHubTabs tabs={PEOPLE_HUB_TABS}");
     expect(peopleSource).toContain("DefaultRmmSelector");
     expect(peopleSource).toContain("Load more");
     expect(peopleSource).toContain("peopleHasMore");
     expect(peopleSource).toContain("after: endCursor");
 
+    expect(PEOPLE_HUB_TABS.map((t) => t.to)).toEqual([
+      "/people",
+      "/people/compliance",
+      "/talent",
+      "/people?tab=leaderboard",
+      "/people?tab=reliability",
+      "/jobs",
+      "/favorites",
+      "/people?tab=routing",
+    ]);
+    expect(PEOPLE_HUB_TABS.filter((t) => t.label === "Compliance")).toHaveLength(1);
+  });
+
+  it("keeps Remove behind the row menu", () => {
     const html = renderToStaticMarkup(
-      <PeopleTabsSwitcher
-        activeTab="people"
-        onChangeTab={() => {}}
-        peopleCount={42}
-        summaryText="Default RMM: Maya Rivera · 2 recipients · 1 digest active"
-      />,
+      <PersonRowMenu name="Maya Rivera" onRemove={() => {}} />,
     );
-    expect(html).toContain("People");
-    expect(html).toContain("Notifications &amp; Routing");
-    expect(html).toContain("42");
-    expect(html).toContain(
-      "Default RMM: Maya Rivera · 2 recipients · 1 digest active",
-    );
+    expect(html).toContain('aria-label="More actions for Maya Rivera"');
+    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).not.toContain("Remove");
   });
 
   it("resolves URL query params ?tab=routing and ?tab=notifications to the routing tab", () => {
@@ -107,12 +111,9 @@ describe("People & Today ergonomics", () => {
     expect(htmlWithoutSelection).toContain("— None (territory routing) —");
   });
 
-  it("filters RMM candidates by name or email and parses recap recipients", () => {
+  it("filters RMM candidates by name or email", () => {
     expect(filterRmmCandidates(SAMPLE_ROWS, "maya")).toHaveLength(1);
     expect(filterRmmCandidates(SAMPLE_ROWS, "liquid-death")).toHaveLength(1);
     expect(filterRmmCandidates(SAMPLE_ROWS, "nonexistent")).toHaveLength(0);
-    expect(
-      parseRecapRecipientsList("ross@liquid-death.com, ops@liquid-death.com\n"),
-    ).toEqual(["ross@liquid-death.com", "ops@liquid-death.com"]);
   });
 });

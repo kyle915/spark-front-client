@@ -1,3 +1,4 @@
+import { displayPersonName } from "@/utils/personDisplay";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
@@ -127,7 +128,7 @@ const BulkBaPickerResults: React.FC<{
       .map((n) => {
         const first = n?.user?.firstName ?? "";
         const last = n?.user?.lastName ?? "";
-        const name = `${first} ${last}`.trim() || n?.user?.email || "BA";
+        const name = displayPersonName(`${first} ${last}`.trim() || n?.user?.email) || "BA";
         return { id: n!.id as string, name };
       });
     return rows.sort((a, b) => a.name.localeCompare(b.name));

@@ -11,6 +11,7 @@
  * the add/remove mutations and refetches so both lists stay in sync.
  */
 
+import { displayContact, displayPersonName } from "@/utils/personDisplay";
 import React, {
   Suspense,
   useCallback,
@@ -59,14 +60,14 @@ type FavRow =
   FavoriteAmbassadorsQueryType["response"]["favoriteAmbassadors"][number];
 
 const displayName = (n: Row) =>
-  [n.user?.firstName, n.user?.lastName].filter(Boolean).join(" ") ||
-  n.user?.email ||
-  "(unnamed)";
+  displayPersonName(
+    [n.user?.firstName, n.user?.lastName].filter(Boolean).join(" ") || n.user?.email,
+  ) || "No name on file";
 
 const favName = (f: FavRow) =>
-  [f.firstName, f.lastName].filter(Boolean).join(" ") ||
-  f.email ||
-  "(unnamed)";
+  displayPersonName(
+    [f.firstName, f.lastName].filter(Boolean).join(" ") || f.email,
+  ) || "No name on file";
 
 const initialsFrom = (name: string, fallbackEmail?: string) => {
   const parts = name.split(/\s+/).filter(Boolean);
@@ -520,7 +521,7 @@ const FavCard: React.FC<{
             className="text-xs truncate"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            {row.email || "—"}
+            {displayContact(row.email) || "—"}
           </p>
         </button>
         <StarButton isFav busy={busy} onToggle={onToggle} />
@@ -587,7 +588,7 @@ const BaCard: React.FC<{
             className="text-xs truncate"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            {row.address ?? row.user?.email ?? "—"}
+            {(row.address ?? displayContact(row.user?.email)) || "—"}
           </p>
         </button>
         <StarButton isFav={row.isFavorited} busy={busy} onToggle={onToggle} />

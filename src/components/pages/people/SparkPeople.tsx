@@ -1,4 +1,10 @@
-import { isWalkupPlaceholderEmail, walkupPhoneFromEmail } from "@/utils/clientSafeBaName";
+import { isWalkupPlaceholderEmail } from "@/utils/clientSafeBaName";
+import {
+  displayContact,
+  displayPersonName,
+  displayPhone,
+  roleLabel,
+} from "@/utils/personDisplay";
 import {
   downloadCsvFile,
   escapeCsvCell,
@@ -18,7 +24,7 @@ import { fetchQuery, graphql } from "relay-runtime";
 import type { SparkPeopleDeleteUserMutation as DeleteUserMutationType } from "./__generated__/SparkPeopleDeleteUserMutation.graphql";
 import type { SparkPeopleRequestMagicLinkMutation as RequestMagicLinkMutationType } from "./__generated__/SparkPeopleRequestMagicLinkMutation.graphql";
 import environment from "@/api/relay/environment";
-import { Link, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -43,7 +49,7 @@ import { SetClientWeeklyDigestEnabledMutation } from "@/api/mutations/SetClientW
 import type { SetClientWeeklyDigestEnabledMutation as SetClientWeeklyDigestEnabledMutationType } from "@api/mutations/__generated__/SetClientWeeklyDigestEnabledMutation.graphql";
 import { SendTestClientReportMutation } from "@/api/mutations/SendTestClientReportMutation";
 import type { SendTestClientReportMutation as SendTestClientReportMutationType } from "@api/mutations/__generated__/SendTestClientReportMutation.graphql";
-import { ArrowDown, ArrowUp, Award, Copy, Download, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Download, Send } from "lucide-react";
 import { apiOrigin, parseGuardrailError, requestStream } from "@/api/httpClient";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -51,10 +57,8 @@ import useSparkRole from "@/hooks/useSparkRole";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import BaActivationPanel from "./BaActivationPanel";
-import {
-  DefaultRmmSelector,
-  PeopleTabsSwitcher,
-} from "./peopleRoutingControls";
+import { DefaultRmmSelector } from "./peopleRoutingControls";
+import PersonRowMenu from "./PersonRowMenu";
 
 const SparkPeopleDeleteUserMutation = graphql`
   mutation SparkPeopleDeleteUserMutation($input: DeleteUserInput!) {
@@ -75,17 +79,11 @@ const SparkPeopleRequestMagicLinkMutation = graphql`
 `;
 
 const SparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
-const ComplianceQueuePanel = lazy(() =>
-  import("./SparkComplianceQueue").then((m) => ({
-    default: m.ComplianceQueuePanel,
-  })),
-);
 const InviteUserModal = lazy(() => import("./InviteUserModal"));
 const TenantBaLeaderboard = lazy(
   () => import("@/components/ai/TenantBaLeaderboard"),
 );
 import {
-  parseRecapRecipientsList,
   resolvePeopleTab,
   type PeopleTab,
   type PersonRow,
@@ -108,18 +106,11 @@ import {
  * inputs and shows a "Email queued" toast.
  */
 
-const ROLE_CHIP: Record<string, string> = {
-  admin: "chip chip-lime",
-  "spark-admin": "chip chip-lime",
-  client: "chip chip-sky",
-  ambassador: "chip chip-purple",
-};
-
 const initialsOf = (name: string) =>
   name
     .split(/\s+/)
     .filter(Boolean)
-    .map((w) => w[0])
+    .map((w) => w.match(/\p{L}/u)?.[0] ?? "")
     .join("")
     .slice(0, 2)
     .toUpperCase() || "?";
@@ -132,17 +123,19 @@ function toPeopleRows(
       ?.map((e) => e?.node)
       ?.filter((n): n is NonNullable<typeof n> => Boolean(n))
       ?.map((n) => {
-        const name = [n.firstName, n.lastName].filter(Boolean).join(" ");
+        const name = displayPersonName(
+          [n.firstName, n.lastName].filter(Boolean).join(" ") || n.email,
+        );
         const role = n.role?.name ?? "Member";
         const slug = role.toString().toLowerCase().replace(/\s+/g, "-");
         return {
           id: String(n.id),
           uuid: String(n.uuid),
-          name: name || (n.email ?? "Unknown"),
+          name: name || "No name on file",
           email: n.email ?? "",
-          role,
+          role: roleLabel(role),
           roleSlug: slug,
-          initials: initialsOf(name || (n.email ?? "")),
+          initials: initialsOf(name),
         };
       }) ?? []
   );
@@ -208,8 +201,11 @@ function normalizeBaReliabilityRows(payload: unknown): BaReliabilityRow[] {
           item.email ??
           idx,
       ),
-      name: String(item.ambassadorName ?? item.ambassador_name ?? item.name ?? "Ambassador"),
-      email: String(item.email ?? ""),
+      name:
+        displayPersonName(
+          String(item.ambassadorName ?? item.ambassador_name ?? item.name ?? ""),
+        ) || "Ambassador",
+      email: displayContact(String(item.email ?? "")),
       shifts: toFiniteNumber(
         item.completedShifts ??
           item.completed_shifts ??
@@ -393,7 +389,7 @@ const BaReliabilityScorecardPanel: React.FC<{ tenantId: string | null }> = ({
               key: "on-time",
               label: "Avg On-time",
               figure: fmtPctCell(summary.onTime),
-              note: "verified clock-ins",
+              note: "verified check-ins",
             },
             {
               key: "recap-on-time",
@@ -533,67 +529,10 @@ const BaReliabilityScorecardPanel: React.FC<{ tenantId: string | null }> = ({
   );
 };
 
-const renderUnifiedStaffTabs =
-  (
-    activeTab: PeopleViewTab,
-    onSelectTab: (tab: PeopleViewTab) => void,
-  ) =>
-  ({
-    className,
-    style,
-  }: {
-    active: boolean;
-    onClick: () => void;
-    className: string;
-    style: React.CSSProperties;
-  }) => {
-    const lbActive = activeTab === "leaderboard";
-    const relActive = activeTab === "reliability";
-    return (
-      <>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={lbActive}
-          data-testid="people-ba-leaderboard-tab"
-          onClick={() => onSelectTab("leaderboard")}
-          className={className}
-          style={{
-            ...style,
-            borderBottomColor: lbActive ? "var(--spark-text)" : "transparent",
-            color: lbActive ? "var(--spark-text)" : "var(--spark-text-meta)",
-            fontWeight: lbActive ? 600 : 500,
-          }}
-        >
-          <Award size={14} strokeWidth={1.9} aria-hidden="true" />
-          <span>BA Leaderboard</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={relActive}
-          data-testid="people-ba-reliability-tab"
-          onClick={() => onSelectTab("reliability")}
-          className={className}
-          style={{
-            ...style,
-            borderBottomColor: relActive ? "var(--spark-text)" : "transparent",
-            color: relActive ? "var(--spark-text)" : "var(--spark-text-meta)",
-            fontWeight: relActive ? 600 : 500,
-          }}
-        >
-          <ShieldCheck size={14} strokeWidth={1.9} aria-hidden="true" />
-          <span>Reliability</span>
-        </button>
-      </>
-    );
-  };
-
 const Inner: React.FC<{
   activeTab: PeopleViewTab;
   isStaff: boolean;
-  onChangeTab: (tab: PeopleViewTab) => void;
-}> = ({ activeTab, isStaff, onChangeTab }) => {
+}> = ({ activeTab, isStaff }) => {
   const { tenantId } = useAuthStore();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -1142,22 +1081,6 @@ const Inner: React.FC<{
     });
   };
 
-  const selectedDefaultRmm = useMemo(
-    () => rows.find((r) => r.id === defaultRmmId) ?? null,
-    [rows, defaultRmmId],
-  );
-  const recapRecipientCount = useMemo(
-    () => parseRecapRecipientsList(recapEmails).length,
-    [recapEmails],
-  );
-  const activeDigestCount =
-    Number(Boolean(reportEnabled)) + Number(Boolean(digestEnabled));
-  const routingSummaryText = `Default RMM: ${
-    selectedDefaultRmm?.name ?? "Territory routing"
-  } · ${recapRecipientCount} recipient${
-    recapRecipientCount === 1 ? "" : "s"
-  } · ${activeDigestCount} digest${activeDigestCount === 1 ? "" : "s"} active`;
-
   const handleResendMagicLink = (email: string) => {
     commitRequestMagicLink({
       variables: {
@@ -1188,25 +1111,6 @@ const Inner: React.FC<{
 
   return (
     <div className="space-y-6">
-      <PeopleTabsSwitcher
-        activeTab={
-          activeTab === "leaderboard" || activeTab === "reliability"
-            ? "people"
-            : activeTab
-        }
-        onChangeTab={onChangeTab}
-        peopleCount={counts.all}
-        summaryText={routingSummaryText}
-        showCompliance
-        onOpenCompliance={() => onChangeTab("compliance")}
-        showLeaderboard={isStaff}
-        leaderboardActive={
-          activeTab === "leaderboard" || activeTab === "reliability"
-        }
-        onSelectLeaderboard={() => onChangeTab("leaderboard")}
-        renderLeaderboardTab={renderUnifiedStaffTabs(activeTab, onChangeTab)}
-      />
-
       {activeTab === "people" ? (
         <>
           <div className="spark-card overflow-hidden">
@@ -1281,9 +1185,7 @@ const Inner: React.FC<{
                     ["Name", "Contact", "Role"],
                     ...visibleFiltered.map((p) => [
                       p.name,
-                      isWalkupPlaceholderEmail(p.email)
-                        ? walkupPhoneFromEmail(p.email) || "Walk-up (no phone)"
-                        : p.email,
+                      displayContact(p.email) || "No phone on file",
                       p.role,
                     ]),
                   ];
@@ -1351,7 +1253,7 @@ const Inner: React.FC<{
               ) : (
                 visibleFiltered.map((p) => {
                   const isWalkup = isWalkupPlaceholderEmail(p.email);
-                  const walkupPhone = isWalkup ? walkupPhoneFromEmail(p.email) : null;
+                  const walkupPhone = isWalkup ? displayPhone(null, p.email) : null;
                   return (
                     <div key={p.uuid} className="p-4 space-y-2.5 min-w-0">
                       <div className="flex items-start justify-between gap-2 min-w-0">
@@ -1360,23 +1262,22 @@ const Inner: React.FC<{
                           <div className="min-w-0">
                             <p className="font-medium text-sm truncate m-0">{p.name}</p>
                             <p
+                              className="text-xs m-0 mt-0.5"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              {p.role}
+                            </p>
+                            <p
                               className="mono text-xs break-all m-0 mt-0.5"
                               style={{ color: "var(--spark-text-secondary)" }}
                             >
-                              {isWalkup
-                                ? `Walk-up · ${walkupPhone || "no phone on file"}`
-                                : p.email}
+                              {displayContact(p.email) || "No phone on file"}
                             </p>
                           </div>
                         </div>
-                        <span
-                          className={`${ROLE_CHIP[p.roleSlug] ?? "chip chip-muted"} shrink-0`}
-                        >
-                          {p.role.toUpperCase()}
-                        </span>
+                        <PersonRowMenu name={p.name} onRemove={() => setRemoving(p)} />
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0 pt-0.5">
                         {isWalkup ? (
                           walkupPhone ? (
                             <button
@@ -1415,18 +1316,6 @@ const Inner: React.FC<{
                             </button>
                           </>
                         )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setRemoving(p)}
-                          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
-                          style={{
-                            color: "var(--spark-text-meta)",
-                          }}
-                        >
-                          <Trash2 size={12} aria-hidden="true" />
-                          <span>Remove</span>
-                        </button>
                       </div>
                     </div>
                   );
@@ -1478,7 +1367,7 @@ const Inner: React.FC<{
                         className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
                         style={{ color: "inherit", letterSpacing: "inherit" }}
                       >
-                        <span>PERSON</span>
+                        <span>Person</span>
                         {peopleSort.key === "name" ? (
                           peopleSort.dir === "asc" ? (
                             <ArrowUp size={12} strokeWidth={1.75} aria-hidden="true" />
@@ -1504,7 +1393,7 @@ const Inner: React.FC<{
                         className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
                         style={{ color: "inherit", letterSpacing: "inherit" }}
                       >
-                        <span>EMAIL</span>
+                        <span>Contact</span>
                         {peopleSort.key === "email" ? (
                           peopleSort.dir === "asc" ? (
                             <ArrowUp size={12} strokeWidth={1.75} aria-hidden="true" />
@@ -1530,7 +1419,7 @@ const Inner: React.FC<{
                         className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
                         style={{ color: "inherit", letterSpacing: "inherit" }}
                       >
-                        <span>ROLE</span>
+                        <span>Role</span>
                         {peopleSort.key === "role" ? (
                           peopleSort.dir === "asc" ? (
                             <ArrowUp size={12} strokeWidth={1.75} aria-hidden="true" />
@@ -1540,7 +1429,7 @@ const Inner: React.FC<{
                         ) : null}
                       </button>
                     </th>
-                    <th className="px-4 py-2 text-right">ACTIONS</th>
+                    <th className="px-4 py-2 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1589,27 +1478,20 @@ const Inner: React.FC<{
                         className="px-4 py-2 mono text-xs"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
-                        {isWalkupPlaceholderEmail(p.email)
-                          ? `Walk-up · ${walkupPhoneFromEmail(p.email) || "no phone on file"}`
-                          : p.email}
+                        {displayContact(p.email) || "No phone on file"}
                       </td>
                       <td className="px-4 py-2">
-                        <span
-                          className={ROLE_CHIP[p.roleSlug] ?? "chip chip-muted"}
-                        >
-                          {p.role.toUpperCase()}
-                        </span>
+                        {p.role}
                       </td>
                       <td className="px-4 py-2 text-right">
                         <div className="spark-row-actions justify-end gap-1.5">
                           {isWalkupPlaceholderEmail(p.email) ? (
-                            walkupPhoneFromEmail(p.email) ? (
+                            displayPhone(null, p.email) ? (
                               /* Action: COPY PHONE — copies walk-up ambassador phone */
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const phone = walkupPhoneFromEmail(p.email) ?? "";
-                                  if (!phone) return;
+                                  const phone = displayPhone(null, p.email);
                                   void navigator.clipboard.writeText(phone);
                                   showAlert(`Copied ${phone}.`, "info");
                                 }}
@@ -1643,17 +1525,7 @@ const Inner: React.FC<{
                               </button>
                             </>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => setRemoving(p)}
-                            className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1"
-                            style={{
-                              color: "var(--spark-text-meta)",
-                            }}
-                          >
-                            <Trash2 size={12} aria-hidden="true" />
-                            <span>Remove</span>
-                          </button>
+                          <PersonRowMenu name={p.name} onRemove={() => setRemoving(p)} />
                         </div>
                       </td>
                     </tr>
@@ -1719,19 +1591,6 @@ const Inner: React.FC<{
               answers them with an empty list). */}
           <BaActivationPanel />
         </>
-      ) : activeTab === "compliance" ? (
-        <Suspense
-          fallback={
-            <div
-              className="spark-card p-8 text-center text-sm"
-              style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
-            >
-              Loading compliance queue…
-            </div>
-          }
-        >
-          <ComplianceQueuePanel embedded />
-        </Suspense>
       ) : activeTab === "reliability" && isStaff ? (
         <BaReliabilityScorecardPanel tenantId={tenantId ? String(tenantId) : null} />
       ) : activeTab === "leaderboard" && isStaff ? (
@@ -2028,13 +1887,9 @@ const Inner: React.FC<{
               className="text-sm mt-2"
               style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
             >
-              {removing.email}{" "}
-              <span
-                className={ROLE_CHIP[removing.roleSlug] ?? "chip chip-muted"}
-                style={{ marginLeft: 6 }}
-              >
-                {removing.role.toUpperCase()}
-              </span>
+              {[displayContact(removing.email), removing.role]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
             <div
               className="mt-4 p-4 rounded-xl text-xs"
@@ -2096,18 +1951,13 @@ const Inner: React.FC<{
 export default function SparkPeople() {
   const { isClient } = useSparkRole();
   const isStaff = !isClient;
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<PeopleViewTab>(() =>
-    resolvePeopleViewTab(searchParams, isStaff),
-  );
+  const [searchParams] = useSearchParams();
+  const { search } = useLocation();
+  const activeTab = resolvePeopleViewTab(searchParams, isStaff);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number | null>(
     null,
   );
-
-  useEffect(() => {
-    setActiveTab(resolvePeopleViewTab(searchParams, isStaff));
-  }, [searchParams, isStaff]);
 
   useEffect(() => {
     if (!isStaff) {
@@ -2134,32 +1984,21 @@ export default function SparkPeople() {
     };
   }, [isStaff]);
 
-  const handleChangeTab = (next: PeopleViewTab) => {
-    const resolved: PeopleViewTab =
-      (next === "leaderboard" || next === "reliability") && !isStaff
-        ? "people"
-        : next;
-    setActiveTab(resolved);
-    const updated = new URLSearchParams(searchParams);
-    if (
-      resolved === "routing" ||
-      resolved === "compliance" ||
-      resolved === "leaderboard" ||
-      resolved === "reliability"
-    ) {
-      updated.set("tab", resolved);
-    } else {
-      updated.delete("tab");
-    }
-    setSearchParams(updated, { replace: true });
-  };
+  // Compliance has its own page, and older ?tab= spellings still circulate:
+  // send both to the one address the tab row highlights.
+  if (activeTab === "compliance") {
+    return <Navigate to="/people/compliance" replace />;
+  }
+  const canonicalSearch = activeTab === "people" ? "" : `?tab=${activeTab}`;
+  if (searchParams.has("tab") && search !== canonicalSearch) {
+    return <Navigate to={`/people${canonicalSearch}`} replace />;
+  }
 
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px] spark-fade-in">
         <SparkHubTabs tabs={PEOPLE_HUB_TABS} ariaLabel="People sections" />
         <SparkPageHeader
-          eyebrow="People · Workspace"
           title="Team"
           action={
             <div className="flex items-center gap-2 flex-wrap">
@@ -2192,36 +2031,9 @@ export default function SparkPeople() {
         />
         <ErrorBoundary key={`people-${activeTab}`}>
           <Suspense
-            fallback={
-              <div className="space-y-6">
-                <PeopleTabsSwitcher
-                  activeTab={
-                    activeTab === "leaderboard" || activeTab === "reliability"
-                      ? "people"
-                      : activeTab
-                  }
-                  onChangeTab={handleChangeTab}
-                  showCompliance
-                  onOpenCompliance={() => handleChangeTab("compliance")}
-                  showLeaderboard={isStaff}
-                  leaderboardActive={
-                    activeTab === "leaderboard" || activeTab === "reliability"
-                  }
-                  onSelectLeaderboard={() => handleChangeTab("leaderboard")}
-                  renderLeaderboardTab={renderUnifiedStaffTabs(
-                    activeTab,
-                    handleChangeTab,
-                  )}
-                />
-                <PanelSkeleton label="Loading roster" />
-              </div>
-            }
+            fallback={<PanelSkeleton label="Loading roster" />}
           >
-            <Inner
-              activeTab={activeTab}
-              isStaff={isStaff}
-              onChangeTab={handleChangeTab}
-            />
+            <Inner activeTab={activeTab} isStaff={isStaff} />
           </Suspense>
         </ErrorBoundary>
       </div>

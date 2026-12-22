@@ -21,8 +21,8 @@ import { SparkIllustration } from "@/shared/SparkIllustration";
 import { TalentRosterQuery } from "@/api/queries/TalentRosterQuery";
 import type { TalentRosterQuery as TalentRosterQueryType } from "@api/queries/__generated__/TalentRosterQuery.graphql";
 import { isWalkupPlaceholderEmail } from "@/utils/clientSafeBaName";
+import { displayEmail } from "@/utils/personDisplay";
 import {
-  displayEmail,
   talentName,
   talentPhone,
   talentPlace,

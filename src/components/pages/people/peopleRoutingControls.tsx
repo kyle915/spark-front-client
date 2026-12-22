@@ -1,180 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Award } from "lucide-react";
-import {
-  filterRmmCandidates,
-  type PeopleTab,
-  type PersonRow,
-} from "./peopleRoutingHelpers";
-
-export type { PeopleTab, PersonRow } from "./peopleRoutingHelpers";
-
-export interface PeopleTabsSwitcherProps {
-  activeTab: PeopleTab;
-  onChangeTab: (tab: PeopleTab) => void;
-  peopleCount?: number;
-  summaryText?: string;
-  showCompliance?: boolean;
-  complianceCount?: number;
-  onOpenCompliance?: () => void;
-  showLeaderboard?: boolean;
-  leaderboardActive?: boolean;
-  onSelectLeaderboard?: () => void;
-  renderLeaderboardTab?: (props: {
-    active: boolean;
-    onClick: () => void;
-    className: string;
-    style: React.CSSProperties;
-  }) => React.ReactNode;
-}
-
-const hairlineTabClass =
-  "px-3.5 py-2.5 text-sm inline-flex items-center gap-2 transition-colors cursor-pointer bg-transparent border-0 border-b-2 rounded-none whitespace-nowrap";
-
-const hairlineTabStyle = (isActive: boolean): React.CSSProperties => ({
-  borderBottomColor: isActive ? "var(--spark-text)" : "transparent",
-  color: isActive ? "var(--spark-text)" : "var(--spark-text-meta)",
-  fontWeight: isActive ? 600 : 500,
-});
-
-export const PeopleTabsSwitcher: React.FC<PeopleTabsSwitcherProps> = ({
-  activeTab,
-  onChangeTab,
-  peopleCount,
-  summaryText,
-  showCompliance = true,
-  complianceCount,
-  onOpenCompliance,
-  showLeaderboard = false,
-  leaderboardActive = false,
-  onSelectLeaderboard,
-  renderLeaderboardTab,
-}) => {
-  const tabs: Array<{
-    id: PeopleTab;
-    label: string;
-    badge: string | null;
-    onSelect: () => void;
-  }> = [
-    {
-      id: "people",
-      label: "People",
-      badge:
-        typeof peopleCount === "number" && peopleCount > 0
-          ? String(peopleCount)
-          : null,
-      onSelect: () => onChangeTab("people"),
-    },
-    {
-      id: "routing",
-      label: "Notifications & Routing",
-      badge: null,
-      onSelect: () => onChangeTab("routing"),
-    },
-  ];
-
-  if (showCompliance) {
-    tabs.push({
-      id: "compliance",
-      label: "Compliance",
-      badge:
-        typeof complianceCount === "number" && complianceCount > 0
-          ? String(complianceCount)
-          : null,
-      onSelect: () => {
-        if (onOpenCompliance) onOpenCompliance();
-        else onChangeTab("compliance");
-      },
-    });
-  }
-
-  return (
-    <div
-      className="flex flex-wrap items-end justify-between gap-3 border-b"
-      style={{ borderColor: "var(--spark-border)" }}
-    >
-      <div
-        role="tablist"
-        aria-label="People workspace sections"
-        className="inline-flex flex-wrap items-center gap-1 -mb-px"
-      >
-        {tabs.map((t) => {
-          const isActive = !leaderboardActive && activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={t.onSelect}
-              className={hairlineTabClass}
-              style={hairlineTabStyle(isActive)}
-            >
-              <span>{t.label}</span>
-              {t.badge ? (
-                <span
-                  className="tab-num text-xs font-medium px-1.5 py-0.5 rounded-md"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    color: isActive
-                      ? "var(--spark-text)"
-                      : "var(--spark-text-meta)",
-                  }}
-                >
-                  {t.badge}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-
-        {showLeaderboard ? (
-          renderLeaderboardTab ? (
-            renderLeaderboardTab({
-              active: Boolean(leaderboardActive),
-              onClick: () => onSelectLeaderboard?.(),
-              className: hairlineTabClass,
-              style: hairlineTabStyle(Boolean(leaderboardActive)),
-            })
-          ) : (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={Boolean(leaderboardActive)}
-              data-testid="people-ba-leaderboard-tab"
-              onClick={() => onSelectLeaderboard?.()}
-              className={hairlineTabClass}
-              style={hairlineTabStyle(Boolean(leaderboardActive))}
-            >
-              <Award size={14} strokeWidth={1.9} aria-hidden="true" />
-              <span>BA Leaderboard</span>
-            </button>
-          )
-        ) : null}
-      </div>
-
-      {!leaderboardActive && activeTab === "people" && summaryText && (
-        <button
-          type="button"
-          onClick={() => onChangeTab("routing")}
-          className="mb-1.5 px-2.5 py-1 rounded-lg text-xs inline-flex items-center gap-2 transition-colors spark-row-hover cursor-pointer bg-transparent border"
-          style={{
-            borderColor: "var(--spark-border)",
-            color: "var(--spark-text-secondary)",
-          }}
-          title="Open Notifications & Routing settings"
-        >
-          <span>{summaryText}</span>
-          <span
-            className="text-xs font-semibold whitespace-nowrap"
-            style={{ color: "var(--spark-text)" }}
-          >
-            Notifications &amp; Routing →
-          </span>
-        </button>
-      )}
-    </div>
-  );
-};
+import { displayContact } from "@/utils/personDisplay";
+import { filterRmmCandidates, type PersonRow } from "./peopleRoutingHelpers";
 
 export const DefaultRmmSelector: React.FC<{
   rows: PersonRow[];
@@ -212,7 +38,9 @@ export const DefaultRmmSelector: React.FC<{
           </span>
           <span className="text-sm font-medium truncate">
             {selectedPerson
-              ? `${selectedPerson.name}${selectedPerson.email ? ` · ${selectedPerson.email}` : ""}`
+              ? [selectedPerson.name, displayContact(selectedPerson.email)]
+                  .filter(Boolean)
+                  .join(" · ")
               : "— None (territory routing) —"}
           </span>
         </div>
@@ -333,13 +161,13 @@ export const DefaultRmmSelector: React.FC<{
                       className="mono ml-2"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
-                      {p.email}
+                      {displayContact(p.email)}
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className="label-mini"
+                    className="text-xs"
                     style={{
                       color: isSelected
                         ? "var(--spark-ok-ink)"

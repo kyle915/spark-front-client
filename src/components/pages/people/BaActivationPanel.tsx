@@ -1,3 +1,4 @@
+import { displayEmail, displayPersonName, displayPhone } from "@/utils/personDisplay";
 import { useCallback, useEffect, useState } from "react";
 import { postGql } from "@/api/httpClient";
 import { useAuthStore } from "@/store/authStore";
@@ -173,13 +174,16 @@ const BaActivationPanel: React.FC = () => {
                     style={{ borderBottom: "1px solid var(--spark-border)" }}
                   >
                     <td className="px-4 py-3">
-                      <div className="font-semibold">{r.name}</div>
+                      <div className="font-semibold">
+                        {displayPersonName(r.name) || "No name on file"}
+                      </div>
                       <div
                         className="text-xs mt-0.5"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
-                        {r.email}
-                        {r.phone ? ` · ${r.phone}` : ""}
+                        {[displayEmail(r.email), displayPhone(r.phone, r.email)]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </div>
                     </td>
                     <td className="px-4 py-3">
