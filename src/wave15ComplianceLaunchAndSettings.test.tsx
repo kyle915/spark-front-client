@@ -824,6 +824,46 @@ describe("Wave 15 Item #6a — SparkComplianceQueue side-by-side preview triage,
     expect(src).toContain("Wrong document type");
   });
 
+  it("never offers an AI scan for a government ID or driver's license", async () => {
+    const [license, card] = sampleQueueData.complianceDocumentsQueue;
+    hoisted.lazyQueryMock.mockReturnValue({
+      ...sampleQueueData,
+      complianceDocumentsQueue: [
+        { ...license, docType: "drivers_license", docTypeLabel: "Driver's License", title: "Driver's license" },
+        card,
+      ],
+    });
+    const analyzeFn = vi.fn();
+    hoisted.mutationHandlerMap.set(AnalyzeAmbassadorDocumentMutation, analyzeFn);
+
+    const dom = installInteractiveMiniDom();
+    activeCleanup = dom.cleanup;
+    activeRoot = createRoot(dom.container as unknown as Element);
+    await act(async () => {
+      activeRoot!.render(
+        <MemoryRouter>
+          <SparkComplianceQueue />
+        </MemoryRouter>,
+      );
+    });
+    expect(dom.container.textContent).toContain("Select unscanned (1)");
+
+    const preview = dom.findAll(
+      dom.container,
+      (n) => n.tagName === "BUTTON" && n.textContent.includes("Preview"),
+    )[0];
+    await act(async () => {
+      dom.click(preview);
+    });
+    const studio = dom.byTestId("compliance-preview-studio");
+    expect(studio?.textContent).toContain("Driver's license");
+    expect(studio?.textContent).toContain("are not sent to AI");
+    expect(
+      dom.findAll(studio!, (n) => n.tagName === "BUTTON" && n.textContent.includes("AI Scan")),
+    ).toHaveLength(0);
+    expect(analyzeFn).not.toHaveBeenCalled();
+  });
+
   it("opens 2-column Preview Triage Studio, runs live AI Scan, uses preset Reject reasons, Verify & next, and BA profile jump", async () => {
     hoisted.lazyQueryMock.mockReturnValue(sampleQueueData);
 
