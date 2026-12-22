@@ -189,7 +189,8 @@ describe("Admin Ops Dashboard Cockpit & Triage Upgrades", () => {
     expect(panelsSrc).toContain("InviteBAModal");
     expect(panelsSrc).toContain("BAProfileModal");
     expect(panelsSrc).toContain("autoOpenDm");
-    expect(panelsSrc).toContain("Nudge BA");
+    expect(panelsSrc).toContain("Contact");
+    expect(panelsSrc).not.toContain("DM thread");
     expect(panelsSrc).toContain("Assign BA");
     expect(panelsSrc).toContain("Show all");
 

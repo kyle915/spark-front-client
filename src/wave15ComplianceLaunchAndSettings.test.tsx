@@ -1590,7 +1590,7 @@ describe("Wave 15 Item #7c — SparkAnnouncements SparkOverlay, draft safety, au
     expect(src).toContain('color: "var(--spark-orange)"');
   });
 
-  it("filters announcements by audience tabs and protects unsaved draft from scrim click", async () => {
+  it("shows client announcements only and protects unsaved draft from scrim click", async () => {
     hoisted.lazyQueryMock.mockReturnValue({
       announcementsAdmin: [
         {
@@ -1626,32 +1626,12 @@ describe("Wave 15 Item #7c — SparkAnnouncements SparkOverlay, draft safety, au
       );
     });
 
-    // Audience filter .pill-group
-    const filterBar = dom.byTestId("announcements-audience-filter");
-    expect(filterBar).toBeTruthy();
-    expect(filterBar?.className).toContain("pill-group");
-    expect(dom.container.textContent).toContain("BA Shift Briefing");
-    expect(dom.container.textContent).toContain("Q1 Client Rollout");
-
-    const clientsTab = dom.findAll(
-      filterBar!,
-      (n) => n.tagName === "BUTTON" && n.textContent.trim() === "Clients",
-    )[0];
-    await act(async () => {
-      dom.click(clientsTab);
-    });
+    // Ambassador announcements only went to the retired phone app: no filter,
+    // no ambassador rows, and clients are the only audience.
+    expect(dom.byTestId("announcements-audience-filter")).toBeFalsy();
     expect(dom.container.textContent).not.toContain("BA Shift Briefing");
+    expect(dom.container.textContent).not.toContain("mobile push");
     expect(dom.container.textContent).toContain("Q1 Client Rollout");
-
-    const ambassadorsTab = dom.findAll(
-      filterBar!,
-      (n) => n.tagName === "BUTTON" && n.textContent.trim() === "Ambassadors",
-    )[0];
-    await act(async () => {
-      dom.click(ambassadorsTab);
-    });
-    expect(dom.container.textContent).toContain("BA Shift Briefing");
-    expect(dom.container.textContent).not.toContain("Q1 Client Rollout");
 
     // Open New announcement -> SparkOverlay dialog
     const newBtn = dom.findAll(
@@ -1669,6 +1649,9 @@ describe("Wave 15 Item #7c — SparkAnnouncements SparkOverlay, draft safety, au
       (n) => n.getAttribute("role") === "dialog",
     )[0];
     expect(dialog).toBeTruthy();
+    expect(dialog.textContent).toContain("All Brand Clients");
+    expect(dialog.textContent).not.toContain("Ambassadors");
+    expect(dialog.textContent).toContain("SEND TO CLIENTS");
 
     // Type an unsaved draft
     const titleInput = dom.findAll(

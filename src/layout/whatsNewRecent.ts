@@ -19,7 +19,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
     items: [
       "The Spark phone app is retired. Ambassadors check in, check out and send recaps from the web link for their event, and there is nothing to download.",
       "Adding an ambassador to a shift books them right away. The \"Send invite\" option is gone, because offers could only be accepted in the app.",
-      "The Nudge button on missing recaps tells you to text or call the ambassador, since it only ever reached the app.",
+      "Chat and announcements to ambassadors are hidden, along with the BA activation list on People. They only reached the app. Announcements to clients work as before.",
+      "Nudge buttons that opened a chat now say Contact and show the ambassador's phone and email. Nudge on missing recaps tells you to text or call.",
       "Spark no longer accepts government IDs or driver's licenses, and brands can no longer require them. Alcohol, food handler and other certificates work as before.",
     ],
   },

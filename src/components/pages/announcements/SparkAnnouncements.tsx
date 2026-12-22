@@ -1,6 +1,7 @@
 /**
- * Admin "Announcements" composer + feed — broadcasts to all Brand
- * Ambassadors in the current tenant and pushes them a notification.
+ * Admin "Announcements" composer + feed. Clients read these in the web
+ * notification bell. Ambassador announcements only went to the retired phone
+ * app, so that audience is hidden (see AMBASSADOR_APP_TOOLS_ENABLED).
  * Lives at /announcements. Modeled on SparkAcademyManage.
  */
 import React, { Suspense, useCallback, useMemo, useRef, useState } from "react";
@@ -26,9 +27,14 @@ import { CreateAnnouncementMutation } from "@/api/mutations/CreateAnnouncementMu
 import type { CreateAnnouncementMutation as CreateAnnouncementMutationType } from "@api/mutations/__generated__/CreateAnnouncementMutation.graphql";
 import { DeleteAnnouncementMutation } from "@/api/mutations/DeleteAnnouncementMutation";
 import type { DeleteAnnouncementMutation as DeleteAnnouncementMutationType } from "@api/mutations/__generated__/DeleteAnnouncementMutation.graphql";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 
 type AudienceOption = "all_bas" | "all_clients" | "all";
 type AudienceFilter = "all" | "ambassadors" | "clients";
+
+const DEFAULT_AUDIENCE: AudienceOption = AMBASSADOR_APP_TOOLS_ENABLED
+  ? "all_bas"
+  : "all_clients";
 
 const AUDIENCE_LABELS: Record<AudienceOption, string> = {
   all_bas: "All Brand Ambassadors",
@@ -101,11 +107,13 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const [deleteCommit, deleting] =
     useMutation<DeleteAnnouncementMutationType>(DeleteAnnouncementMutation);
 
-  const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>("all");
+  const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>(
+    AMBASSADOR_APP_TOOLS_ENABLED ? "all" : "clients",
+  );
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [audience, setAudience] = useState<AudienceOption>("all_bas");
+  const [audience, setAudience] = useState<AudienceOption>(DEFAULT_AUDIENCE);
   const [confirmSend, setConfirmSend] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
   const modalBodyRef = useRef<HTMLDivElement | null>(null);
@@ -139,7 +147,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const reset = useCallback(() => {
     setTitle("");
     setBody("");
-    setAudience("all_bas");
+    setAudience(DEFAULT_AUDIENCE);
     setComposing(false);
   }, []);
 
@@ -235,7 +243,11 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       <SparkPageHeader
         eyebrow="Communication"
         title="Announcements"
-        support="Broadcast updates to Brand Ambassadors (mobile push), Brand Clients (in-app notifications), or everyone in this workspace."
+        support={
+          AMBASSADOR_APP_TOOLS_ENABLED
+            ? "Broadcast updates to Brand Ambassadors (mobile push), Brand Clients (in-app notifications), or everyone in this workspace."
+            : "Post an update to every client login in this workspace. It shows in their notification bell."
+        }
         action={
           <SparkPrimaryButton onClick={() => setComposing(true)} disabled={busy}>
             {hasUnsavedDraft && !composing ? "Resume draft" : "New announcement"}
@@ -243,111 +255,120 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         }
       />
 
-      <div className="spark-kpi-band">
-        <div
-          className="grid grid-cols-1 sm:grid-cols-3 gap-px"
-          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
-        >
-          <div
-            className="px-4 py-3.5"
-            style={{ background: "var(--spark-surface)" }}
-          >
-            <p
-              className="text-xs font-medium m-0"
-              style={{ color: "var(--spark-text-meta)" }}
+      {AMBASSADOR_APP_TOOLS_ENABLED ? (
+        <>
+          <div className="spark-kpi-band">
+            <div
+              className="grid grid-cols-1 sm:grid-cols-3 gap-px"
+              style={{ background: "var(--spark-hairline, var(--spark-border))" }}
             >
-              Total broadcasts
-            </p>
-            <p
-              className="display tab-num text-2xl font-bold mt-1 mb-0"
-              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
-            >
-              {rows.length.toLocaleString("en-US")}
-            </p>
-            <p
-              className="text-xs mt-1 mb-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Sent in this workspace
-            </p>
+              <div
+                className="px-4 py-3.5"
+                style={{ background: "var(--spark-surface)" }}
+              >
+                <p
+                  className="text-xs font-medium m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Total broadcasts
+                </p>
+                <p
+                  className="display tab-num text-2xl font-bold mt-1 mb-0"
+                  style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+                >
+                  {rows.length.toLocaleString("en-US")}
+                </p>
+                <p
+                  className="text-xs mt-1 mb-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Sent in this workspace
+                </p>
+              </div>
+              <div
+                className="px-4 py-3.5"
+                style={{ background: "var(--spark-surface)" }}
+              >
+                <p
+                  className="text-xs font-medium m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Ambassador alerts
+                </p>
+                <p
+                  className="display tab-num text-2xl font-bold mt-1 mb-0"
+                  style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+                >
+                  {ambassadorAlertCount.toLocaleString("en-US")}
+                </p>
+                <p
+                  className="text-xs mt-1 mb-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Mobile push notifications
+                </p>
+              </div>
+              <div
+                className="px-4 py-3.5"
+                style={{ background: "var(--spark-surface)" }}
+              >
+                <p
+                  className="text-xs font-medium m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Client updates
+                </p>
+                <p
+                  className="display tab-num text-2xl font-bold mt-1 mb-0"
+                  style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
+                >
+                  {clientUpdateCount.toLocaleString("en-US")}
+                </p>
+                <p
+                  className="text-xs mt-1 mb-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Portal notification bell
+                </p>
+              </div>
+            </div>
           </div>
-          <div
-            className="px-4 py-3.5"
-            style={{ background: "var(--spark-surface)" }}
-          >
-            <p
-              className="text-xs font-medium m-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Ambassador alerts
-            </p>
-            <p
-              className="display tab-num text-2xl font-bold mt-1 mb-0"
-              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
-            >
-              {ambassadorAlertCount.toLocaleString("en-US")}
-            </p>
-            <p
-              className="text-xs mt-1 mb-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Mobile push notifications
-            </p>
-          </div>
-          <div
-            className="px-4 py-3.5"
-            style={{ background: "var(--spark-surface)" }}
-          >
-            <p
-              className="text-xs font-medium m-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Client updates
-            </p>
-            <p
-              className="display tab-num text-2xl font-bold mt-1 mb-0"
-              style={{ letterSpacing: "-0.025em", color: "var(--spark-text)" }}
-            >
-              {clientUpdateCount.toLocaleString("en-US")}
-            </p>
-            <p
-              className="text-xs mt-1 mb-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Portal notification bell
-            </p>
-          </div>
-        </div>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          data-testid="announcements-audience-filter"
-          className="pill-group !p-0 !border-0 !bg-transparent"
-        >
-          <LeafTabs<AudienceFilter>
-            size="sm"
-            ariaLabel="Filter announcements by audience"
-            value={audienceFilter}
-            onChange={setAudienceFilter}
-            options={AUDIENCE_FILTER_OPTIONS}
-          />
-        </div>
-        {rows.length > 0 ? (
-          <span
-            className="text-xs tab-num"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            {filteredRows.length} of {rows.length} shown
-          </span>
-        ) : null}
-      </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              data-testid="announcements-audience-filter"
+              className="pill-group !p-0 !border-0 !bg-transparent"
+            >
+              <LeafTabs<AudienceFilter>
+                size="sm"
+                ariaLabel="Filter announcements by audience"
+                value={audienceFilter}
+                onChange={setAudienceFilter}
+                options={AUDIENCE_FILTER_OPTIONS}
+              />
+            </div>
+            {rows.length > 0 ? (
+              <span
+                className="text-xs tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {filteredRows.length} of {rows.length} shown
+              </span>
+            ) : null}
+          </div>
+        </>
+      ) : null}
 
       <div className="space-y-2">
-        {rows.length === 0 ? (
+        {rows.length === 0 ||
+        (!AMBASSADOR_APP_TOOLS_ENABLED && filteredRows.length === 0) ? (
           <SparkEmptyState
             title="No announcements yet"
-            body="Post your first to reach every BA."
+            body={
+              AMBASSADOR_APP_TOOLS_ENABLED
+                ? "Post your first to reach every BA."
+                : "Post your first to reach every client login."
+            }
           />
         ) : filteredRows.length === 0 ? (
           <SparkEmptyState
@@ -514,9 +535,13 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   color: "var(--spark-text)",
                 }}
               >
-                <option value="all_bas">All Brand Ambassadors (mobile push)</option>
+                {AMBASSADOR_APP_TOOLS_ENABLED ? (
+                  <option value="all_bas">All Brand Ambassadors (mobile push)</option>
+                ) : null}
                 <option value="all_clients">All Brand Clients (in-app bell)</option>
-                <option value="all">Everyone (BAs + Brand Clients)</option>
+                {AMBASSADOR_APP_TOOLS_ENABLED ? (
+                  <option value="all">Everyone (BAs + Brand Clients)</option>
+                ) : null}
               </select>
             </label>
           </div>
@@ -590,7 +615,11 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           tone="danger"
           kicker="Announcements"
           title={`Delete "${pendingDelete.title}"?`}
-          body="It will be removed from the Brand Ambassador feed right away."
+          body={
+            AMBASSADOR_APP_TOOLS_ENABLED
+              ? "It will be removed from the Brand Ambassador feed right away."
+              : "Clients will no longer see it."
+          }
           confirmLabel="Delete announcement"
           busy={deleting}
           onConfirm={executeDelete}

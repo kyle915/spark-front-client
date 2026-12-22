@@ -56,6 +56,7 @@ import {
   summarizeCascadeAlert,
   type CascadeCloseStatus,
 } from "./noShowCascadeHelpers";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 
 const LazyLiveShiftMapPanel = lazy(() => import("./LiveShiftMapPanel"));
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
@@ -452,7 +453,7 @@ const BARow: React.FC<{
           title={
             ba.clockInAt || ba.clockOutAt
               ? `Contact ${ba.name} or edit punch times`
-              : `Text, call, or DM ${ba.name}`
+              : `Text or call ${ba.name}`
           }
           onClick={() => setMenuOpen((v) => !v)}
         >
@@ -500,16 +501,25 @@ const BARow: React.FC<{
                 </a>
               </>
             ) : null}
-            <Link
-              to={`/chat?q=${encodeURIComponent(ba.name)}`}
-              role="menuitem"
-              className="spark-row-overflow-item"
-              title={`Open chat threads for ${ba.name}`}
-              onClick={() => setMenuOpen(false)}
-            >
-              <MessageCircle size={13} strokeWidth={1.75} aria-hidden="true" />
-              <span>DM</span>
-            </Link>
+            {AMBASSADOR_APP_TOOLS_ENABLED ? (
+              <Link
+                to={`/chat?q=${encodeURIComponent(ba.name)}`}
+                role="menuitem"
+                className="spark-row-overflow-item"
+                title={`Open chat threads for ${ba.name}`}
+                onClick={() => setMenuOpen(false)}
+              >
+                <MessageCircle size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>DM</span>
+              </Link>
+            ) : !dial ? (
+              <p
+                className="text-xs px-3 py-2 m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                No phone number on file
+              </p>
+            ) : null}
             {(ba.clockInAt || ba.clockOutAt) ? (
               <>
                 <div className="spark-row-overflow-divider" role="separator" />

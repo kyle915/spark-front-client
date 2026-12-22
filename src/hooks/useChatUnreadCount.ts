@@ -21,10 +21,12 @@ import type { ChatUnreadCountQuery as ChatUnreadCountQueryType } from "@api/quer
 
 const POLL_INTERVAL_MS = 60 * 1000;
 
-export function useChatUnreadCount(): number {
+/** Pass `false` to skip polling while Chat is hidden. */
+export function useChatUnreadCount(enabled = true): number {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     const tick = () => {
       fetchQuery<ChatUnreadCountQueryType>(environment, ChatUnreadCountQuery, {})
@@ -59,7 +61,7 @@ export function useChatUnreadCount(): number {
       stop();
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, []);
+  }, [enabled]);
 
   return count;
 }

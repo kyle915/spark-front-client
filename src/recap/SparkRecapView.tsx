@@ -176,6 +176,7 @@ import {
   resolveInternalReturnPath,
   type SampleRow,
 } from "./sparkRecapViewHelpers";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 
 const RecapQualityPanel = lazy(() => import("./RecapQualityPanel"));
 const RecapReviewChecks = lazy(() => import("./RecapReviewChecks"));
@@ -1100,7 +1101,11 @@ const SparkRecapInner: React.FC<{
       const primaryAmbassadorUuid = ambassadors[0]?.uuid ?? null;
       const jobUuid = recap.job?.uuid ?? null;
 
-      if (declineNotifyBa && (primaryAmbassadorUuid || jobUuid)) {
+      if (
+        AMBASSADOR_APP_TOOLS_ENABLED &&
+        declineNotifyBa &&
+        (primaryAmbassadorUuid || jobUuid)
+      ) {
         try {
           const threadUuid = await new Promise<string | null>(
             (resolve, reject) => {
@@ -1153,6 +1158,17 @@ const SparkRecapInner: React.FC<{
 
       markRecapsListNeedsRefresh();
       void refreshSidebarCounts(environment, authTenantId);
+      const wantedCopy = declineNotifyBa || Boolean(retakeUrl);
+      if (!notifiedViaChat && wantedCopy && !copiedFallback) {
+        // Nothing reached the ambassador and nothing is on the clipboard.
+        // Keep the note open so it can still be copied by hand.
+        onRefresh();
+        showAlert(
+          "Recap held, but the note couldn't be copied. Copy it from the box, then text or email the ambassador.",
+          "warning",
+        );
+        return;
+      }
       setDeclineModalOpen(false);
       setDeclineReasonDraft("");
       onRefresh();
@@ -1167,12 +1183,12 @@ const SparkRecapInner: React.FC<{
       } else if (copiedFallback) {
         showAlert(
           retakeUrl
-            ? "Recap held for retake — note and retake link copied to clipboard."
-            : "Recap held for retake — note copied to clipboard.",
+            ? "Recap held. Note and link copied. Text or email them to the ambassador."
+            : "Recap held. Note copied. Text or email it to the ambassador.",
           "success",
         );
       } else {
-        showAlert("Recap marked for retake.", "success");
+        showAlert("Recap held. The ambassador was not told.", "success");
       }
     } catch (err) {
       showAlert(
@@ -3866,8 +3882,9 @@ const SparkRecapInner: React.FC<{
                   className="text-xs mt-1"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  Keeps this recap unapproved and alerts the ambassador with
-                  your note and a direct check-in/retake link.
+                  {AMBASSADOR_APP_TOOLS_ENABLED
+                    ? "Keeps this recap unapproved and alerts the ambassador with your note and a direct check-in/retake link."
+                    : "Keeps this recap unapproved and copies your note, ready to text or email to the ambassador."}
                 </p>
               </div>
               <textarea
@@ -3887,9 +3904,10 @@ const SparkRecapInner: React.FC<{
                     onChange={(e) => setDeclineNotifyBa(e.target.checked)}
                   />
                   <span>
-                    {ambassadors[0]?.uuid || recap.job?.uuid
+                    {AMBASSADOR_APP_TOOLS_ENABLED &&
+                    (ambassadors[0]?.uuid || recap.job?.uuid)
                       ? "Notify ambassador in Spark chat"
-                      : "Copy retake note for external BA"}
+                      : "Copy the note for the ambassador"}
                   </span>
                 </label>
                 <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -3927,7 +3945,11 @@ const SparkRecapInner: React.FC<{
                     color: "#ffffff",
                   }}
                 >
-                  {isSendingBack ? "Sending…" : "Send back to BA"}
+                  {isSendingBack
+                    ? "Saving…"
+                    : AMBASSADOR_APP_TOOLS_ENABLED
+                      ? "Send back to BA"
+                      : "Hold recap"}
                 </button>
               </div>
             </div>

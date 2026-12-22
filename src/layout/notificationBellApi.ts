@@ -1,5 +1,6 @@
 import { postGql } from "@/api/httpClient";
 import { storeHref } from "@/lib/storeProfile";
+import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
 
 /**
  * Lightweight GraphQL, routing, and localStorage helpers shared by
@@ -282,7 +283,7 @@ export function resolveNotificationHref(
       case "payroll":
         return isAdmin ? "/payroll" : "/billing";
       case "chat":
-        return isAdmin ? "/chat" : "/inbox";
+        return isAdmin && AMBASSADOR_APP_TOOLS_ENABLED ? "/chat" : "/inbox";
       case "portfolio":
         return "/portfolio";
       default:
