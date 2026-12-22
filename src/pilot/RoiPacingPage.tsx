@@ -1205,7 +1205,7 @@ const PacingBody: React.FC<{
                       ) : null}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className={`grid gap-2 text-xs ${costsComplete ? "grid-cols-3" : "grid-cols-1"}`}>
                       <div
                         className="rounded-lg px-2.5 py-1.5"
                         style={{
