@@ -1,9 +1,6 @@
 /**
- * Multi-Channel Activation Plan detail — central campaign hub:
- * inline stage switcher, tidy primary action bar + More menu, FusedKpiHeaderBand,
- * channel-aware pipeline & health, slide-over PlanFormSheet edit drawer,
- * 3-mode AddPlanActivationSheet, actionable Roster (with inline Case Drop Ship /
- * Deliver + tracking numbers & instant Approve), Calendar, Map, and Results & Proof.
+ * One activation plan: progress against its goals, what is left to do, and its
+ * stops as a list, calendar or map. Results and the brief sit behind tabs.
  */
 
 import React, {
@@ -27,24 +24,12 @@ import { fetchQuery } from "relay-runtime";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import {
   ArrowUpDown,
-  BarChart3,
-  CalendarDays,
-  CalendarRange,
-  Check,
-  CheckCheck,
-  ChevronDown,
-  Clock,
   Copy,
   Download,
   ExternalLink,
-  FileBarChart2,
   Image as ImageIcon,
-  Link2,
-  List,
-  Map as MapIcon,
   MoreHorizontal,
   PackageCheck,
-  Pencil,
   Plus,
   QrCode,
   Trash2,
@@ -78,18 +63,21 @@ import { ApproveRequestMutation } from "@/api/mutations/ApproveRequestMutation";
 import type { ApproveRequestMutation as ApproveRequestMutationType } from "@api/mutations/__generated__/ApproveRequestMutation.graphql";
 import { UpdatePlanStopMutation } from "@/api/mutations/UpdatePlanStopMutation";
 import type { UpdatePlanStopMutation as UpdatePlanStopMutationType } from "@api/mutations/__generated__/UpdatePlanStopMutation.graphql";
-import ActivationPlanPipelineStrip from "@/plans/ActivationPlanPipelineStrip";
+import { PlanBriefTab } from "@/plans/PlanBriefTab";
+import { PlanGoals, type PlanGoalRow } from "@/plans/PlanGoals";
+import { PlanMoreMenu } from "@/plans/PlanMoreMenu";
+import { PlanStatusText } from "@/plans/PlanStatusText";
+import { setPageCrumb } from "@/layout/pageCrumb";
 import type { PlanScheduleRow } from "@/plans/PlanCalendarAndMap";
 import {
   PLAN_CHANNELS,
   PLAN_CHANNEL_ORDER,
   PLAN_STAGES,
   classifyRequestChannelClient,
-  computePlanRunRateCallout,
   extractTrackingNote,
+  localDayKey,
   normalizeStageKey,
   parseCasesCount,
-  targetUnitLabelForChannels,
   type PlanChannelKey,
   type PlanStageKey,
 } from "@/plans/planChannels";
@@ -100,11 +88,12 @@ import {
 import {
   formatPlanWindow,
   isPureCaseDropChannels,
-  planHealthForChannels,
-  planWindowKind,
+  pipelineForViewer,
+  planNextSteps,
+  planStatus,
+  shortPlanWindow,
+  type PlanStep,
 } from "@/plans/planHealth";
-import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
-import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { requestDateKey } from "@/lib/requestDateKey";
 import {
@@ -113,7 +102,6 @@ import {
 } from "@/requests/quickPeekNav";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import SparkPrimaryButton, {
   SparkPrimaryLink,
 } from "@/shared/SparkPrimaryButton";
@@ -277,7 +265,7 @@ type PlanRequestsCursorPagePayload = {
   } | null;
 };
 
-type DetailTab = "schedule" | "results";
+type DetailTab = "schedule" | "results" | "brief";
 type ScheduleViewMode = "roster" | "calendar" | "map";
 type ChannelFilter = "all" | PlanChannelKey;
 type StatusFilter = "all" | "pending" | "approved" | "scheduled" | "done";
@@ -506,13 +494,6 @@ const STAGE_ORDER: readonly PlanStageKey[] = [
   "completed",
 ];
 
-const WINDOW_LABEL: Record<string, string> = {
-  upcoming: "Upcoming",
-  active: "Active",
-  past: "Past",
-  undated: "No dates",
-};
-
 function venueLabel(r: NonNullable<PlanRequestNode>): string {
   return (
     r.retailer?.name ||
@@ -578,13 +559,22 @@ function extractLocalHHMM(raw?: string | null): string {
   return m ? m[1] : "";
 }
 
+/** "2 of 2 booked", or what the stop needs before anyone is booked. */
+function staffingText(r: NonNullable<PlanRequestNode>): string {
+  const need = r.baCount ?? 1;
+  if (need === 0) return "No ambassador";
+  return r.event
+    ? `${r.event.assignedAmbassadorsCount ?? 0} of ${need} booked`
+    : `Needs ${need}`;
+}
+
 function toQuickPeekItem(
   r: NonNullable<PlanRequestNode>,
   canApprove: boolean,
 ): QuickPeekItem {
   const slug = (r.status?.slug ?? "pending").toLowerCase();
   const market = [r.location?.name, r.state?.code].filter(Boolean).join(", ");
-  const dateLabel = requestDateKey(r.event?.date ?? r.date) ?? "Unscheduled";
+  const dateLabel = stopDateLabel(requestDateKey(r.event?.date ?? r.date));
   const timeLabel =
     formatShiftWindowLabel(
       extractLocalHHMM(r.startTime),
@@ -633,83 +623,17 @@ function toQuickPeekItem(
   };
 }
 
-const StatusMixBar: React.FC<{
-  rows: NonNullable<PlanRequestNode>[];
-  pureDrop: boolean;
-}> = ({ rows, pureDrop }) => {
-  const segments = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const r of rows) {
-      const slug = (r.status?.slug ?? "pending").toLowerCase();
-      counts.set(slug, (counts.get(slug) ?? 0) + 1);
-    }
-    const defs = [
-      { slug: "pending", label: "Pending", color: "var(--spark-orange)" },
-      { slug: "queue", label: "Queue", color: "var(--spark-amber)" },
-      {
-        slug: "approved",
-        label: pureDrop ? "Ready to ship" : "Approved",
-        color: "var(--spark-sky)",
-      },
-      {
-        slug: "scheduled",
-        label: pureDrop ? "Shipped" : "Scheduled",
-        color: "var(--spark-info-ink)",
-      },
-      {
-        slug: "done",
-        label: pureDrop ? "Delivered" : "Done",
-        color: "var(--spark-ok-ink)",
-      },
-      { slug: "declined", label: "Declined", color: "var(--spark-danger)" },
-    ];
-    const list = defs
-      .map((d) => ({ ...d, count: counts.get(d.slug) ?? 0 }))
-      .filter((d) => d.count > 0);
-    const known = list.reduce((acc, s) => acc + s.count, 0);
-    if (rows.length > known) {
-      list.push({
-        slug: "other",
-        label: "Other",
-        color: "var(--spark-text-meta)",
-        count: rows.length - known,
-      });
-    }
-    return list;
-  }, [rows, pureDrop]);
-
-  if (rows.length === 0) return null;
-
-  return (
-    <div className="pt-1">
-      <div className="plans-status-mix" role="img" aria-label="Stop status mix">
-        {segments.map((s) => (
-          <div
-            key={s.slug}
-            className="plans-status-mix-seg"
-            style={{
-              flexGrow: s.count,
-              background: s.color,
-            }}
-            title={`${s.label}: ${s.count}`}
-          />
-        ))}
-      </div>
-      <div className="plans-status-mix-legend">
-        {segments.map((s) => (
-          <span key={s.slug}>
-            <i
-              className="plans-status-mix-dot"
-              style={{ background: s.color }}
-              aria-hidden
-            />
-            {s.label} · {s.count}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-};
+/** "Wed, Dec 2", with the year only when it is not this one. */
+function stopDateLabel(key: string | null | undefined): string {
+  if (!key) return "No date";
+  const [y, m, d] = key.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...(y === new Date().getFullYear() ? {} : { year: "numeric" }),
+  });
+}
 
 const PlanScheduleSection: React.FC<{
   planId: string;
@@ -722,7 +646,8 @@ const PlanScheduleSection: React.FC<{
   pureDrop: boolean;
   onOpenAdd: (defaultDate?: string) => void;
   onChanged: () => void;
-  onStatusRows?: (rows: NonNullable<PlanRequestNode>[]) => void;
+  /** Staff see which finished stops have no recap yet. */
+  showGaps: boolean;
   planName?: string;
   stageLabel?: string;
 }> = ({
@@ -738,7 +663,7 @@ const PlanScheduleSection: React.FC<{
   pureDrop,
   onOpenAdd,
   onChanged,
-  onStatusRows,
+  showGaps,
 }) => {
   const navigate = useNavigate();
   const { showAlert } = useAlertStore();
@@ -986,16 +911,6 @@ const PlanScheduleSection: React.FC<{
     }
     return merged;
   }, [initialRows, extraRows]);
-
-  const statusSig = rows
-    .map((r) => `${r.id}:${(r.status?.slug ?? "").toLowerCase()}`)
-    .join("|");
-  const statusSigRef = useRef("");
-  useEffect(() => {
-    if (statusSig === statusSigRef.current) return;
-    statusSigRef.current = statusSig;
-    onStatusRows?.(rows);
-  }, [statusSig, rows, onStatusRows]);
 
   const filteredRows = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -1378,209 +1293,412 @@ const PlanScheduleSection: React.FC<{
     });
   };
 
+  const rowActions = (r: NonNullable<PlanRequestNode>) => {
+    const slug = (r.status?.slug ?? "pending").toLowerCase();
+    const venue = venueLabel(r);
+    const isDrop =
+      classifyRequestChannelClient(r.requestType?.name, r.casesToBeShipped) ===
+      "product_seeding";
+    const cases = parseCasesCount(r.casesToBeShipped);
+    const tracking = extractTrackingNote(r.notes);
+    const busy = updatingRowId === r.id;
+    const showShipPopover = shippingRowId === r.id;
+    return showShipPopover ? (
+      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+        <input
+          className="plans-input text-xs"
+          style={{ width: 155, padding: "0.28rem 0.55rem" }}
+          placeholder="Tracking # (opt.)"
+          value={trackingDraft}
+          onChange={(e) => setTrackingDraft(e.target.value)}
+          autoFocus
+        />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            runStopStatusUpdate(
+              r.id,
+              trackingOnlyEdit ? undefined : "shipped",
+              trackingOnlyEdit
+                ? `Saved tracking for ${venue}.`
+                : `Marked ${venue} shipped.`,
+              trackingDraft,
+            )
+          }
+          className="plans-row-btn plans-row-btn-on"
+        >
+          {busy ? "…" : "Save"}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setShippingRowId(null);
+            setTrackingDraft("");
+            setTrackingOnlyEdit(false);
+          }}
+          className="plans-row-btn"
+        >
+          Cancel
+        </button>
+      </div>
+    ) : (
+      <div className="inline-flex items-center justify-end gap-1.5">
+        {canEdit && (slug === "pending" || slug === "queue") ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              runStopStatusUpdate(
+                r.id,
+                "approved",
+                `Approved ${venue}.`,
+              )
+            }
+            className="plans-row-btn"
+            
+          >
+            {busy ? "…" : "Approve"}
+          </button>
+        ) : canEdit && isDrop && slug === "approved" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setShippingRowId(r.id);
+              setTrackingDraft(tracking ?? "");
+              setTrackingOnlyEdit(false);
+            }}
+            className="plans-row-btn"
+          >
+            Mark shipped
+          </button>
+        ) : canEdit && isDrop && slug === "scheduled" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              runStopStatusUpdate(
+                r.id,
+                "delivered",
+                `Marked ${venue} delivered.`,
+              )
+            }
+            className="plans-row-btn"
+            
+          >
+            {busy ? "…" : "Mark delivered"}
+          </button>
+        ) : canEdit ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => openStaffingEditor(r)}
+            className="plans-row-btn"
+            title="Edit Brand Ambassador headcount, load-in time, gear, and team brief"
+          >
+            Edit
+          </button>
+        ) : (
+          <Link
+            to={`/request/view/${r.uuid}`}
+            className="plans-row-btn no-underline"
+          >
+            Open
+          </Link>
+        )}
+
+        <div
+          className="relative"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={openRowMenuId === r.id}
+            aria-label={`More actions for ${venue}`}
+            onClick={() =>
+              setOpenRowMenuId((cur) =>
+                cur === r.id ? null : r.id,
+              )
+            }
+            className="plans-row-btn cursor-pointer"
+          >
+            <MoreHorizontal size={13} aria-hidden="true" />
+          </button>
+          {openRowMenuId === r.id ? (
+            <div
+              role="menu"
+              aria-label={`Actions for ${venue}`}
+              className="absolute right-0 top-full mt-1 w-44 rounded-xl p-1 z-30 space-y-0.5 text-left"
+              style={{
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+                boxShadow: "0 12px 28px rgba(0,0,0,0.16)",
+              }}
+            >
+              {canEdit ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy}
+                  onClick={() => {
+                    setOpenRowMenuId(null);
+                    openStaffingEditor(r);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <Users size={12} aria-hidden="true" />
+                  <span>Edit BA &amp; logistics</span>
+                </button>
+              ) : null}
+              {canEdit && isDrop && slug === "approved" ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy}
+                  onClick={() => {
+                    setOpenRowMenuId(null);
+                    runStopStatusUpdate(
+                      r.id,
+                      "delivered",
+                      `Marked ${venue} delivered.`,
+                    );
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
+                  <PackageCheck size={12} aria-hidden="true" />
+                  <span>Mark delivered</span>
+                </button>
+              ) : null}
+              {canEdit && isDrop && slug === "scheduled" ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy}
+                  onClick={() => {
+                    setOpenRowMenuId(null);
+                    setShippingRowId(r.id);
+                    setTrackingDraft(tracking ?? "");
+                    setTrackingOnlyEdit(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <Truck size={12} aria-hidden="true" />
+                  <span>
+                    {tracking ? "Edit tracking" : "Add tracking"}
+                  </span>
+                </button>
+              ) : null}
+              {isDrop && r.caseDropProofToken ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenRowMenuId(null);
+                    setQrSheetMounted(true);
+                    setQrTarget({
+                      venue,
+                      address: r.address || "",
+                      cases,
+                      token: r.caseDropProofToken!,
+                      tracking,
+                      trackingUrl: r.carrierTrackingUrl ?? null,
+                    });
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <QrCode size={12} aria-hidden="true" />
+                  <span>QR proof link</span>
+                </button>
+              ) : null}
+              <Link
+                to={`/request/view/${r.uuid}`}
+                role="menuitem"
+                onClick={() => setOpenRowMenuId(null)}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium no-underline hover:bg-[var(--spark-surface-2)]"
+                style={{ color: "var(--spark-text)" }}
+              >
+                <ExternalLink size={12} aria-hidden="true" />
+                <span>Open full request</span>
+              </Link>
+              {canEdit ? (
+                <>
+                  <div
+                    className="my-1"
+                    style={{
+                      borderTop:
+                        "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={detaching}
+                    onClick={() => {
+                      setOpenRowMenuId(null);
+                      detachIds([r.id], venue);
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
+                    style={{ color: "var(--spark-danger, var(--spark-orange))" }}
+                  >
+                    <Trash2 size={12} aria-hidden="true" />
+                    <span>Detach from plan</span>
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
+
+  const briefRows = (): PlanStopBriefRow[] =>
+    sortedRosterRows.map((r) => {
+        const ch = classifyRequestChannelClient(
+          r.requestType?.name,
+          r.casesToBeShipped,
+        );
+        const isDrop = ch === "product_seeding";
+        return {
+          date: requestDateKey(r.event?.date ?? r.date) ?? "TBD",
+          venue: venueLabel(r),
+          market: [r.location?.name, r.state?.code]
+            .filter(Boolean)
+            .join(", "),
+          channel: PLAN_CHANNELS[ch].shortLabel,
+          baCount: r.baCount ?? (isDrop ? 0 : 1),
+          cases: parseCasesCount(r.casesToBeShipped),
+          status: statusDisplayForRow(
+            (r.status?.slug ?? "pending").toLowerCase(),
+            r.status?.name,
+            isDrop,
+          ).label,
+          recaps: isDrop ? 0 : r.recapsFiledCount ?? 0,
+        };
+      });
+
+  const copyPlanBrief = async () => {
+    const text = buildPlanBriefText({
+      planName,
+      windowLabel: formatPlanWindow(startDate, endDate),
+      stageLabel,
+      rows: briefRows(),
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setBriefCopied(true);
+      window.setTimeout(() => setBriefCopied(false), 1800);
+      showAlert("Plan brief copied.", "success");
+    } catch {
+      showAlert("Could not copy plan brief.", "warning");
+    }
+  };
+
+  const exportStopsCsv = () => {
+    const csv = buildPlanStopsCsv(briefRows());
+    const blob = new Blob([csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const slugName = planName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    a.download = `${slugName || "plan"}-slate.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-4">
-      {/* Toolbar: Search + Channel/Status filters + Roster|Calendar|Map */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-          {rows.length > 0 ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {rows.length > 0 ? (
+          <>
             <input
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Filter stops, city, POC, tracking…"
-              className="plans-input"
-              style={{ maxWidth: 250, minWidth: 160, padding: "0.42rem 0.75rem" }}
+              placeholder="Search stops"
+              aria-label="Search stops"
+              className="spark-input rounded-[8px] px-3 py-1.5 text-sm w-full sm:w-56"
             />
-          ) : null}
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setChannelFilter("all")}
-              className={`plans-chip text-xs ${channelFilter === "all" ? "plans-chip-on" : ""}`}
-            >
-              All ({rows.length})
-            </button>
-            {PLAN_CHANNEL_ORDER.map((ch) => {
-              const count = channelCounts[ch];
-              if (count === 0 && channelFilter !== ch) return null;
-              return (
-                <button
-                  key={ch}
-                  type="button"
-                  onClick={() => setChannelFilter(ch)}
-                  className={`plans-chip text-xs ${channelFilter === ch ? "plans-chip-on" : ""}`}
-                >
-                  {PLAN_CHANNELS[ch].shortLabel} ({count})
-                </button>
-              );
-            })}
-          </div>
-
-          {rows.length > 0 ? (
+            {PLAN_CHANNEL_ORDER.filter((ch) => channelCounts[ch] > 0).length > 1 ? (
+              <select
+                aria-label="Filter by channel"
+                value={channelFilter}
+                onChange={(e) => setChannelFilter(e.target.value as ChannelFilter)}
+                className="spark-input rounded-[8px] px-2.5 py-1.5 text-sm max-sm:flex-1"
+              >
+                <option value="all">All channels</option>
+                {PLAN_CHANNEL_ORDER.filter((ch) => channelCounts[ch] > 0).map((ch) => (
+                  <option key={ch} value={ch}>
+                    {PLAN_CHANNELS[ch].shortLabel} ({channelCounts[ch]})
+                  </option>
+                ))}
+              </select>
+            ) : null}
             <select
               aria-label="Filter by stop status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              className="plans-chip text-xs"
+              className="spark-input rounded-[8px] px-2.5 py-1.5 text-sm max-sm:flex-1"
             >
               <option value="all">All statuses</option>
               <option value="pending">Pending</option>
-              <option value="approved">
-                {pureDrop ? "Ready to ship" : "Approved"}
-              </option>
-              <option value="scheduled">
-                {pureDrop ? "Shipped" : "Scheduled"}
-              </option>
-              <option value="done">
-                {pureDrop ? "Delivered" : "Done"}
-              </option>
+              <option value="approved">{pureDrop ? "Ready to ship" : "Approved"}</option>
+              <option value="scheduled">{pureDrop ? "Shipped" : "Scheduled"}</option>
+              <option value="done">{pureDrop ? "Delivered" : "Done"}</option>
             </select>
-          ) : null}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {filteredRows.length > 0 ? (
-            <>
-              <button
-                type="button"
-                data-testid="plan-copy-brief-btn"
-                onClick={async () => {
-                  const briefRows: PlanStopBriefRow[] = sortedRosterRows.map((r) => {
-                    const ch = classifyRequestChannelClient(
-                      r.requestType?.name,
-                      r.casesToBeShipped,
-                    );
-                    const isDrop = ch === "product_seeding";
-                    return {
-                      date: requestDateKey(r.event?.date ?? r.date) ?? "TBD",
-                      venue: venueLabel(r),
-                      market: [r.location?.name, r.state?.code]
-                        .filter(Boolean)
-                        .join(", "),
-                      channel: PLAN_CHANNELS[ch].shortLabel,
-                      baCount: r.baCount ?? (isDrop ? 0 : 1),
-                      cases: parseCasesCount(r.casesToBeShipped),
-                      status: statusDisplayForRow(
-                        (r.status?.slug ?? "pending").toLowerCase(),
-                        r.status?.name,
-                        isDrop,
-                      ).label,
-                      recaps: isDrop ? 0 : r.recapsFiledCount ?? 0,
-                    };
-                  });
-                  const text = buildPlanBriefText({
-                    planName,
-                    windowLabel: formatPlanWindow(startDate, endDate),
-                    stageLabel,
-                    rows: briefRows,
-                  });
-                  try {
-                    await navigator.clipboard.writeText(text);
-                    setBriefCopied(true);
-                    window.setTimeout(() => setBriefCopied(false), 1800);
-                    showAlert("Plan brief copied.", "success");
-                  } catch {
-                    showAlert("Could not copy plan brief.", "warning");
-                  }
-                }}
-                className="plans-chip text-xs cursor-pointer inline-flex items-center gap-1"
-              >
-                {briefCopied ? (
-                  <>
-                    <Check size={12} aria-hidden="true" />
-                    <span>Copied brief</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={12} aria-hidden="true" />
-                    <span>Copy Plan Brief</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                data-testid="plan-export-csv-btn"
-                onClick={() => {
-                  const briefRows: PlanStopBriefRow[] = sortedRosterRows.map((r) => {
-                    const ch = classifyRequestChannelClient(
-                      r.requestType?.name,
-                      r.casesToBeShipped,
-                    );
-                    const isDrop = ch === "product_seeding";
-                    return {
-                      date: requestDateKey(r.event?.date ?? r.date) ?? "TBD",
-                      venue: venueLabel(r),
-                      market: [r.location?.name, r.state?.code]
-                        .filter(Boolean)
-                        .join(", "),
-                      channel: PLAN_CHANNELS[ch].shortLabel,
-                      baCount: r.baCount ?? (isDrop ? 0 : 1),
-                      cases: parseCasesCount(r.casesToBeShipped),
-                      status: statusDisplayForRow(
-                        (r.status?.slug ?? "pending").toLowerCase(),
-                        r.status?.name,
-                        isDrop,
-                      ).label,
-                      recaps: isDrop ? 0 : r.recapsFiledCount ?? 0,
-                    };
-                  });
-                  const csv = buildPlanStopsCsv(briefRows);
-                  const blob = new Blob([csv], {
-                    type: "text/csv;charset=utf-8;",
-                  });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  const slugName = planName
-                    .toLowerCase()
-                    .replace(/[^a-z0-9]+/g, "-")
-                    .replace(/^-|-$/g, "");
-                  a.download = `${slugName || "plan"}-slate.csv`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
-                className="plans-chip text-xs cursor-pointer inline-flex items-center gap-1"
-              >
-                <Download size={12} aria-hidden="true" />
-                <span>Export Slate CSV</span>
-              </button>
-            </>
-          ) : null}
+          </>
+        ) : null}
+        <div className="flex items-center gap-2 sm:ml-auto">
           <LeafTabs
-            ariaLabel="Schedule view"
+            ariaLabel="Stops view"
             value={viewMode}
             onChange={setViewMode}
             options={[
-              {
-                key: "roster",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <List size={13} aria-hidden="true" />
-                    Roster
-                  </span>
-                ),
-              },
-              {
-                key: "calendar",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <CalendarDays size={13} aria-hidden="true" />
-                    Calendar
-                  </span>
-                ),
-              },
-              {
-                key: "map",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapIcon size={13} aria-hidden="true" />
-                    Map
-                  </span>
-                ),
-              },
+              { key: "roster", label: "List" },
+              { key: "calendar", label: "Calendar" },
+              { key: "map", label: "Map" },
             ]}
           />
+          {filteredRows.length > 0 ? (
+            <PlanMoreMenu label="Copy or export stops">
+              {(close) => (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="plan-copy-brief-btn"
+                    onClick={() => void copyPlanBrief()}
+                    className="plans-menu-item"
+                  >
+                    {briefCopied ? "Copied" : "Copy summary"}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="plan-export-csv-btn"
+                    onClick={() => {
+                      close();
+                      exportStopsCsv();
+                    }}
+                    className="plans-menu-item"
+                  >
+                    Export CSV
+                  </button>
+                </>
+              )}
+            </PlanMoreMenu>
+          ) : null}
         </div>
       </div>
 
@@ -1676,7 +1794,58 @@ const PlanScheduleSection: React.FC<{
             </div>
           ) : null}
 
-          <div className="overflow-x-auto -mx-1">
+          <ul className="m-0 list-none divide-y divide-spark-hairline p-0 md:hidden">
+            {sortedRosterRows.map((r, rowIdx) => {
+              const slug = (r.status?.slug ?? "pending").toLowerCase();
+              const isDrop =
+                classifyRequestChannelClient(
+                  r.requestType?.name,
+                  r.casesToBeShipped,
+                ) === "product_seeding";
+              const badge = statusDisplayForRow(slug, r.status?.name, isDrop);
+              const cases = parseCasesCount(r.casesToBeShipped);
+              return (
+                <li key={r.id} className="flex items-start justify-between gap-3 py-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPeekSheetMounted(true);
+                      setPeekIndex(rowIdx);
+                    }}
+                    className="min-w-0 border-0 bg-transparent p-0 text-left"
+                  >
+                    <span className="block text-sm font-semibold text-spark-text">
+                      {venueLabel(r)}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-spark-meta tab-num">
+                      {[
+                        stopDateLabel(requestDateKey(r.event?.date ?? r.date)),
+                        [r.location?.name, r.state?.code].filter(Boolean).join(", "),
+                        isDrop
+                          ? cases > 0
+                            ? `${cases} cases`
+                            : null
+                          : staffingText(r),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </button>
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    <span
+                      className="rounded-full px-2 py-0.5 text-xs font-semibold"
+                      style={{ background: badge.bg, color: badge.color }}
+                    >
+                      {badge.label}
+                    </span>
+                    {rowActions(r)}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden overflow-x-auto -mx-1 md:block">
             <table className="w-full text-left">
               <thead>
                 <tr
@@ -1700,9 +1869,9 @@ const PlanScheduleSection: React.FC<{
                   {(
                     [
                       ["date", "Date", "text-left", true],
-                      ["venue", "Venue / Account", "text-left", true],
+                      ["venue", "Store or venue", "text-left", true],
                       ["channel", "Channel", "text-left", true],
-                      ["bas", "BAs / Staffing", "text-left", showStaffingCol],
+                      ["bas", "Ambassadors", "text-left", showStaffingCol],
                       ["cases", "Cases", "text-right", hasAnyCases],
                       ["status", "Status", "text-left", true],
                       ["recaps", "Recaps", "text-right", !pureDrop],
@@ -1758,8 +1927,13 @@ const PlanScheduleSection: React.FC<{
               <tbody>
                 {sortedRosterRows.map((r, rowIdx) => {
                   const slug = (r.status?.slug ?? "pending").toLowerCase();
-                  const dateLabel =
-                    requestDateKey(r.event?.date ?? r.date) ?? "—";
+                  const dateKey = requestDateKey(r.event?.date ?? r.date);
+                  const ranWithoutRecap =
+                    showGaps &&
+                    !r.recapsFiledCount &&
+                    dateKey != null &&
+                    dateKey < localDayKey() &&
+                    (slug === "approved" || slug === "scheduled" || slug === "done");
                   const venue = venueLabel(r);
                   const ch = classifyRequestChannelClient(
                     r.requestType?.name,
@@ -1775,8 +1949,6 @@ const PlanScheduleSection: React.FC<{
                     isDrop,
                   );
                   const on = selected.has(r.id);
-                  const busy = updatingRowId === r.id;
-                  const showShipPopover = shippingRowId === r.id;
 
                   return (
                     <tr
@@ -1803,7 +1975,7 @@ const PlanScheduleSection: React.FC<{
                         className="px-2 py-3 text-sm whitespace-nowrap tab-num align-top"
                         style={{ color: "var(--plan-muted)" }}
                       >
-                        {dateLabel}
+                        {stopDateLabel(dateKey)}
                       </td>
                       <td className="px-2 py-3 text-sm align-top">
                         <button
@@ -1912,75 +2084,15 @@ const PlanScheduleSection: React.FC<{
                         ) : null}
                       </td>
                       <td className="px-2 py-3 align-top">
-                        <span
-                          className="inline-block text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
-                          style={{
-                            background: chMeta.badgeBg,
-                            color: chMeta.badgeText,
-                          }}
-                        >
+                        <span className="text-sm text-spark-secondary whitespace-nowrap">
                           {chMeta.shortLabel}
                         </span>
                       </td>
                       {showStaffingCol ? (
                         <td className="px-2 py-3 align-top whitespace-nowrap">
-                          {(() => {
-                            const reqBas = r.baCount;
-                            const assigned =
-                              r.event?.assignedAmbassadorsCount ?? 0;
-                            if (reqBas != null && reqBas > 0) {
-                              return (
-                                <div className="space-y-0.5">
-                                  <span
-                                    className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
-                                    style={{
-                                      background: "rgba(0, 121, 92, 0.1)",
-                                      color: "var(--spark-ok-ink, #00795c)",
-                                    }}
-                                  >
-                                    <Users size={10} strokeWidth={2.2} />
-                                    {reqBas} BA{reqBas === 1 ? "" : "s"}
-                                  </span>
-                                  {r.event ? (
-                                    <span
-                                      className="block text-xs tab-num"
-                                      style={{ color: "var(--plan-faint)" }}
-                                    >
-                                      {assigned}/{reqBas} filled
-                                    </span>
-                                  ) : null}
-                                </div>
-                              );
-                            }
-                            if (reqBas === 0) {
-                              return (
-                                <span
-                                  className="inline-block text-xs font-medium px-2 py-0.5 rounded-full"
-                                  style={{
-                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
-                                    color: "var(--plan-faint)",
-                                  }}
-                                >
-                                  {isDrop ? "Drop-only" : "No BAs"}
-                                </span>
-                              );
-                            }
-                            return (
-                              <span
-                                className="inline-block text-xs font-medium px-2 py-0.5 rounded-full"
-                                style={{
-                                  background: isDrop
-                                    ? "rgba(var(--spark-ink-rgb), 0.06)"
-                                    : "rgba(0, 121, 92, 0.08)",
-                                  color: isDrop
-                                    ? "var(--plan-faint)"
-                                    : "var(--spark-ok-ink, #00795c)",
-                                }}
-                              >
-                                {isDrop ? "Drop-only" : "1 BA (std)"}
-                              </span>
-                            );
-                          })()}
+                          <span className="text-sm text-spark-secondary tab-num">
+                            {isDrop && !r.baCount ? "—" : staffingText(r)}
+                          </span>
                         </td>
                       ) : null}
                       {hasAnyCases ? (
@@ -2001,282 +2113,17 @@ const PlanScheduleSection: React.FC<{
                       </td>
                       {!pureDrop ? (
                         <td className="px-2 py-3 text-right tab-num text-sm align-top">
-                          {isDrop ? "—" : r.recapsFiledCount ?? 0}
+                          {isDrop ? (
+                            "—"
+                          ) : ranWithoutRecap ? (
+                            <span className="text-spark-meta">None yet</span>
+                          ) : (
+                            r.recapsFiledCount || "—"
+                          )}
                         </td>
                       ) : null}
                       <td className="px-2 py-3 text-right align-top whitespace-nowrap">
-                        {showShipPopover ? (
-                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            <input
-                              className="plans-input text-xs"
-                              style={{ width: 155, padding: "0.28rem 0.55rem" }}
-                              placeholder="Tracking # (opt.)"
-                              value={trackingDraft}
-                              onChange={(e) => setTrackingDraft(e.target.value)}
-                              autoFocus
-                            />
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                runStopStatusUpdate(
-                                  r.id,
-                                  trackingOnlyEdit ? undefined : "shipped",
-                                  trackingOnlyEdit
-                                    ? `Saved tracking for ${venue}.`
-                                    : `Marked ${venue} shipped.`,
-                                  trackingDraft,
-                                )
-                              }
-                              className="plans-chip plans-chip-on text-xs"
-                              style={{ padding: "0.25rem 0.65rem" }}
-                            >
-                              {busy ? "…" : "Save"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => {
-                                setShippingRowId(null);
-                                setTrackingDraft("");
-                                setTrackingOnlyEdit(false);
-                              }}
-                              className="plans-chip text-xs"
-                              style={{ padding: "0.25rem 0.55rem" }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            {canEdit && (slug === "pending" || slug === "queue") ? (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  runStopStatusUpdate(
-                                    r.id,
-                                    "approved",
-                                    `Approved ${venue}.`,
-                                  )
-                                }
-                                className="plans-chip text-xs"
-                                style={{
-                                  padding: "0.22rem 0.6rem",
-                                  color: "var(--spark-ok-ink, #00795c)",
-                                  borderColor: "rgba(0, 121, 92, 0.35)",
-                                }}
-                              >
-                                <Check size={11} />
-                                {busy ? "…" : "Approve"}
-                              </button>
-                            ) : canEdit && isDrop && slug === "approved" ? (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => {
-                                  setShippingRowId(r.id);
-                                  setTrackingDraft(tracking ?? "");
-                                  setTrackingOnlyEdit(false);
-                                }}
-                                className="plans-chip text-xs"
-                                style={{ padding: "0.22rem 0.6rem" }}
-                              >
-                                <Truck size={11} />
-                                Mark shipped
-                              </button>
-                            ) : canEdit && isDrop && slug === "scheduled" ? (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  runStopStatusUpdate(
-                                    r.id,
-                                    "delivered",
-                                    `Marked ${venue} delivered.`,
-                                  )
-                                }
-                                className="plans-chip text-xs"
-                                style={{
-                                  padding: "0.22rem 0.6rem",
-                                  color: "var(--spark-ok-ink, #00795c)",
-                                  borderColor: "rgba(0, 121, 92, 0.35)",
-                                }}
-                              >
-                                <PackageCheck size={11} />
-                                {busy ? "…" : "Mark delivered"}
-                              </button>
-                            ) : canEdit ? (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => openStaffingEditor(r)}
-                                className="plans-chip text-xs"
-                                style={{ padding: "0.22rem 0.6rem" }}
-                                title="Edit Brand Ambassador headcount, load-in time, gear, and team brief"
-                              >
-                                <Users size={11} />
-                                Edit
-                              </button>
-                            ) : (
-                              <Link
-                                to={`/request/view/${r.uuid}`}
-                                className="plans-chip text-xs no-underline"
-                                style={{ padding: "0.22rem 0.6rem" }}
-                              >
-                                Open
-                              </Link>
-                            )}
-
-                            <div
-                              className="relative"
-                              onMouseDown={(e) => e.stopPropagation()}
-                            >
-                              <button
-                                type="button"
-                                aria-haspopup="menu"
-                                aria-expanded={openRowMenuId === r.id}
-                                aria-label={`More actions for ${venue}`}
-                                onClick={() =>
-                                  setOpenRowMenuId((cur) =>
-                                    cur === r.id ? null : r.id,
-                                  )
-                                }
-                                className="plans-chip text-xs cursor-pointer"
-                                style={{ padding: "0.22rem 0.45rem" }}
-                              >
-                                <MoreHorizontal size={13} aria-hidden="true" />
-                              </button>
-                              {openRowMenuId === r.id ? (
-                                <div
-                                  role="menu"
-                                  aria-label={`Actions for ${venue}`}
-                                  className="absolute right-0 top-full mt-1 w-44 rounded-xl p-1 z-30 space-y-0.5 text-left"
-                                  style={{
-                                    background: "var(--spark-surface)",
-                                    border: "1px solid var(--spark-border)",
-                                    boxShadow: "0 12px 28px rgba(0,0,0,0.16)",
-                                  }}
-                                >
-                                  {canEdit ? (
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      disabled={busy}
-                                      onClick={() => {
-                                        setOpenRowMenuId(null);
-                                        openStaffingEditor(r);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
-                                      style={{ color: "var(--spark-text)" }}
-                                    >
-                                      <Users size={12} aria-hidden="true" />
-                                      <span>Edit BA &amp; logistics</span>
-                                    </button>
-                                  ) : null}
-                                  {canEdit && isDrop && slug === "approved" ? (
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      disabled={busy}
-                                      onClick={() => {
-                                        setOpenRowMenuId(null);
-                                        runStopStatusUpdate(
-                                          r.id,
-                                          "delivered",
-                                          `Marked ${venue} delivered.`,
-                                        );
-                                      }}
-                                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
-                                      style={{ color: "var(--spark-ok-ink)" }}
-                                    >
-                                      <PackageCheck size={12} aria-hidden="true" />
-                                      <span>Mark delivered</span>
-                                    </button>
-                                  ) : null}
-                                  {canEdit && isDrop && slug === "scheduled" ? (
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      disabled={busy}
-                                      onClick={() => {
-                                        setOpenRowMenuId(null);
-                                        setShippingRowId(r.id);
-                                        setTrackingDraft(tracking ?? "");
-                                        setTrackingOnlyEdit(true);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
-                                      style={{ color: "var(--spark-text)" }}
-                                    >
-                                      <Truck size={12} aria-hidden="true" />
-                                      <span>
-                                        {tracking ? "Edit tracking" : "Add tracking"}
-                                      </span>
-                                    </button>
-                                  ) : null}
-                                  {isDrop && r.caseDropProofToken ? (
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      onClick={() => {
-                                        setOpenRowMenuId(null);
-                                        setQrSheetMounted(true);
-                                        setQrTarget({
-                                          venue,
-                                          address: r.address || "",
-                                          cases,
-                                          token: r.caseDropProofToken!,
-                                          tracking,
-                                          trackingUrl: r.carrierTrackingUrl ?? null,
-                                        });
-                                      }}
-                                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
-                                      style={{ color: "var(--spark-text)" }}
-                                    >
-                                      <QrCode size={12} aria-hidden="true" />
-                                      <span>QR proof link</span>
-                                    </button>
-                                  ) : null}
-                                  <Link
-                                    to={`/request/view/${r.uuid}`}
-                                    role="menuitem"
-                                    onClick={() => setOpenRowMenuId(null)}
-                                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium no-underline hover:bg-[var(--spark-surface-2)]"
-                                    style={{ color: "var(--spark-text)" }}
-                                  >
-                                    <ExternalLink size={12} aria-hidden="true" />
-                                    <span>Open full request</span>
-                                  </Link>
-                                  {canEdit ? (
-                                    <>
-                                      <div
-                                        className="my-1"
-                                        style={{
-                                          borderTop:
-                                            "1px solid var(--spark-hairline, var(--spark-border))",
-                                        }}
-                                      />
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        disabled={detaching}
-                                        onClick={() => {
-                                          setOpenRowMenuId(null);
-                                          detachIds([r.id], venue);
-                                        }}
-                                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
-                                        style={{ color: "var(--spark-danger, var(--spark-orange))" }}
-                                      >
-                                        <Trash2 size={12} aria-hidden="true" />
-                                        <span>Detach from plan</span>
-                                      </button>
-                                    </>
-                                  ) : null}
-                                </div>
-                              ) : null}
-                            </div>
-                          </div>
-                        )}
+                        {rowActions(r)}
                       </td>
                     </tr>
                   );
@@ -2295,12 +2142,8 @@ const PlanScheduleSection: React.FC<{
                     Total ({sortedRosterRows.length}{" "}
                     {sortedRosterRows.length === 1 ? "stop" : "stops"})
                   </td>
-                  <td className="px-2 py-2.5" style={{ color: "var(--plan-faint)" }}>
-                    —
-                  </td>
-                  <td className="px-2 py-2.5" style={{ color: "var(--plan-faint)" }}>
-                    —
-                  </td>
+                  <td className="px-2 py-2.5" />
+                  <td className="px-2 py-2.5" />
                   {showStaffingCol ? (
                     <td className="px-2 py-2.5 tab-num whitespace-nowrap">
                       {rosterTotals.bas.toLocaleString("en-US")} BAs
@@ -2311,9 +2154,7 @@ const PlanScheduleSection: React.FC<{
                       {rosterTotals.cases > 0 ? `${rosterTotals.cases} cs` : "—"}
                     </td>
                   ) : null}
-                  <td className="px-2 py-2.5" style={{ color: "var(--plan-faint)" }}>
-                    —
-                  </td>
+                  <td className="px-2 py-2.5" />
                   {!pureDrop ? (
                     <td className="px-2 py-2.5 text-right tab-num">
                       {rosterTotals.recaps.toLocaleString("en-US")}
@@ -2932,9 +2773,6 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
 
   const [refreshKey, setRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState<DetailTab>("schedule");
-  const [rosterRows, setRosterRows] = useState<NonNullable<PlanRequestNode>[]>(
-    [],
-  );
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [editSheetMounted, setEditSheetMounted] = useState(false);
   const openEditDrawer = () => {
@@ -2946,14 +2784,11 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
   const [addSheetMounted, setAddSheetMounted] = useState(false);
   const [addSheetDate, setAddSheetDate] = useState<string | null>(null);
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [confirmDeletePlan, setConfirmDeletePlan] = useState(false);
   const [confirmApproveAll, setConfirmApproveAll] = useState(false);
   const [ownerOptions, setOwnerOptions] = useState<
     Array<{ id: string; label: string }>
   >([]);
-
-  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   const data = useLazyLoadQuery<ActivationPlanQueryType>(
     ActivationPlanQuery,
@@ -2973,28 +2808,6 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
     useMutation<ApprovePlanPendingRequestsMutationType>(
       ApprovePlanPendingRequestsMutation,
     );
-
-  // Close More menu on outside click / Escape
-  useEffect(() => {
-    if (!moreMenuOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (
-        moreMenuRef.current &&
-        !moreMenuRef.current.contains(e.target as Node)
-      ) {
-        setMoreMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMoreMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [moreMenuOpen]);
 
   // Lazily load Spark owners when an admin opens the Edit Plan drawer
   // (follows cursor pages so orgs with >200 staff never silently drop owners).
@@ -3085,128 +2898,17 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
   );
 
   const pureDrop = isPureCaseDropChannels(planChannels);
-  const primaryChannel: PlanChannelKey = planChannels[0] ?? "retail";
   const parsedBrief = useMemo(
     () => parsePlanStaffingBrief(plan?.conceptBrief),
     [plan?.conceptBrief],
   );
   const planStaffing = parsedBrief.staffing;
 
-  const detailKpis = useMemo<FusedKpiTabItem[]>(() => {
-    if (!plan) return [];
-    const unitLabel = targetUnitLabelForChannels(planChannels);
-    const sampled = plan.outcomes?.consumersSampled ?? 0;
-    const sold = plan.outcomes?.unitsSold ?? 0;
-    const cases = plan.outcomes?.casesCommitted ?? 0;
-    const actualSpend = plan.outcomes?.actualSpend ?? 0;
-    const bookedPct =
-      plan.targetCount && plan.targetCount > 0
-        ? Math.min(
-            100,
-            Math.round((plan.pipeline.planned / plan.targetCount) * 100),
-          )
-        : null;
-
-    if (pureDrop) {
-      return [
-        {
-          key: "planned",
-          label: "Planned drops",
-          figure: plan.pipeline.planned.toLocaleString("en-US"),
-          note: plan.targetCount
-            ? `${bookedPct}% of ${plan.targetCount} ${unitLabel} goal`
-            : `${plan.pipeline.approved} approved`,
-        },
-        {
-          key: "delivered",
-          label: "Delivered",
-          figure: plan.pipeline.verified.toLocaleString("en-US"),
-          note:
-            plan.pipeline.planned > 0
-              ? `${Math.round((plan.pipeline.verified / plan.pipeline.planned) * 100)}% completed`
-              : "Awaiting drops",
-        },
-        {
-          key: "cases",
-          label: "Cases committed",
-          figure: cases.toLocaleString("en-US"),
-          note: plan.targetCases
-            ? `Goal: ${plan.targetCases.toLocaleString("en-US")} cases`
-            : "Allocated across drops",
-        },
-        {
-          key: "budget",
-          label: "Budget & spend",
-          figure:
-            plan.budgetDollars != null
-              ? `$${plan.budgetDollars.toLocaleString("en-US")}`
-              : actualSpend > 0
-                ? `$${actualSpend.toLocaleString("en-US")}`
-                : "—",
-          note:
-            actualSpend > 0
-              ? `$${actualSpend.toLocaleString("en-US")} logged spend`
-              : plan.budgetDollars != null
-                ? "Allocated campaign budget"
-                : "No budget set",
-        },
-      ];
-    }
-
-    return [
-      {
-        key: "planned",
-        label: "Planned stops",
-        figure: plan.pipeline.planned.toLocaleString("en-US"),
-        note: plan.targetCount
-          ? `${bookedPct}% of ${plan.targetCount} ${unitLabel} goal`
-          : `${plan.pipeline.verified} verified`,
-      },
-      {
-        key: "sampled",
-        label: "Consumers sampled",
-        figure: sampled.toLocaleString("en-US"),
-        note: plan.targetSamples
-          ? `Goal: ${plan.targetSamples.toLocaleString("en-US")}`
-          : "Across verified recaps",
-      },
-      {
-        key: "sold",
-        label: "Units sold",
-        figure: sold.toLocaleString("en-US"),
-        note:
-          plan.outcomes?.conversionPct != null
-            ? `${plan.outcomes.conversionPct}% sample-to-sale`
-            : plan.targetUnitsSold
-              ? `Goal: ${plan.targetUnitsSold.toLocaleString("en-US")}`
-              : "Retail velocity",
-      },
-      {
-        key: "cases",
-        label: "Cases dropped",
-        figure: cases.toLocaleString("en-US"),
-        note: plan.targetCases
-          ? `Goal: ${plan.targetCases.toLocaleString("en-US")} cases`
-          : "Seeded & allocated",
-      },
-      {
-        key: "budget",
-        label: "Budget & spend",
-        figure:
-          plan.budgetDollars != null
-            ? `$${plan.budgetDollars.toLocaleString("en-US")}`
-            : actualSpend > 0
-              ? `$${actualSpend.toLocaleString("en-US")}`
-              : "—",
-        note:
-          actualSpend > 0
-            ? `$${actualSpend.toLocaleString("en-US")} logged spend`
-            : plan.budgetDollars != null
-              ? "Campaign budget"
-              : "Add budget in Edit",
-      },
-    ];
-  }, [plan, planChannels, pureDrop]);
+  useEffect(() => {
+    if (!plan?.name) return;
+    setPageCrumb({ parent: "Plans", title: plan.name });
+    return () => setPageCrumb(null);
+  }, [plan?.name]);
 
   const bump = () => {
     if (!plan) {
@@ -3249,22 +2951,112 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
     markets: plan.markets,
   });
 
-  const health = planHealthForChannels(plan.pipeline, planChannels, plan.stage);
-  const windowKind = planWindowKind(plan.startDate, plan.endDate);
+  const viewed = {
+    ...plan,
+    pipeline: pipelineForViewer(plan.pipeline, isClient, planChannels),
+  };
+  const status = planStatus(viewed, planChannels, { isClient });
+  const steps = planNextSteps(viewed, planChannels, { isClient });
   const ownerLabel = plan.ownerName || plan.ownerEmail || null;
   const stageKey = normalizeStageKey(plan.stage);
   const stageMeta = PLAN_STAGES[stageKey];
-  const unitLabel = targetUnitLabelForChannels(planChannels);
   const pendingApprovalCount = plan.outcomes?.pendingApprovalCount ?? 0;
+  const cases = plan.outcomes?.casesCommitted ?? 0;
+  const spend = plan.outcomes?.actualSpend ?? 0;
+  const goals: PlanGoalRow[] = [
+    {
+      key: "stops",
+      label: pureDrop ? "Drops scheduled" : "Stops scheduled",
+      actual: plan.pipeline.planned,
+      goal: plan.targetCount,
+    },
+  ];
+  if (pureDrop) {
+    goals.push({
+      key: "delivered",
+      label: "Drops delivered",
+      actual: plan.pipeline.verified,
+      goal: plan.pipeline.planned || null,
+    });
+  } else {
+    goals.push(
+      {
+        key: "sampled",
+        label: "Consumers sampled",
+        actual: plan.outcomes?.consumersSampled ?? 0,
+        goal: plan.targetSamples,
+      },
+      {
+        key: "sold",
+        label: "Units sold",
+        actual: plan.outcomes?.unitsSold ?? 0,
+        goal: plan.targetUnitsSold,
+      },
+    );
+  }
+  if (pureDrop || cases > 0 || plan.targetCases) {
+    goals.push({
+      key: "cases",
+      label: "Cases dropped",
+      actual: cases,
+      goal: plan.targetCases,
+    });
+  }
+  // A budget with nothing logged is just a budget, not $0 spent.
+  if (spend > 0) {
+    goals.push({
+      key: "spend",
+      label: "Spend logged",
+      actual: spend,
+      goal: plan.budgetDollars,
+      money: true,
+    });
+  } else if (plan.budgetDollars) {
+    goals.push({
+      key: "budget",
+      label: "Budget",
+      actual: plan.budgetDollars,
+      money: true,
+    });
+  }
 
-  const runRate = computePlanRunRateCallout({
-    planned: plan.pipeline.planned,
-    verified: plan.pipeline.verified,
-    targetCount: plan.targetCount,
-    startDate: plan.startDate,
-    endDate: plan.endDate,
-    unitLabel,
-  });
+  const stepAction = (key: PlanStep["key"]) => {
+    const className = "plans-row-btn shrink-0";
+    if (key === "approve") {
+      return canEditPlan ? (
+        <button
+          type="button"
+          disabled={approvingAll}
+          onClick={() => setConfirmApproveAll(true)}
+          className={className}
+        >
+          {approvingAll ? "Approving…" : "Approve all"}
+        </button>
+      ) : null;
+    }
+    if (key === "schedule") {
+      return canEditPlan ? (
+        <Link
+          to={mapWaveHref}
+          data-testid="plan-pacing-schedule-wave-btn"
+          className={className}
+        >
+          Pick stores
+        </Link>
+      ) : null;
+    }
+    const to =
+      key === "recaps"
+        ? "/recaps/missing"
+        : key === "review"
+          ? "/recaps/list"
+          : trackerHref;
+    return (
+      <Link to={to} className={className}>
+        {key === "staff" ? "Open tracker" : "Open recaps"}
+      </Link>
+    );
+  };
 
   const handleQuickStageChange = (nextStage: PlanStageKey) => {
     if (nextStage === stageKey || updatingStage) return;
@@ -3339,517 +3131,166 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
 
   return (
     <div className="plans-shell spark-fade-in">
-      {/* 1. Header, Inline Stage Switcher & Multi-Channel Brief */}
       <div>
         <Link to="/plans" className="plans-back">
           ← All plans
         </Link>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {canEditPlan ? (
-              <div
-                className="inline-flex items-center rounded-full p-0.5"
-                role="radiogroup"
-                aria-label="Plan lifecycle stage"
-                style={{
-                  background: "var(--spark-surface)",
-                  border: "1px solid var(--spark-border)",
-                }}
-              >
-                {STAGE_ORDER.map((s) => {
-                  const active = s === stageKey;
-                  const meta = PLAN_STAGES[s];
-                  return (
-                    <button
-                      key={s}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      disabled={updatingStage}
-                      onClick={() => handleQuickStageChange(s)}
-                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full transition cursor-pointer"
-                      style={{
-                        background: active ? meta.bg : "transparent",
-                        color: active ? meta.color : "var(--spark-text-meta)",
-                      }}
-                    >
-                      {meta.label}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <span
-                className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                style={{ background: stageMeta.bg, color: stageMeta.color }}
-              >
-                {stageMeta.label}
-              </span>
-            )}
-
-            {planChannels.map((ch) => {
-              const meta = PLAN_CHANNELS[ch];
-              return (
-                <span
-                  key={ch}
-                  className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                  style={{ background: meta.badgeBg, color: meta.badgeText }}
-                >
-                  {meta.label}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-
         <SparkPageHeader
-          className="mt-2"
+          className="mt-3"
           title={plan.name}
-          support={
+          action={
             <>
-              {WINDOW_LABEL[windowKind] ?? windowKind} ·{" "}
-              {formatPlanWindow(plan.startDate, plan.endDate)}
-              {plan.markets.length > 0 ? ` · ${plan.markets.join(", ")}` : ""}
-              {ownerLabel ? ` · ${ownerLabel}` : ""}
+              {canEditPlan ? (
+                <SparkPrimaryButton onClick={() => openAddDrawer()}>
+                  <Plus size={15} aria-hidden="true" />
+                  {pureDrop ? "Add drops" : "Add stops"}
+                </SparkPrimaryButton>
+              ) : null}
+              {canEditPlan ? (
+                <SparkGhostButton onClick={openEditDrawer}>Edit</SparkGhostButton>
+              ) : null}
+              <PlanMoreMenu label="More plan actions">
+                {(close) => (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close();
+                        setBuyerPackOpen(true);
+                      }}
+                      className="plans-menu-item"
+                    >
+                      Buyer readout
+                    </button>
+                    {canEditPlan ? (
+                      <>
+                        <Link
+                          to={mapWaveHref}
+                          role="menuitem"
+                          onClick={close}
+                          className="plans-menu-item"
+                        >
+                          Pick stores on the map
+                        </Link>
+                        <Link
+                          to={aiWaveHref}
+                          role="menuitem"
+                          onClick={close}
+                          className="plans-menu-item"
+                        >
+                          Paste a list of stops
+                        </Link>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            close();
+                            setShowAttach(true);
+                          }}
+                          className="plans-menu-item"
+                        >
+                          Attach existing requests
+                        </button>
+                      </>
+                    ) : null}
+                    <Link
+                      to={trackerHref}
+                      role="menuitem"
+                      onClick={close}
+                      className="plans-menu-item"
+                    >
+                      Open in Master Tracker
+                    </Link>
+                    {canEditPlan ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={deleting}
+                        onClick={() => {
+                          close();
+                          setConfirmDeletePlan(true);
+                        }}
+                        className="plans-menu-item"
+                        style={{ color: "var(--spark-danger)" }}
+                      >
+                        Delete plan
+                      </button>
+                    ) : null}
+                  </>
+                )}
+              </PlanMoreMenu>
             </>
           }
-          action={
-            <div className="flex items-center gap-3 shrink-0">
-              <SparkIllustration
-                kind={PLAN_CHANNELS[primaryChannel].illustration}
-                size="xs"
-                className="hidden sm:block shrink-0"
-              />
-              <span
-                className="plans-health shrink-0"
-                style={{ color: health.color }}
-              >
-                {health.label}
-              </span>
-            </div>
-          }
         />
-
-        {parsedBrief.brief ? (
-          <p
-            className="mt-2.5 max-w-3xl text-sm leading-relaxed"
-            style={{ color: "var(--plan-muted)" }}
-          >
-            {parsedBrief.brief}
-          </p>
-        ) : null}
-
-        {planStaffing ? (
-          <div
-            className="mt-3 rounded-xl px-4 py-3 space-y-2"
-            style={{
-              background: "var(--spark-surface)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className="text-xs font-semibold inline-flex items-center gap-1.5"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  <Users size={12} strokeWidth={1.75} aria-hidden="true" />
-                  BA staffing brief
-                </span>
-                {planStaffing.needsBas ? (
-                  <span
-                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full tab-num"
-                    style={{
-                      background: "rgba(0, 121, 92, 0.12)",
-                      color: "var(--spark-ok-ink, #00795c)",
-                    }}
-                  >
-                    {planStaffing.basPerActivation
-                      ? `${planStaffing.basPerActivation} Ignite BA${planStaffing.basPerActivation === 1 ? "" : "s"} / stop`
-                      : "Ignite BAs required"}
-                  </span>
-                ) : (
-                  <span
-                    className="inline-flex items-center text-xs font-medium px-2.5 py-0.5 rounded-full"
-                    style={{
-                      background: "rgba(var(--spark-ink-rgb), 0.06)",
-                      color: "var(--plan-muted)",
-                    }}
-                  >
-                    No Ignite BAs (client-run / drop-only)
-                  </span>
-                )}
-                {planStaffing.needsBas &&
-                (planStaffing.defaultStartTime || planStaffing.defaultEndTime) ? (
-                  <span
-                    className="inline-flex items-center gap-1 text-xs tab-num"
-                    style={{ color: "var(--plan-muted)" }}
-                  >
-                    <Clock size={12} strokeWidth={2} aria-hidden="true" />
-                    {formatShiftWindowLabel(
-                      planStaffing.defaultStartTime,
-                      planStaffing.defaultEndTime,
-                    )}
-                  </span>
-                ) : null}
-                {planStaffing.needsBas && planStaffing.loadInTime ? (
-                  <span
-                    className="text-xs"
-                    style={{ color: "var(--plan-muted)" }}
-                  >
-                    · Load-in:{" "}
-                    <strong style={{ color: "var(--spark-text)" }}>
-                      {planStaffing.loadInTime}
-                    </strong>
-                  </span>
-                ) : null}
-              </div>
-              {canEditPlan ? (
-                <button
-                  type="button"
-                  onClick={openEditDrawer}
-                  className="text-xs font-medium hover:underline cursor-pointer"
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    padding: 0,
-                    color: "var(--spark-ok-ink, #00795c)",
-                  }}
-                >
-                  Edit staffing
-                </button>
-              ) : null}
-            </div>
-            {planStaffing.needsBas &&
-            (planStaffing.attireAndRequirements ||
-              planStaffing.assetsAndGear ||
-              planStaffing.staffingScope) ? (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs pt-1">
-                {planStaffing.attireAndRequirements ? (
-                  <div>
-                    <span
-                      className="block text-xs font-medium"
-                      style={{ color: "var(--plan-faint)" }}
-                    >
-                      Dress code &amp; requirements
-                    </span>
-                    <span style={{ color: "var(--spark-text)" }}>
-                      {planStaffing.attireAndRequirements}
-                    </span>
-                  </div>
-                ) : null}
-                {planStaffing.assetsAndGear ? (
-                  <div>
-                    <span
-                      className="block text-xs font-medium"
-                      style={{ color: "var(--plan-faint)" }}
-                    >
-                      Gear &amp; event assets
-                    </span>
-                    <span style={{ color: "var(--spark-text)" }}>
-                      {planStaffing.assetsAndGear}
-                    </span>
-                  </div>
-                ) : null}
-                {planStaffing.staffingScope ? (
-                  <div>
-                    <span
-                      className="block text-xs font-medium"
-                      style={{ color: "var(--plan-faint)" }}
-                    >
-                      BA role &amp; scope
-                    </span>
-                    <span style={{ color: "var(--spark-text)" }}>
-                      {planStaffing.staffingScope}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        ) : canEditPlan && !pureDrop ? (
-          <div
-            className="mt-3 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-            style={{
-              background: "var(--spark-surface)",
-              border: "1px dashed var(--spark-border)",
-              color: "var(--plan-muted)",
-            }}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Users size={13} strokeWidth={2} aria-hidden="true" />
-              Need Ignite Brand Ambassadors on this plan? Add default BA
-              headcount, shift window, attire, and field gear.
-            </span>
-            <button
-              type="button"
-              onClick={openEditDrawer}
-              className="font-semibold hover:underline cursor-pointer"
-              style={{
-                background: "transparent",
-                border: "none",
-                padding: 0,
-                color: "var(--spark-ok-ink, #00795c)",
-              }}
-            >
-              Add BA details →
-            </button>
-          </div>
-        ) : null}
-
-        {plan.focusRetailers.length > 0 || plan.focusSkus.length > 0 ? (
-          <div className="flex flex-wrap gap-2 mt-3 text-xs">
-            {plan.focusRetailers.map((r) => (
-              <span
-                key={`ret-${r}`}
-                className="px-2.5 py-1 rounded-full"
-                style={{
-                  background: "var(--spark-surface)",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--plan-muted)",
-                }}
-              >
-                Account:{" "}
-                <strong style={{ color: "var(--spark-text)" }}>{r}</strong>
-              </span>
-            ))}
-            {plan.focusSkus.map((s) => (
-              <span
-                key={`sku-${s}`}
-                className="px-2.5 py-1 rounded-full"
-                style={{
-                  background: "var(--spark-surface)",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--plan-muted)",
-                }}
-              >
-                SKU: <strong style={{ color: "var(--spark-text)" }}>{s}</strong>
-              </span>
-            ))}
-          </div>
-        ) : null}
-      </div>
-
-      {/* 2. Clean Primary Action Bar + Overflow More Menu */}
-      <div className="flex flex-wrap gap-2 items-center">
-        {canEditPlan ? (
-          <SparkPrimaryButton onClick={() => openAddDrawer()}>
-            <Plus size={15} aria-hidden="true" />
-            {pureDrop ? "Add case drops" : "Add stops / drops"}
-          </SparkPrimaryButton>
-        ) : null}
-
-        {canEditPlan && pendingApprovalCount > 0 ? (
-          <button
-            type="button"
-            disabled={approvingAll}
-            onClick={() => setConfirmApproveAll(true)}
-            className="plans-btn-primary"
-            style={{
-              background: "var(--spark-orange, #c8501a)",
-              color: "#fff",
-            }}
-          >
-            <CheckCheck size={15} aria-hidden="true" />
-            {approvingAll
-              ? "Approving…"
-              : `Approve pending (${pendingApprovalCount})`}
-          </button>
-        ) : null}
-
-        {canEditPlan ? (
-          <SparkGhostButton onClick={openEditDrawer}>
-            <span className="inline-flex items-center gap-1.5">
-              <Pencil size={13} aria-hidden="true" />
-              Edit plan
-            </span>
-          </SparkGhostButton>
-        ) : null}
-
-        <SparkGhostButton onClick={() => setBuyerPackOpen(true)}>
-          <span className="inline-flex items-center gap-1.5">
-            <FileBarChart2 size={14} aria-hidden="true" />
-            Buyer readout
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="text-sm text-spark-secondary">
+            {[
+              shortPlanWindow(plan.startDate, plan.endDate),
+              plan.markets.join(", "),
+              planChannels.map((ch) => PLAN_CHANNELS[ch].shortLabel).join(", "),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
-        </SparkGhostButton>
-
-        {/* Overflow More menu */}
-        <div className="relative" ref={moreMenuRef}>
-          <SparkGhostButton
-            onClick={() => setMoreMenuOpen((v) => !v)}
-            aria-expanded={moreMenuOpen}
-            aria-haspopup="menu"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <MoreHorizontal size={14} aria-hidden="true" />
-              More
-              <ChevronDown size={13} aria-hidden="true" />
-            </span>
-          </SparkGhostButton>
-          {moreMenuOpen ? (
-            <div
-              role="menu"
-              className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-60 rounded-xl shadow-lg p-1.5 z-40"
-              style={{
-                background: "var(--spark-surface)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              {canEditPlan ? (
-                <>
-                  <Link
-                    to={mapWaveHref}
-                    role="menuitem"
-                    onClick={() => setMoreMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover no-underline"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <MapIcon size={14} aria-hidden="true" />
-                    Build wave on Account Map
-                  </Link>
-                  <Link
-                    to={aiWaveHref}
-                    role="menuitem"
-                    onClick={() => setMoreMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover no-underline"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <CalendarRange size={14} strokeWidth={1.65} aria-hidden="true" />
-                    AI / Paste wave builder
-                  </Link>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowAttach((v) => !v);
-                      setMoreMenuOpen(false);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover cursor-pointer text-left"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <Link2 size={14} aria-hidden="true" />
-                    {showAttach ? "Hide attach existing" : "Attach existing requests"}
-                  </button>
-                </>
-              ) : null}
-
-              <Link
-                to={trackerHref}
-                role="menuitem"
-                onClick={() => setMoreMenuOpen(false)}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover no-underline"
-                style={{ color: "var(--spark-text)" }}
+          {canEditPlan ? (
+            <label className="inline-flex items-center gap-2 text-sm text-spark-meta">
+              Stage
+              <select
+                value={stageKey}
+                disabled={updatingStage}
+                onChange={(e) => handleQuickStageChange(e.target.value as PlanStageKey)}
+                className="spark-input rounded-[8px] px-2.5 py-1 text-sm"
               >
-                <ExternalLink size={14} aria-hidden="true" />
-                Open in Master Tracker
-              </Link>
-
-              {isAdmin || isClient ? (
-                <>
-                  <div
-                    className="my-1"
-                    style={{ borderTop: "1px solid var(--spark-border)" }}
-                  />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={deleting}
-                    onClick={() => {
-                      setMoreMenuOpen(false);
-                      setConfirmDeletePlan(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover cursor-pointer text-left"
-                    style={{ color: "var(--spark-danger)" }}
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                    Delete plan
-                  </button>
-                </>
-              ) : null}
-            </div>
-          ) : null}
+                {STAGE_ORDER.map((stage) => (
+                  <option key={stage} value={stage}>
+                    {PLAN_STAGES[stage].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span className="text-sm text-spark-meta">{stageMeta.label}</span>
+          )}
         </div>
       </div>
 
-      {/* 3. Campaign Pacing, Targets & Outcomes Card */}
-      <div className="spark-card overflow-hidden">
-        <FusedKpiHeaderBand
-          items={detailKpis}
-          ariaLabel="Campaign plan KPIs"
-        />
-        <div className="p-5 sm:p-6 space-y-4">
-          <ActivationPlanPipelineStrip
-            pipeline={plan.pipeline}
-            channels={planChannels}
-          />
-
-          {runRate ? (
-            <div
-              className="rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2"
-              style={{
-                background:
-                  runRate.tone === "warn"
-                    ? "rgba(200, 80, 26, 0.08)"
-                    : runRate.tone === "ok"
-                      ? "rgba(0, 121, 92, 0.08)"
-                      : "var(--spark-surface-2)",
-                border:
-                  runRate.tone === "warn"
-                    ? "1px solid rgba(200, 80, 26, 0.25)"
-                    : runRate.tone === "ok"
-                      ? "1px solid rgba(0, 121, 92, 0.25)"
-                      : "1px solid var(--spark-border)",
-              }}
-            >
-              <div>
-                <p className="text-sm font-semibold">{runRate.headline}</p>
-                <p
-                  className="text-xs mt-0.5"
-                  style={{ color: "var(--plan-muted)" }}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section className="spark-card p-5 sm:p-6" aria-labelledby="plan-goals">
+          <h2 id="plan-goals" className="m-0 mb-4 text-sm font-semibold">
+            Progress
+          </h2>
+          <PlanGoals rows={goals} />
+        </section>
+        <section className="spark-card p-5 sm:p-6" aria-labelledby="plan-next">
+          <h2 id="plan-next" className="m-0 mb-4 text-sm font-semibold">
+            Next steps
+          </h2>
+          {steps.length > 0 ? (
+            <ul className="m-0 list-none divide-y divide-spark-hairline p-0">
+              {steps.map((step) => (
+                <li
+                  key={step.key}
+                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
-                  {runRate.detail}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {plan.targetCount ? (
-                  <span className="text-sm font-semibold tab-num">
-                    {Math.min(
-                      100,
-                      Math.round(
-                        (plan.pipeline.planned / plan.targetCount) * 100,
-                      ),
-                    )}
-                    % booked
+                  <span className="min-w-0">
+                    <PlanStatusText status={step} quiet />
+                    <span className="mt-0.5 block text-xs text-spark-meta">{step.detail}</span>
                   </span>
-                ) : null}
-                {canEditPlan && remainingToSchedule > 0 ? (
-                  <Link
-                    to={mapWaveHref}
-                    data-testid="plan-pacing-schedule-wave-btn"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-90 active:scale-[0.98]"
-                    style={{
-                      background: "var(--spark-lime)",
-                      color: "var(--spark-on-accent)",
-                      border: "1px solid var(--spark-lime)",
-                    }}
-                  >
-                    <MapIcon size={13} strokeWidth={2} aria-hidden="true" />
-                    <span>
-                      Schedule remaining {remainingToSchedule}{" "}
-                      {remainingToSchedule === 1 ? "stop" : "stops"} as Wave
-                    </span>
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          <StatusMixBar rows={rosterRows} pureDrop={pureDrop} />
-        </div>
+                  {stepAction(step.key)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 text-sm text-spark-secondary">
+              {plan.pipeline.planned > 0
+                ? `${status.label}. Nothing is waiting on you.`
+                : "Add the first stops to start tracking this plan."}
+            </p>
+          )}
+        </section>
       </div>
 
-      {/* 4. Attach Unplanned Requests Panel (when toggled from More menu) */}
       {showAttach && canEditPlan && tenantId ? (
         <div className="spark-card p-5 sm:p-6 space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -3893,8 +3334,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
         </div>
       ) : null}
 
-      {/* 5. Primary Hub Tabs: Schedule & Slate | Results & Proof */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex">
         <LeafTabs
           ariaLabel="Plan sections"
           value={activeTab}
@@ -3902,33 +3342,12 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
           options={[
             {
               key: "schedule",
-              label: (
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays size={14} aria-hidden="true" />
-                  {pureDrop
-                    ? `Drop Slate (${plan.requestCount})`
-                    : `Schedule & Slate (${plan.requestCount})`}
-                </span>
-              ),
+              label: `${pureDrop ? "Drops" : "Stops"} (${plan.requestCount})`,
             },
-            {
-              key: "results",
-              label: (
-                <span className="inline-flex items-center gap-1.5">
-                  <BarChart3 size={14} aria-hidden="true" />
-                  Results &amp; Proof
-                </span>
-              ),
-            },
+            { key: "results", label: "Results" },
+            { key: "brief", label: "Brief" },
           ]}
         />
-        <Link
-          to={trackerHref}
-          className="text-sm font-medium hover:underline"
-          style={{ color: "var(--spark-ok-ink, #00795c)" }}
-        >
-          Full Tracker →
-        </Link>
       </div>
 
       {activeTab === "schedule" ? (
@@ -3948,11 +3367,22 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 pureDrop={pureDrop}
                 onOpenAdd={openAddDrawer}
                 onChanged={bump}
-                onStatusRows={setRosterRows}
+                showGaps={!isClient}
               />
             </Suspense>
           ) : null}
         </div>
+      ) : activeTab === "brief" ? (
+        <PlanBriefTab
+          brief={parsedBrief.brief}
+          channels={planChannels.map((ch) => PLAN_CHANNELS[ch].label)}
+          markets={plan.markets}
+          accounts={plan.focusRetailers}
+          products={plan.focusSkus}
+          owner={ownerLabel}
+          staffing={planStaffing}
+          onEdit={canEditPlan ? openEditDrawer : undefined}
+        />
       ) : (
         <Suspense fallback={<PlanResultsFallbackSkeleton />}>
           <PlanResultsTab
@@ -3971,7 +3401,6 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
         </Suspense>
       )}
 
-      {/* 6. Drawers & Confirm Dialogs */}
       {editSheetOpen || editSheetMounted ? (
         <Suspense fallback={null}>
           <PlanFormSheet

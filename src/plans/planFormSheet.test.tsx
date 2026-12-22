@@ -888,7 +888,7 @@ describe("PlanFormSheet & AddPlanActivationSheet interactive persistence", () =>
       findButton(host, "Market Launch (Events + Field)").click();
     });
     expect(
-      findButton(host, "Ignite BAs required").getAttribute("aria-checked"),
+      findButton(host, "Ignite ambassadors").getAttribute("aria-checked"),
     ).toBe("true");
 
     // Submit and confirm conceptBrief carries the structured [BA Staffing] spec

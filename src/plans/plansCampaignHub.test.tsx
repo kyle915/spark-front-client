@@ -268,7 +268,7 @@ describe("Case Drop health, tracking notes, bulk parser & Plans Studio polish", 
     expect(listSrc).toContain("PlanFormSheet");
     expect(listSrc).toContain("FusedKpiHeaderBand");
     expect(detailSrc).toContain("PlanFormSheet");
-    expect(detailSrc).toContain("FusedKpiHeaderBand");
+    expect(detailSrc).toContain("PlanGoals");
     expect(detailSrc).toContain("UpdatePlanStopMutation");
     expect(addSrc).toContain("BulkAddPlanActivationsMutation");
     expect(addSrc).toContain("usePlanAccountStores");

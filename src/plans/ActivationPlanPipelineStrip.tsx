@@ -1,7 +1,7 @@
 import { pipelineLabelsForChannels } from "./planHealth";
 
 /**
- * PINATA-style Planned → Approved → Staffed → Executed → Verified strip.
+ * PINATA-style Planned → Approved → Staffed → Recapped → Reviewed strip.
  * For pure Case Drop plans, labels adapt to Planned → Approved → Shipped / Ready → Delivered → Verified.
  * Counts come from ActivationPlan.pipeline (filed/verified recaps exclude archived).
  */
@@ -34,7 +34,7 @@ export default function ActivationPlanPipelineStrip({
     >
       {stages.map((stage, i) => {
         const value = pipeline[stage.key] ?? 0;
-        const fill = Math.max(0.08, value / max);
+        const fill = value / max;
         return (
           <div key={stage.key} className="min-w-0">
             <div
@@ -66,7 +66,7 @@ export default function ActivationPlanPipelineStrip({
             <p
               className="truncate"
               style={{
-                fontSize: compact ? 10 : 11,
+                fontSize: 12,
                 color: "var(--spark-text-meta)",
               }}
             >

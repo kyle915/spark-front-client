@@ -870,205 +870,6 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
           </div>
         </section>
 
-        {/* 2b. Brand Ambassador (BA) & Field Staffing */}
-        <section
-          className="rounded-xl p-4 space-y-3.5"
-          style={{
-            background: "var(--spark-surface-2)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span
-                className="text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
-                style={META_STYLE}
-              >
-                <Users size={12} strokeWidth={2} aria-hidden="true" />
-                Brand Ambassador (BA) &amp; field staffing
-              </span>
-              <p
-                className="text-xs mt-0.5 leading-snug"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                {needsBas
-                  ? "Set default BA headcount, shift hours, dress code, and gear — auto-fills stops added to this plan."
-                  : "Stops on this plan default to unstaffed / client-run (you can still enable BAs on individual stops)."}
-              </p>
-            </div>
-            <div
-              className="inline-flex items-center gap-1.5"
-              role="radiogroup"
-              aria-label="Brand Ambassador staffing required"
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={needsBas}
-                onClick={() => {
-                  staffingTouchedRef.current = true;
-                  setNeedsBas(true);
-                  if (!basPerActivation.trim()) {
-                    const fallback = defaultStaffingForChannels(channels);
-                    setBasPerActivation(
-                      String(fallback.basPerActivation ?? 1),
-                    );
-                  }
-                }}
-                className={`plans-chip text-xs ${needsBas ? "plans-chip-on" : ""}`}
-              >
-                Ignite BAs required
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!needsBas}
-                onClick={() => {
-                  staffingTouchedRef.current = true;
-                  setNeedsBas(false);
-                }}
-                className={`plans-chip text-xs ${!needsBas ? "plans-chip-on" : ""}`}
-              >
-                No Ignite BAs
-              </button>
-            </div>
-          </div>
-
-          {needsBas ? (
-            <div className="space-y-3 pt-1">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <label className="block">
-                  <span
-                    className="block text-xs font-medium mb-1"
-                    style={META_STYLE}
-                  >
-                    BAs per stop
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    step={1}
-                    className="plans-input tab-num"
-                    placeholder="e.g. 2"
-                    value={basPerActivation}
-                    onChange={(e) => {
-                      staffingTouchedRef.current = true;
-                      setBasPerActivation(e.target.value);
-                    }}
-                  />
-                </label>
-                <label className="block">
-                  <span
-                    className="block text-xs font-medium mb-1"
-                    style={META_STYLE}
-                  >
-                    Typical shift start
-                  </span>
-                  <TimeSlotSelect
-                    value={defaultStartTime}
-                    onChange={(v) => {
-                      staffingTouchedRef.current = true;
-                      setDefaultStartTime(v);
-                    }}
-                    className="plans-input"
-                    aria-label="Typical shift start"
-                  />
-                </label>
-                <label className="block">
-                  <span
-                    className="block text-xs font-medium mb-1"
-                    style={META_STYLE}
-                  >
-                    Typical shift end
-                  </span>
-                  <TimeSlotSelect
-                    value={defaultEndTime}
-                    onChange={(v) => {
-                      staffingTouchedRef.current = true;
-                      setDefaultEndTime(v);
-                    }}
-                    className="plans-input"
-                    aria-label="Typical shift end"
-                  />
-                </label>
-                <label className="block">
-                  <span
-                    className="block text-xs font-medium mb-1"
-                    style={META_STYLE}
-                  >
-                    Load-in / arrival
-                  </span>
-                  <input
-                    className="plans-input"
-                    placeholder="e.g. 30 min prior"
-                    value={loadInTime}
-                    onChange={(e) => {
-                      staffingTouchedRef.current = true;
-                      setLoadInTime(e.target.value);
-                    }}
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="block">
-                  <span
-                    className="block text-xs font-medium mb-1"
-                    style={META_STYLE}
-                  >
-                    Dress code &amp; BA requirements
-                  </span>
-                  <input
-                    className="plans-input"
-                    placeholder="e.g. Brand tee + black bottoms, TIPS / food-handler"
-                    value={attireAndRequirements}
-                    onChange={(e) => {
-                      staffingTouchedRef.current = true;
-                      setAttireAndRequirements(e.target.value);
-                    }}
-                  />
-                </label>
-                <label className="block">
-                  <span
-                    className="block text-xs font-medium mb-1"
-                    style={META_STYLE}
-                  >
-                    Gear &amp; event assets needed
-                  </span>
-                  <input
-                    className="plans-input"
-                    placeholder="e.g. 10x10 tent, 6ft table, cooler + ice, cups"
-                    value={assetsAndGear}
-                    onChange={(e) => {
-                      staffingTouchedRef.current = true;
-                      setAssetsAndGear(e.target.value);
-                    }}
-                  />
-                </label>
-              </div>
-
-              <label className="block">
-                <span
-                  className="block text-xs font-medium mb-1"
-                  style={META_STYLE}
-                >
-                  BA role &amp; on-site scope
-                </span>
-                <textarea
-                  className="plans-input min-h-[60px] resize-y"
-                  placeholder="e.g. Pour chilled 4oz samples, hit talking points, track units moved, and snap display + crowd photos…"
-                  value={staffingScope}
-                  onChange={(e) => {
-                    staffingTouchedRef.current = true;
-                    setStaffingScope(e.target.value);
-                  }}
-                />
-              </label>
-            </div>
-          ) : null}
-        </section>
-
         {/* 3. Stage & Dates */}
         <section
           className="rounded-xl p-4 space-y-4"
@@ -1377,6 +1178,199 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             />
           </div>
         </section>
+
+        <details open={mode === "edit"} className="border-t border-spark-hairline pt-4">
+          <summary className="cursor-pointer text-sm font-semibold text-spark-text">
+            Ambassadors{" "}
+            <span className="font-normal text-spark-meta">
+              {needsBas ? `${basPerActivation || 1} at each stop` : "none needed"}
+            </span>
+          </summary>
+          <div className="mt-3 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p
+                className="text-xs mt-0.5 leading-snug"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {needsBas
+                  ? "New stops on this plan start with these details. You can change any stop later."
+                  : "New stops start without an ambassador. You can add one to any stop later."}
+              </p>
+            </div>
+            <div
+              className="inline-flex items-center gap-1.5"
+              role="radiogroup"
+              aria-label="Brand Ambassador staffing required"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={needsBas}
+                onClick={() => {
+                  staffingTouchedRef.current = true;
+                  setNeedsBas(true);
+                  if (!basPerActivation.trim()) {
+                    const fallback = defaultStaffingForChannels(channels);
+                    setBasPerActivation(
+                      String(fallback.basPerActivation ?? 1),
+                    );
+                  }
+                }}
+                className={`plans-chip text-xs ${needsBas ? "plans-chip-on" : ""}`}
+              >
+                Ignite ambassadors
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!needsBas}
+                onClick={() => {
+                  staffingTouchedRef.current = true;
+                  setNeedsBas(false);
+                }}
+                className={`plans-chip text-xs ${!needsBas ? "plans-chip-on" : ""}`}
+              >
+                None needed
+              </button>
+            </div>
+          </div>
+
+          {needsBas ? (
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    BAs per stop
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    step={1}
+                    className="plans-input tab-num"
+                    placeholder="e.g. 2"
+                    value={basPerActivation}
+                    onChange={(e) => {
+                      staffingTouchedRef.current = true;
+                      setBasPerActivation(e.target.value);
+                    }}
+                  />
+                </label>
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Typical shift start
+                  </span>
+                  <TimeSlotSelect
+                    value={defaultStartTime}
+                    onChange={(v) => {
+                      staffingTouchedRef.current = true;
+                      setDefaultStartTime(v);
+                    }}
+                    className="plans-input"
+                    aria-label="Typical shift start"
+                  />
+                </label>
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Typical shift end
+                  </span>
+                  <TimeSlotSelect
+                    value={defaultEndTime}
+                    onChange={(v) => {
+                      staffingTouchedRef.current = true;
+                      setDefaultEndTime(v);
+                    }}
+                    className="plans-input"
+                    aria-label="Typical shift end"
+                  />
+                </label>
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Load-in / arrival
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. 30 min prior"
+                    value={loadInTime}
+                    onChange={(e) => {
+                      staffingTouchedRef.current = true;
+                      setLoadInTime(e.target.value);
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Dress code &amp; BA requirements
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. Brand tee + black bottoms, TIPS / food-handler"
+                    value={attireAndRequirements}
+                    onChange={(e) => {
+                      staffingTouchedRef.current = true;
+                      setAttireAndRequirements(e.target.value);
+                    }}
+                  />
+                </label>
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Gear &amp; event assets needed
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. 10x10 tent, 6ft table, cooler + ice, cups"
+                    value={assetsAndGear}
+                    onChange={(e) => {
+                      staffingTouchedRef.current = true;
+                      setAssetsAndGear(e.target.value);
+                    }}
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span
+                  className="block text-xs font-medium mb-1"
+                  style={META_STYLE}
+                >
+                  BA role &amp; on-site scope
+                </span>
+                <textarea
+                  className="plans-input min-h-[60px] resize-y"
+                  placeholder="e.g. Pour chilled 4oz samples, hit talking points, track units moved, and snap display + crowd photos…"
+                  value={staffingScope}
+                  onChange={(e) => {
+                    staffingTouchedRef.current = true;
+                    setStaffingScope(e.target.value);
+                  }}
+                />
+              </label>
+            </div>
+          ) : null}
+          </div>
+        </details>
 
         {/* 6. Admin Owner Picker (edit mode only) */}
         {mode === "edit" && isAdmin && ownerOptions.length > 0 ? (
