@@ -133,8 +133,6 @@ const CHANNEL_ALIAS_MAP: Record<string, PlanChannelKey> = {
   "case drops": "product_seeding",
 };
 
-// Channel overview cards render crisp Lucide icons instead of 3D SparkIllustration
-// trays; filtered empty states still pass meta.illustration to SparkEmptyState.
 const CHANNEL_OVERVIEW_ICON: Record<
   PlanChannelKey,
   React.FC<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean }>

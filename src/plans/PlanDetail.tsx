@@ -720,7 +720,6 @@ const PlanScheduleSection: React.FC<{
   refreshKey: number;
   canEdit: boolean;
   pureDrop: boolean;
-  primaryChannel: PlanChannelKey;
   onOpenAdd: (defaultDate?: string) => void;
   onChanged: () => void;
   onStatusRows?: (rows: NonNullable<PlanRequestNode>[]) => void;
@@ -737,7 +736,6 @@ const PlanScheduleSection: React.FC<{
   refreshKey,
   canEdit,
   pureDrop,
-  primaryChannel,
   onOpenAdd,
   onChanged,
   onStatusRows,
@@ -1623,12 +1621,6 @@ const PlanScheduleSection: React.FC<{
         </Suspense>
       ) : filteredRows.length === 0 ? (
         <SparkEmptyState
-          illustration={
-            channelFilter !== "all"
-              ? PLAN_CHANNELS[channelFilter].illustration
-              : PLAN_CHANNELS[primaryChannel].illustration
-          }
-          illustrationSize="sm"
           title={
             rows.length === 0
               ? "No stops or case drops yet"
@@ -3954,7 +3946,6 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 refreshKey={refreshKey}
                 canEdit={canEditPlan}
                 pureDrop={pureDrop}
-                primaryChannel={primaryChannel}
                 onOpenAdd={openAddDrawer}
                 onChanged={bump}
                 onStatusRows={setRosterRows}

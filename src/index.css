@@ -981,7 +981,7 @@ textarea::placeholder {
 .spark-empty {
   text-align: center;
   padding: 2.5rem 1.5rem;
-  background: linear-gradient(180deg, var(--spark-surface), var(--spark-surface-2));
+  background: var(--spark-surface);
   border: 1px solid var(--spark-hairline, var(--spark-border));
   border-radius: var(--spark-radius-card, 12px);
 }
