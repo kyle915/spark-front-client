@@ -29,15 +29,17 @@ type Brief = NonNullable<
 >;
 type AiBrief = TenantProgramAiBriefQueryType["response"]["tenantProgramAiBrief"];
 
+export type ProgramBriefRequest = { kind: "readout" | "write"; id: number };
+
 const TITLE = "Program brief";
 
 /**
  * The short "what worked" note at the top of the program report.
  *
  * When a reviewed manual staff brief exists, it renders directly from the stored
- * row. When no manual brief exists, renders an on-demand grounded executive
- * readout backed by `TenantProgramAiBriefQuery`, while keeping Ignite staff's
- * manual "Write brief" override right alongside.
+ * row. When no manual brief exists the card stays hidden until someone asks for
+ * the executive readout (`TenantProgramAiBriefQuery`) or, for Ignite staff, a
+ * written brief from the report's More menu.
  */
 const ProgramBriefCard: React.FC<{
   tenantId: string;
@@ -49,6 +51,8 @@ const ProgramBriefCard: React.FC<{
   staff: boolean;
   /** False while a custom range is missing a date and the page is showing a fallback. */
   canWrite?: boolean;
+  /** Set from the report's More menu. With no saved brief the card stays hidden until then. */
+  request?: ProgramBriefRequest | null;
 }> = ({
   tenantId,
   startDate,
@@ -58,6 +62,7 @@ const ProgramBriefCard: React.FC<{
   preset,
   staff,
   canWrite = true,
+  request = null,
 }) => {
   const relayEnv = useRelayEnvironment();
   const data = useLazyLoadQuery<ProgramBriefQueryType>(
@@ -100,6 +105,14 @@ const ProgramBriefCard: React.FC<{
     SetProgramBriefReviewedMutation,
   );
   const busy = writing || saving || reviewing;
+
+  const handledRequestRef = useRef(0);
+  const runRequestRef = useRef<(kind: ProgramBriefRequest["kind"]) => void>(() => {});
+  useEffect(() => {
+    if (!request || handledRequestRef.current === request.id) return;
+    handledRequestRef.current = request.id;
+    runRequestRef.current(request.kind);
+  }, [request]);
 
   if (!view) return null;
   const brief = local === undefined ? view.brief : local;
@@ -207,7 +220,14 @@ const ProgramBriefCard: React.FC<{
     }
   };
 
+  runRequestRef.current = (kind) => {
+    if (showBrief || view.enough === false) return;
+    if (kind === "write") write();
+    else void runAiReadout();
+  };
+
   if (!showBrief) {
+    if (!request) return null;
     if (view.enough === false) {
       return (
         <section className="spark-card spark-data-card rounded-xl" aria-label={TITLE}>
@@ -285,19 +305,11 @@ const ProgramBriefCard: React.FC<{
               onClick={() => void runAiReadout()}
               disabled={aiLoading || busy}
               className="px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-              style={
-                aiBrief
-                  ? {
-                      border: "1px solid var(--spark-border)",
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text)",
-                    }
-                  : {
-                      background: "var(--spark-lime)",
-                      color: "var(--spark-on-accent)",
-                      border: "1px solid var(--spark-lime)",
-                    }
-              }
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface-2)",
+                color: "var(--spark-text)",
+              }}
             >
               <FileText size={13} strokeWidth={2} aria-hidden="true" />
               <span>

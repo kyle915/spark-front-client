@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 export interface DeferredReportBandProps {
   forceMount?: boolean;
   minHeight?: number;
   anchorId?: string;
+  /** A change here retries a band whose query failed, such as the date range. */
+  resetKey?: string;
   children: ReactNode;
 }
 
@@ -16,6 +19,7 @@ export function DeferredReportBand({
   forceMount = false,
   minHeight = 260,
   anchorId,
+  resetKey,
   children,
 }: DeferredReportBandProps) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -49,7 +53,19 @@ export function DeferredReportBand({
   }, [forceMount, mounted]);
 
   if (mounted || forceMount) {
-    return <>{children}</>;
+    // One failed query must not take the whole report down with it.
+    return (
+      <ErrorBoundary
+        key={resetKey}
+        fallback={
+          <p className="text-sm m-0 text-spark-meta">
+            This part of the report could not load. Reload the page to try again.
+          </p>
+        }
+      >
+        {children}
+      </ErrorBoundary>
+    );
   }
 
   return (

@@ -1,3 +1,4 @@
+import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 import { workspaceBrandName } from "@/utils/tenantDisplayName";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -2847,7 +2848,10 @@ export const BuyerReportPage: React.FC = () => {
         onResetToNational={() => startTransition(() => setMode("national"))}
       />
 
-      <div className="sticky top-0 z-20 spark-sticky-horizon py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+      <div
+        className="sticky top-0 z-20 spark-sticky-horizon py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+        style={SOLID_STICKY_BAR}
+      >
         <div className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
           <div
             data-testid="buyer-report-view-lens"

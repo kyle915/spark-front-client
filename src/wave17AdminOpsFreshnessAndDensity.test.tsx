@@ -20,7 +20,6 @@ vi.mock("@/hooks/useSparkRole", () => ({
   useSparkRole: () => hoisted.roleState,
 }));
 
-import { formatOpsFreshnessLabel } from "@/components/pages/dashboard-event/DashboardEvent";
 import {
   CrossTenantOpsTriageStrip,
   type OpsTriageBrandRow,
@@ -296,52 +295,29 @@ describe("Wave 17 Track C — Admin Ops Live Freshness Bar & Above-the-Fold Dens
     vi.unstubAllGlobals();
   });
 
-  it("1. Formats relative freshness labels cleanly from elapsed seconds", () => {
-    expect(formatOpsFreshnessLabel(-5)).toBe("Updated just now");
-    expect(formatOpsFreshnessLabel(Number.NaN)).toBe("Updated just now");
-    expect(formatOpsFreshnessLabel(0)).toBe("Updated just now");
-    expect(formatOpsFreshnessLabel(30)).toBe("Updated just now");
-    expect(formatOpsFreshnessLabel(44)).toBe("Updated just now");
-    expect(formatOpsFreshnessLabel(45)).toBe("Updated 1m ago");
-    expect(formatOpsFreshnessLabel(60)).toBe("Updated 1m ago");
-    expect(formatOpsFreshnessLabel(119)).toBe("Updated 1m ago");
-    expect(formatOpsFreshnessLabel(120)).toBe("Updated 2m ago");
-    expect(formatOpsFreshnessLabel(300)).toBe("Updated 5m ago");
-    expect(formatOpsFreshnessLabel(3600)).toBe("Updated 1h ago");
-  });
-
-  it("2. Wires ops-live-freshness-bar, 1-click ops-refresh-btn, refreshTick/key fan-out, jump pills, and tighter stack density in DashboardEvent.tsx", () => {
+  it("2. Refreshes quietly on its own, with no freshness bar, Refresh button or jump pills, and keeps the tight stack density in DashboardEvent.tsx", () => {
     const dashSrc = read(
       "src/components/pages/dashboard-event/DashboardEvent.tsx",
     );
 
-    // Live freshness bar shell & aria semantics
-    expect(dashSrc).toContain('data-testid="ops-live-freshness-bar"');
-    expect(dashSrc).toContain('aria-label="Live ops status"');
-    expect(dashSrc).toContain('data-testid="ops-refresh-btn"');
-    expect(dashSrc).toContain("spark-live-clock-dot");
-    expect(dashSrc).toContain("formatOpsFreshnessLabel");
-    expect(dashSrc).toContain("FRESHNESS_TICK_MS = 30_000");
+    // The bar, its Refresh button and the section shortcuts are gone
+    expect(dashSrc).not.toContain("ops-live-freshness-bar");
+    expect(dashSrc).not.toContain("ops-refresh-btn");
+    expect(dashSrc).not.toContain("ops-jump-");
 
-    // 1-click refresh fan-out without full-page reload
+    // The page refreshes itself without a reload
+    expect(dashSrc).toContain("useQuietRefresh(showOpsOnlySwitch, refreshOps)");
     expect(dashSrc).toContain("setOpsRefreshKey((k) => k + 1)");
     expect(dashSrc).toContain("startTransition");
     expect(dashSrc).toMatch(
       /<AdminWorkQueue[\s\S]*refreshTick=\{opsRefreshKey\}/,
     );
-    expect(dashSrc).toMatch(
-      /<StartsTodayPanel[\s\S]*key=\{opsRefreshKey\}/,
-    );
     expect(dashSrc).toContain("<StaffingGlanceCard key={opsRefreshKey} />");
-    expect(dashSrc).toContain("<ClockSummaryCard key={opsRefreshKey} />");
 
-    // Compact jump pills covering Triage, Staffing, Live board, Analytics -> #ops-triage, #ops-staffing, #live-clock, #performance
-    expect(dashSrc).toContain('label: "Triage", targetId: "ops-triage"');
-    expect(dashSrc).toContain('label: "Staffing", targetId: "ops-staffing"');
-    expect(dashSrc).toContain('label: "Live board", targetId: "live-clock"');
-    expect(dashSrc).toContain('label: "Analytics", targetId: "performance"');
-    expect(dashSrc).toContain("if (targetId === \"performance\") {");
-    expect(dashSrc).toContain("jumpToPerformance();");
+    // Panels with open sheets or a chosen tab refetch in place, never remount
+    expect(dashSrc).toMatch(/<StartsTodayPanel\s+refreshKey=\{opsRefreshKey\}/);
+    expect(dashSrc).toMatch(/<OnTheSheets\s+refreshKey=\{opsRefreshKey\}/);
+    expect(dashSrc).toContain("<ClockSummaryCard />");
 
     // Tighter above-the-fold vertical stack gaps
     expect(dashSrc).toMatch(

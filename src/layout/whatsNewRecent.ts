@@ -12,6 +12,19 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s111o",
+    date: "December 21, 2026",
+    title: "One work queue, demo completion, and quieter pages",
+    staffOnly: true,
+    items: [
+      "The dashboard has a Demo completion card for the last 30 days: booked or walk-up, worked, recap filed, recap approved, where demos drop off, and how long clients usually wait to see a recap.",
+      "Reliability now counts walk-up demos. It was blank for brands that only use walk-up links.",
+      "The work queue groups repeats into one row you can expand. The same queue is in Inbox. The dashboard refreshes itself every two minutes while it is open.",
+      "People has one row of tabs, and Remove is in the ⋯ menu.",
+      "Budget Pacing says how many visits have no demo fee and links to Demo Costs. Campaign Cost says No rate card instead of $0.00.",
+    ],
+  },
+  {
     id: "2026-12-21s110o",
     date: "December 21, 2026",
     title: "Faster check-in for ambassadors",
@@ -253,6 +266,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s111o",
+  "2026-12-21s111",
   "2026-12-21s110o",
   "2026-12-21s110",
   "2026-12-21s109o",

@@ -6,6 +6,7 @@ import {
   type RankedBarListInputRow,
   type RankedDisplayMode,
 } from "./rankedBarListMath";
+import { RowRevealAction } from "./RowRevealAction";
 
 function isPlainLeftClick(e: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -54,7 +55,7 @@ export interface RankedBarListProps {
   ariaLabel?: string;
   onRowSelect?: (row: RankedBarListInputRow, index: number) => void;
   formatValue?: (n: number) => string;
-  /** Optional inline trailing action rendered beside each row (e.g. Build Buyer Pack). */
+  /** Optional trailing action, shown on row hover or focus (e.g. Build Buyer Pack). */
   renderRowAction?: (row: RankedBarListInputRow, index: number) => React.ReactNode;
 }
 
@@ -185,7 +186,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
 
         if (clickable && item.href) {
           return (
-            <li key={item.key} className="flex items-center gap-1.5">
+            <li key={item.key} className="group/row flex items-center gap-1.5">
               <Link
                 to={item.href}
                 onClick={(e) => {
@@ -199,14 +200,14 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
               >
                 {content}
               </Link>
-              {actionEl ? <div className="shrink-0">{actionEl}</div> : null}
+              {actionEl ? <RowRevealAction label={item.label}>{actionEl}</RowRevealAction> : null}
             </li>
           );
         }
 
         if (clickable && onRowSelect) {
           return (
-            <li key={item.key} className="flex items-center gap-1.5">
+            <li key={item.key} className="group/row flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => onRowSelect(rows[idx], idx)}
@@ -216,17 +217,17 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
               >
                 {content}
               </button>
-              {actionEl ? <div className="shrink-0">{actionEl}</div> : null}
+              {actionEl ? <RowRevealAction label={item.label}>{actionEl}</RowRevealAction> : null}
             </li>
           );
         }
 
         return (
-          <li key={item.key} className="flex items-center gap-1.5">
+          <li key={item.key} className="group/row flex items-center gap-1.5">
             <div className={`${rowClass} flex-1 min-w-0`} style={rowStyle} title={item.label}>
               {content}
             </div>
-            {actionEl ? <div className="shrink-0">{actionEl}</div> : null}
+            {actionEl ? <RowRevealAction label={item.label}>{actionEl}</RowRevealAction> : null}
           </li>
         );
       })}

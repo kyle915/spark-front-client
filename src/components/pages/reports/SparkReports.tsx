@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+import type { ProgramBriefRequest } from "./ProgramBriefCard";
 import useStickyState from "@/hooks/useStickyState";
 import { ReportsBestPhotosQuery } from "@/api/queries/ReportsBestPhotosQuery";
 import type { ReportsBestPhotosQuery as ReportsBestPhotosQueryType } from "@api/queries/__generated__/ReportsBestPhotosQuery.graphql";
@@ -10,6 +12,7 @@ import { thumbUrl } from "@/utils/thumb";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkInfoTip from "@/shared/SparkInfoTip";
+import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import PresentModeControl from "@/shared/PresentModeControl";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
@@ -27,12 +30,13 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Download,
   FileSpreadsheet,
   FileText,
   Layers,
   List,
+  MoreHorizontal,
   Printer,
+  Lock,
   Share2,
   X,
 } from "lucide-react";
@@ -43,7 +47,9 @@ import {
   isBandVisibleInLens,
   parseReportsUrlParams,
   REPORT_LENSES,
+  normalizeReportLens,
   type ReportLens,
+  type ReportSectionBand,
   type ReportPhotosMode,
 } from "./reportsUrlState";
 import {
@@ -116,7 +122,10 @@ import type { WeeklyOverlayMetric } from "@/components/charts/ConsumerCharts";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { pickTopStoresForWave, storeKeysByLabel } from "@/components/charts/rebookTopStores";
 import { ChannelComparisonStrip } from "@/components/charts/ProgramPerformanceStage";
-import type { TenantChannelSplitData } from "@/components/charts/programPerformanceHelpers";
+import {
+  purchaseIntentBaseNote,
+  type TenantChannelSplitData,
+} from "@/components/charts/programPerformanceHelpers";
 import { buildTrackerUrlParams } from "@/requests/masterTrackerFilters";
 
 const ReportsRebookTopStores: React.FC<{
@@ -218,6 +227,7 @@ const ProgramBriefCard = lazy(() => import("./ProgramBriefCard"));
 const ExecutiveInsightsStrip = lazy(
   () => import("@/components/insights/ExecutiveInsightsStrip"),
 );
+const ReportTopFew = lazy(() => import("./ReportTopFew"));
 const ReportEvidenceStrip = lazy(() => import("./ReportEvidenceStrip"));
 const RecapDecksCard = lazy(
   () => import("@/components/pages/client-recap/RecapDecksCard"),
@@ -273,6 +283,17 @@ const ProductRegions = lazy(() =>
     default: m.ProductRegions,
   })),
 );
+
+const purchaseIntentNote = (staff: boolean): string =>
+  `Formula: Shoppers planning to buy ÷ shoppers asked. ${purchaseIntentBaseNote(staff)}`;
+
+/** Section a URL hash points at. Repeat-store links share the cohort section. */
+const sectionForHash = () => {
+  if (typeof window === "undefined") return null;
+  const id = window.location.hash.replace(/^#/, "");
+  const target = id === "report-repeat" ? "report-cohorts" : id;
+  return REPORT_SECTIONS.find((sec) => sec.id === target) ?? null;
+};
 
 const ChartEmpty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="spark-chart-empty h-full">{children}</div>
@@ -948,13 +969,12 @@ const RequestChartsRow: React.FC = () => {
 
 const DeltaPill: React.FC<{ badge: DeltaBadge | null }> = ({ badge }) => {
   if (!badge) return null;
-  const parts = splitDeltaLabel(badge.text);
+  // The comparison window is named once in the summary header.
   return (
     <div className="mt-1.5">
       <KpiDeltaBadge
         direction={badge.direction}
-        label={parts.figure}
-        sublabel={parts.context ?? undefined}
+        label={splitDeltaLabel(badge.text).figure}
       />
     </div>
   );
@@ -998,7 +1018,13 @@ const SummaryItem: React.FC<{
       {figure}
     </dd>
     {explainSlot ? (
-      <span className="col-start-2 row-start-1 inline-flex items-center shrink-0 whitespace-nowrap min-h-[20px] print:hidden">
+      <span
+        className={`inline-flex items-center shrink-0 whitespace-nowrap min-h-[20px] print:hidden ${
+          tier === "headline"
+            ? "col-start-2 row-start-1"
+            : "max-sm:col-span-2 max-sm:mt-1 sm:col-start-2 sm:row-start-1"
+        }`}
+      >
         {explainSlot}
       </span>
     ) : infoTip ? (
@@ -1928,8 +1954,17 @@ function ProgramReportBodyInner({
   const [photosView, setPhotosView] = useState<ReportPhotosMode>(
     initialUrlPatch.photos ?? "best",
   );
-  const [lens, setLens] = useState<ReportLens>(initialUrlPatch.lens ?? "all");
+  const [lens, setLens] = useState<ReportLens>(
+    () => sectionForHash()?.band ?? initialUrlPatch.lens ?? "overview",
+  );
   const [forceMountBands, setForceMountBands] = useState(false);
+  const bandResetKey = `${startYmd}|${endYmd}|${crossChain}|${crossState}`;
+  // Paper carries every lens, not only the one on screen.
+  const [printing, setPrinting] = useState(false);
+  const reportRootRef = useRef<HTMLDivElement | null>(null);
+  const [briefRequest, setBriefRequest] = useState<ProgramBriefRequest | null>(null);
+  const showBand = (band: ReportSectionBand) =>
+    printing || isBandVisibleInLens(band, lens);
   const [activeSectionId, setActiveSectionId] = useState<string>(REPORT_SECTIONS[0].id);
   const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
   const [velocityKpiTab, setVelocityKpiTab] = useState<VelocityKpiTab>("sampled");
@@ -2012,10 +2047,41 @@ function ProgramReportBodyInner({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const onBeforePrint = () => setForceMountBands(true);
+    const onBeforePrint = () => flushSync(() => setPrinting(true));
+    const onAfterPrint = () => setPrinting(false);
     window.addEventListener("beforeprint", onBeforePrint);
-    return () => window.removeEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+    };
   }, []);
+
+  /** Loads the other lenses first, so the PDF is not a page of placeholders. */
+  const printFullReport = useCallback(async () => {
+    setPrinting(true);
+    const pending = () =>
+      reportRootRef.current?.querySelector(
+        ".spark-skeleton-bar, [aria-busy='true'], [data-deferred-report-band='pending']",
+      );
+    const wait = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
+    const giveUpAt = Date.now() + 15_000;
+    await wait(400);
+    while (pending() && Date.now() < giveUpAt) await wait(200);
+    await wait(600);
+    window.print();
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      if (e.key.toLowerCase() !== "p") return;
+      e.preventDefault();
+      if (!e.repeat) void printFullReport();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [printFullReport]);
 
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const rangePopoverRef = useRef<HTMLDivElement | null>(null);
@@ -2070,15 +2136,52 @@ function ProgramReportBodyInner({
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
       };
       if (hiddenByLens || !forceMountBands) {
-        window.requestAnimationFrame(() => {
-          window.setTimeout(scrollToTarget, 60);
-        });
+        // The lens switch renders in a transition, so wait for the section to exist.
+        let tries = 0;
+        const scrollWhenReady = () => {
+          if (document.getElementById(sec.id) || tries > 40) scrollToTarget();
+          else {
+            tries += 1;
+            window.setTimeout(scrollWhenReady, 100);
+          }
+        };
+        window.setTimeout(scrollWhenReady, 60);
       } else {
         scrollToTarget();
       }
     },
     [lens, forceMountBands, startTransition],
   );
+  const jumpToSectionId = useCallback(
+    (id: string) => {
+      const sec = REPORT_SECTIONS.find((item) => item.id === id);
+      if (sec) handleJumpToSection(sec);
+    },
+    [handleJumpToSection],
+  );
+
+  // A link such as #report-repeat opens on its own section.
+  const hashSectionRef = useRef(sectionForHash());
+  useEffect(() => {
+    const target = hashSectionRef.current;
+    hashSectionRef.current = null;
+    if (target) handleJumpToSection(target);
+    const onHashChange = () => {
+      const next = sectionForHash();
+      if (next) handleJumpToSection(next);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [handleJumpToSection]);
+
+  const requestBrief = (kind: ProgramBriefRequest["kind"]) => {
+    setExportMenuOpen(false);
+    setBriefRequest((prev) => ({ kind, id: (prev?.id ?? 0) + 1 }));
+    startTransition(() => setLens("overview"));
+    window.setTimeout(() => {
+      briefSlotRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 250);
+  };
 
   const toggleCrossChain = useCallback(
     (chain: string) => {
@@ -2214,6 +2317,7 @@ function ProgramReportBodyInner({
     setLoadedConsumers(null);
     setConsumersDelta(null);
     setLoadedConversion(null);
+    setBriefRequest(null);
   }, [kpiWindowKey]);
 
   useEffect(() => {
@@ -2472,7 +2576,7 @@ function ProgramReportBodyInner({
   const reportHeaderActions = (
     <>
       <PresentModeControl
-        className={`hidden sm:inline-flex ${embedded ? "!py-1 !px-2.5 !text-xs" : ""}`.trim()}
+        className={`max-sm:hidden ${embedded ? "!py-1 !px-2.5 !text-xs" : ""}`.trim()}
         extraControls={presentPeriodControls}
         onCopySummary={tenantId ? handleCopyBrief : undefined}
         copyLabel="Copy executive brief"
@@ -2484,27 +2588,48 @@ function ProgramReportBodyInner({
           onClick={() => setExportMenuOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={exportMenuOpen}
-          aria-label="Export and share report"
+          aria-label="More report actions: export and share"
         >
-          <Download size={14} strokeWidth={1.75} aria-hidden />
-          <span>Export &amp; share</span>
-          <ChevronDown
-            size={13}
-            strokeWidth={1.75}
-            className={`transition-transform duration-150 ${exportMenuOpen ? "rotate-180" : ""}`}
-            aria-hidden
-          />
+          <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden />
+          <span className="max-sm:hidden">Export &amp; share</span>
         </SparkGhostButton>
 
         <div
           role="menu"
-          aria-label="Export and share actions"
+          aria-label="More report actions"
           aria-hidden={!exportMenuOpen}
-          className={`${exportMenuOpen ? "block" : "hidden"} absolute right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40 bg-spark-surface border border-spark-border`}
+          className={`${exportMenuOpen ? "block" : "hidden"} absolute max-sm:left-0 sm:right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40 bg-spark-surface border border-spark-border`}
           style={{
             boxShadow: "var(--spark-elev-2)",
           }}
         >
+          {briefHasContent && !briefRequest ? null : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => requestBrief("readout")}
+              disabled={!tenantId}
+              title="Write a short summary with three recommended actions from approved recaps in this view"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <FileText size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
+              <span>Generate executive readout</span>
+            </button>
+          )}
+
+          {isStaffView && !briefHasContent ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => requestBrief("write")}
+              disabled={!tenantId || customIncomplete}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <FileText size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
+              <span>Write brief</span>
+            </button>
+          ) : null}
+
           <button
             type="button"
             role="menuitem"
@@ -2540,10 +2665,9 @@ function ProgramReportBodyInner({
             role="menuitem"
             onClick={() => {
               setExportMenuOpen(false);
-              setForceMountBands(true);
-              window.setTimeout(() => window.print(), 120);
+              void printFullReport();
             }}
-            title="Save the current view as a print-ready PDF"
+            title="Save the full report as a print-ready PDF"
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2"
           >
             <Printer size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
@@ -2571,6 +2695,22 @@ function ProgramReportBodyInner({
             role="menuitem"
             onClick={() => {
               setExportMenuOpen(false);
+              setBuyerPackScope(null);
+              setBuyerPackOpen(true);
+            }}
+            disabled={!tenantId}
+            title="Make a link whose results stay as they are today"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            <Lock size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
+            <span>Share a frozen copy</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setExportMenuOpen(false);
               openShareSheet(true);
             }}
             disabled={!tenantId}
@@ -2578,12 +2718,27 @@ function ProgramReportBodyInner({
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
           >
             <Share2 size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
-            <span>Share &amp; schedule</span>
+            <span>Share live link &amp; schedule</span>
           </button>
 
           <div
             className="my-1 border-t border-spark-hairline sm:hidden"
           />
+
+          {tenantId ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setExportMenuOpen(false);
+                setSavedViewsOpen((v) => !v);
+              }}
+              className="sm:hidden w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2"
+            >
+              <Bookmark size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
+              <span>{savedViewsOpen ? "Hide saved views" : "Saved views"}</span>
+            </button>
+          ) : null}
 
           <div
             className="pt-0.5 sm:hidden"
@@ -2614,7 +2769,7 @@ function ProgramReportBodyInner({
   return (
       <ReportsRangeContext.Provider value={range}>
         <TerritoryScopeOverrideProvider value={reportScopeOverride}>
-        <div className="space-y-6 w-full spark-fade-in spark-scale">
+        <div ref={reportRootRef} className="space-y-6 w-full spark-fade-in spark-scale [&_[id^=report-]]:scroll-mt-24">
           {/* Print-only executive masthead */}
           <header
             className="hidden print:flex items-center justify-between pb-4 mb-6"
@@ -2639,7 +2794,6 @@ function ProgramReportBodyInner({
           {!embedded ? (
             <div className="print:hidden">
               <SparkPageHeader
-                eyebrow={`Reports · ${range.label}`}
                 title="Program report"
                 infoTip="Approved recap metrics, photos, and consumer feedback for the selected window. Consumers counted are sampled — not reach or total samples handed out."
                 action={reportHeaderActions}
@@ -2648,7 +2802,10 @@ function ProgramReportBodyInner({
           ) : null}
 
           {/* Single slim sticky control bar: segmented Focus Lens on the left, compact filter popovers on the right */}
-          <div className="spark-insights-range sticky z-20 overflow-visible print:hidden !py-2 space-y-2">
+          <div
+            className="spark-insights-range sticky z-20 overflow-visible print:hidden !py-2 space-y-2"
+            style={SOLID_STICKY_BAR}
+          >
             {isPending ? (
               <div className="spark-transition-hairline" aria-hidden="true" />
             ) : null}
@@ -2936,7 +3093,7 @@ function ProgramReportBodyInner({
                     type="button"
                     aria-expanded={savedViewsOpen}
                     onClick={() => setSavedViewsOpen((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap border ${
+                    className={`max-sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap border ${
                       savedViewsOpen
                         ? "bg-spark-surface-2 text-spark-text border-spark-text"
                         : "bg-spark-surface text-spark-secondary border-spark-border"
@@ -3130,15 +3287,8 @@ function ProgramReportBodyInner({
                     if (f.photos === "best" || f.photos === "all") {
                       setPhotosView(f.photos);
                     }
-                    if (
-                      f.lens === "all" ||
-                      f.lens === "overview" ||
-                      f.lens === "stores" ||
-                      f.lens === "shelf" ||
-                      f.lens === "photos"
-                    ) {
-                      setLens(f.lens);
-                    }
+                    const savedLens = normalizeReportLens(f.lens);
+                    if (savedLens) setLens(savedLens);
                     setCrossChain((f.chains || "").split(",")[0]?.trim() || "");
                     setCrossState((f.states || "").split(",")[0]?.trim().toUpperCase() || "");
                   });
@@ -3167,7 +3317,7 @@ function ProgramReportBodyInner({
                   className="text-xs mt-0.5 m-0 tab-num text-spark-meta"
                 >
                   {range.label} ({startYmd} → {endYmd})
-                  {comparePrior ? " · compared to prior window" : ""}
+                  {comparePrior ? ` · vs ${priorShortLabel}` : ""}
                 </p>
               </div>
               <div className="print:hidden">
@@ -3437,7 +3587,7 @@ function ProgramReportBodyInner({
                       ? (intent.asked ?? undefined)
                       : "not asked on these recaps"
                   }
-                  infoTip="Formula: Shoppers planning to buy ÷ Shoppers asked on approved recaps that included the purchase intent question."
+                  infoTip={purchaseIntentNote(isStaffView)}
                 />
               </div>
               <div
@@ -3467,7 +3617,7 @@ function ProgramReportBodyInner({
               <div
                 className="mt-4 pt-3 border-t border-spark-hairline"
               >
-                {showSampledBreakdown || forceMountBands ? (
+                {showSampledBreakdown || forceMountBands || printing ? (
                   <ErrorBoundary fallback={null}>
                     <Suspense
                       fallback={
@@ -3702,17 +3852,7 @@ function ProgramReportBodyInner({
             ) : null}
           </section>
 
-          {/* Shared Recap Decks (renders nothing when none are published) */}
-          <div className="print:hidden">
-            <Suspense fallback={null}>
-              <RecapDecksCard
-                tenantId={tenantId ? String(tenantId) : null}
-                staffView={isStaffView}
-              />
-            </Suspense>
-          </div>
-
-          {isBandVisibleInLens("overview", lens) && tenantId ? (
+          {showBand("overview") && tenantId ? (
             <>
               <div ref={briefSlotRef}>
                 <ErrorBoundary
@@ -3735,11 +3875,12 @@ function ProgramReportBodyInner({
                       preset={customIncomplete ? "90" : rangeKey}
                       staff={isStaffView}
                       canWrite={!customIncomplete}
+                      request={briefRequest}
                     />
                   </Suspense>
                 </ErrorBoundary>
               </div>
-              {!isStaffView && !briefHasContent ? (
+              {printing && !isStaffView && !briefHasContent ? (
                 <ReportsKeyTakeaways
                   rangeLabel={range.label}
                   consumersSampled={loadedConsumers?.total ?? m.consumersSampled}
@@ -3760,7 +3901,7 @@ function ProgramReportBodyInner({
             </>
           ) : null}
 
-          {isBandVisibleInLens("overview", lens) && tenantId ? (
+          {showBand("stores") && tenantId ? (
             <ErrorBoundary
               key={`what-changed|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
               fallback={null}
@@ -3793,11 +3934,8 @@ function ProgramReportBodyInner({
             </ErrorBoundary>
           ) : null}
 
-          {isBandVisibleInLens("overview", lens) && tenantId ? (
-            <DeferredReportBand
-              forceMount={forceMountBands || lens !== "all"}
-              minHeight={132}
-            >
+          {showBand("overview") && tenantId ? (
+            <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={132}>
               <Suspense
                 fallback={
                   <div
@@ -3810,12 +3948,23 @@ function ProgramReportBodyInner({
                   tenantId={tenantId}
                   startDate={startYmd}
                   endDate={endYmd}
+                  onJump={jumpToSectionId}
                 />
               </Suspense>
             </DeferredReportBand>
           ) : null}
 
-          {isBandVisibleInLens("overview", lens) && tenantId ? (
+          {showBand("overview") && tenantId ? (
+            <ReportTopFew
+              key={`${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
+              tenantId={tenantId}
+              startDate={startYmd}
+              endDate={endYmd}
+              onSeeAll={() => jumpToSectionId("report-velocity")}
+            />
+          ) : null}
+
+          {showBand("photos") && tenantId ? (
             <Suspense fallback={<PanelSkeleton label="Loading month highlight" />}>
               <MonthHighlight
                 tenantId={tenantId}
@@ -3825,14 +3974,14 @@ function ProgramReportBodyInner({
             </Suspense>
           ) : null}
 
-          {isBandVisibleInLens("overview", lens) ? (
+          {showBand("stores") ? (
             <Suspense fallback={<ReportChartsGridSkeleton />}>
               <RequestChartsRow />
             </Suspense>
           ) : null}
 
           {/* Move 2: Two-column tabbed breakdown panels (Left: Stores | Retailers | States; Right: SKUs | Trial-to-Sale Funnel) */}
-          {isBandVisibleInLens("stores", lens) && tenantId ? (
+          {showBand("stores") && tenantId ? (
             <section
               id="report-velocity"
               className="space-y-3 spark-print-keep"
@@ -4000,8 +4149,8 @@ function ProgramReportBodyInner({
             </section>
           ) : null}
 
-          {isBandVisibleInLens("stores", lens) && tenantId ? (
-            <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+          {showBand("stores") && tenantId ? (
+            <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
               <Suspense fallback={<PanelSkeleton label="Loading recap totals" />}>
                 <RecapFieldTotalsSection
                   tenantId={tenantId}
@@ -4014,9 +4163,9 @@ function ProgramReportBodyInner({
             </DeferredReportBand>
           ) : null}
 
-          {isBandVisibleInLens("stores", lens) && tenantId ? (
+          {showBand("stores") && tenantId ? (
             <div id="report-efficiency" className="spark-print-keep">
-              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <Suspense fallback={<PanelSkeleton label="Loading field efficiency" />}>
                   <FieldEfficiencySection
                     tenantId={tenantId}
@@ -4048,8 +4197,8 @@ function ProgramReportBodyInner({
             </div>
           ) : null}
 
-          {isBandVisibleInLens("stores", lens) && tenantId ? (
-            <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+          {showBand("stores") && tenantId ? (
+            <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
               <Suspense fallback={<PanelSkeleton label="Loading repeat-store analysis" />}>
                 <CohortAndRepeatSection
                   tenantId={tenantId}
@@ -4068,12 +4217,12 @@ function ProgramReportBodyInner({
             </DeferredReportBand>
           ) : null}
 
-          {isBandVisibleInLens("stores", lens) && tenantId ? (
+          {showBand("stores") && tenantId ? (
             <div id="report-markets" className="spark-print-keep">
               <h3 className="display font-bold mb-3" style={{ letterSpacing: "-0.02em" }}>
                 Where we activated
               </h3>
-              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <Suspense fallback={<PanelSkeleton label="Loading the map" />}>
                   <TenantGeoHeatmap
                     tenantId={tenantId}
@@ -4091,9 +4240,9 @@ function ProgramReportBodyInner({
             </div>
           ) : null}
 
-          {isBandVisibleInLens("shelf", lens) && tenantId ? (
+          {showBand("shelf") && tenantId ? (
             <section className="spark-card p-5 sm:p-6 spark-print-keep space-y-6" id="report-themes">
-              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <Suspense
                   fallback={
                     <div
@@ -4127,9 +4276,21 @@ function ProgramReportBodyInner({
               </DeferredReportBand>
             </section>
           ) : null}
-          {isBandVisibleInLens("photos", lens) ? (
+          {/* Shared Recap Decks (renders nothing when none are published) */}
+          {showBand("photos") ? (
+            <div className="print:hidden">
+              <Suspense fallback={null}>
+                <RecapDecksCard
+                  tenantId={tenantId ? String(tenantId) : null}
+                  staffView={isStaffView}
+                />
+              </Suspense>
+            </div>
+          ) : null}
+          {showBand("photos") ? (
             <DeferredReportBand
-              forceMount={forceMountBands || lens !== "all"}
+              resetKey={bandResetKey}
+              forceMount={forceMountBands || printing}
               minHeight={260}
               anchorId="report-photos"
             >
@@ -4144,12 +4305,12 @@ function ProgramReportBodyInner({
             </DeferredReportBand>
           ) : null}
           {/* Move 4: Borderless 2-up analytical grid on #FAF9F5 canvas */}
-          {isBandVisibleInLens("shelf", lens) && tenantId ? (
+          {showBand("shelf") && tenantId ? (
             <div
               className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-5 border-t border-spark-hairline spark-print-keep"
               id="report-competitors"
             >
-              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <section className="min-w-0">
                   <Suspense fallback={<PanelSkeleton label="Loading competitor mentions" />}>
                     <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
@@ -4163,9 +4324,9 @@ function ProgramReportBodyInner({
               </DeferredReportBand>
             </div>
           ) : null}
-          {isBandVisibleInLens("shelf", lens) && tenantId ? (
+          {showBand("shelf") && tenantId ? (
             <div id="report-shelf" className="spark-print-keep">
-              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
                 <Suspense fallback={<PanelSkeleton label="Loading shelf summary" />}>
                   <OnShelfSummary tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
                 </Suspense>

@@ -14,6 +14,19 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s111",
+    date: "December 21, 2026",
+    title: "A shorter Program report, and a clearer Home",
+    items: [
+      "Program report opens on Overview: headline results, the weekly chart, the brief, and your top stores and products. Stores, shoppers and photos each have their own tab.",
+      "Home shows stores worth rebooking, with their results. Rebook opens the scheduler with those stores filled in. Nothing is booked until you schedule it.",
+      "Weekly charts mark US holiday weeks. Weeks that are only partly in range are lighter and left out of the average and peak.",
+      "Buyer readouts show the date their results were taken. Export & share now has two choices: a live link that updates, or a frozen copy that stays the same.",
+      "Cost rates stay hidden until every visit has its demo fee, so a partial cost is never shown as the full one.",
+      "On the Buyer report, All now covers the whole program instead of a recent window.",
+    ],
+  },
+  {
     id: "2026-12-21s110",
     date: "December 21, 2026",
     title: "Easier on your phone",

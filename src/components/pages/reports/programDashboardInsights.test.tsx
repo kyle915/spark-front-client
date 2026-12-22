@@ -70,15 +70,20 @@ describe("reportsUrlState", () => {
       to: "",
       comparePrior: false,
       photos: "best",
-      lens: "all",
+      lens: "overview",
       chain: "",
       stateCode: "",
     });
     expect(params.toString()).toBe("");
   });
 
+  it("opens links saved with the retired All lens on Overview", () => {
+    expect(parseReportsUrlParams("?lens=all").lens).toBe("overview");
+    expect(parseReportsUrlParams("?lens=nope").lens).toBeUndefined();
+  });
+
   it("gates report bands by active focus lens", () => {
-    expect(isBandVisibleInLens("stores", "all")).toBe(true);
+    expect(isBandVisibleInLens("stores", "overview")).toBe(false);
     expect(isBandVisibleInLens("stores", "stores")).toBe(true);
     expect(isBandVisibleInLens("shelf", "stores")).toBe(false);
     expect(isBandVisibleInLens("photos", "photos")).toBe(true);

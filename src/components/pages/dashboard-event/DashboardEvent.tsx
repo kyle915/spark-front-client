@@ -8,7 +8,6 @@ import React, {
   useMemo,
   useRef,
   useState,
-  type ComponentType,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
@@ -42,15 +41,7 @@ import { useDashboardProgram } from "@/field/useDashboardProgram";
 import { DashboardSkeleton, PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { InkSwitch } from "@/motion/InkSwitch";
-import {
-  Activity,
-  ArrowDown,
-  ArrowUpRight,
-  BarChart3,
-  Clock,
-  RefreshCw,
-  Users,
-} from "lucide-react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { BrandViewSwitch } from "@/components/brandGroup/BrandViewSwitch";
 import { useBrandView } from "@/components/brandGroup/useBrandView";
 
@@ -60,45 +51,8 @@ const LazyBrandComparePanel = lazy(
 import {
   readOpsAnalyticsCollapsed,
   writeOpsAnalyticsCollapsed,
-  type OpsJumpSectionId,
 } from "./opsCockpitHelpers";
-
-const FRESHNESS_TICK_MS = 30_000;
-
-/**
- * Formats relative freshness copy for the Admin Ops live status strip:
- * `< 45s` -> "Updated just now", `60s` -> "Updated 1m ago", `300s` -> "Updated 5m ago".
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function formatOpsFreshnessLabel(elapsedSeconds: number): string {
-  if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 45) {
-    return "Updated just now";
-  }
-  const mins = Math.max(1, Math.floor(elapsedSeconds / 60));
-  if (mins < 60) {
-    return `Updated ${mins}m ago`;
-  }
-  const hours = Math.floor(mins / 60);
-  return `Updated ${hours}h ago`;
-}
-
-type OpsStatusJumpTargetId = OpsJumpSectionId | "ops-staffing";
-
-const OPS_STATUS_JUMPS: ReadonlyArray<{
-  key: "triage" | "staffing" | "clock" | "analytics";
-  label: string;
-  targetId: OpsStatusJumpTargetId;
-  icon: ComponentType<{
-    size?: number;
-    strokeWidth?: number;
-    "aria-hidden"?: boolean | "true" | "false";
-  }>;
-}> = [
-  { key: "triage", label: "Triage", targetId: "ops-triage", icon: Activity },
-  { key: "staffing", label: "Staffing", targetId: "ops-staffing", icon: Users },
-  { key: "clock", label: "Live board", targetId: "live-clock", icon: Clock },
-  { key: "analytics", label: "Analytics", targetId: "performance", icon: BarChart3 },
-];
+import { useQuietRefresh } from "./useQuietRefresh";
 
 const CompactSkeletonStrip: React.FC<{ height: number; label: string }> = ({
   height,
@@ -171,11 +125,6 @@ function DashboardInner() {
   const comparing = view === "compare" && !!tenantId;
 
   const [opsRefreshKey, setOpsRefreshKey] = useState(0);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<number>(() => Date.now());
-  const [freshnessNowMs, setFreshnessNowMs] = useState<number>(() => Date.now());
-  const [refreshingOps, setRefreshingOps] = useState(false);
-  const refreshSpinTimerRef = useRef<number | null>(null);
-
   const [analyticsCollapsed, setAnalyticsCollapsed] = useState<boolean>(() =>
     readOpsAnalyticsCollapsed(),
   );
@@ -262,66 +211,12 @@ function DashboardInner() {
 
   const showOpsOnlySwitch = !comparing && !isClient && program !== "field";
 
-  useEffect(() => {
-    if (!showOpsOnlySwitch) return;
-    const tick = () => {
-      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      setFreshnessNowMs(Date.now());
-    };
-    const intervalId = window.setInterval(tick, FRESHNESS_TICK_MS);
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") setFreshnessNowMs(Date.now());
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [showOpsOnlySwitch]);
-
-  useEffect(() => {
-    return () => {
-      if (refreshSpinTimerRef.current !== null) {
-        window.clearTimeout(refreshSpinTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleOpsRefresh = useCallback(() => {
-    const now = Date.now();
+  const refreshOps = useCallback(() => {
     clearGraphQLQueryCache();
     void refreshSidebarCounts(environment, tenantId);
-    setRefreshingOps(true);
-    React.startTransition(() => {
-      setOpsRefreshKey((k) => k + 1);
-      setLastUpdatedAt(now);
-      setFreshnessNowMs(now);
-    });
-    if (refreshSpinTimerRef.current !== null) {
-      window.clearTimeout(refreshSpinTimerRef.current);
-    }
-    refreshSpinTimerRef.current = window.setTimeout(() => {
-      setRefreshingOps(false);
-      refreshSpinTimerRef.current = null;
-    }, 650);
+    React.startTransition(() => setOpsRefreshKey((k) => k + 1));
   }, [tenantId]);
-
-  const scrollToOpsSection = useCallback(
-    (targetId: OpsStatusJumpTargetId) => {
-      if (targetId === "performance") {
-        jumpToPerformance();
-        return;
-      }
-      document
-        .getElementById(targetId)
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    },
-    [jumpToPerformance],
-  );
-
-  const freshnessLabel = formatOpsFreshnessLabel(
-    Math.max(0, Math.floor((freshnessNowMs - lastUpdatedAt) / 1000)),
-  );
+  useQuietRefresh(showOpsOnlySwitch, refreshOps);
 
   return (
     <div className="spark-dash spark-scale">
@@ -383,72 +278,6 @@ function DashboardInner() {
             </div>
           }
         />
-
-        {showOpsOnlySwitch ? (
-          <section
-            data-testid="ops-live-freshness-bar"
-            aria-label="Live ops status"
-            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[10px]"
-            style={{
-              background: "var(--spark-surface)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="spark-live-clock-dot" aria-hidden="true" />
-              <span
-                data-testid="ops-freshness-label"
-                className="text-xs font-medium tab-num"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                {freshnessLabel}
-              </span>
-              <button
-                type="button"
-                data-testid="ops-refresh-btn"
-                onClick={handleOpsRefresh}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.06)] active:scale-[0.98]"
-                style={{
-                  background: "var(--spark-surface-2)",
-                  color: "var(--spark-text)",
-                  border: "1px solid var(--spark-border)",
-                }}
-                title="Refresh live ops triage, staffing, and clock without reloading"
-              >
-                <RefreshCw
-                  size={12}
-                  strokeWidth={1.9}
-                  className={refreshingOps ? "animate-spin" : ""}
-                  aria-hidden="true"
-                />
-                <span>Refresh</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto sm:flex-wrap pb-0.5 sm:pb-0">
-              {OPS_STATUS_JUMPS.map((jump) => {
-                const Icon = jump.icon;
-                return (
-                  <button
-                    key={jump.key}
-                    type="button"
-                    data-testid={`ops-jump-${jump.key}`}
-                    onClick={() => scrollToOpsSection(jump.targetId)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.06)] active:scale-[0.98]"
-                    style={{
-                      background: "transparent",
-                      color: "var(--spark-text-secondary)",
-                      border: "1px solid var(--spark-border)",
-                    }}
-                  >
-                    <Icon size={12} strokeWidth={1.85} aria-hidden="true" />
-                    <span>{jump.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
 
         {comparing && tenantId ? (
           <Suspense fallback={<PanelSkeleton label="Loading portfolio" />}>
@@ -528,7 +357,7 @@ function DashboardInner() {
                 }
               >
                 <StartsTodayPanel
-                  key={opsRefreshKey}
+                  refreshKey={opsRefreshKey}
                   tenantId={tenantId || null}
                 />
               </Suspense>
@@ -545,7 +374,7 @@ function DashboardInner() {
                 }
               >
                 <OnTheSheets
-                  key={opsRefreshKey}
+                  refreshKey={opsRefreshKey}
                   tenantId={tenantId || null}
                 />
               </Suspense>
@@ -593,7 +422,7 @@ function DashboardInner() {
                 <CompactSkeletonStrip height={132} label="Loading check-ins" />
               }
             >
-              <ClockSummaryCard key={opsRefreshKey} />
+              <ClockSummaryCard />
             </Suspense>
           </ErrorBoundary>
         </div>

@@ -431,7 +431,7 @@ describe("ChartBlock & ChartCard sortable tables, share bars, Totals row, CSV & 
     );
 
     const chartBlockSrc = readSrc("components/charts/ChartBlock.tsx");
-    expect(chartBlockSrc).toContain('data-testid="chart-save-png-btn"');
+    expect(chartBlockSrc).toContain('testId: "chart-save-png-btn"');
     expect(chartBlockSrc).toContain("exportChartCanvasPng");
     expect(chartBlockSrc).toContain("MutationObserver");
   });
