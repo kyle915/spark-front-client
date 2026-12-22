@@ -3307,6 +3307,12 @@ export default function SparkRecapsList() {
                 isClient={isClient}
                 visibleRecaps={visibleRecaps}
                 onClose={() => setOpsOpen(false)}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                stateFilter={stateFilter}
+                retailerFilter={retailerFilter}
+                territoryStates={territoryScope.states}
+                territoryChains={territoryScope.chains}
               />
             </Suspense>
           )}

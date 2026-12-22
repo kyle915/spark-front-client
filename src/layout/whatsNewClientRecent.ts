@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s106",
+    date: "December 21, 2026",
+    title: "Client-safe Excel export with clickable photo links",
+    items: [
+      "One-click Excel export on Recaps — Download a spreadsheet of every approved recap matching your active brand, date range, and filters, instead of only the current page.",
+      "Clickable photo links in every row — Each recap includes separate Photo 1, Photo 2, and recap share links ready to open in Excel or Google Sheets, plus a Summary tab with live totals.",
+      "Client-safe by default — Ambassador names, GPS coordinates, internal notes, and receipt files are automatically omitted from client-safe Excel downloads.",
+    ],
+  },
+  {
     id: "2026-12-21s104",
     date: "December 21, 2026",
     title: "Complete program dashboards, clearer tabs, and plan management",
