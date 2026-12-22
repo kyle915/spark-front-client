@@ -93,6 +93,14 @@ const DOC_TYPES: Array<{ value: string; label: string }> = [
   { value: "other", label: "Other" },
 ];
 
+// Only certificates are ever read by AI. IDs and driver's licenses never leave
+// Spark; the server refuses them too.
+const AI_READABLE_DOC_TYPES = new Set(["alcohol_cert", "food_handler", "certification"]);
+
+function canAiScan(doc: { docType: string }): boolean {
+  return AI_READABLE_DOC_TYPES.has(doc.docType);
+}
+
 async function runBoundedComplianceBatch<T>(
   items: readonly T[],
   worker: (item: T) => Promise<boolean>,
@@ -195,7 +203,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
         onVerifyAndNext();
       } else if (key === "a" || key === "A") {
         e.preventDefault();
-        onAiScan();
+        if (canAiScan(doc)) onAiScan();
       } else if (key === "r" || key === "R") {
         e.preventDefault();
         setRejectOpen((prev) => !prev);
@@ -213,7 +221,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [busy, scanning, canPrev, canNext, onPrev, onNext, onAiScan, onVerifyAndNext]);
+  }, [busy, scanning, canPrev, canNext, onPrev, onNext, onAiScan, onVerifyAndNext, doc]);
 
   const safeUrl = isSafeHttpUrl(doc.fileUrl) ? (doc.fileUrl ?? "").trim() : "";
   const isPdf = Boolean(safeUrl && /\.pdf($|\?)/i.test(safeUrl));
@@ -369,15 +377,17 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="label-mini">AI CREDENTIAL CHECK</span>
-                <button
-                  type="button"
-                  disabled={busy || scanning}
-                  onClick={onAiScan}
-                  className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <ScanSearch size={13} aria-hidden />
-                  {scanning ? "Scanning…" : ai?.checked ? "Re-scan" : "AI Scan"}
-                </button>
+                {canAiScan(doc) ? (
+                  <button
+                    type="button"
+                    disabled={busy || scanning}
+                    onClick={onAiScan}
+                    className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <ScanSearch size={13} aria-hidden />
+                    {scanning ? "Scanning…" : ai?.checked ? "Re-scan" : "AI Scan"}
+                  </button>
+                ) : null}
               </div>
 
               {ai && ai.checked ? (
@@ -444,8 +454,9 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
                 </div>
               ) : (
                 <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-                  Run AI Scan to extract expiration date, holder name match, issuing state, and
-                  certificate number automatically.
+                  {canAiScan(doc)
+                    ? "Run AI Scan to extract expiration date, holder name match, issuing state, and certificate number automatically."
+                    : "Personal documents such as IDs are not sent to AI. Check the name and expiration date yourself."}
                 </p>
               )}
             </div>
@@ -786,7 +797,7 @@ const ComplianceQueueInner: React.FC = () => {
 
   const visibleIds = useMemo(() => rows.map((d) => d.id), [rows]);
   const unscannedVisibleIds = useMemo(
-    () => rows.filter((d) => !d.aiVerification?.checked).map((d) => d.id),
+    () => rows.filter((d) => canAiScan(d) && !d.aiVerification?.checked).map((d) => d.id),
     [rows],
   );
   const aiMatchedVisibleIds = useMemo(
@@ -1101,8 +1112,11 @@ const ComplianceQueueInner: React.FC = () => {
 
   const handleBulkAiScan = async () => {
     if (bulkProgress || selectedVisibleIds.length === 0) return;
-    const targets = rows.filter((d) => selectedVisibleIds.includes(d.id));
-    if (targets.length === 0) return;
+    const targets = rows.filter((d) => selectedVisibleIds.includes(d.id) && canAiScan(d));
+    if (targets.length === 0) {
+      showAlert("IDs and other personal documents are not scanned. Select certificates.", "info");
+      return;
+    }
     setBulkProgress({ mode: "scan", done: 0, total: targets.length });
     const { succeeded, failed } = await runBoundedComplianceBatch(
       targets,
