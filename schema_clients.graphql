@@ -8253,7 +8253,22 @@ type MultiBrandPortfolioView {
   conversionDeltaPp: Float
 }
 
+type ChartNoteItem {
+  id: ID!
+  date: String!
+  kind: String!
+  text: String!
+}
+
+type ChartNoteResult {
+  success: Boolean!
+  message: String!
+  note: ChartNoteItem
+}
+
 type Mutation {
+  addChartNote(tenantId: ID!, date: String!, kind: String!, text: String!): ChartNoteResult!
+  removeChartNote(id: ID!): ChartNoteResult!
   mergeEvents(input: MergeEventsInput!): MergeEventsResponse!
   setEventMileageTracking(eventId: ID!, trackMileage: Boolean!, mileageRate: Float = null): EventDetailResponse!
   createEvent(input: CreateEventInput!): EventDetailResponse!
@@ -10109,6 +10124,7 @@ type QuarterOption {
 }
 
 type Query {
+  chartNotes(tenantId: ID!, startDate: String!, endDate: String!): [ChartNoteItem!]!
   eventPnl(tenantId: ID!, startDate: String!, endDate: String!): [EventPnlRow!]!
   duplicateEventClusters(tenantId: ID!): [DuplicateEventCluster!]!
   events(first: Int = null, after: String = null, last: Int = null, before: String = null, q: String = null, filters: EventFiltersInput = null): EventCountableConnection!

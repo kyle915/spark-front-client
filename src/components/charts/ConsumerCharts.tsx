@@ -75,6 +75,8 @@ import {
 import { computeTypicalWeeksScale } from "@/lib/typicalWeeksScale";
 import { formatPriorLegendLabel } from "./programPerformanceHelpers";
 import { coverageLabel, weekCoverage } from "./weekCoverage";
+import { ChartNoteList } from "./ChartNoteList";
+import { noteLabel, notesInWeek, useChartNotes } from "./chartNotes";
 import { holidayLabel, holidaysInWeek } from "./usHolidays";
 import type { ChartTool } from "./ChartToolsMenu";
 import { useAppearance } from "@/theme/appearance";
@@ -234,6 +236,7 @@ const Guard: React.FC<Window & { title: string; height: number; children: ReactN
 /* ───────────────────────── weekly trend ───────────────────────── */
 
 const WEEKLY_HEIGHT = 224;
+const NO_WEEKS: ReadonlyArray<{ weekStart: string }> = [];
 
 export const WeeklyPlot: React.FC<{
   tenantId: string;
@@ -355,6 +358,16 @@ export const WeeklyPlot: React.FC<{
     [breakdown],
   );
   const holidayNames = holidays.flat();
+  const chartNotes = useChartNotes(tenantId, breakdown?.byWeek ?? NO_WEEKS);
+  /** What each week's bar is marked with: its holidays, then the notes people wrote. */
+  const weekMarks = useMemo(
+    () =>
+      (breakdown?.byWeek ?? []).map((w, i) => [
+        ...(holidays[i] ?? []),
+        ...notesInWeek(chartNotes.notes, w.weekStart).map(noteLabel),
+      ]),
+    [breakdown, holidays, chartNotes.notes],
+  );
   const isPartWeek = useCallback(
     (i: number): boolean =>
       (provisionalIdx !== null && i >= provisionalIdx) || Boolean(coverage[i]?.partial),
@@ -721,7 +734,7 @@ export const WeeklyPlot: React.FC<{
               ? [lbl, "No approved", "recaps yet"]
               : [lbl, "In progress"];
           }
-          return holidays[index]?.length ? [lbl, "◆"] : lbl;
+          return weekMarks[index]?.length ? [lbl, "◆"] : lbl;
         },
       },
     };
@@ -825,7 +838,7 @@ export const WeeklyPlot: React.FC<{
     trend.labels,
     provisionalIdx,
     currentWeekEmpty,
-    holidays,
+    weekMarks,
     alignedPrior,
     appearance,
     setHoveredIndexSafe,
@@ -1091,7 +1104,7 @@ export const WeeklyPlot: React.FC<{
                   ? coverageLabel(coverage[hoveredIndex])
                   : null
               }
-              holiday={hoveredIndex === null ? null : (holidays[hoveredIndex] ?? []).join("; ")}
+              holiday={hoveredIndex === null ? null : (weekMarks[hoveredIndex] ?? []).join("; ")}
               emptyNote={
                 currentWeekEmpty && hoveredIndex === provisionalIdx ? NO_RECAPS_YET : null
               }
@@ -1383,6 +1396,7 @@ export const WeeklyPlot: React.FC<{
           Holiday weeks: {holidayNames.join("; ")}
         </p>
       ) : null}
+      <ChartNoteList tenantId={tenantId} defaultDate={endDate} {...chartNotes} />
       {note ? (
         <p className="text-xs" style={META}>
           {note}

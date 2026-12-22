@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s112o",
+    date: "December 21, 2026",
+    title: "Chart notes, and cost rates that wait for pay",
+    staffOnly: true,
+    items: [
+      "Choose Add a note under the weekly chart to mark a launch, price change or other event. The brand sees it on its own chart. Use the ✕ beside a note to remove it.",
+      "Campaign Cost hides cost per sample and per sale until every shift has a pay rate, on the page and in the CSV. Before, they counted spend only.",
+      "Reliability no longer counts a second copy of a demo as a missing recap.",
+    ],
+  },
+  {
     id: "2026-12-21s111o",
     date: "December 21, 2026",
     title: "One work queue, demo completion, and quieter pages",
@@ -266,6 +277,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s112o",
+  "2026-12-21s112",
   "2026-12-21s111o",
   "2026-12-21s111",
   "2026-12-21s110o",
