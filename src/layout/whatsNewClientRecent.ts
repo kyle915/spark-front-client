@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s108",
+    date: "December 21, 2026",
+    title: "Cleaner and more private shared recap pages",
+    items: [
+      "Removed the retail buyer inquiry form from shared client recap links so each recap focuses purely on event results, photos, and client sign-off.",
+      "Ambassador names on shared client recaps now show first name and last initial only.",
+    ],
+  },
+  {
     id: "2026-12-21s107",
     date: "December 21, 2026",
     title: "Store-by-store numbers and simpler report tabs",

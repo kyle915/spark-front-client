@@ -55,7 +55,7 @@ describe("Wave 28 — All 22 P0 + P1 + P2 Clean-Tech Design, UX, Visual Integrit
     expect(publicBoard).not.toContain("#c5f546");
   });
 
-  it("P0-2 & P1-12: locks data-spark-mode='light' across all 4 public RecapDocument routes & adds BuyerNextStepCard + mobile header collapse", () => {
+  it("P0-2 & P1-12: locks data-spark-mode='light' across all 4 public RecapDocument routes & keeps BuyerNextStepCard off client recaps", () => {
     const guardHtml = renderToStaticMarkup(
       <PublicPaperAppearanceGuard>
         <div>Public content</div>
@@ -78,7 +78,8 @@ describe("Wave 28 — All 22 P0 + P1 + P2 Clean-Tech Design, UX, Visual Integrit
     expect(reportSrc).not.toContain("Download JSON");
 
     const recapSrc = readRepo("src/public/recaps/PublicRecap.tsx");
-    expect(recapSrc).toContain("BuyerNextStepCard");
+    expect(recapSrc).not.toContain("BuyerNextStepCard");
+    expect(recapSrc).toContain("clientSafeBaName(recap.ambassadorName)");
 
     const progSrc = readRepo("src/public/program/PublicProgram.tsx");
     expect(progSrc).toContain("Export / Share");
