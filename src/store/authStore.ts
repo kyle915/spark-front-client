@@ -97,6 +97,9 @@ function safeRemoveItem(key: string): void {
   }
 }
 
+/** Thrown by fetchMe when the server answers but knows no such user. */
+export const PROFILE_NOT_FOUND = "User profile not found";
+
 export function clearPersistedSessionKeys(): void {
   for (const key of PERSISTED_SESSION_KEYS) {
     safeRemoveItem(key);
@@ -343,6 +346,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (err) {
       const error = err as Error;
       console.error("Error loading user from storage:", error.message);
+      // A dropped connection, a page left mid-load or a server hiccup says
+      // nothing about the sign-in. Only an actual refusal ends the session.
+      const { isAuthErrorMessage } = await import("@api/relay/environment");
+      if (error.message !== PROFILE_NOT_FOUND && !isAuthErrorMessage(error.message)) {
+        return;
+      }
       clearPersistedSessionKeys();
       clearCachedLegalAcceptance();
       clearGraphQLQueryCache();
