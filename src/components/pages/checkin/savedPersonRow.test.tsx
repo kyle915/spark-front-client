@@ -35,6 +35,8 @@ describe("a returning ambassador on the check-in screen", () => {
       <IdentifyStep {...props} needsEventDetails eventTypes={eventTypes} />,
     );
     expect(html).toContain("Kyle C.");
+    expect(html).toContain("phone ending 0134");
+    expect(html).not.toContain("5125550134");
     expect(html).not.toContain("checkin-first-name");
     expect(html).toContain("Reply STOP to opt out");
     expect(html).toContain(">Select your event type</h2>");
@@ -52,6 +54,8 @@ describe("a returning ambassador on the check-in screen", () => {
     remember({ firstName: "Kyle", lastName: "Christiansen", phone: "5125550134", email: "" });
     const html = renderToStaticMarkup(<TimesheetIdentify {...props} />);
     expect(html).toContain("Kyle C.");
+    expect(html).toContain("phone ending 0134");
+    expect(html).not.toContain("5125550134");
     expect(html).not.toContain("timesheet-first-name");
     expect(html).toContain("Reply STOP to opt out");
   });

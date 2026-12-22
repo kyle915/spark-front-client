@@ -1356,6 +1356,7 @@ export default function IdentifyStep({
         <SavedPersonRow
           firstName={firstName}
           lastName={lastName}
+          phone={phone}
           onChange={() => {
             setEditingPerson(true);
             window.setTimeout(() => firstNameRef.current?.focus(), 30);

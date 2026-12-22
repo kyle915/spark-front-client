@@ -5,12 +5,16 @@ import { shortPersonName } from "./checkinHelpers";
 export function SavedPersonRow({
   firstName,
   lastName,
+  phone,
   onChange,
 }: {
   firstName: string;
   lastName: string;
+  /** Last four digits show, so "this number" in the texting notice is clear. */
+  phone: string;
   onChange: () => void;
 }) {
+  const lastFour = phone.replace(/\D/g, "").slice(-4);
   return (
     <div
       data-testid="checkin-saved-person"
@@ -28,6 +32,9 @@ export function SavedPersonRow({
       >
         {shortPersonName(firstName, lastName)}
       </h2>
+      {lastFour.length === 4 ? (
+        <span style={{ flexShrink: 0, fontSize: 14, color: "#57534e" }}>phone ending {lastFour}</span>
+      ) : null}
       <span aria-hidden style={{ color: "#57534e" }}>
         ·
       </span>

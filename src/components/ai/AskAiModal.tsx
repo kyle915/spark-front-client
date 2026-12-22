@@ -441,7 +441,6 @@ function buildScopedTurnEvidenceMeta(opts: {
 const ADMIN_OPS_STARTER_PROMPTS = [
   "Which brands have unstaffed shifts coming up this weekend?",
   "Show SLA breaches over 72h across all brands right now",
-  "Which markets have less than 2 weeks of sample stock?",
   "Any overdue demo kits or expiring BA credentials?",
 ] as const;
 
@@ -498,7 +497,7 @@ function scopeCopy(
         contextBadge: "",
         title: askAiModalTitle(tenantName).replace(/\.$/, ""),
         blurb:
-          "Live streaming answers with saved history — grounded in this brand's program data plus Ignite cross-brand Ops tools.",
+          "Ask about this brand, or staffing and stock across every brand.",
         placeholder: "Ask about this brand or cross-brand ops…",
         followups: ASK_AI_FOLLOWUPS,
       };
@@ -2262,7 +2261,7 @@ export const AskAiModal: React.FC<{
         </div>
 
         <div className="mt-1.5 px-0.5 flex items-center justify-between text-xs" style={META}>
-          <span>Grounded in Spark program data</span>
+          <span>Answers use your Spark data</span>
           <span className="hidden md:inline">⌘J to toggle · Esc to close</span>
         </div>
       </form>
