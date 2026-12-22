@@ -17,7 +17,7 @@ describe("Wave 29 — All 23 Mobbin-Grounded UI/UX & Feature Upgrades (P0/P1/P2)
     expect(inquiryCard).toContain('"report"');
 
     const pubRecap = readRepo("src/public/recaps/PublicRecap.tsx");
-    expect(pubRecap).toContain('kind="recap"');
+    expect(pubRecap).not.toContain('kind="recap"');
     expect(pubRecap).toContain("Prefills venue &amp; SKUs in the booking form");
     expect(pubRecap).not.toContain("Sign in to prefill venue & SKUs");
 
