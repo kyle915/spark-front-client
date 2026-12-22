@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s110o",
+    date: "December 21, 2026",
+    title: "Faster check-in for ambassadors",
+    staffOnly: true,
+    items: [
+      "One line for a known ambassador — Someone who checked in on that phone before sees their short name and the last four digits of their number, with Change beside it. Event types now fit on the first screen.",
+      "Photo status — Each check-in photo says Waiting, Uploading, Saved or Failed, so nobody leaves before photos are in.",
+      "Tracker says why it is empty — Master Tracker tells you when a territory or filter is hiding requests, how many, and lets you clear it.",
+      "Ask Spark names the brand — For admins, answers now name the brand they are about instead of saying This brand.",
+    ],
+  },
+  {
     id: "2026-12-21s109o",
     date: "December 21, 2026",
     title: "Faster recap review",
@@ -241,6 +253,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s110o",
+  "2026-12-21s110",
   "2026-12-21s109o",
   "2026-12-21s109",
   "2026-12-21s108",

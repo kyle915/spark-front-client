@@ -9,6 +9,20 @@ export interface LeafTabOption<T extends string> {
 }
 
 /**
+ * On phones a date range is one native menu instead of a sideways-scrolling
+ * pill row. Matched on the control's own label so every page gets it.
+ */
+const DATE_RANGE_LABEL = /\b(date|range|window|horizon|timeframe)\b/i;
+
+function optionText<T extends string>(opt: LeafTabOption<T>): string | null {
+  const text = typeof opt.label === "string" ? opt.label : opt.title;
+  if (!text) return null;
+  return typeof opt.count === "number" && Number.isFinite(opt.count)
+    ? `${text} (${opt.count})`
+    : text;
+}
+
+/**
  * Leaf Tabs — segmented Studio pill bar (default) or bottom-underline tab bar
  * with a smooth sliding indicator (measured via offsetLeft/offsetWidth + ResizeObserver).
  * Preserves `.pill-group` and `.pill-btn` visual tokens across light & dark mode.
@@ -95,12 +109,19 @@ export function LeafTabs<T extends string>({
     ? "spark-leaf-indicator--underline"
     : "spark-leaf-indicator";
 
-  return (
+  const phoneMenu =
+    DATE_RANGE_LABEL.test(ariaLabel ?? "") &&
+    options.length > 2 &&
+    options.every((opt) => optionText(opt) !== null);
+
+  const tabs = (
     <div
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={containerClass}
+      className={
+        phoneMenu ? `${containerClass} spark-leaf-tabs--menu-on-phone` : containerClass
+      }
     >
       <span
         aria-hidden="true"
@@ -150,6 +171,31 @@ export function LeafTabs<T extends string>({
         );
       })}
     </div>
+  );
+
+  if (!phoneMenu) return tabs;
+  const known = options.some((opt) => opt.key === value);
+  return (
+    <>
+      <select
+        className="spark-phone-range-menu"
+        aria-label={ariaLabel}
+        value={known ? value : ""}
+        onChange={(e) => onChange(e.target.value as T)}
+      >
+        {known ? null : (
+          <option value="" disabled>
+            Choose dates
+          </option>
+        )}
+        {options.map((opt) => (
+          <option key={opt.key} value={opt.key}>
+            {optionText(opt)}
+          </option>
+        ))}
+      </select>
+      {tabs}
+    </>
   );
 }
 

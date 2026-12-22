@@ -823,7 +823,7 @@ test.describe("R2-Tracker: MasterTracker keyboard navigation, guards & inline qu
     const guards = attachCrashGuards(page);
     await openR2Route(page, {
       path: "/requests/list",
-      readyText: "No events match",
+      readyText: "No requests yet",
       mocks: { trackerMode: "empty" },
     });
 

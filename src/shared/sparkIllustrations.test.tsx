@@ -110,7 +110,7 @@ describe("Spark transparent editorial illustration pack", () => {
     expect(html).toContain('data-spark-illustration="inbox-zero"');
   });
 
-  it("renders illustrations in SparkEmptyState while keeping done checkmark backwards-compatible", () => {
+  it("keeps SparkEmptyState free of illustrations and draws the check only when done", () => {
     const withIllus = renderToStaticMarkup(
       <SparkEmptyState
         done
@@ -119,8 +119,8 @@ describe("Spark transparent editorial illustration pack", () => {
         body="All clear."
       />,
     );
-    expect(withIllus).toContain('data-spark-illustration="inbox-zero"');
-    expect(withIllus).not.toContain("spark-done-mark");
+    expect(withIllus).not.toContain("data-spark-illustration");
+    expect(withIllus).toContain("spark-done-mark");
 
     const doneFallback = renderToStaticMarkup(
       <SparkEmptyState done title="Done." />,
@@ -128,11 +128,11 @@ describe("Spark transparent editorial illustration pack", () => {
     expect(doneFallback).toContain("spark-done-mark");
     expect(doneFallback).not.toContain("data-spark-illustration");
 
-    const suppressed = renderToStaticMarkup(
-      <SparkEmptyState done illustration="none" title="Quiet." />,
+    const open = renderToStaticMarkup(
+      <SparkEmptyState illustration="calendar" title="Nothing here." />,
     );
-    expect(suppressed).not.toContain("data-spark-illustration");
-    expect(suppressed).toContain("spark-done-mark");
+    expect(open).not.toContain("data-spark-illustration");
+    expect(open).not.toContain("spark-done-mark");
   });
 
   it("renders the dead-link illustration on SparkNotFound (404) and PublicDeadLink", () => {

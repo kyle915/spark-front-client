@@ -1287,18 +1287,19 @@ export default function RecapForm({
         });
         return;
       }
-      const uploaded = await photoUploads(async () =>
+      const uploaded = await photoUploads(async () => {
         // Removed while it waited for a slot — don't spend the upload.
-        photosRef.current.some((ph) => ph.id === id)
-          ? putCheckinPhoto({ code, token, file, apiOrigin: apiOrigin() })
-          : null,
-      );
+        if (!photosRef.current.some((ph) => ph.id === id)) return null;
+        patchPhoto(id, { sending: true });
+        return putCheckinPhoto({ code, token, file, apiOrigin: apiOrigin() });
+      });
       if (!uploaded) return;
       autoRetriesUsed.current.delete(id);
       patchPhoto(id, {
         file,
         blobName: uploaded.blobName,
         state: "done",
+        sending: false,
         failReason: null,
         failedOffline: false,
         autoRetry: false,
@@ -1331,7 +1332,7 @@ export default function RecapForm({
         !offlineNow &&
         retryableUploadFailure(failedOffline, failReason) &&
         scheduleAutoRetry(id);
-      patchPhoto(id, { state: "failed", failReason, failedOffline, autoRetry });
+      patchPhoto(id, { state: "failed", sending: false, failReason, failedOffline, autoRetry });
       // Report whenever the browser believes it is online: GCS PUT TypeErrors
       // (CORS / ERR_UPLOAD_FILE_CHANGED / hostile store Wi-Fi) look like
       // offline TypeErrors to `isOfflineClockFailure`, so gating on `!failedOffline`

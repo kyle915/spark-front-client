@@ -3,6 +3,7 @@ import {
   buildTrackerUrlParams,
   parseTrackerUrlParams,
   trackerDateRangeToServer,
+  trackerEmptyReason,
   trackerExportMatching,
   trackerExportScope,
   trackerStatusCount,
@@ -11,6 +12,29 @@ import {
 } from "./masterTrackerFilters";
 
 describe("masterTrackerFilters", () => {
+  it("says why the tracker is empty without guessing a number", () => {
+    const base = { territoryActive: false, moreToLoad: false };
+    expect(trackerEmptyReason({ ...base, total: 0 })).toEqual({
+      kind: "none-yet",
+    });
+    expect(trackerEmptyReason({ ...base, total: 1414 })).toEqual({
+      kind: "hidden",
+      text: "1,414 hidden by filters",
+    });
+    // A pinned territory with nothing in it is not a brand with no requests.
+    expect(
+      trackerEmptyReason({ ...base, total: 0, territoryActive: true }),
+    ).toEqual({ kind: "territory" });
+    for (const unknown of [
+      { ...base, total: 14, moreToLoad: true },
+      { ...base, total: null },
+    ]) {
+      const reason = trackerEmptyReason(unknown);
+      expect(reason.kind).toBe("hidden");
+      expect("text" in reason ? reason.text : "").not.toMatch(/\d/);
+    }
+  });
+
   it("maps active status to multiple slugs", () => {
     expect(trackerStatusToServer("active")).toEqual({
       statusSlugs: ["pending", "queue", "approved", "scheduled"],

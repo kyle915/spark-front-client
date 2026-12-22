@@ -370,11 +370,14 @@ describe("Wave 16 Track F2 — Repeat Booking, Mobile Map, Admin Ops Cockpit & T
     expect(css).not.toMatch(/\.nav-item\.active::before\s*\{[^}]*var\(--spark-orange\)/s);
     expect(css).toMatch(/\.nav-item\.active::before\s*\{[^}]*background:\s*var\(--spark-lime\)/s);
 
-    // Mobile topbar hides + New on < sm phones and places Create request inside Account menu
+    // Phones keep only menu, brand and search in the top bar; notifications,
+    // territory and account live in the menu, which shows the unread dot.
     const topbarSrc = read("src/layout/SparkTopbar.tsx");
     expect(topbarSrc).toContain("hidden sm:flex md:hidden items-center gap-1.5");
-    expect(topbarSrc).toContain('data-testid="topbar-mobile-create-request"');
-    expect(topbarSrc).toContain('data-testid="topbar-mobile-route-title"');
+    expect(topbarSrc).toContain('data-testid="topbar-menu-unread-dot"');
+    const sidebarSrc = read("src/layout/SparkSidebar.tsx");
+    expect(sidebarSrc).toContain('data-testid="sidebar-notifications"');
+    expect(sidebarSrc).toContain("<TerritoryMobileMenuSection");
     expect(topbarSrc).toContain('data-testid="topbar-mobile-tenant-pill"');
   });
 });

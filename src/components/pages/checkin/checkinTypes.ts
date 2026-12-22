@@ -275,6 +275,9 @@ export type Photo = {
   blobName: string | null;
   previewUrl: string;
   state: "uploading" | "done" | "failed";
+  /** True only while the bytes are going out; an `uploading` photo without it
+   *  is still being prepared or waiting for a free upload slot. */
+  sending?: boolean;
   /** Epoch ms when this photo entered `uploading` — stall detection. */
   uploadStartedAt?: number;
   // Which labelled bucket this was dropped into, or null for the generic grid

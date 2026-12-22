@@ -13,18 +13,15 @@ import {
 } from "./whatsNewBadge";
 import { useLocation, useNavigate } from "react-router";
 import {
-  Check,
   ChevronDown,
   HelpCircle,
   Keyboard,
-  Link2,
   LogOut,
   Mail,
   Megaphone,
   Menu,
   MessageSquare,
   Moon,
-  Plus,
   Search,
   Sun,
 } from "lucide-react";
@@ -37,16 +34,14 @@ import { looksLikeRouteId, usePageCrumb } from "./pageCrumb";
 import { dispatchOpenJump } from "@/motion/opsMotion";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { SparkEmblem } from "@/components/ai/SparkEmblem";
-import { publicFormCtaLabel } from "./publicFormCtaLabel";
-import { usePublicFormLink } from "@/hooks/usePublicFormLink";
 import { useMobileNav } from "./MobileNavContext";
 import { TenantLogo } from "./TenantLogo.tsx";
 import { setAppearance, useAppearance } from "@/theme/appearance";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
-import {
-  TerritoryControl,
-  TerritoryMobileMenuSection,
-} from "./TerritoryControl";
+import { TerritoryControl } from "./TerritoryControl";
+import { pageUsesTerritory } from "./territoryPages";
+import { useNotificationBellStore } from "./notificationBellStore";
+import { PublicLinkMenuItem } from "./PublicLinkMenuItem";
 import DistributorScopeBadge from "./DistributorScopeBadge";
 
 /**
@@ -85,59 +80,8 @@ const useBreadcrumb = (isClient: boolean): CrumbParts => {
   }, [pathname, pageCrumb, isClient]);
 };
 
-/**
- * Account-menu twin of the public request / check-in link, so it stays
- * one click away without crowding the topbar.
- */
-function PublicLinkMenuItem({ onDone }: { onDone: () => void }) {
-  const publicForm = usePublicFormLink();
-  const [copied, setCopied] = useState(false);
-  if (!publicForm?.url) return null;
-  const label = publicFormCtaLabel(publicForm.kind);
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(publicForm.url ?? "");
-          setCopied(true);
-          window.setTimeout(onDone, 900);
-        } catch {
-          window.open(publicForm.url ?? "", "_blank", "noopener,noreferrer");
-          onDone();
-        }
-      }}
-      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
-      style={{ color: "var(--spark-text)" }}
-    >
-      {copied ? (
-        <Check
-          size={14}
-          strokeWidth={1.85}
-          className="shrink-0"
-          style={{ color: "var(--spark-ok-ink)" }}
-          aria-hidden="true"
-        />
-      ) : (
-        <Link2
-          size={14}
-          strokeWidth={1.85}
-          className="shrink-0"
-          style={{ color: "var(--spark-text-meta)" }}
-          aria-hidden="true"
-        />
-      )}
-      <span className="truncate">
-        {copied ? "Link copied" : `Copy ${label.toLowerCase()}`}
-      </span>
-    </button>
-  );
-}
-
 const loadTopbarInfoModal = () => import("./TopbarInfoModal");
 const LazyTopbarInfoModal = lazy(loadTopbarInfoModal);
-const LazyTerritoryMobileSheet = lazy(() => import("./TerritoryMobileSheet"));
 
 const ROLE_TAB_OPTIONS = [
   { key: "admin" as const, label: "Admin", title: "Ignite admin workspace view" },
@@ -163,6 +107,7 @@ export const SparkTopbar: React.FC = () => {
     document.title = documentTitleFor(page);
   }, [crumbCurrent, crumbParent]);
   const { toggle: toggleNav } = useMobileNav();
+  const unreadNotifications = useNotificationBellStore((s) => s.unread);
   const initial = (user?.firstName ?? user?.email ?? "U")
     .charAt(0)
     .toUpperCase();
@@ -173,8 +118,7 @@ export const SparkTopbar: React.FC = () => {
     }
   }, [user, role, pathname, navigate]);
 
-  // Account menu (avatar). On phones it also holds the Admin/Client
-  // preview toggle and Logout so the bar stays on one row.
+  // Account menu (avatar), tablet and up. Phones use the one in the drawer.
   const [menuOpen, setMenuOpen] = useState(false);
   const appearance = useAppearance();
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -182,7 +126,6 @@ export const SparkTopbar: React.FC = () => {
     priority: LAYER_PRIORITY.MENU,
   });
   const clientName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
-  const [territorySheetOpen, setTerritorySheetOpen] = useState(false);
   const [panel, setPanel] = useState<null | "whatsNew" | "shortcuts">(null);
   const [unseenNews, setUnseenNews] = useState(() => hasUnseenWhatsNewBadge(isClient));
   // Staff vs client feeds can tip on different ids; recompute when Admin/Client toggles.
@@ -261,31 +204,39 @@ export const SparkTopbar: React.FC = () => {
             background: "transparent",
             border: "none",
           }}
-          aria-label="Open menu"
+          aria-label={
+            unreadNotifications > 0
+              ? `Open menu, ${unreadNotifications} unread notifications`
+              : "Open menu"
+          }
           onClick={toggleNav}
         >
-          <Menu size={19} strokeWidth={1.85} />
+          <span className="relative inline-flex">
+            <Menu size={19} strokeWidth={1.85} aria-hidden="true" />
+            {unreadNotifications > 0 ? (
+              <span
+                aria-hidden="true"
+                data-testid="topbar-menu-unread-dot"
+                className="absolute -top-1 -right-1 w-2 h-2 rounded-full"
+                style={{
+                  background: "var(--spark-orange)",
+                  boxShadow: "0 0 0 2px var(--spark-bg)",
+                }}
+              />
+            ) : null}
+          </span>
         </button>
         {isClient ? (
-          <div className="md:hidden flex items-center gap-2 min-w-0 max-w-[180px] sm:max-w-[260px] overflow-hidden">
-            <div className="shrink-0 max-w-[100px] sm:max-w-[132px] overflow-hidden">
-              <TenantLogo
-                variant="header"
-                tone={appearance === "dark" ? "dark" : "light"}
-                name={clientName || tenantMeta?.requestUrlName}
-                requestUrlName={tenantMeta?.requestUrlName}
-                tenantSlug={tenantSlug}
-                image={tenantMeta?.logo}
-              />
-            </div>
-            <span
-              className="text-xs font-medium truncate"
-              data-testid="topbar-mobile-route-title"
-              style={{ color: "var(--spark-text-secondary)" }}
-              title={crumb.current}
-            >
-              {crumb.current}
-            </span>
+          <div className="md:hidden flex items-center min-w-0 overflow-hidden">
+            <TenantLogo
+              variant="header"
+              fallback="name"
+              tone={appearance === "dark" ? "dark" : "light"}
+              name={clientName || tenantMeta?.requestUrlName}
+              requestUrlName={tenantMeta?.requestUrlName}
+              tenantSlug={tenantSlug}
+              image={tenantMeta?.logo}
+            />
           </div>
         ) : null}
         {/* On phones staff see the client chip instead of the crumb: the
@@ -315,32 +266,36 @@ export const SparkTopbar: React.FC = () => {
         </nav>
         </div>
 
-        {(!isClient || canToggleRole) && clientName ? (
+        {!isClient && clientName ? (
           <button
             type="button"
             data-testid="topbar-mobile-tenant-pill"
             onClick={toggleNav}
-            className="inline-flex md:hidden items-center gap-1 px-2 py-1 rounded-[6px] text-xs font-medium truncate max-w-[180px] sm:max-w-[240px] cursor-pointer hover:bg-[var(--spark-surface-2)] transition-colors"
+            className="spark-focus-ring inline-flex md:hidden items-center gap-1 min-w-0 px-1 min-h-[var(--spark-hit,44px)] text-sm font-semibold cursor-pointer"
             style={{
               color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-              background: "var(--spark-surface)",
+              border: "none",
+              background: "transparent",
             }}
             aria-label={`Workspace: ${clientName}. Open switcher`}
             title={`Working in ${clientName}. Tap to switch workspaces.`}
           >
             <span className="truncate">{clientName}</span>
-            <ChevronDown size={11} strokeWidth={2} className="shrink-0 opacity-70" aria-hidden="true" />
+            <ChevronDown size={13} strokeWidth={2} className="shrink-0 opacity-70" aria-hidden="true" />
           </button>
         ) : null}
 
-        {isClient ? <TerritoryControl /> : null}
+        {isClient && pageUsesTerritory(pathname) ? (
+          <div className="hidden md:block">
+            <TerritoryControl />
+          </div>
+        ) : null}
         {isClient ? <DistributorScopeBadge /> : null}
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {/* Tablet quick CTA; on phones (< sm) tucked into Account menu so
-            Menu, brand mark, Jump, Notifications, and Account fit cleanly. */}
+        {/* Tablet quick CTA. Phones keep only menu, brand and search here:
+            create, territory, notifications and account are in the menu. */}
         <button
           type="button"
           onClick={() => navigate("/requests/create")}
@@ -361,7 +316,7 @@ export const SparkTopbar: React.FC = () => {
         </button>
 
         <div
-          className="inline-flex items-center h-8 rounded-[8px] overflow-hidden"
+          className="inline-flex items-center box-content h-11 md:box-border md:h-8 rounded-[8px] overflow-hidden"
           style={{
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",
@@ -371,7 +326,7 @@ export const SparkTopbar: React.FC = () => {
             type="button"
             data-spark-jump
             onClick={(e) => openJump(e.currentTarget)}
-            className="spark-focus-ring inline-flex items-center h-full gap-1.5 px-2.5 text-xs font-medium transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+            className="spark-focus-ring inline-flex items-center justify-center h-full min-w-11 md:min-w-0 gap-1.5 px-2.5 text-xs font-medium transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
             style={{
               color: "var(--spark-text-secondary)",
               background: "transparent",
@@ -379,7 +334,7 @@ export const SparkTopbar: React.FC = () => {
             }}
             aria-label="Jump to a page or recap"
           >
-            <Search size={13} strokeWidth={1.85} aria-hidden="true" />
+            <Search className="w-4 h-4 md:w-[13px] md:h-[13px]" strokeWidth={1.85} aria-hidden="true" />
             <span className="hidden sm:inline">Jump</span>
             <span
               className="hidden lg:inline ml-1 mono-code text-xs px-1.5 py-0.5 rounded-[5px]"
@@ -455,7 +410,7 @@ export const SparkTopbar: React.FC = () => {
 
         <NotificationBell />
 
-        <div className="relative" ref={menuRef}>
+        <div className="relative hidden md:block" ref={menuRef}>
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
@@ -532,15 +487,6 @@ export const SparkTopbar: React.FC = () => {
                     />
                   </div>
                 ) : null}
-                {isClient ? (
-                  <TerritoryMobileMenuSection
-                    onEdit={() => {
-                      setMenuOpen(false);
-                      setTerritorySheetOpen(true);
-                    }}
-                    onToggleDone={() => setMenuOpen(false)}
-                  />
-                ) : null}
               </div>
 
               <div
@@ -549,26 +495,6 @@ export const SparkTopbar: React.FC = () => {
               />
 
               <div className="space-y-0.5">
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-testid="topbar-mobile-create-request"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    navigate("/requests/create");
-                  }}
-                  className="sm:hidden w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] font-semibold text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  <Plus
-                    size={14}
-                    strokeWidth={2}
-                    className="shrink-0"
-                    style={{ color: "var(--spark-text)" }}
-                    aria-hidden="true"
-                  />
-                  <span>Create Request</span>
-                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -670,7 +596,10 @@ export const SparkTopbar: React.FC = () => {
                   </span>
                 </button>
                 <Suspense fallback={null}>
-                  <PublicLinkMenuItem onDone={() => setMenuOpen(false)} />
+                  <PublicLinkMenuItem
+                    onDone={() => setMenuOpen(false)}
+                    className="hover:bg-[var(--spark-surface-2)]"
+                  />
                 </Suspense>
                 <button
                   type="button"
@@ -740,14 +669,6 @@ export const SparkTopbar: React.FC = () => {
             panel={panel}
             isClient={isClient}
             onClose={() => setPanel(null)}
-          />
-        </Suspense>
-      ) : null}
-      {isClient && territorySheetOpen ? (
-        <Suspense fallback={null}>
-          <LazyTerritoryMobileSheet
-            open={territorySheetOpen}
-            onOpenChange={setTerritorySheetOpen}
           />
         </Suspense>
       ) : null}

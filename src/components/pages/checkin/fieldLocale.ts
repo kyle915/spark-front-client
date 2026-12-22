@@ -165,10 +165,7 @@ export const FIELD_ES: Record<string, string> = {
     "Cambia al instante — sin volver a subir.",
   "Current": "Actual",
   "Move here →": "Mover aquí →",
-  "Uploaded": "Subida",
-  "Video uploaded": "Video subido",
-  "Queued offline": "En cola sin conexión",
-  "Upload failed": "Error al subir",
+  "Waiting": "En espera",
   "Uploading": "Subiendo",
   "Failed": "Falló",
   "Queued offline — uploads when back online":

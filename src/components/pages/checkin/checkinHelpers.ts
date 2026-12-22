@@ -225,6 +225,12 @@ export type Identity = {
 export const IDENTITY_KEY = (code: string) => `@spark.checkin.who/${code}`;
 export const IDENTITY_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
+/** "Kyle C." for the saved-person line. */
+export const shortPersonName = (firstName: string, lastName: string): string => {
+  const initial = lastName.trim().charAt(0).toUpperCase();
+  return initial ? `${firstName.trim()} ${initial}.` : firstName.trim();
+};
+
 export const clearIdentity = (code: string): void => {
   try {
     window.localStorage.removeItem(IDENTITY_KEY(code));

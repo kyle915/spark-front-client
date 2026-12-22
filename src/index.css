@@ -981,7 +981,7 @@ textarea::placeholder {
 .spark-empty {
   text-align: center;
   padding: 2.5rem 1.5rem;
-  background: linear-gradient(180deg, var(--spark-surface), var(--spark-surface-2));
+  background: var(--spark-surface);
   border: 1px solid var(--spark-hairline, var(--spark-border));
   border-radius: var(--spark-radius-card, 12px);
 }
@@ -4304,5 +4304,67 @@ main table th {
   }
   .spark-press:active:not(:disabled) {
     transform: none !important;
+  }
+}
+
+/* === Phones: 44px touch targets and one-menu date ranges ================
+   Every shared control in one place; desktop density is untouched. Table
+   cells keep their own row height, and a chip only counts when it is a
+   button or link. Nested so every selector gets the list's top specificity,
+   which is what beats the tracker's 24px desktop rows. */
+.spark-phone-range-menu {
+  display: none;
+}
+@media (max-width: 767px) {
+  .spark-leaf-tabs.spark-leaf-tabs--menu-on-phone {
+    display: none;
+  }
+  .spark-phone-range-menu {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0 0.75rem;
+    border-radius: var(--spark-radius-control, 8px);
+    border: 1px solid var(--spark-border);
+    background: var(--spark-surface);
+    color: var(--spark-text);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .spark-btn-primary,
+  .spark-btn-ghost,
+  .btn,
+  .pill-btn,
+  .spark-leaf-tab-btn,
+  .plans-chip,
+  .spark-chip-pill,
+  .spark-inline-filter-trigger,
+  .spark-inline-filter-option,
+  .spark-tracker-slice-pill,
+  .spark-tracker-slice-brief-btn,
+  .spark-phone-range-menu,
+  [data-slot="button"],
+  [data-slot="select"],
+  :is(button, a, select).chip,
+  .spark-filter-bar :is(.spark-input, .spark-filter-search),
+  :is(.spark-main-scroll, [role="dialog"], [role="menu"]) :is(select, button[class*="px-"][class*="py-"]) {
+    &:not(table *, .absolute, [role="switch"]) {
+      min-height: var(--spark-hit, 44px);
+    }
+  }
+  .spark-hub-tab,
+  a.pill-btn:not(table *) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--spark-hit, 44px);
+  }
+  /* Square icon buttons */
+  :is(.spark-main-scroll, [role="dialog"])
+    button:is([class~="w-7"][class~="h-7"], [class~="w-8"][class~="h-8"], [class~="w-9"][class~="h-9"]):not(
+      table *,
+      .absolute,
+      [role="switch"]
+    ) {
+    min-width: var(--spark-hit, 44px);
+    min-height: var(--spark-hit, 44px);
   }
 }

@@ -80,7 +80,9 @@ describe("Wave 25 — Clean-Tech All 12 Upgrades", () => {
 
     const chatSrc = readRepo("src/components/ai/BrandChatPanel.tsx");
     expect(chatSrc).toContain("spark-no-inner-focus-ring");
-    expect(chatSrc).toContain("useDismissableLayer");
+    expect(readRepo("src/components/ai/AskSparkMenu.tsx")).toContain(
+      "useDismissableLayer",
+    );
   });
 
   it("Item 5 & 6: fixes Billing client breadcrumb, search padding, ActionMorphButton inline-flex & ApprovalStoreTriagePane map bounds", () => {
