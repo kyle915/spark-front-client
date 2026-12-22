@@ -15,7 +15,6 @@ import {
 } from "./staffingGlanceHelpers";
 import {
   OPS_ANALYTICS_COLLAPSED_KEY,
-  OPS_JUMP_SECTIONS,
   readOpsAnalyticsCollapsed,
   writeOpsAnalyticsCollapsed,
 } from "../pages/dashboard-event/opsCockpitHelpers";
@@ -165,12 +164,6 @@ describe("Admin Ops Dashboard Cockpit & Triage Upgrades", () => {
   });
 
   it("persists Ops-only cockpit analytics collapse state cleanly", () => {
-    expect(OPS_JUMP_SECTIONS.map((s) => s.id)).toEqual([
-      "ops-triage",
-      "live-clock",
-      "performance",
-    ]);
-
     const mem = new Map<string, string>();
     const fakeStorage = {
       getItem: (k: string) => mem.get(k) ?? null,

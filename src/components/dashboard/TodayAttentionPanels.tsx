@@ -476,14 +476,21 @@ const NeedsAttention: React.FC<{
  * booking agrees. Spark only reads the sheets; each row opens its sheet row.
  * Renders nothing when the sheets have nobody on today.
  */
-const OnTheSheetsBody: React.FC<{ tenantId: string | null }> = ({
+type RefreshablePanelProps = {
+  tenantId: string | null;
+  /** Raise to fetch again without losing what is open or expanded. */
+  refreshKey?: number;
+};
+
+const OnTheSheetsBody: React.FC<RefreshablePanelProps> = ({
   tenantId,
+  refreshKey = 0,
 }) => {
   const [expanded, setExpanded] = useState(false);
   const data = useLazyLoadQuery<SheetShiftsQueryType>(
     SheetShiftsQuery,
     { tenantId },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   );
   const rows = useMemo(
     () => sheetRows(data?.sheetShifts ?? [], { showBrand: !tenantId }),
@@ -530,11 +537,12 @@ const OnTheSheetsBody: React.FC<{ tenantId: string | null }> = ({
   );
 };
 
-const StartsTodayPanelBody: React.FC<{ tenantId: string | null }> = ({
+const StartsTodayPanelBody: React.FC<RefreshablePanelProps> = ({
   tenantId,
+  refreshKey = 0,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [invitedKey, setInvitedKey] = useState(0);
   const [nudgeTarget, setNudgeTarget] = useState<{
     uuid: string;
     name?: string;
@@ -548,8 +556,8 @@ const StartsTodayPanelBody: React.FC<{ tenantId: string | null }> = ({
     LiveShiftBoardQuery,
     { tenantId },
     {
-      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
-      fetchKey: refreshKey,
+      fetchPolicy: invitedKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: `${refreshKey}:${invitedKey}`,
     },
   );
   const today = useMemo(() => toShifts(todayData), [todayData]);
@@ -620,7 +628,7 @@ const StartsTodayPanelBody: React.FC<{ tenantId: string | null }> = ({
             eventAddress={assignTarget.address}
             onClose={() => setAssignTarget(null)}
             onInvited={() => {
-              setRefreshKey((k) => k + 1);
+              setInvitedKey((k) => k + 1);
             }}
           />
         </Suspense>
@@ -640,26 +648,22 @@ const StartsTodayPanelBody: React.FC<{ tenantId: string | null }> = ({
   );
 };
 
-export const StartsTodayPanel: React.FC<{ tenantId: string | null }> = ({
-  tenantId,
-}) => {
+export const StartsTodayPanel: React.FC<RefreshablePanelProps> = (props) => {
   const user = useAuthStore((s) => s.user);
   if (!user) return null;
   return (
     <ErrorBoundary fallback={null}>
-      <StartsTodayPanelBody tenantId={tenantId} />
+      <StartsTodayPanelBody {...props} />
     </ErrorBoundary>
   );
 };
 
-export const OnTheSheets: React.FC<{ tenantId: string | null }> = ({
-  tenantId,
-}) => {
+export const OnTheSheets: React.FC<RefreshablePanelProps> = (props) => {
   const user = useAuthStore((s) => s.user);
   if (!user) return null;
   return (
     <ErrorBoundary fallback={null}>
-      <OnTheSheetsBody tenantId={tenantId} />
+      <OnTheSheetsBody {...props} />
     </ErrorBoundary>
   );
 };
