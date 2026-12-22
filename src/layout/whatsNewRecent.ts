@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s115o",
+    date: "December 21, 2026",
+    title: "Everything ambassadors do is now on the web",
+    staffOnly: true,
+    items: [
+      "The Spark phone app is retired. Ambassadors check in, check out and send recaps from the web link for their event, and there is nothing to download.",
+      "Adding an ambassador to a shift books them right away. The \"Send invite\" option is gone, because offers could only be accepted in the app.",
+      "The Nudge button on missing recaps tells you to text or call the ambassador, since it only ever reached the app.",
+      "Spark no longer accepts government IDs or driver's licenses. Alcohol, food handler and other certificates work as before.",
+    ],
+  },
+  {
     id: "2026-12-21s114o",
     date: "December 21, 2026",
     title: "Plans show what needs doing next",
@@ -288,6 +300,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-21s115o",
   "2026-12-21s114o",
   "2026-12-21s114",
   "2026-12-21s113",

@@ -11,9 +11,8 @@ import { isWalkupPlaceholderEmail } from "@/utils/clientSafeBaName";
  * booked BAs had never signed in (and one signed into an Apple relay
  * duplicate) and the only way to know was running ad-hoc scripts.
  *
- * "Resend welcome" resets the BA onto admin-created rails: new temp
- * password, verified + active account, welcome email with the app-store
- * buttons. Backed by the Spark schema (tenantBaActivation /
+ * "Resend welcome" sends the welcome email again (how to check in on the web)
+ * and makes sure the account is active. The password is left alone. Backed by the Spark schema (tenantBaActivation /
  * resendBaWelcome, both admin-gated server-side).
  *
  * Uses the shared postGql helper — no Relay codegen.
@@ -210,7 +209,7 @@ const BaActivationPanel: React.FC = () => {
                             className="text-xs"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
-                            New temp password + welcome email.
+                            Sends the welcome email again.
                           </span>
                           <button
                             onClick={() => void resend(r)}

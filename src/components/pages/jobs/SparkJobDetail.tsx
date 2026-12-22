@@ -1351,7 +1351,7 @@ const BABriefingCard: React.FC<{
           ) : (
             <p className="text-xs italic text-spark-meta">
               {isAdmin
-                ? "No briefing yet — click EDIT BRIEFING to write the pre-shift instructions BAs see in the app."
+                ? "No briefing yet — click EDIT BRIEFING to write the pre-shift instructions."
                 : "No briefing posted yet."}
             </p>
           )}
