@@ -254,14 +254,5 @@ describe("Wave 3 UI/UX & Craft Upgrades", () => {
     );
     expect(topbarSrc).not.toContain("@heroicons");
     expect(topbarSrc).toContain("LeafTabs");
-
-    const clientDashSrc = readFileSync(
-      join(
-        SRC_ROOT,
-        "components/pages/client-dashboard/SparkClientDashboard.tsx",
-      ),
-      "utf8",
-    );
-    expect(clientDashSrc).toContain("<LeafTabs");
   });
 });

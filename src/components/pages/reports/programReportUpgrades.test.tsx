@@ -200,7 +200,7 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     expect(reportsSrc).toContain("Share a frozen copy");
     expect(reportsSrc).toContain('aria-label="Date range and compare prior window"');
     expect(reportsSrc).toContain("Compare prior window");
-    expect(reportsSrc).toContain('aria-label="Report sections"');
+    expect(reportsSrc).toContain("<ReportSectionNav");
     expect(reportsSrc).toContain("Program performance summary");
 
     // #report-kpis appears directly beneath the sticky toolbar, ahead of narrative cards,
@@ -208,14 +208,14 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     const toolbarIdx = reportsSrc.indexOf("spark-insights-range");
     const kpisIdx = reportsSrc.indexOf('id="report-kpis"');
     const briefIdx = reportsSrc.indexOf("<ProgramBriefCard");
-    const evidenceIdx = reportsSrc.indexOf("<ReportEvidenceStrip");
+    const storesIdx = reportsSrc.indexOf('id="report-velocity"');
     const shareSheetIdx = reportsSrc.indexOf('title="Share & monthly schedule"');
     const execIdx = reportsSrc.indexOf("<ExecutiveSnapshotCard");
     expect(toolbarIdx).toBeGreaterThan(0);
     expect(kpisIdx).toBeGreaterThan(toolbarIdx);
     expect(briefIdx).toBeGreaterThan(kpisIdx);
-    expect(evidenceIdx).toBeGreaterThan(kpisIdx);
-    expect(shareSheetIdx).toBeGreaterThan(evidenceIdx);
+    expect(storesIdx).toBeGreaterThan(briefIdx);
+    expect(shareSheetIdx).toBeGreaterThan(storesIdx);
     expect(execIdx).toBeGreaterThan(shareSheetIdx);
 
     // Visual dual-month calendar (react-day-picker) replaces raw <input type="date"> fields,

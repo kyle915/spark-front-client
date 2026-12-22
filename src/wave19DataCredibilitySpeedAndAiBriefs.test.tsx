@@ -103,7 +103,7 @@ describe("Wave 19: Data Credibility, Sub-Report Cohesion, Zero-Waterfall Speed &
       "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
     );
     expect(dashSrc).toContain("useReportingPeriodStore");
-    expect(dashSrc).toContain('activeTab === "overview"');
+    expect(dashSrc).toContain("fixedWindow={reportWindow}");
 
     const snapSrc = readSrc(
       "src/components/pages/client-dashboard/ClientProgramSnapshot.tsx",
