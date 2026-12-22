@@ -65,6 +65,7 @@ import {
   chartOptions,
   chartQuiet,
   chartSurface,
+  compactNumber,
   colorWithAlpha,
   hoverCrosshairPlugin,
   lineSeries,
@@ -73,10 +74,14 @@ import {
 } from "@/lib/sparkChart";
 import { computeTypicalWeeksScale } from "@/lib/typicalWeeksScale";
 import { formatPriorLegendLabel } from "./programPerformanceHelpers";
+import { coverageLabel, weekCoverage } from "./weekCoverage";
+import type { ChartTool } from "./ChartToolsMenu";
 import { useAppearance } from "@/theme/appearance";
 
 const lastValue = valueLabels("last");
 const nonZeroValues = valueLabels("nonzero");
+const lastNonZeroValue = valueLabels("last", (v) => (v === 0 ? "" : compactNumber(v)));
+const NO_RECAPS_YET = "No approved recaps yet";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
@@ -187,6 +192,7 @@ type Window = {
   showBenchmark?: boolean;
   /** Suppress the inline "Ask about this chart" trigger (e.g. Client Home). */
   hideAskAboutChart?: boolean;
+  phoneTools?: readonly ChartTool[];
 };
 
 /** Keeps one chart's failed or slow query from taking the page with it. */
@@ -243,6 +249,8 @@ export const WeeklyPlot: React.FC<{
   showBenchmark?: boolean;
   /** Suppress the inline "Ask about this chart" trigger (e.g. Client Home). */
   hideAskAboutChart?: boolean;
+  /** Stage controls hidden on phones, offered in the chart's More menu instead. */
+  phoneTools?: readonly ChartTool[];
   /** Optional initial hovered week index (useful for deterministic previews/tests). */
   initialHoveredIndex?: number | null;
   /** Optional initial selected week index opening the Week Drill-Down sheet. */
@@ -262,6 +270,7 @@ export const WeeklyPlot: React.FC<{
   weeklyUnitsSeries,
   showBenchmark = true,
   hideAskAboutChart = false,
+  phoneTools,
   initialHoveredIndex = null,
   initialSelectedWeekIndex = null,
 }) => {
@@ -332,6 +341,20 @@ export const WeeklyPlot: React.FC<{
     [trend.labels],
   );
 
+  const coverage = useMemo(
+    () => (breakdown?.byWeek ?? []).map((w) => weekCoverage(w.weekStart, startDate, endDate)),
+    [breakdown, startDate, endDate],
+  );
+  const isPartWeek = useCallback(
+    (i: number): boolean =>
+      (provisionalIdx !== null && i >= provisionalIdx) || Boolean(coverage[i]?.partial),
+    [coverage, provisionalIdx],
+  );
+  /** The week in progress has nothing approved: say so rather than print a zero. */
+  const currentWeekEmpty =
+    provisionalIdx !== null && (breakdown?.byWeek?.[provisionalIdx]?.recaps ?? 0) === 0;
+  const hasPartWeekBefore = coverage.some((w, i) => w.partial && i !== provisionalIdx);
+
   const alignedPrior = useMemo(() => {
     if (!priorBreakdown) return null;
     const vals = alignPriorWeeklyValues(
@@ -362,7 +385,7 @@ export const WeeklyPlot: React.FC<{
         label: alignedOverlay.label,
         data: alignedOverlay.values,
         backgroundColor: alignedOverlay.values.map((_, i) =>
-          provisionalIdx !== null && i >= provisionalIdx ? colorWithAlpha(fill, 0.35) : fill,
+          isPartWeek(i) ? colorWithAlpha(fill, 0.35) : fill,
         ),
         maxBarThickness: 28,
         borderRadius: 4,
@@ -371,7 +394,7 @@ export const WeeklyPlot: React.FC<{
         barPercentage: 0.88,
       },
     ];
-  }, [alignedOverlay, provisionalIdx, appearance]);
+  }, [alignedOverlay, isPartWeek, appearance]);
   const companionOptions = useMemo(() => {
     void appearance;
     const base = chartOptions<"bar">({ legend: false });
@@ -396,9 +419,12 @@ export const WeeklyPlot: React.FC<{
   const decline = useMemo(
     () =>
       metric === "sampled"
-        ? recentDecline(breakdown?.byWeek ?? [], provisionalIdx)
+        ? recentDecline(
+            (breakdown?.byWeek ?? []).filter((_, i) => !isPartWeek(i)),
+            null,
+          )
         : null,
-    [metric, breakdown?.byWeek, provisionalIdx],
+    [metric, breakdown?.byWeek, isPartWeek],
   );
 
   const nonZeroWeeks = useMemo(
@@ -442,21 +468,18 @@ export const WeeklyPlot: React.FC<{
     const ink = chartInk();
     const provisionalFill = colorWithAlpha(ink, 0.26);
     const provisionalBorder = colorWithAlpha(ink, 0.55);
-    const isProvisionalBar = (i: number): boolean =>
-      provisionalIdx !== null && i >= provisionalIdx;
-
     if (!focusTypical || !spikeMeta) {
       const main: ChartDataset<"bar", Array<number | null>> = {
         type: "bar",
         label: alignedPrior ? "This period" : axisCopy.measure,
         data: trend.values,
         backgroundColor: trend.values.map((_, i) =>
-          isProvisionalBar(i) ? provisionalFill : ink,
+          isPartWeek(i) ? provisionalFill : ink,
         ),
         borderColor: trend.values.map((_, i) =>
-          isProvisionalBar(i) ? provisionalBorder : ink,
+          isPartWeek(i) ? provisionalBorder : ink,
         ),
-        borderWidth: trend.values.map((_, i) => (isProvisionalBar(i) ? 1 : 0)),
+        borderWidth: trend.values.map((_, i) => (isPartWeek(i) ? 1 : 0)),
         maxBarThickness: 28,
         borderRadius: 4,
         borderSkipped: "bottom",
@@ -473,6 +496,9 @@ export const WeeklyPlot: React.FC<{
             quiet: true,
           }),
           borderDash: [4, 4],
+          // Straight between weeks: a curve suggests values nobody recorded.
+          cubicInterpolationMode: "default",
+          tension: 0,
         });
       }
       return out;
@@ -486,15 +512,15 @@ export const WeeklyPlot: React.FC<{
       label: axisCopy.measure,
       data: cappedValues,
       backgroundColor: trend.values.map((v, i) => {
-        if (isProvisionalBar(i)) return provisionalFill;
+        if (isPartWeek(i)) return provisionalFill;
         if (v > spikeMeta.axisMax) return colorWithAlpha(ink, 0.42);
         return ink;
       }),
       borderColor: trend.values.map((v, i) =>
-        isProvisionalBar(i) || v > spikeMeta.axisMax ? provisionalBorder : ink,
+        isPartWeek(i) || v > spikeMeta.axisMax ? provisionalBorder : ink,
       ),
       borderWidth: trend.values.map((v, i) =>
-        isProvisionalBar(i) || v > spikeMeta.axisMax ? 1 : 0,
+        isPartWeek(i) || v > spikeMeta.axisMax ? 1 : 0,
       ),
       maxBarThickness: 28,
       borderRadius: 4,
@@ -508,7 +534,7 @@ export const WeeklyPlot: React.FC<{
     focusTypical,
     spikeMeta,
     trend.values,
-    provisionalIdx,
+    isPartWeek,
     alignedPrior,
     priorShortLabel,
     axisCopy.measure,
@@ -574,7 +600,7 @@ export const WeeklyPlot: React.FC<{
         (entry) =>
           typeof entry.v === "number" &&
           Number.isFinite(entry.v) &&
-          (provisionalIdx === null || entry.idx < provisionalIdx),
+          !isPartWeek(entry.idx),
       );
     if (completedEntries.length < 3) return null;
     const avg =
@@ -661,7 +687,7 @@ export const WeeklyPlot: React.FC<{
         ctx.restore();
       },
     };
-  }, [showBenchmark, trend.values, provisionalIdx, focusTypical, isSparseSeries, appearance]);
+  }, [showBenchmark, trend.values, isPartWeek, focusTypical, isSparseSeries, appearance]);
 
   const barOptions = useMemo(() => {
     void appearance;
@@ -681,7 +707,9 @@ export const WeeklyPlot: React.FC<{
         callback: (_val: string | number, index: number) => {
           const lbl = trend.labels[index] ?? "";
           if (provisionalIdx !== null && index >= provisionalIdx) {
-            return [lbl, "In progress"];
+            return currentWeekEmpty
+              ? [lbl, "No approved", "recaps yet"]
+              : [lbl, "In progress"];
           }
           return lbl;
         },
@@ -784,6 +812,7 @@ export const WeeklyPlot: React.FC<{
     trend.values,
     trend.labels,
     provisionalIdx,
+    currentWeekEmpty,
     alignedPrior,
     appearance,
     setHoveredIndexSafe,
@@ -803,7 +832,7 @@ export const WeeklyPlot: React.FC<{
       provisionalIdx !== null && hoveredIndex >= provisionalIdx;
     const priorVal = alignedPrior
       ? (alignedPrior[hoveredIndex] ?? null)
-      : hoveredIndex > 0
+      : hoveredIndex > 0 && !isPartWeek(hoveredIndex - 1)
         ? (trend.values[hoveredIndex - 1] ?? null)
         : null;
     return buildHoverComparisonCardData({
@@ -814,7 +843,15 @@ export const WeeklyPlot: React.FC<{
       isProvisional,
       nonAdditive: metric === "avg",
     });
-  }, [hoveredIndex, trend.labels, trend.values, provisionalIdx, alignedPrior, metric]);
+  }, [
+    hoveredIndex,
+    trend.labels,
+    trend.values,
+    provisionalIdx,
+    isPartWeek,
+    alignedPrior,
+    metric,
+  ]);
 
   const hoverOverlayData = useMemo<ChartHoverCardOverlay | null>(() => {
     void appearance;
@@ -965,10 +1002,7 @@ export const WeeklyPlot: React.FC<{
   if (!trend.hasData) {
     return <Nothing title={axisCopy.title}>No approved recaps in these weeks yet.</Nothing>;
   }
-  const completedPeakValues =
-    provisionalIdx !== null
-      ? trend.values.filter((_, idx) => idx < provisionalIdx)
-      : trend.values;
+  const completedPeakValues = trend.values.filter((_, idx) => !isPartWeek(idx));
   const peakVal = Math.max(
     0,
     ...(completedPeakValues.length > 0 ? completedPeakValues : trend.values),
@@ -1010,6 +1044,7 @@ export const WeeklyPlot: React.FC<{
         }
         onModeChange={handleModeChange}
         onPlotMouseLeave={resetHover}
+        phoneTools={phoneTools}
         headerAction={
           spikeMeta ? (
             <div className="pill-group" role="group" aria-label="Y-axis scale">
@@ -1037,6 +1072,14 @@ export const WeeklyPlot: React.FC<{
             <ChartHoverCard
               data={hoverCardData}
               overlay={hoverOverlayData}
+              coverage={
+                hoveredIndex !== null && coverage[hoveredIndex]?.partial
+                  ? coverageLabel(coverage[hoveredIndex])
+                  : null
+              }
+              emptyNote={
+                currentWeekEmpty && hoveredIndex === provisionalIdx ? NO_RECAPS_YET : null
+              }
               xPct={hoveredXPct}
             />
           ) : null}
@@ -1055,7 +1098,7 @@ export const WeeklyPlot: React.FC<{
                 }}
                 options={barOptions}
                 plugins={[
-                  isSparseSeries ? nonZeroValues : lastValue,
+                  isSparseSeries ? nonZeroValues : currentWeekEmpty ? lastNonZeroValue : lastValue,
                   hoverCrosshairPlugin as unknown as Plugin<"bar">,
                   ...(benchmarkAndPeakPlugin ? [benchmarkAndPeakPlugin] : []),
                   ...(cappedPeakPlugin ? [cappedPeakPlugin] : []),
@@ -1301,7 +1344,7 @@ export const WeeklyPlot: React.FC<{
           {spikeMeta.peakLabel}: {count(spikeMeta.max)}) is badged at the top.
         </p>
       ) : null}
-      {provisionalIdx !== null && !note ? (
+      {(provisionalIdx !== null || hasPartWeekBefore) && !note ? (
         <p className="text-xs flex items-center gap-2 m-0" style={META}>
           <span
             aria-hidden="true"
@@ -1311,7 +1354,12 @@ export const WeeklyPlot: React.FC<{
               border: "1px solid rgba(var(--spark-ink-rgb), 0.55)",
             }}
           />
-          <span>This week is in progress and excluded from the period average and peak.</span>
+          <span>
+            {hasPartWeekBefore
+              ? "Lighter bars cover only part of a week and are left out of the average and peak."
+              : "This week is in progress and excluded from the period average and peak."}
+            {currentWeekEmpty ? ` This week: ${NO_RECAPS_YET.toLowerCase()}.` : ""}
+          </span>
         </p>
       ) : null}
       {note ? (
@@ -1344,6 +1392,7 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
   weeklyUnitsSeries,
   showBenchmark = true,
   hideAskAboutChart = false,
+  phoneTools,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   return (
@@ -1360,6 +1409,7 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
       weeklyUnitsSeries={weeklyUnitsSeries}
       showBenchmark={showBenchmark}
       hideAskAboutChart={hideAskAboutChart}
+      phoneTools={phoneTools}
     />
   );
 };
@@ -1381,6 +1431,7 @@ const WeeklyCompared: React.FC<
   weeklyUnitsSeries,
   showBenchmark = true,
   hideAskAboutChart = false,
+  phoneTools,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const priorBreakdown = useConsumerBreakdown(tenantId, priorStartDate, priorEndDate);
@@ -1400,6 +1451,7 @@ const WeeklyCompared: React.FC<
       weeklyUnitsSeries={weeklyUnitsSeries}
       showBenchmark={showBenchmark}
       hideAskAboutChart={hideAskAboutChart}
+      phoneTools={phoneTools}
     />
   );
 };

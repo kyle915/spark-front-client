@@ -87,6 +87,7 @@ const LazyFieldMarketingScorecard = lazy(
 );
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
+import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 import {
   ProgramPerformanceStage,
   type ProgramStageSummary,
@@ -97,7 +98,6 @@ import { copyOrDownloadBrandedCard } from "@/shared/copyBrandedCard";
 import {
   CLIENT_HOME_PERIOD_OPTIONS,
   computeSnapshotHorizon,
-  horizonComparisonShortLabel,
   lookaheadDaysForHorizon,
   retailerBarFillPct,
   SNAPSHOT_HORIZON_OPTIONS,
@@ -1284,7 +1284,10 @@ const ClientInner: React.FC = () => {
           const overviewContent = (
             <>
               {/* 1. Date range + single Export menu */}
-              <div className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div
+                className="sticky top-0 z-20 spark-sticky-horizon py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+                style={SOLID_STICKY_BAR}
+              >
                 <div
                   className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full"
                   role="region"
@@ -1297,11 +1300,11 @@ const ClientInner: React.FC = () => {
                     options={CLIENT_HOME_PERIOD_OPTIONS}
                     className="max-w-full overflow-x-auto spark-scroll-fade"
                   />
-                  <span className="hidden sm:inline text-xs font-medium tab-num text-spark-meta">
-                    {execPreset
-                      ? `${horizonWindow.heading} (${horizonWindow.startDate} – ${horizonWindow.endDate})`
-                      : horizonComparisonShortLabel(horizon)}
-                  </span>
+                  {execPreset ? (
+                    <span className="hidden sm:inline text-xs font-medium tab-num text-spark-meta">
+                      {`${horizonWindow.heading} (${horizonWindow.startDate} – ${horizonWindow.endDate})`}
+                    </span>
+                  ) : null}
                 </div>
 
                 <div className="relative shrink-0" ref={exportMenuRef}>

@@ -258,8 +258,8 @@ describe("Wave 14 #1B & #2B: WeeklyPlot hover guard, sparse-series markers/label
     expect(src).toContain("Math.abs(xPct - lastHoveredXPctRef.current) >= 2");
     expect(src).toContain("nonZeroWeeks > 0 && nonZeroWeeks <= 3");
     expect(src).toContain('type: "bar"');
-    expect(src).toContain("isProvisionalBar(i) ? provisionalFill : ink");
-    expect(src).toContain("isSparseSeries ? nonZeroValues : lastValue");
+    expect(src).toContain("isPartWeek(i) ? provisionalFill : ink");
+    expect(src).toContain("isSparseSeries ? nonZeroValues : currentWeekEmpty ? lastNonZeroValue : lastValue");
   });
 
   it("wires click drill-down SparkSheet with pointer cursor and 1-click approved recaps link", () => {
@@ -357,7 +357,7 @@ describe("Wave 14 #1C: Ranked-bars PNG card export & ChartBlock canvas-free Save
 
     expect(html).toContain('data-testid="chart-save-png-btn"');
     expect(html).toContain("Save Consumers sampled by store as PNG");
-    expect(html).toContain("hidden 2xl:inline");
+    expect(html).toContain('aria-label="More actions for Consumers sampled by store"');
 
     const blockSrc = readSrc("src/components/charts/ChartBlock.tsx");
     expect(blockSrc).toContain('kind: "ranked-bars"');

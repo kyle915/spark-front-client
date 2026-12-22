@@ -1,3 +1,4 @@
+import { RowRevealAction } from "@/components/charts/RowRevealAction";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { storeKeysByLabel } from "@/components/charts/rebookTopStores";
 import { StoreConversionScatter } from "./StoreConversionScatter";
@@ -579,7 +580,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                 return (
                   <div
                     key={sku.productId}
-                    className="rounded-xl px-3 py-2.5 flex flex-col justify-between gap-2"
+                    className="group/row rounded-xl px-3 py-2.5 flex flex-col justify-between gap-2"
                     style={{
                       border: "1px solid var(--spark-hairline, var(--spark-border))",
                       background: "var(--spark-surface)",
@@ -617,22 +618,24 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       className="flex items-center justify-between gap-2 pt-1.5"
                       style={hairlineBorder}
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          useBuyerPackStore.getState().openBuyerPack({
-                            tenantId: tenantId ?? undefined,
-                            startDate,
-                            endDate,
-                            skuFocus: [sku.productName],
-                          })
-                        }
-                        className="spark-btn-ghost !py-0.5 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                        title={`Build a SKU-focused Buyer Pack for ${sku.productName}`}
-                      >
-                        <Briefcase size={11} aria-hidden />
-                        <span>Build SKU Buyer Pack</span>
-                      </button>
+                      <RowRevealAction label={sku.productName}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            useBuyerPackStore.getState().openBuyerPack({
+                              tenantId: tenantId ?? undefined,
+                              startDate,
+                              endDate,
+                              skuFocus: [sku.productName],
+                            })
+                          }
+                          className="spark-btn-ghost !py-0.5 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                          title={`Build a SKU-focused Buyer Pack for ${sku.productName}`}
+                        >
+                          <Briefcase size={11} aria-hidden />
+                          <span>Build SKU Buyer Pack</span>
+                        </button>
+                      </RowRevealAction>
                       <Link
                         to={scorecardHref}
                         className="inline-flex items-center gap-0.5 text-xs font-medium no-underline hover:underline whitespace-nowrap"

@@ -37,16 +37,6 @@ export function lookaheadDaysForHorizon(
 }
 
 /**
- * Concise inline comparison label rendered beside the shared Overview horizon
- * switcher (`vs prior 30d`, `vs prior 90d`, `vs prior YTD`).
- */
-export function horizonComparisonShortLabel(
-  horizon: ClientSnapshotHorizon,
-): string {
-  return horizon === "ytd" ? "vs prior YTD" : `vs prior ${horizon}`;
-}
-
-/**
  * Computes proportional horizontal bar fill percentage (8%–100%) for ranked
  * retailer rows so low counts still show a legible bar while the leader fills 100%.
  */

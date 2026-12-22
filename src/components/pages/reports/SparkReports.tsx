@@ -12,6 +12,7 @@ import { thumbUrl } from "@/utils/thumb";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkInfoTip from "@/shared/SparkInfoTip";
+import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import PresentModeControl from "@/shared/PresentModeControl";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
@@ -120,7 +121,10 @@ import type { WeeklyOverlayMetric } from "@/components/charts/ConsumerCharts";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { pickTopStoresForWave, storeKeysByLabel } from "@/components/charts/rebookTopStores";
 import { ChannelComparisonStrip } from "@/components/charts/ProgramPerformanceStage";
-import type { TenantChannelSplitData } from "@/components/charts/programPerformanceHelpers";
+import {
+  purchaseIntentBaseNote,
+  type TenantChannelSplitData,
+} from "@/components/charts/programPerformanceHelpers";
 import { buildTrackerUrlParams } from "@/requests/masterTrackerFilters";
 
 const ReportsRebookTopStores: React.FC<{
@@ -279,21 +283,8 @@ const ProductRegions = lazy(() =>
   })),
 );
 
-// The shared bar class is translucent; content must not show through this one.
-const SOLID_BAR: React.CSSProperties = {
-  background: "var(--spark-bg)",
-  backdropFilter: "none",
-  WebkitBackdropFilter: "none",
-};
-
-/**
- * The server adds up "asked" from recaps whose form had the question, apart from
- * the consumers-sampled rows, so the two sets of recaps differ.
- */
 const purchaseIntentNote = (staff: boolean): string =>
-  `Formula: Shoppers planning to buy ÷ shoppers asked. "Asked" counts everyone sampled on recaps whose form had the purchase intent question, and is added up separately from Consumers sampled. It can be the higher number because it also includes demos kept out of the program totals${
-    staff ? " and, for Ignite staff, recaps not yet approved" : ""
-  }.`;
+  `Formula: Shoppers planning to buy ÷ shoppers asked. ${purchaseIntentBaseNote(staff)}`;
 
 /** Section a URL hash points at. Repeat-store links share the cohort section. */
 const sectionForHash = () => {
@@ -2789,7 +2780,7 @@ function ProgramReportBodyInner({
           {/* Single slim sticky control bar: segmented Focus Lens on the left, compact filter popovers on the right */}
           <div
             className="spark-insights-range sticky z-20 overflow-visible print:hidden !py-2 space-y-2"
-            style={SOLID_BAR}
+            style={SOLID_STICKY_BAR}
           >
             {isPending ? (
               <div className="spark-transition-hairline" aria-hidden="true" />

@@ -10,12 +10,14 @@ import React, {
 import { Link, useNavigate } from "react-router";
 import {
   ArrowRight,
+  BarChart3,
   Check,
   ChevronDown,
   Compass,
   Copy,
   Download,
   FileText,
+  History,
   MessageSquare,
   Store,
   Target,
@@ -33,6 +35,9 @@ import { useAlertStore } from "@/store/alertStore";
 import { FusedKpiHeaderBand } from "./FusedKpiHeaderBand";
 import type { FusedKpiDelta, FusedKpiTabItem } from "./fusedKpiTabs";
 import ChartBlock from "./ChartBlock";
+import { ChartToolsMenu, type ChartTool } from "./ChartToolsMenu";
+import SparkInfoTip from "@/shared/SparkInfoTip";
+import useSparkRole from "@/hooks/useSparkRole";
 import { RankedBarList, RankedBarModeToggle } from "./RankedBarList";
 import type { RankedDisplayMode } from "./rankedBarListMath";
 import { FunnelConversionStrip } from "@/components/insights/FunnelConversionStrip";
@@ -76,6 +81,7 @@ import {
   formatStageExecutiveBrief,
   normalizeDeltaSublabel,
   sliceBreakdownRowsWithToggle,
+  purchaseIntentBaseNote,
   stageHeaderCopy,
   unattributedConversionNoteCopy,
   unattributedSoldNoteCopy,
@@ -128,6 +134,9 @@ const ACTIVITY_VIEWS: ReadonlyArray<{
   { key: "products", label: "By Product", sampledOnly: true },
 ];
 
+/** Short enough for the summary, KPIs and whole chart to share a 900px-tall screen. */
+const STAGE_CHART_HEIGHT = 216;
+
 const SALES_VIEWS: ReadonlyArray<{ key: SalesStageView; label: string }> = [
   { key: "products", label: "By Product" },
   { key: "retailers", label: "Top Retailers" },
@@ -135,14 +144,12 @@ const SALES_VIEWS: ReadonlyArray<{ key: SalesStageView; label: string }> = [
 
 function toUniformBandDelta(
   badge: { text: string; direction: "up" | "down" | "flat" } | null,
-  uniformSublabel: string,
 ): FusedKpiDelta | null {
   if (!badge) return null;
   const { figure } = splitDeltaLabel(badge.text);
   return {
     direction: badge.direction,
     label: figure,
-    sublabel: uniformSublabel,
   };
 }
 
@@ -1274,6 +1281,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   hideHeaderActions = false,
   onSummaryChange,
 }) => {
+  const { isAdmin: isStaffView } = useSparkRole();
   const activeChannel = useChannelLensStore((s) => s.lens);
   const setLens = useChannelLensStore((s) => s.setLens);
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -1378,7 +1386,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
       ? perEvent(priorBreakdown.total, resolveDistinctEventCount(priorBreakdown))
       : null;
   const priorLabel = priorWin?.shortLabel ?? "prior period";
-  const uniformSublabel = normalizeDeltaSublabel(range, priorLabel);
+  const comparisonLabel = normalizeDeltaSublabel(range, priorLabel);
   const friendlyDates = useMemo(
     () => formatFriendlyDateRange(startDate, endDate),
     [startDate, endDate],
@@ -1420,9 +1428,14 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
   const hasStoreAndField =
     storeRecapsCount > 0 && (channelSplit?.fieldRecaps ?? 0) > 0;
   const showChannelLensBar =
-    Boolean(channelSplit?.hasMultipleChannels) || activeChannel !== "all";
-  const showComparisonStrip =
-    activeChannel === "all" && channelSplit != null && hasStoreAndField;
+    channelSplit?.hasMultipleChannels ??
+    // The split did not load: keep a way out of a filter that is already on.
+    activeChannel !== "all";
+  const singleChannelFiltered =
+    activeChannel !== "all" && channelSplit != null && !channelSplit.hasMultipleChannels;
+  useEffect(() => {
+    if (singleChannelFiltered) setLens("all");
+  }, [singleChannelFiltered, setLens]);
   const showStoreSubPills =
     hasBothRetailAndOnprem &&
     hasStoreAndField &&
@@ -1564,7 +1577,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           figure: <CountReel value={totalSampled} />,
           delta: toUniformBandDelta(
             formatPercentDelta(totalSampled, priorSampled, priorLabel),
-            uniformSublabel,
           ),
           note: `${totalRecaps.toLocaleString("en-US")} approved ${totalRecaps === 1 ? "recap" : "recaps"}`,
           title: "Plot field consumers sampled over time and top venues",
@@ -1610,7 +1622,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           figure: <CountReel value={totalEvents} />,
           delta: toUniformBandDelta(
             formatPercentDelta(totalEvents, priorEvents, priorLabel),
-            uniformSublabel,
           ),
           note:
             totalRecaps > totalEvents
@@ -1633,7 +1644,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
           figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
           delta: toUniformBandDelta(
             formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
-            uniformSublabel,
           ),
           note: "sampled per field event",
           title: "Plot average sampled per field event",
@@ -1669,7 +1679,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         figure: <CountReel value={totalSampled} />,
         delta: toUniformBandDelta(
           formatPercentDelta(totalSampled, priorSampled, priorLabel),
-          uniformSublabel,
         ),
         note: `${totalRecaps.toLocaleString("en-US")} approved ${totalRecaps === 1 ? "recap" : "recaps"}`,
         title: "Plot consumers sampled over time and top splits",
@@ -1691,7 +1700,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               figure: sold > 0 ? <CountReel value={sold} /> : "—",
               delta: toUniformBandDelta(
                 formatPercentDelta(sold, conv?.previousSold, priorLabel),
-                uniformSublabel,
               ),
               note: unitsPerDemo
                 ? `${unitsPerDemo} per demo · ${unitsSoldNote}`
@@ -1713,7 +1721,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               figure: convPct != null ? `${convPct.toFixed(1)}%` : "—",
               delta: toUniformBandDelta(
                 formatPointDelta(convPct, conv?.previousPct, priorLabel),
-                uniformSublabel,
               ),
               note:
                 sold <= 0
@@ -1743,7 +1750,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         figure: <CountReel value={totalEvents} />,
         delta: toUniformBandDelta(
           formatPercentDelta(totalEvents, priorEvents, priorLabel),
-          uniformSublabel,
         ),
         note:
           totalRecaps > totalEvents
@@ -1770,7 +1776,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
               delta: toUniformBandDelta(
                 formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
-                uniformSublabel,
               ),
               note: "sampled per event",
               title: "Plot average sampled per event",
@@ -1790,7 +1795,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     priorSampled,
     priorLabel,
     conv?.recaps,
-    uniformSublabel,
     totalEvents,
     sold,
     conv?.previousSold,
@@ -2025,6 +2029,43 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const showWeeklyView = isActivityKpi && effectiveActivityView === "velocity";
+  // Phones hide the row of chart switches; the same choices live in the More menu.
+  const viewIcon = <BarChart3 size={13.5} strokeWidth={1.75} />;
+  const stagePhoneTools: ChartTool[] = isActivityKpi
+    ? visibleActivityViews.map((v) => ({
+        key: `view-${v.key}`,
+        label: v.label,
+        icon: viewIcon,
+        checked: v.key === effectiveActivityView,
+        onSelect: () => setActivityView(v.key),
+      }))
+    : SALES_VIEWS.map((v) => ({
+        key: `view-${v.key}`,
+        label: v.label,
+        icon: viewIcon,
+        checked: v.key === salesView,
+        onSelect: () => setSalesView(v.key),
+      }));
+  if (showWeeklyView) {
+    stagePhoneTools.push(
+      {
+        key: "compare-prior",
+        label: "Compare with prior period",
+        icon: <History size={13.5} strokeWidth={1.75} />,
+        checked: comparePrior,
+        onSelect: toggleComparePrior,
+      },
+      {
+        key: "benchmark",
+        label: "Benchmark",
+        icon: <Target size={13.5} strokeWidth={1.75} />,
+        checked: showBenchmark,
+        onSelect: () => setShowBenchmark((prev) => !prev),
+      },
+    );
+  }
+
   const stageCopy = useMemo(
     () =>
       stageHeaderCopy(
@@ -2151,6 +2192,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               style={{ color: "var(--spark-text-meta)" }}
             >
               {friendlyDates}
+              {kpiTabs.some((tab) => tab.delta) ? ` · ${comparisonLabel}` : ""}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -2188,6 +2230,10 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                       : `${purchaseIntent.asked.trim()} asked`}
                   </span>
                 ) : null}
+                <SparkInfoTip
+                  label="How purchase intent is counted"
+                  note={purchaseIntentBaseNote(isStaffView)}
+                />
               </div>
             ) : null}
             {hideHeaderActions ? null : (
@@ -2312,10 +2358,6 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
         ariaLabel="Program KPI chart switcher"
       />
 
-      {showComparisonStrip && channelSplit ? (
-        <ChannelComparisonStrip split={channelSplit} onSelectLens={setLens} />
-      ) : null}
-
       <div className="p-4 lg:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -2330,11 +2372,25 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               style={{ color: "var(--spark-text-meta)" }}
             >
               {stageCopy.subtitle}
+              {showWeeklyView ? (
+                <>
+                  {" · "}
+                  <span className="[@media(hover:none)]:hidden">Hover any week to compare</span>
+                  <span className="hidden [@media(hover:none)]:inline">Tap a week</span>
+                </>
+              ) : null}
             </p>
           </div>
 
+          {!showWeeklyView ? (
+            <ChartToolsMenu
+              title={stageCopy.title}
+              tools={stagePhoneTools}
+              className="sm:hidden"
+            />
+          ) : null}
           {isActivityKpi ? (
-            <div className="flex flex-wrap items-center gap-2 max-w-full">
+            <div className="flex flex-wrap items-center gap-2 max-w-full max-sm:hidden">
               {effectiveActivityView === "velocity" ? (
                 <>
                   <button
@@ -2425,7 +2481,7 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               value={salesView}
               onChange={setSalesView}
               options={SALES_VIEWS}
-              className="max-w-full overflow-x-auto"
+              className="max-w-full overflow-x-auto max-sm:hidden"
             />
           )}
         </div>
@@ -2491,7 +2547,8 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   showBenchmark={showBenchmark}
                   hideRestingHeadline
                   hideAskAboutChart={hideHeaderActions}
-                  height={256}
+                  height={STAGE_CHART_HEIGHT}
+                  phoneTools={stagePhoneTools}
                 />
               ) : (
                 <ConsumersPerWeek
@@ -2503,7 +2560,8 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                   showBenchmark={showBenchmark}
                   hideRestingHeadline
                   hideAskAboutChart={hideHeaderActions}
-                  height={256}
+                  height={STAGE_CHART_HEIGHT}
+                  phoneTools={stagePhoneTools}
                 />
               )
             ) : effectiveActivityView === "stores" ? (

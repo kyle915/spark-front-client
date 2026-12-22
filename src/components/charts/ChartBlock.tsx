@@ -5,9 +5,11 @@ import {
   ArrowUp,
   ArrowUpDown,
   Check,
+  Copy,
   Download,
   ImageDown,
   Maximize2,
+  Table2,
   X,
 } from "lucide-react";
 import {
@@ -27,6 +29,7 @@ import {
   type RankedBarCardRow,
 } from "@/shared/copyBrandedCard";
 import { useAuthStore } from "@/store/authStore";
+import { ChartToolsMenu, type ChartTool } from "./ChartToolsMenu";
 
 export interface ChartTableRow {
   label: string;
@@ -51,8 +54,10 @@ const SortGlyph: React.FC<{
 /**
  * One small titled chart with an optional `Chart ⇄ Table` studio toggle,
  * sortable columns, inline share-of-total bars, sticky totals footer,
- * 1-click TSV copy + CSV export, and a fullscreen expand modal.
+ * and one More menu for PNG, TSV copy, CSV and the fullscreen view.
  */
+const NO_TOOLS: readonly ChartTool[] = [];
+
 export default function ChartBlock({
   title,
   height,
@@ -73,6 +78,7 @@ export default function ChartBlock({
   initialSort = null,
   expandable = true,
   autoHeight = false,
+  phoneTools = NO_TOOLS,
   children,
 }: {
   title: string;
@@ -101,6 +107,8 @@ export default function ChartBlock({
   expandable?: boolean;
   /** Allow HTML visualizations (e.g. ranked bar lists) to size to their content height. */
   autoHeight?: boolean;
+  /** Controls the caller hides on phones; offered in this chart's More menu instead. */
+  phoneTools?: readonly ChartTool[];
   children: ReactNode;
 }) {
   const [mode, setMode] = useState<"chart" | "table">(defaultMode);
@@ -358,32 +366,87 @@ export default function ChartBlock({
     );
   };
 
-  const renderControls = (inModal: boolean) => (
-    <div className="flex items-center gap-1.5 flex-wrap shrink-0 print:hidden">
-      {mode === "chart" ? headerAction : null}
-      {canSavePng ? (
-        <button
-          type="button"
-          data-testid="chart-save-png-btn"
-          onClick={savePng}
-          aria-label={`Save ${title} as PNG`}
-          title={`Save ${title} as PNG`}
-          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-          style={{
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text-secondary)",
-            background: "transparent",
-          }}
-        >
-          <ImageDown size={12} strokeWidth={1.75} aria-hidden />
-          <span className={inModal ? "" : "hidden 2xl:inline"}>Save PNG</span>
-        </button>
-      ) : null}
-      {hasTable ? (
-        <>
+  const renderControls = (inModal: boolean) => {
+    const viewAction = mode === "chart" ? headerAction : null;
+    const tools: ChartTool[] = phoneTools.map((tool) => ({ ...tool, phoneOnly: true }));
+    if (hasTable) {
+      tools.push({
+        key: "view",
+        label: mode === "chart" ? "Show table" : "Show chart",
+        icon: <Table2 size={13.5} strokeWidth={1.75} />,
+        onSelect: () => switchMode(mode === "chart" ? "table" : "chart"),
+        phoneOnly: true,
+      });
+    }
+    if (canSavePng) {
+      tools.push({
+        key: "png",
+        label: "Save PNG",
+        icon: <ImageDown size={13.5} strokeWidth={1.75} />,
+        onSelect: savePng,
+        ariaLabel: `Save ${title} as PNG`,
+        testId: "chart-save-png-btn",
+      });
+    }
+    if (hasTable) {
+      tools.push(
+        {
+          key: "copy",
+          label: copied ? "Copied" : "Copy rows",
+          icon: copied ? (
+            <Check size={13.5} strokeWidth={2} />
+          ) : (
+            <Copy size={13.5} strokeWidth={1.75} />
+          ),
+          onSelect: () => void copyTable(),
+          keepOpen: true,
+        },
+        {
+          key: "csv",
+          label: "CSV",
+          icon: <Download size={13.5} strokeWidth={1.75} />,
+          onSelect: downloadCsv,
+        },
+      );
+    }
+    if (!inModal && expandable) {
+      tools.push({
+        key: "expand",
+        label: "Expand",
+        icon: <Maximize2 size={13.5} strokeWidth={1.75} />,
+        onSelect: () => setExpanded(true),
+      });
+    }
+
+    return (
+      <div className="flex items-center gap-1.5 flex-wrap shrink-0 print:hidden">
+        {viewAction ? <div className="max-sm:hidden">{viewAction}</div> : null}
+        {hasTable ? (
+          <div className="pill-group max-sm:!hidden" role="group" aria-label={`${title} view`}>
+            <button
+              type="button"
+              onClick={() => switchMode("chart")}
+              className={`pill-btn ${mode === "chart" ? "on" : ""}`}
+            >
+              Chart
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode("table")}
+              className={`pill-btn ${mode === "table" ? "on" : ""}`}
+            >
+              Table
+            </button>
+          </div>
+        ) : null}
+        {tools.length > 0 ? (
+          <ChartToolsMenu title={title} tools={tools} phoneExtra={viewAction} />
+        ) : null}
+        {inModal ? (
           <button
             type="button"
-            onClick={() => void copyTable()}
+            onClick={() => setExpanded(false)}
+            aria-label={`Close ${title} expanded view`}
             className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             style={{
               border: "1px solid var(--spark-border)",
@@ -391,84 +454,13 @@ export default function ChartBlock({
               background: "transparent",
             }}
           >
-            {copied ? (
-              <>
-                <Check size={13} strokeWidth={2} aria-hidden="true" />
-                <span>Copied</span>
-              </>
-            ) : (
-              "Copy rows"
-            )}
+            <X size={13} strokeWidth={1.75} aria-hidden />
+            <span>Close</span>
           </button>
-          <button
-            type="button"
-            onClick={downloadCsv}
-            aria-label={`Download ${title} as CSV`}
-            className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text-secondary)",
-              background: "transparent",
-            }}
-          >
-            <Download size={12} strokeWidth={1.75} aria-hidden />
-            <span>CSV</span>
-          </button>
-        </>
-      ) : null}
-      {hasTable ? (
-        <div className="pill-group" role="group" aria-label={`${title} view`}>
-          <button
-            type="button"
-            onClick={() => switchMode("chart")}
-            className={`pill-btn ${mode === "chart" ? "on" : ""}`}
-          >
-            Chart
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMode("table")}
-            className={`pill-btn ${mode === "table" ? "on" : ""}`}
-          >
-            Table
-          </button>
-        </div>
-      ) : null}
-      {!inModal && expandable ? (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          aria-label={`Expand ${title}`}
-          title={`Expand ${title}`}
-          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-          style={{
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text-secondary)",
-            background: "transparent",
-          }}
-        >
-          <Maximize2 size={12} strokeWidth={1.75} aria-hidden />
-          <span className="hidden 2xl:inline">Expand</span>
-        </button>
-      ) : null}
-      {inModal ? (
-        <button
-          type="button"
-          onClick={() => setExpanded(false)}
-          aria-label={`Close ${title} expanded view`}
-          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-          style={{
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text-secondary)",
-            background: "transparent",
-          }}
-        >
-          <X size={13} strokeWidth={1.75} aria-hidden />
-          <span>Close</span>
-        </button>
-      ) : null}
-    </div>
-  );
+        ) : null}
+      </div>
+    );
+  };
 
   const renderTable = (inModal: boolean) => (
     <div>
@@ -736,7 +728,7 @@ export default function ChartBlock({
         >
           {title}
         </figcaption>
-        {headerAction || hasTable || expandable || canSavePng ? renderControls(false) : null}
+        {headerAction || hasTable || expandable || canSavePng || phoneTools.length > 0 ? renderControls(false) : null}
       </div>
 
       {headline ? <div className="mb-2">{headline}</div> : null}

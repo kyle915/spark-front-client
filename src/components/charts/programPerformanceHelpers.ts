@@ -253,8 +253,7 @@ export function formatPriorLegendLabel(priorShortLabel: string): string {
 }
 
 /**
- * Produces one uniform, concise delta sublabel across all 5 KPI header tabs so
- * adjacent tabs never mix "vs prior 31d" with "vs Oct 5 – Nov 4, 2026".
+ * The one comparison label shown above the KPI cards ("vs prior 30d").
  */
 export function normalizeDeltaSublabel(
   rangeKey: string | undefined,
@@ -268,6 +267,13 @@ export function normalizeDeltaSublabel(
   const cleaned = fallbackPriorLabel.trim();
   if (!cleaned) return "vs prior period";
   return /^vs\s+/i.test(cleaned) ? cleaned : `vs ${cleaned}`;
+}
+
+/** Why "asked" can be a bigger number than consumers sampled. */
+export function purchaseIntentBaseNote(staff: boolean): string {
+  return `"Asked" counts everyone sampled on recaps whose form had the purchase intent question, and is added up separately from Consumers sampled. It can be the higher number because it also includes demos kept out of the program totals${
+    staff ? " and, for Ignite staff, recaps not yet approved" : ""
+  }.`;
 }
 
 export function stageHeaderCopy(
@@ -293,7 +299,7 @@ export function stageHeaderCopy(
       }
       return {
         title: "Field sampling & engagement over time",
-        subtitle: `${friendlyDates} · Approved field events & festivals — hover any week to compare`,
+        subtitle: `${friendlyDates} · Approved field events & festivals`,
       };
     }
     if (activeKpi === "samples_per_hour") {
@@ -329,7 +335,7 @@ export function stageHeaderCopy(
       }
       return {
         title: "Field events over time",
-        subtitle: `${friendlyDates} · Approved field activations completed — hover any week to compare`,
+        subtitle: `${friendlyDates} · Approved field activations completed`,
       };
     }
     if (activeKpi === "avg") {
@@ -347,7 +353,7 @@ export function stageHeaderCopy(
       }
       return {
         title: "Average sampled per field event over time",
-        subtitle: `${friendlyDates} · Consumers sampled per approved field activation — hover any week to compare`,
+        subtitle: `${friendlyDates} · Consumers sampled per approved field activation`,
       };
     }
     if (activityView === "stores") {
@@ -370,7 +376,7 @@ export function stageHeaderCopy(
     }
     return {
       title: "Field consumers sampled over time",
-      subtitle: `${friendlyDates} · Field events & festivals — hover any week to compare`,
+      subtitle: `${friendlyDates} · Field events & festivals`,
     };
   }
 
@@ -407,7 +413,7 @@ export function stageHeaderCopy(
     }
     return {
       title: "Events run over time",
-      subtitle: `${friendlyDates} · Approved activations completed — hover any week to compare`,
+      subtitle: `${friendlyDates} · Approved activations completed`,
     };
   }
   if (activeKpi === "avg") {
@@ -425,7 +431,7 @@ export function stageHeaderCopy(
     }
     return {
       title: "Average sampled per event over time",
-      subtitle: `${friendlyDates} · Consumers sampled per approved activation — hover any week to compare`,
+      subtitle: `${friendlyDates} · Consumers sampled per approved activation`,
     };
   }
 
@@ -449,7 +455,7 @@ export function stageHeaderCopy(
   }
   return {
     title: "Consumers sampled over time",
-    subtitle: `${friendlyDates} · Click any metric above to switch the chart, or hover a week to compare`,
+    subtitle: friendlyDates,
   };
 }
 

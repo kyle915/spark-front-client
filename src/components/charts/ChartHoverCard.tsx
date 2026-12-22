@@ -12,6 +12,10 @@ export interface ChartHoverCardProps {
   data: HoverComparisonCardData;
   /** Optional secondary dual-axis overlay readout rendered beneath a hairline divider. */
   overlay?: ChartHoverCardOverlay | null;
+  /** Days the bar covers, for weeks only partly inside the range ("Nov 22 – Nov 23"). */
+  coverage?: string | null;
+  /** Shown in place of the figures when the week has nothing to report yet. */
+  emptyNote?: string | null;
   /** Horizontal anchor within the chart container, 0–100 (%). */
   xPct?: number;
   className?: string;
@@ -25,6 +29,8 @@ export interface ChartHoverCardProps {
 export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
   data,
   overlay = null,
+  coverage = null,
+  emptyNote = null,
   xPct = 50,
   className = "",
 }) => {
@@ -88,6 +94,17 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
         ) : null}
       </div>
 
+      {coverage ? (
+        <p className="text-xs m-0 mb-1.5" style={{ color: "var(--spark-text-secondary)" }}>
+          Covers {coverage} only
+        </p>
+      ) : null}
+
+      {emptyNote ? (
+        <p className="text-xs font-medium m-0" style={{ color: "var(--spark-text)" }}>
+          {emptyNote}
+        </p>
+      ) : (
       <div className="grid grid-cols-3 gap-x-3 gap-y-0.5">
         <div className="min-w-0">
           <div
@@ -142,8 +159,9 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
           ) : null}
         </div>
       </div>
+      )}
 
-      {overlay ? (
+      {overlay && !emptyNote ? (
         <div
           data-chart-hover-overlay="true"
           className="mt-1.5 pt-1.5 flex items-center justify-between gap-2.5"
