@@ -14,6 +14,14 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-21s112",
+    date: "December 21, 2026",
+    title: "Launches and price changes on your weekly chart",
+    items: [
+      "The weekly chart can now show notes for launches and price changes, next to the holiday weeks. Hover a marked week to read what happened.",
+    ],
+  },
+  {
     id: "2026-12-21s111",
     date: "December 21, 2026",
     title: "A shorter Program report, and a clearer Home",

@@ -145,6 +145,11 @@ function datesForCostPreset(
   return { start: ymd(start), end: endIso };
 }
 
+/** The server holds these back until every shift has a pay rate, so spend alone never reads as the cost. */
+const RATES_HELD = "Hidden until every shift has a pay rate";
+const ratesHeld = (r: Row): boolean =>
+  (r.costPerSample == null && r.samples > 0) || (r.costPerUnitSold == null && r.unitsSold > 0);
+
 function escapeCsvCell(value: string | number | null | undefined): string {
   const raw = value == null ? "" : String(value);
   const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
@@ -1255,6 +1260,11 @@ const Inner: React.FC<{
                     </span>
                   </div>
                 ) : null}
+                {ratesHeld(r) ? (
+                  <p className="text-xs m-0 pt-2" style={{ color: "var(--spark-text-meta)" }}>
+                    Cost per sample and per sale: {RATES_HELD.toLowerCase()}.
+                  </p>
+                ) : null}
               </article>
             );
           })
@@ -1400,7 +1410,9 @@ const Inner: React.FC<{
                             (r.costPerEngagement != null
                               ? ` · ${money(r.costPerEngagement)} per engagement`
                               : "")
-                          : "No samples recorded on approved recaps in this range"
+                          : ratesHeld(r)
+                            ? RATES_HELD
+                            : "No samples recorded on approved recaps in this range"
                       }
                     >
                       {r.costPerSample != null ? money(r.costPerSample) : "—"}
@@ -1414,7 +1426,9 @@ const Inner: React.FC<{
                                 ? " (Low sample: fewer than 10 units sold — unit cost may reflect small-volume outlier)"
                                 : ""
                             }`
-                          : "No units sold recorded on approved recaps in this range"
+                          : ratesHeld(r)
+                            ? RATES_HELD
+                            : "No units sold recorded on approved recaps in this range"
                       }
                     >
                       {r.costPerUnitSold != null ? (
@@ -1641,7 +1655,8 @@ const Inner: React.FC<{
         className="text-xs mt-4"
         style={{ color: "var(--spark-text-meta)" }}
       >
-        Labor = clocked hours × booked rate; spend = expense receipts. Revenue
+        Labor = clocked hours × booked rate; spend = expense receipts. Cost per
+        sample and per sale stay hidden until every shift has a pay rate. Revenue
         and gross margin default to live invoiced totals plus active rate-card
         estimates for unbilled shifts. Brands without a rate card allow a
         temporary manual revenue entry in your browser.
