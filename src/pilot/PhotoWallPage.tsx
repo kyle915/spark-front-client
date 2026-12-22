@@ -36,6 +36,7 @@ import { clientOrigin, photoAlbumPublicUrl } from "@/utils/publicHosts";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { directThumbUrl } from "@/utils/thumb";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { storePlace } from "@/recap/storePlace";
 import { cleanEventName, formatEventDate, joinDistinct } from "@/utils/eventLabel";
 import {
   buildRecapPhotosZipFilename,
@@ -133,19 +134,24 @@ const mergeUniqueSorted = (
   return Array.from(seen).sort((x, y) => x.localeCompare(y));
 };
 
-const photoTitle = (p: PhotoRow): string =>
-  cleanEventName(p.store) || cleanEventName(p.retailer) || "Store";
+const photoStore = (p: PhotoRow, brandName: string) =>
+  storePlace({
+    title: p.store,
+    retailerName: p.retailer,
+    state: p.state,
+    brandName,
+  });
 
-/** Retailer and market only where they add to the title, then the date once. */
-const photoSubline = (p: PhotoRow): string => {
-  const title = photoTitle(p);
-  const extra = joinDistinct([title, cleanEventName(p.retailer), p.market])
-    .split(" · ")
-    .slice(1);
-  return [...extra, p.eventDate ? formatEventDate(p.eventDate) : ""]
-    .filter(Boolean)
-    .join(" · ");
-};
+const photoTitle = (p: PhotoRow, brandName: string): string =>
+  photoStore(p, brandName).name || "Store";
+
+/** Place, market when it says something else, then the date once. */
+const photoSubline = (p: PhotoRow, brandName: string): string =>
+  joinDistinct([
+    photoStore(p, brandName).place,
+    p.market,
+    p.eventDate ? formatEventDate(p.eventDate) : "",
+  ]);
 
 const PhotoWallBody: React.FC<{
   scope: ActiveTerritoryScope;
@@ -336,7 +342,7 @@ const PhotoWallBody: React.FC<{
         const added = await downloadRecapPhotosZip(
           items.map((p) => ({
             url: p.url,
-            prefix: [p.eventDate?.slice(0, 10), photoTitle(p), p.category]
+            prefix: [p.eventDate?.slice(0, 10), photoTitle(p, brandName), p.category]
               .filter(Boolean)
               .join("_"),
           })),
@@ -360,7 +366,7 @@ const PhotoWallBody: React.FC<{
         setZipProgress(null);
       }
     },
-    [zipProgress, tenantSlug, endDate, showAlert],
+    [zipProgress, tenantSlug, endDate, showAlert, brandName],
   );
 
   const downloadWallZip = useCallback(async () => {
@@ -522,10 +528,10 @@ const PhotoWallBody: React.FC<{
       visiblePhotos.map((p) => ({
         url: p.url,
         thumb: directThumbUrl(p.url, 400) || p.url,
-        caption: [photoTitle(p), p.category, p.caption].filter(Boolean).join(" · "),
+        caption: [photoTitle(p, brandName), p.category, p.caption].filter(Boolean).join(" · "),
         name: p.store || p.category,
       })),
-    [visiblePhotos],
+    [visiblePhotos, brandName],
   );
 
   const commitPinAsync = useCallback(
@@ -1003,8 +1009,8 @@ const PhotoWallBody: React.FC<{
                     }}
                     aria-label={
                       selectMode
-                        ? `${isSelected ? "Deselect" : "Select"} photo from ${photoTitle(photo)}`
-                        : `Inspect photo from ${photoTitle(photo)}`
+                        ? `${isSelected ? "Deselect" : "Select"} photo from ${photoTitle(photo, brandName)}`
+                        : `Inspect photo from ${photoTitle(photo, brandName)}`
                     }
                   >
                     <RecapPhotoImg
@@ -1053,8 +1059,8 @@ const PhotoWallBody: React.FC<{
                             kind: "field-photo",
                             photoUrl: photo.url,
                             fallbackPhotoUrl: directThumbUrl(photo.url, 800) || photo.url,
-                            title: photoTitle(photo),
-                            subtitle: photoSubline(photo) || null,
+                            title: photoTitle(photo, brandName),
+                            subtitle: photoSubline(photo, brandName) || null,
                             caption: photo.caption || photo.category || null,
                             badge: photo.isPinned ? "Pinned for deck" : null,
                           }}
@@ -1104,12 +1110,13 @@ const PhotoWallBody: React.FC<{
                   <p
                     className="text-xs font-semibold leading-snug line-clamp-2 m-0"
                     style={{ color: "var(--spark-text)" }}
+                    title={cleanEventName(photo.store) || undefined}
                   >
-                    {photoTitle(photo)}
+                    {photoTitle(photo, brandName)}
                   </p>
-                  {photoSubline(photo) ? (
+                  {photoSubline(photo, brandName) ? (
                     <p className="text-xs line-clamp-1 m-0" style={META}>
-                      {photoSubline(photo)}
+                      {photoSubline(photo, brandName)}
                     </p>
                   ) : null}
                   <p className="text-xs line-clamp-1 m-0" style={META}>

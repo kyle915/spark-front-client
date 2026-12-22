@@ -9,7 +9,7 @@ import {
   useTransition,
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { Check, ChevronLeft, ChevronRight, Columns2, Download, FileDown, Layers, LayoutGrid, Link2, Maximize2, MoreHorizontal, Pin, SlidersHorizontal, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -70,7 +70,6 @@ import {
   photoFileName,
   rangeDates,
   selectManyOrderedPhotos,
-  storeLabel,
   summarizeDeckSelection,
   toggleOrderedPhoto,
   type DateRangeKey,
@@ -102,6 +101,7 @@ import {
   type LibraryOptions,
 } from "./photoLibrary";
 import { AddToDeck, LibraryGrid, LibrarySearchBar } from "./PhotoLibrarySearch";
+import { PhotoTileCaption } from "./PhotoTileCaption";
 import useSparkRole from "@/hooks/useSparkRole";
 
 const PAGE_SIZE = 60;
@@ -183,31 +183,6 @@ const fieldStyle: React.CSSProperties = {
   minHeight: 34,
 };
 
-function formatPhotoStoreState(
-  p: Pick<GalleryPhoto, "store" | "state">,
-): string {
-  const store = storeLabel(p.store);
-  const state = p.state.trim();
-  if (store && state) {
-    const escaped = state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(?:,|\\s)${escaped}$`, "i").test(store)
-      ? store
-      : `${store}, ${state}`;
-  }
-  return store || state;
-}
-
-function formatPhotoShortDate(iso: string): string {
-  if (!iso) return "";
-  const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 type Filters = {
   range: DateRangeKey;
   state: string;
@@ -235,6 +210,9 @@ const PhotoGridSkeleton: React.FC = () => (
     </div>
   </div>
 );
+
+const useBrandName = (): string =>
+  useAuthStore((a) => tenantDisplayName(a.tenantMeta?.requestUrlName, a.tenantSlug));
 
 const Grid: React.FC<{
   tenantId: string;
@@ -267,6 +245,7 @@ const Grid: React.FC<{
   pinningPhotoIds,
   onTogglePin,
 }) => {
+  const brandName = useBrandName();
   const dates = useMemo(() => rangeDates(filters.range), [filters.range]);
   const data = useLazyLoadQuery<QueryType>(
     TenantPhotoGalleryQuery,
@@ -337,9 +316,8 @@ const Grid: React.FC<{
           const on = selected.has(p.id);
           const isPinned = pinnedIds.has(p.id);
           const isPinning = pinningPhotoIds.has(p.id);
-          const storeState = formatPhotoStoreState(p);
-          const dateLabel = formatPhotoShortDate(p.eventDate);
-          const fullTitle = [photoCaption(p), p.category, p.caption]
+          const caption = photoCaption(p, brandName);
+          const fullTitle = [caption, p.category, p.caption]
             .filter(Boolean)
             .join(" · ");
           return (
@@ -368,7 +346,7 @@ const Grid: React.FC<{
                     eager={idx < 12}
                     alt={p.caption || p.category || "Field photo"}
                     className="w-full aspect-[4/3]"
-                    imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
+                    imgClassName="absolute inset-0 transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                   <span
                     aria-hidden
@@ -389,7 +367,7 @@ const Grid: React.FC<{
                         kind: "field-photo",
                         photoUrl: p.url,
                         fallbackPhotoUrl: directThumbUrl(p.url, 800),
-                        title: photoCaption(p) || p.category || "Field activation",
+                        title: caption || p.category || "Field activation",
                         subtitle: p.category || null,
                         caption: p.caption || null,
                         badge: p.isPick ? "Best photo" : null,
@@ -403,8 +381,8 @@ const Grid: React.FC<{
                       aria-pressed={isPinned}
                       aria-label={
                         isPinned
-                          ? `Unpin photo from Buyer Pitch Deck: ${photoCaption(p) || p.category || "field photo"}`
-                          : `Pin photo for Buyer Pitch Deck: ${photoCaption(p) || p.category || "field photo"}`
+                          ? `Unpin photo from Buyer Pitch Deck: ${caption || p.category || "field photo"}`
+                          : `Pin photo for Buyer Pitch Deck: ${caption || p.category || "field photo"}`
                       }
                       title={isPinned ? "Pinned for Buyer Deck (click to unpin)" : "Pin for Deck"}
                       onClick={(e) => {
@@ -457,7 +435,7 @@ const Grid: React.FC<{
                       type="checkbox"
                       checked={on}
                       onChange={() => onToggle(p)}
-                      aria-label={`Select photo: ${p.category || "field photo"}, ${photoCaption(p)}`}
+                      aria-label={`Select photo: ${p.category || "field photo"}, ${caption}`}
                       className="sr-only"
                     />
                     {on ? (
@@ -472,43 +450,12 @@ const Grid: React.FC<{
                   </label>
                 </LikeBurst>
               </div>
-              <div className="mt-1.5 flex items-baseline justify-between gap-2 min-w-0">
-                <p
-                  className="text-xs font-medium truncate m-0"
-                  style={{ color: "var(--spark-text)" }}
-                  title={fullTitle}
-                >
-                  {storeState || p.category || "Field photo"}
-                </p>
-                {dateLabel ? (
-                  <span
-                    className="shrink-0 text-xs tab-num whitespace-nowrap"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {dateLabel}
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-xs opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-                <span
-                  className="truncate px-1.5 py-0.5 rounded"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    color: "var(--spark-text-meta)",
-                  }}
-                  title={p.caption || p.category}
-                >
-                  {p.category || "Field photo"}
-                  {p.isPick && view.view === "all" ? " · Best" : ""}
-                </span>
-                <Link
-                  to={`/recap/view-custom/${p.recapUuid}`}
-                  style={{ color: "var(--spark-text-secondary)" }}
-                  className="shrink-0 hover:underline whitespace-nowrap"
-                >
-                  Open recap
-                </Link>
-              </div>
+              <PhotoTileCaption
+                photo={p}
+                brandName={brandName}
+                title={fullTitle}
+                markBest={view.view === "all"}
+              />
             </li>
           );
         })}
@@ -574,6 +521,7 @@ const TerritoryPhotoGrid: React.FC<{
   pinningPhotoIds,
   onTogglePin,
 }) => {
+  const brandName = useBrandName();
   const dates = useMemo(() => rangeDates(filters.range), [filters.range]);
   const [gallery, setGallery] = useState<TerritoryPhotoGalleryData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -711,9 +659,8 @@ const TerritoryPhotoGrid: React.FC<{
           const on = selected.has(p.id);
           const isPinned = pinnedIds.has(p.id);
           const isPinning = pinningPhotoIds.has(p.id);
-          const storeState = formatPhotoStoreState(p);
-          const dateLabel = formatPhotoShortDate(p.eventDate);
-          const fullTitle = [photoCaption(p), p.category, p.caption]
+          const caption = photoCaption(p, brandName);
+          const fullTitle = [caption, p.category, p.caption]
             .filter(Boolean)
             .join(" · ");
           return (
@@ -742,7 +689,7 @@ const TerritoryPhotoGrid: React.FC<{
                     eager={idx < 12}
                     alt={p.caption || p.category || "Field photo"}
                     className="w-full aspect-[4/3]"
-                    imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
+                    imgClassName="absolute inset-0 transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                   <span
                     aria-hidden
@@ -763,7 +710,7 @@ const TerritoryPhotoGrid: React.FC<{
                         kind: "field-photo",
                         photoUrl: p.url,
                         fallbackPhotoUrl: directThumbUrl(p.url, 800),
-                        title: photoCaption(p) || p.category || "Field activation",
+                        title: caption || p.category || "Field activation",
                         subtitle: p.category || null,
                         caption: p.caption || null,
                         badge: p.isPick ? "Best photo" : null,
@@ -777,8 +724,8 @@ const TerritoryPhotoGrid: React.FC<{
                       aria-pressed={isPinned}
                       aria-label={
                         isPinned
-                          ? `Unpin photo from Buyer Pitch Deck: ${photoCaption(p) || p.category || "field photo"}`
-                          : `Pin photo for Buyer Pitch Deck: ${photoCaption(p) || p.category || "field photo"}`
+                          ? `Unpin photo from Buyer Pitch Deck: ${caption || p.category || "field photo"}`
+                          : `Pin photo for Buyer Pitch Deck: ${caption || p.category || "field photo"}`
                       }
                       title={isPinned ? "Pinned for Buyer Deck (click to unpin)" : "Pin for Deck"}
                       onClick={(e) => {
@@ -831,7 +778,7 @@ const TerritoryPhotoGrid: React.FC<{
                       type="checkbox"
                       checked={on}
                       onChange={() => onToggle(p)}
-                      aria-label={`Select photo: ${p.category || "field photo"}, ${photoCaption(p)}`}
+                      aria-label={`Select photo: ${p.category || "field photo"}, ${caption}`}
                       className="sr-only"
                     />
                     {on ? (
@@ -846,43 +793,12 @@ const TerritoryPhotoGrid: React.FC<{
                   </label>
                 </LikeBurst>
               </div>
-              <div className="mt-1.5 flex items-baseline justify-between gap-2 min-w-0">
-                <p
-                  className="text-xs font-medium truncate m-0"
-                  style={{ color: "var(--spark-text)" }}
-                  title={fullTitle}
-                >
-                  {storeState || p.category || "Field photo"}
-                </p>
-                {dateLabel ? (
-                  <span
-                    className="shrink-0 text-xs tab-num whitespace-nowrap"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {dateLabel}
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-0.5 flex items-center justify-between gap-2 min-w-0 text-xs opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-                <span
-                  className="truncate px-1.5 py-0.5 rounded"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    color: "var(--spark-text-meta)",
-                  }}
-                  title={p.caption || p.category}
-                >
-                  {p.category || "Field photo"}
-                  {p.isPick && view.view === "all" ? " · Best" : ""}
-                </span>
-                <Link
-                  to={`/recap/view-custom/${p.recapUuid}`}
-                  style={{ color: "var(--spark-text-secondary)" }}
-                  className="shrink-0 hover:underline whitespace-nowrap"
-                >
-                  Open recap
-                </Link>
-              </div>
+              <PhotoTileCaption
+                photo={p}
+                brandName={brandName}
+                title={fullTitle}
+                markBest={view.view === "all"}
+              />
             </li>
           );
         })}
@@ -1255,7 +1171,7 @@ const SparkPhotoGallery: React.FC = () => {
     [chosen, perPage, includeCover],
   );
 
-  const brandName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
+  const brandName = useBrandName();
 
   const makeDeck = () => {
     const rangeLabel = DATE_RANGES.find((r) => r.key === filters.range)?.label ?? "";
@@ -1345,7 +1261,7 @@ const SparkPhotoGallery: React.FC = () => {
       photos: chosen.slice(0, 4).map((p) => ({
         url: p.url,
         fallbackUrl: directThumbUrl(p.url, 800),
-        caption: photoCaption(p) || p.category || null,
+        caption: photoCaption(p, brandName) || p.category || null,
       })),
       aspect: collageAspect,
     };
@@ -1487,87 +1403,40 @@ const SparkPhotoGallery: React.FC = () => {
                 />
               ) : null
             }
-            inlineFiltersSlot={
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <select
-                  aria-label="Date range"
-                  style={fieldStyle}
-                  value={filters.range}
-                  onChange={(e) => update({ range: e.target.value as DateRangeKey })}
-                >
-                  {DATE_RANGES.map((r) => (
-                    <option key={r.key} value={r.key}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-                {!searching ? (
-                  <>
-                    <select
-                      aria-label="State"
-                      style={fieldStyle}
-                      value={filters.state}
-                      onChange={(e) => update({ state: e.target.value })}
-                    >
-                      <option value="">All states</option>
-                      {filters.state && !choices.states.includes(filters.state) ? (
-                        <option value={filters.state}>{filters.state}</option>
-                      ) : null}
-                      {choices.states.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label="Photo type"
-                      style={fieldStyle}
-                      value={filters.category}
-                      onChange={(e) => update({ category: e.target.value })}
-                    >
-                      <option value="">All photo types</option>
-                      {filters.category &&
-                      !choices.categories.includes(filters.category) ? (
-                        <option value={filters.category}>{filters.category}</option>
-                      ) : null}
-                      {choices.categories.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                    {hasActivePhotoGalleryFilters(filters) ? (
-                      <button
-                        type="button"
-                        onClick={clearGalleryFilters}
-                        className="text-xs underline px-1 cursor-pointer"
-                        style={{
-                          color: "var(--spark-text-secondary)",
-                          background: "none",
-                          border: 0,
-                        }}
-                      >
-                        Clear filters
-                      </button>
-                    ) : null}
-                  </>
-                ) : null}
-                <SavedFilterViews
-                  prefsKey={
-                    tenantId ? `photoViews:${String(tenantId)}` : "photoViews"
-                  }
-                  fallbackPrefsKey="photoViews"
-                  showInlineChips
-                  snapshot={currentViewSnapshot}
-                  onApply={applyPhotoViewSnapshot}
-                  buildShareUrl={buildPhotoShareUrl}
-                  placeholder="e.g. TX H-E-B Endcaps — Last 30d"
-                />
-              </div>
+            rangeSlot={
+              <select
+                aria-label="Date range"
+                style={fieldStyle}
+                value={filters.range}
+                onChange={(e) => update({ range: e.target.value as DateRangeKey })}
+              >
+                {DATE_RANGES.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
             }
-            extraRowSlot={
-              searching && isAdmin ? (
-                <div className="px-1">
+            savedViewsSlot={
+              <SavedFilterViews
+                prefsKey={
+                  tenantId ? `photoViews:${String(tenantId)}` : "photoViews"
+                }
+                fallbackPrefsKey="photoViews"
+                snapshot={currentViewSnapshot}
+                onApply={applyPhotoViewSnapshot}
+                buildShareUrl={buildPhotoShareUrl}
+                placeholder="e.g. TX H-E-B Endcaps — Last 30d"
+              />
+            }
+            extraFilterCount={
+              searching
+                ? Number(isAdmin && includePending)
+                : Number(Boolean(filters.state)) + Number(Boolean(filters.category))
+            }
+            extraFilters={
+              searching ? (
+                isAdmin ? (
                   <InkSwitch
                     size="sm"
                     checked={includePending}
@@ -1585,8 +1454,51 @@ const SparkPhotoGallery: React.FC = () => {
                     }
                     ariaLabel="Include recaps waiting for approval"
                   />
+                ) : null
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    aria-label="State"
+                    className="w-full min-w-0"
+                    style={fieldStyle}
+                    value={filters.state}
+                    onChange={(e) => update({ state: e.target.value })}
+                  >
+                    <option value="">All states</option>
+                    {filters.state && !choices.states.includes(filters.state) ? (
+                      <option value={filters.state}>{filters.state}</option>
+                    ) : null}
+                    {choices.states.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Photo type"
+                    className="w-full min-w-0"
+                    style={fieldStyle}
+                    value={filters.category}
+                    onChange={(e) => update({ category: e.target.value })}
+                  >
+                    <option value="">All photo types</option>
+                    {filters.category &&
+                    !choices.categories.includes(filters.category) ? (
+                      <option value={filters.category}>{filters.category}</option>
+                    ) : null}
+                    {choices.categories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              ) : null
+              )
+            }
+            onClearExtraFilters={
+              !searching && hasActivePhotoGalleryFilters(filters)
+                ? clearGalleryFilters
+                : undefined
             }
             statusNote={
               !searching && noBestNote
@@ -1980,7 +1892,7 @@ const SparkPhotoGallery: React.FC = () => {
                             ...chosen.map((p) => [
                               p.category ?? "",
                               p.caption ?? "",
-                              photoCaption(p),
+                              photoCaption(p, brandName),
                               p.eventDate ?? "",
                               pinnedIds.has(p.id) ? "Yes" : "No",
                               p.url,
@@ -2185,7 +2097,7 @@ const SparkPhotoGallery: React.FC = () => {
                     background: "var(--spark-surface-2)",
                   }}
                   title={`${idx === 0 && includeCover ? "Cover hero · " : `#${idx + 1} · `}${
-                    photoCaption(p) || p.category || "Field photo"
+                    photoCaption(p, brandName) || p.category || "Field photo"
                   }`}
                 >
                   <button
@@ -2297,7 +2209,7 @@ const SparkPhotoGallery: React.FC = () => {
                       />
                     </div>
                     <figcaption className="text-xs space-y-0.5">
-                      <p className="font-semibold m-0">{photoCaption(photo) || photo.category || `Photo ${idx + 1}`}</p>
+                      <p className="font-semibold m-0">{photoCaption(photo, brandName) || photo.category || `Photo ${idx + 1}`}</p>
                       {photo.caption ? (
                         <p className="m-0" style={{ color: "var(--spark-text-secondary)" }}>
                           {photo.caption}
@@ -2323,7 +2235,7 @@ const SparkPhotoGallery: React.FC = () => {
                 photos={preview.photos.map((p) => ({
                   url: p.url,
                   thumb: directThumbUrl(p.url, 400),
-                  name: photoCaption(p) || p.category || undefined,
+                  name: photoCaption(p, brandName) || p.category || undefined,
                   caption: p.caption || p.category || undefined,
                 }))}
                 index={preview.index}
