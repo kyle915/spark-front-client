@@ -619,7 +619,13 @@ const AllFieldPhotosQueryBody: React.FC<{
   );
   const dedupedExtra = extra.filter((frame) => !photos.some((photo) => photo.url === frame.url));
   const allPhotos = [...photos, ...dedupedExtra];
-  if (allPhotos.length === 0) return null;
+  if (allPhotos.length === 0) {
+    return (
+      <p className="text-sm text-spark-meta">
+        No photos from approved recaps in these dates.
+      </p>
+    );
+  }
   return <CampaignPhotoHighlights photos={allPhotos} />;
 };
 
@@ -3980,6 +3986,7 @@ function ProgramReportBodyInner({
                     extraChains={territoryArgs.chains}
                     extraStates={territoryArgs.states}
                     periodLabel={range.label}
+                    hideRebook
                   />
                 </Suspense>
                 <ErrorBoundary

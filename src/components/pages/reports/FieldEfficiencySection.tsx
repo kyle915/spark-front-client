@@ -1236,6 +1236,8 @@ const Body: React.FC<{
   extraStates?: string[];
   extraChains?: string[];
   periodLabel?: string;
+  /** The merged report already offers a rebook under its store ranking. */
+  hideRebook?: boolean;
 }> = (props) => {
   const scope = useActiveTerritoryScope();
   const [bannerFilter, setBannerFilter] = useState("");
@@ -1395,16 +1397,18 @@ const Body: React.FC<{
             startDate={props.startDate}
             endDate={props.endDate}
           />
-          <RebookTopStoresBar
-            storeNames={pickTopStoresForWave(
-              stores.map((s) => ({
-                label: formatStoreEfficiencyLabel(s.label) || s.label,
-                sold: s.sold,
-                unitsPerHour: s.unitsPerHour,
-              })),
-            )}
-            noun="top-converting stores"
-          />
+          {props.hideRebook ? null : (
+            <RebookTopStoresBar
+              storeNames={pickTopStoresForWave(
+                stores.map((s) => ({
+                  label: formatStoreEfficiencyLabel(s.label) || s.label,
+                  sold: s.sold,
+                  unitsPerHour: s.unitsPerHour,
+                })),
+              )}
+              noun="top-converting stores"
+            />
+          )}
         </div>
       ) : null}
       {hasHours ? (
@@ -1435,6 +1439,8 @@ const FieldEfficiencySection: React.FC<{
   extraStates?: string[];
   extraChains?: string[];
   periodLabel?: string;
+  /** The merged report already offers a rebook under its store ranking. */
+  hideRebook?: boolean;
 }> = (props) => (
   <div>
     <h3 className="display font-bold mb-1" style={{ letterSpacing: "-0.02em" }}>
