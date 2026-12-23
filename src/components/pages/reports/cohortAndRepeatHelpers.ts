@@ -304,9 +304,7 @@ export function computeCohortBenchmarkSummary(
     typeof matrix.overallConversionPct === "number" &&
     Number.isFinite(matrix.overallConversionPct)
       ? round1(matrix.overallConversionPct)
-      : consumers > 0 && unitsSold > 0
-        ? round1((unitsSold / consumers) * 100)
-        : null;
+      : null;
 
   const avgUnitsPerDemo = visits > 0 ? round1(unitsSold / visits) : null;
   const osaRatePct = osaWeight > 0 ? round1(osaWeighted / osaWeight) : null;

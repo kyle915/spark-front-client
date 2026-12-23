@@ -94,6 +94,7 @@ import {
   soldNotByProduct,
   soldOfCounted,
   soldPartlyByProduct,
+  soldBesideRate,
 } from "@/lib/resultLabels";
 import { TableHairlineMeter } from "./TableHairlineMeter";
 import { CanEdit } from "@/shared/ViewOnly";
@@ -452,7 +453,7 @@ export const SkuComparisonMatrix: React.FC<{
                       className="text-xs font-normal mt-0.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
-                      of {sampledBase.toLocaleString("en-US")} sampled
+                      of {sampledBase.toLocaleString("en-US")} counted
                     </div>
                   ) : null}
                   {lowSample ? (
@@ -1054,7 +1055,8 @@ export const SkuScorecardTable: React.FC<{
             >
               {keyTakeaways.topConverter
                 ? soldNotByProduct(keyTakeaways.topConverter) ||
-                  soldPartlyByProduct(keyTakeaways.topConverter)
+                  soldPartlyByProduct(keyTakeaways.topConverter) ||
+                  soldBesideRate(keyTakeaways.topConverter)
                   ? (countedForConversion(keyTakeaways.topConverter.conversionSampledBase) ??
                     `${keyTakeaways.topConverter.demosCount} demos`)
                   : (soldOfCounted(
@@ -1678,7 +1680,7 @@ export const SkuScorecardTable: React.FC<{
                         className="text-xs font-normal mt-0.5"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
-                        of {sampledBase.toLocaleString("en-US")} sampled
+                        of {sampledBase.toLocaleString("en-US")} counted
                       </div>
                     ) : null}
                     {lowSample ? (

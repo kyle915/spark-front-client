@@ -70,6 +70,7 @@ import {
   buildStoreScheduleHref,
   count,
   dayLabel,
+  visitChartPoints,
   findBestStoreVisit,
   isStoreKey,
   percent,
@@ -341,17 +342,7 @@ export const StoreProfileContent: React.FC<{
   );
   const store = data.storeProfile;
   const series = useMemo(() => visitSeries(store?.visits ?? []), [store]);
-  const visitChartPoints = useMemo(() => {
-    const completed = [...(store?.visits ?? [])]
-      .filter((v) => v.status !== "upcoming" && (v.consumers != null || v.unitsSold != null))
-      .reverse();
-    return completed.map((v) => ({
-      label: dayLabel(v.date) || "Visit",
-      sampled: v.consumers ?? 0,
-      sold: v.unitsSold ?? 0,
-      conversion: v.conversion ?? 0,
-    }));
-  }, [store?.visits]);
+  const chartPoints = useMemo(() => visitChartPoints(store?.visits ?? []), [store?.visits]);
 
   useEffect(() => {
     if (store?.name && onResolvedTitle) {
@@ -1204,7 +1195,7 @@ export const StoreProfileContent: React.FC<{
   );
 
   const visitTrendSection =
-    visitChartPoints.length > 0 || series.values.length > 0 ? (
+    chartPoints.length > 0 || series.values.length > 0 ? (
       <section
         className={
           inDrawer
@@ -1215,13 +1206,13 @@ export const StoreProfileContent: React.FC<{
       >
         {(() => {
           const pts =
-            visitChartPoints.length > 0
-              ? visitChartPoints
+            chartPoints.length > 0
+              ? chartPoints
               : series.labels.map((label, idx) => ({
                   label,
                   sampled: series.values[idx] ?? 0,
                   sold: 0,
-                  conversion: 0,
+                  conversion: null,
                 }));
           const metricMeta =
             visitChartMetric === "sold"
@@ -1249,10 +1240,12 @@ export const StoreProfileContent: React.FC<{
                   ]}
                 />
               }
-              tableRows={pts.map((p) => ({
-                label: p.label,
-                value: metricMeta.isPct ? `${p.conversion}%` : p[visitChartMetric],
-              }))}
+              tableRows={pts.map((p) => {
+                const value = p[visitChartMetric];
+                // A visit with no rate is a gap, not 0%.
+                if (value == null) return { label: p.label, value: "", emptyNote: "No rate" };
+                return { label: p.label, value: metricMeta.isPct ? `${value}%` : value };
+              })}
             >
               <Suspense fallback={null}>
                 <LazyBarCanvas

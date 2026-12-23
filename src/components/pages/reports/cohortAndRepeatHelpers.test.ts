@@ -150,6 +150,7 @@ describe("cohortAndRepeatHelpers", () => {
   it("computes weighted Program Benchmark & Totals rather than average-of-averages", () => {
     const matrix: CohortMatrixLike = {
       targetMsrp: 10.0,
+      overallConversionPct: 41.2,
       rows: [
         {
           cohortKey: "big",
@@ -188,8 +189,12 @@ describe("cohortAndRepeatHelpers", () => {
     expect(bench.uniqueStores).toBe(9);
     expect(bench.consumers).toBe(1100);
     expect(bench.unitsSold).toBe(500);
-    // Weighted conversion = 500 / 1100 = 45.5% (not average of 40% & 100% = 70%)
-    expect(bench.conversionPct).toBe(45.5);
+    // The server's own rate, and blank when it sends none: 500 / 1100 is not it,
+    // because some of those units had nobody recorded to divide them by.
+    expect(bench.conversionPct).toBe(41.2);
+    expect(
+      computeCohortBenchmarkSummary({ ...matrix, overallConversionPct: null }).conversionPct,
+    ).toBeNull();
     // Weighted avg units/demo = 500 / 11 = 45.5
     expect(bench.avgUnitsPerDemo).toBe(45.5);
     // Audited-weighted OSA = (90*9 + 50*1) / 10 = 86.0% (not 70%)

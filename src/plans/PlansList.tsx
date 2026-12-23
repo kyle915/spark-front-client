@@ -13,6 +13,7 @@ import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
+import { soldOfCounted } from "@/lib/resultLabels";
 import { isTorchTenant, isPreviewRecord } from "@/field/torch";
 import PreviewDataBadge from "@/shared/PreviewDataBadge";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -248,6 +249,8 @@ export function formatActivationPlansPortfolioBrief(
   let verified = 0;
   let consumersSampled = 0;
   let unitsSold = 0;
+  let conversionUnits = 0;
+  let conversionBase = 0;
   let casesDropped = 0;
   let pendingApproval = 0;
 
@@ -265,6 +268,8 @@ export function formatActivationPlansPortfolioBrief(
     verified += plan.pipeline.verified;
     consumersSampled += plan.outcomes?.consumersSampled ?? 0;
     unitsSold += plan.outcomes?.unitsSold ?? 0;
+    conversionUnits += plan.outcomes?.conversionUnits ?? 0;
+    conversionBase += plan.outcomes?.conversionBase ?? 0;
     casesDropped += plan.outcomes?.casesCommitted ?? 0;
     pendingApproval += plan.outcomes?.pendingApprovalCount ?? 0;
 
@@ -276,10 +281,12 @@ export function formatActivationPlansPortfolioBrief(
     planned > 0 ? Math.min(100, Math.round((staffed / planned) * 100)) : 0;
   const verifiedPct =
     planned > 0 ? Math.min(100, Math.round((verified / planned) * 100)) : 0;
-  const convSuffix =
-    consumersSampled > 0 && unitsSold > 0
-      ? ` (${((unitsSold / consumersSampled) * 100).toFixed(1)}% of sampled)`
-      : "";
+  // Not units sold over consumers sampled: a stop with no people or samples
+  // recorded keeps its units out of the rate.
+  const conversion =
+    conversionBase > 0 && conversionUnits > 0
+      ? `${((conversionUnits / conversionBase) * 100).toFixed(1)}% conversion (${soldOfCounted(conversionUnits, conversionBase)})`
+      : null;
 
   const windowBits = [
     `${rows.length} ${rows.length === 1 ? "plan" : "plans"} total`,
@@ -291,7 +298,8 @@ export function formatActivationPlansPortfolioBrief(
 
   const outcomeBits = [
     `${consumersSampled.toLocaleString("en-US")} consumers sampled`,
-    `${unitsSold.toLocaleString("en-US")} units sold${convSuffix}`,
+    `${unitsSold.toLocaleString("en-US")} units sold`,
+    ...(conversion ? [conversion] : []),
     `${casesDropped.toLocaleString("en-US")} cases dropped`,
   ];
   if (pendingApproval > 0) {

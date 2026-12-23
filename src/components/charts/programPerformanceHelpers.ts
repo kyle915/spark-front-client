@@ -253,6 +253,11 @@ export function formatPriorLegendLabel(priorShortLabel: string): string {
 export const PURCHASE_INTENT_BASE_NOTE =
   "The percent is of people sampled on approved recaps where a purchase intent answer was recorded.";
 
+/** The server's rate to one decimal; null when it sent none. Units and samples
+ * are not divided here: some units have no samples to divide them by. */
+const serverRate = (pct: number | null | undefined): number | null =>
+  typeof pct === "number" && Number.isFinite(pct) ? Math.round(pct * 10) / 10 : null;
+
 /**
  * Aggregates SKU scorecard items into ranked Units Sold, Conversion %, and
  * Sampled rows by product and by retailer for `ProgramPerformanceStage`.
@@ -338,19 +343,7 @@ export function aggregateSkuSalesBreakdown(
     .map((item): SalesBreakdownRow | null => {
       const label = item.productName.trim();
       if (!label) return null;
-      let rate: number | null = null;
-      if (
-        typeof item.conversionPct === "number" &&
-        Number.isFinite(item.conversionPct)
-      ) {
-        rate = Math.round(item.conversionPct * 10) / 10;
-      } else if (
-        item.conversionPct == null &&
-        item.unitsSold > 0 &&
-        item.samplesCount >= item.unitsSold
-      ) {
-        rate = Math.round((item.unitsSold / item.samplesCount) * 1000) / 10;
-      }
+      const rate = serverRate(item.conversionPct);
       if (rate === null || rate <= 0) return null;
       const sublabel =
         item.unitsSold === 0 && item.demosCount > 0
@@ -380,7 +373,7 @@ export function aggregateSkuSalesBreakdown(
       label: string;
       unitsSold: number;
       samplesCount: number;
-      explicitConversionPct: number | null;
+      conversionPct: number | null;
     }
   >();
   if (options?.retailers && options.retailers.length > 0) {
@@ -389,20 +382,17 @@ export function aggregateSkuSalesBreakdown(
       if (!clean || ["—", "–", "-", "−"].includes(clean)) continue;
       const norm = clean.toLowerCase();
       const existing = retailerMap.get(norm);
-      const explicitConv =
-        typeof r.conversionPct === "number" && Number.isFinite(r.conversionPct)
-          ? Math.round(r.conversionPct * 10) / 10
-          : null;
       if (existing) {
         existing.unitsSold += Math.max(0, r.unitsSold);
         existing.samplesCount += Math.max(0, r.samplesCount);
-        existing.explicitConversionPct = null;
+        // Two rows for one retailer: neither rate is the rate of both.
+        existing.conversionPct = null;
       } else {
         retailerMap.set(norm, {
           label: clean,
           unitsSold: Math.max(0, r.unitsSold),
           samplesCount: Math.max(0, r.samplesCount),
-          explicitConversionPct: explicitConv,
+          conversionPct: serverRate(r.conversionPct),
         });
       }
     }
@@ -421,7 +411,8 @@ export function aggregateSkuSalesBreakdown(
             label: clean,
             unitsSold: Math.max(0, r.unitsSold),
             samplesCount: Math.max(0, r.samplesCount),
-            explicitConversionPct: null,
+            // A rate here is one product's, not the retailer's.
+            conversionPct: null,
           });
         }
       }
@@ -446,14 +437,7 @@ export function aggregateSkuSalesBreakdown(
 
   const byRetailerConversion: SalesBreakdownRow[] = retailers
     .map(([norm, r]): SalesBreakdownRow | null => {
-      let rate: number | null = r.explicitConversionPct;
-      if (
-        rate === null &&
-        r.unitsSold > 0 &&
-        r.samplesCount >= r.unitsSold
-      ) {
-        rate = Math.round((r.unitsSold / r.samplesCount) * 1000) / 10;
-      }
+      const rate = r.conversionPct;
       if (rate === null || rate <= 0) return null;
       return {
         key: `ret-conv-${norm}`,
@@ -528,7 +512,8 @@ export function unattributedSoldNoteCopy(args: {
     : `${sold} of ${productSoldTotal.toLocaleString("en-US")} units sold were recorded as one total, not by product.`;
 }
 
-/** Says how units recorded without a product count in each product's rate. */
+/** Says how units recorded without a product count in each product's rate. Not
+ * all of them do: a recap with no people or samples keeps its units out. */
 export function unattributedConversionNoteCopy(args: {
   attributedSold: number;
   unattributedSold: number;
@@ -541,7 +526,7 @@ export function unattributedConversionNoteCopy(args: {
     attributedSold <= 0
       ? `All ${sold}`
       : `${sold} of ${productSoldTotal.toLocaleString("en-US")}`;
-  return `${of} units sold were recorded as one total, not by product. Each product’s rate includes a share of them, based on its samples.`;
+  return `${of} units sold were recorded as one total, not by product. Each product’s rate includes a share of those that count toward conversion, based on its samples.`;
 }
 
 const FORMULA_INJECTION_RE = /^[=+\-@\t\r]/;
