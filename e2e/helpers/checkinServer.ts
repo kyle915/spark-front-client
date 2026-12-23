@@ -225,7 +225,9 @@ export class CheckinServer {
 
   async attach(context: BrowserContext): Promise<void> {
     await context.route((url) => url.hostname !== "127.0.0.1", (route) => route.abort());
-    await context.route((url) => url.origin === API, async (route) => {
+    // The page itself can be served from the same address, so catch only the server's own paths.
+    const isServer = (url: URL) => url.origin === API && /^\/(api|bucket)\//.test(url.pathname);
+    await context.route(isServer, async (route) => {
       const request = route.request();
       if (request.method() === "OPTIONS") {
         await route.fulfill({ status: 204, headers: HEADERS });
