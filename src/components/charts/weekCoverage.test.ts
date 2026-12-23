@@ -4,6 +4,14 @@ import { coverageLabel, weekCoverage } from "./weekCoverage";
 const today = new Date(2026, 11, 21); // a Monday
 
 describe("weekCoverage", () => {
+  it("covers a calendar month the same way", () => {
+    const month = weekCoverage("2026-11-01", "2026-11-22", "2026-12-21", today, "month");
+    expect(month).toEqual({ from: "2026-11-22", to: "2026-11-30", partial: true });
+    expect(weekCoverage("2026-02-01", "2026-01-01", "2026-12-21", today, "month").to).toBe(
+      "2026-02-28",
+    );
+  });
+
   it("marks a first week the range starts partway through", () => {
     const week = weekCoverage("2026-11-16", "2026-11-22", "2026-12-21", today);
     expect(week).toEqual({ from: "2026-11-22", to: "2026-11-22", partial: true });

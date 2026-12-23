@@ -871,7 +871,7 @@ export default function SparkRecapTemplateCreate() {
             action={
               <button
                 type="button"
-                onClick={() => navigate("/recaps")}
+                onClick={() => navigate("/recaps/list")}
                 className="spark-btn-ghost !text-xs font-semibold"
               >
                 Back to recaps

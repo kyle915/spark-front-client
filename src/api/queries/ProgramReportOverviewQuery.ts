@@ -15,6 +15,7 @@ import { graphql } from "react-relay";
  * Every field argument and selection mirrors its child `useLazyLoadQuery`
  * (`fetchPolicy: "store-or-network"`) so standalone `/reports` and Client
  * Home's embedded Program Report tab hydrate without cold-mount waterfalls.
+ * overviewCoverage.test.ts fails when a child asks for a field missing here.
  */
 export const ProgramReportOverviewQuery = graphql`
   query ProgramReportOverviewQuery(
@@ -43,6 +44,10 @@ export const ProgramReportOverviewQuery = graphql`
         brandAwarenessBase
         purchaseIntentBase
       }
+      performanceInsights {
+        willingToPurchase
+        knewAboutBrand
+      }
     }
     priorDashboard: eventDashboard(filters: $priorFilters)
       @include(if: $comparePrior) {
@@ -53,6 +58,10 @@ export const ProgramReportOverviewQuery = graphql`
         purchaseIntent
         brandAwarenessBase
         purchaseIntentBase
+      }
+      performanceInsights {
+        willingToPurchase
+        knewAboutBrand
       }
     }
     currentBreakdown: tenantConsumerBreakdown(
@@ -65,18 +74,34 @@ export const ProgramReportOverviewQuery = graphql`
       total
       recaps
       events
+      approvedRecaps
+      approvedEvents
       storeCount
       stateCount
       byWeek {
         weekStart
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
+      }
+      byMonth {
+        monthStart
+        consumers
+        recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byStore {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
         storeKey
       }
       retailerCount
@@ -85,12 +110,18 @@ export const ProgramReportOverviewQuery = graphql`
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byState {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
     }
     priorBreakdown: tenantConsumerBreakdown(
@@ -103,18 +134,34 @@ export const ProgramReportOverviewQuery = graphql`
       total
       recaps
       events
+      approvedRecaps
+      approvedEvents
       storeCount
       stateCount
       byWeek {
         weekStart
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
+      }
+      byMonth {
+        monthStart
+        consumers
+        recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byStore {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
         storeKey
       }
       retailerCount
@@ -123,12 +170,18 @@ export const ProgramReportOverviewQuery = graphql`
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byState {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
     }
     tenantConversionKpis(
@@ -166,6 +219,7 @@ export const ProgramReportOverviewQuery = graphql`
       onpremRecaps
       fieldRecaps
       totalRecaps
+      totalEvents
       storeEvents
       storeSampled
       storeUnitsSold

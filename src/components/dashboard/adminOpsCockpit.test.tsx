@@ -123,7 +123,7 @@ describe("Admin Ops Dashboard Cockpit & Triage Upgrades", () => {
     expect(formatSyncAge(now - 3_700_000, now)).toBe("1h ago");
   });
 
-  it("builds 7-day staffing breakdown with TideProgress fillPct and unstaffed deep links", () => {
+  it("builds 7-day staffing breakdown with its fillPct and unstaffed deep links", () => {
     const summary = buildSevenDayStaffingSummary("2026-11-28", [
       { date: "2026-11-28", isStaffed: true },
       { date: "2026-11-28", isStaffed: false },
@@ -140,7 +140,7 @@ describe("Admin Ops Dashboard Cockpit & Triage Upgrades", () => {
 
     expect(summary.days[0]).toMatchObject({
       ymd: "2026-11-28",
-      label: "Today",
+      label: "Sat",
       total: 2,
       unstaffed: 1,
       to: "/schedule?filter=unstaffed&date=2026-11-28",
@@ -180,7 +180,7 @@ describe("Admin Ops Dashboard Cockpit & Triage Upgrades", () => {
     expect(readOpsAnalyticsCollapsed(fakeStorage)).toBe(false);
   });
 
-  it("wires inline triage actions, ClockSummaryCard LeafTabs + auto-sync, StaffingGlanceCard 7d strip, and Ops Jump Rail", () => {
+  it("wires inline triage actions, ClockSummaryCard LeafTabs + auto-sync, StaffingGlanceCard 7d strip, and hiding the results", () => {
     const panelsSrc = readFileSync(
       join(SRC_ROOT, "components/dashboard/TodayAttentionPanels.tsx"),
       "utf8",
@@ -192,7 +192,13 @@ describe("Admin Ops Dashboard Cockpit & Triage Upgrades", () => {
     expect(panelsSrc).toContain("Contact");
     expect(panelsSrc).not.toContain("DM thread");
     expect(panelsSrc).toContain("Assign BA");
-    expect(panelsSrc).toContain("Show all");
+
+    const queueSrc = readFileSync(
+      join(SRC_ROOT, "components/dashboard/AdminWorkQueue.tsx"),
+      "utf8",
+    );
+    expect(queueSrc).toContain("autoOpenDm");
+    expect(queueSrc).toContain("Show all");
 
     const clockSrc = readFileSync(
       join(SRC_ROOT, "components/dashboard/ClockSummaryCard.tsx"),
@@ -208,7 +214,7 @@ describe("Admin Ops Dashboard Cockpit & Triage Upgrades", () => {
       join(SRC_ROOT, "components/dashboard/StaffingGlanceCard.tsx"),
       "utf8",
     );
-    expect(staffingCardSrc).toContain("TideProgress");
+    expect(staffingCardSrc).toContain("summary.fillPct");
     expect(staffingCardSrc).toContain("/schedule?filter=unstaffed");
     expect(staffingCardSrc).toContain("7-day unstaffed breakdown");
 
@@ -230,8 +236,14 @@ describe("Admin Ops Dashboard Cockpit & Triage Upgrades", () => {
       "utf8",
     );
     expect(dashSrc).not.toContain("Ops cockpit navigation");
-    expect(dashSrc).toContain("Ops-only");
-    expect(dashSrc).toContain("Expand Program Analytics");
+    expect(dashSrc).toContain("results={results}");
+    expect(dashSrc).toContain("writeOpsAnalyticsCollapsed(next)");
+    expect(
+      readFileSync(
+        join(SRC_ROOT, "components/pages/dashboard-event/ExportMenu.tsx"),
+        "utf8",
+      ),
+    ).toContain("Hide results");
     expect(dashSrc).not.toContain("ActiveTenantAskAi");
   });
 });

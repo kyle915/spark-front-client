@@ -149,10 +149,11 @@ describe("trackerDispatchBrief", () => {
         rmmLabel: "Jordan Lee",
         typeFilter: "Retail Sampling",
         planName: "Q4 SoCal Push",
+        chain: "Whole Foods Market",
         search: "Total Wine",
       }),
     ).toBe(
-      "Active · Next 7 days · CA · Plan: Q4 SoCal Push · Unstaffed · Recap due · RMM: Jordan Lee · Retail Sampling · “Total Wine”",
+      "Active · Next 7 days · CA · Plan: Q4 SoCal Push · Whole Foods Market · Unstaffed · Recap due · RMM: Jordan Lee · Retail Sampling · “Total Wine”",
     );
 
     expect(

@@ -242,9 +242,16 @@ export const SparkTopbar: React.FC = () => {
         ) : null}
         {/* On phones staff see the client chip instead of the crumb: the
             page title sits right below and the sidebar (which names the
-            client on desktop) is closed. */}
+            client on desktop) is closed. Until the header is wide enough
+            for both, the territory control takes the crumb's place. */}
         <div
-          className={`min-w-0 ${isClient || clientName ? "hidden md:block" : ""}`}
+          className={`min-w-0 ${
+            isClient && pageUsesTerritory(pathname)
+              ? "hidden min-[1360px]:block"
+              : isClient || clientName
+                ? "hidden md:block"
+                : ""
+          }`}
         >
         <nav className="spark-crumb spark-scale min-w-0" aria-label="Breadcrumb">
           {crumbHidesRepeatedParent(pathname, crumb.parent, crumb.current) ? null : (

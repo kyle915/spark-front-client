@@ -23,14 +23,6 @@ export const PilotQueriesBuyerReportPageQuery = graphql`
         uuid
         name
       }
-      members {
-        uuid
-        userId
-        email
-        fullName
-        workspaceRole
-        status
-      }
     }
     weeklyBuyerStoreReport(
       periodStart: $periodStart

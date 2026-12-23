@@ -3,6 +3,9 @@
  * the month. No Relay types here, so this is testable on its own.
  */
 
+import { spellingKey } from "@/lib/placeNames";
+import { countedForConversion } from "@/lib/resultLabels";
+
 const STORE_KEY = /^[se]\d{1,18}$/;
 
 /** True for a key the server will look up (request-backed `s<pk>` or recap-derived `e<pk>` store). */
@@ -97,11 +100,17 @@ export function linksForLabels(
   labels: ReadonlyArray<string>,
   links: ReadonlyArray<NamedLink>,
 ): Array<{ name: string; href: string }> {
-  const byName = new Map(links.map((l) => [l.name.trim().toLowerCase(), l.storeKey]));
+  // Two stores under one spelling are a banner, so neither is linked.
+  const byName = new Map<string, string>();
+  for (const l of links) {
+    const key = spellingKey(l.name);
+    const held = byName.get(key);
+    byName.set(key, held === undefined || held === l.storeKey ? l.storeKey : "");
+  }
   const out: Array<{ name: string; href: string }> = [];
   const seen = new Set<string>();
   for (const label of labels) {
-    const key = label.trim().toLowerCase();
+    const key = spellingKey(label);
     const href = storeHref(byName.get(key));
     if (!href || seen.has(key)) continue;
     seen.add(key);
@@ -135,6 +144,7 @@ type BestVisitCandidate = {
   readonly consumers?: number | null;
   readonly unitsSold?: number | null;
   readonly conversion?: number | null;
+  readonly conversionBase?: number | null;
 };
 
 export interface BestStoreVisitSummary<T extends BestVisitCandidate = BestVisitCandidate> {
@@ -168,7 +178,11 @@ export function findBestStoreVisit<T extends BestVisitCandidate>(
   const metricParts = [
     best.unitsSold != null ? `${count(best.unitsSold)} sold` : "",
     best.consumers != null ? `${count(best.consumers)} sampled` : "",
-    best.conversion != null ? `${best.conversion}% conv` : "",
+    best.conversion != null
+      ? [`${best.conversion}% conversion`, countedForConversion(best.conversionBase)]
+          .filter(Boolean)
+          .join(" ")
+      : "",
   ].filter(Boolean);
   const datePart = dayLabel(best.date) || "Prior visit";
   const summary =

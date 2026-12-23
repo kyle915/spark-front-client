@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sheetRows, sheetVerdict, type SheetShift } from "./sheetStaffing";
+import { sheetRows, sheetsSummary, sheetVerdict, type SheetShift } from "./sheetStaffing";
 
 const shift = (over: Partial<SheetShift> = {}): SheetShift => ({
   uuid: "s-1",
@@ -13,6 +13,7 @@ const shift = (over: Partial<SheetShift> = {}): SheetShift => ({
   match: "matched",
   bookedNames: ["Lashanda Beckwith"],
   agrees: true,
+  awaitingCheckin: false,
   ...over,
 });
 
@@ -38,6 +39,32 @@ describe("sheetVerdict", () => {
   });
 });
 
+describe("a shift whose event is made at check-in", () => {
+  const waiting = (over: Partial<SheetShift> = {}) =>
+    shift({ match: "no_event", agrees: null, bookedNames: [], awaitingCheckin: true, ...over });
+
+  it("reads as on track, not as a mismatch", () => {
+    expect(sheetVerdict(waiting())).toEqual({
+      text: "Confirmed, waiting for check-in",
+      flagged: false,
+    });
+  });
+
+  it("is counted on its own in the summary line", () => {
+    const line = (...shifts: SheetShift[]) =>
+      sheetsSummary(sheetRows(shifts, { showBrand: false }));
+    const off = shift({ agrees: false, bookedNames: [] });
+    expect(line(waiting())).toBe("1 shift, waiting for check-in");
+    expect(line(waiting(), waiting())).toBe("2 shifts, all waiting for check-in");
+    expect(line(shift(), waiting())).toBe(
+      "2 shifts, 1 booked in Spark, 1 waiting for check-in",
+    );
+    expect(line(waiting(), off)).toBe(
+      "2 shifts, 1 waiting for check-in, 1 does not match Spark",
+    );
+  });
+});
+
 describe("sheetRows", () => {
   it("puts disagreements first and adds the brand only across brands", () => {
     const rows = sheetRows(
@@ -52,5 +79,20 @@ describe("sheetRows", () => {
     expect(
       sheetRows([shift({ endText: "" })], { showBrand: true })[0].detail,
     ).toBe("Lashanda Beckwith · 11a · Famus Energy");
+  });
+});
+
+describe("sheetsSummary", () => {
+  const rows = (...agrees: boolean[]) =>
+    sheetRows(
+      agrees.map((ok, i) => shift({ uuid: `s-${i}`, agrees: ok, bookedNames: [] })),
+      { showBrand: false },
+    );
+
+  it("says in one line whether the sheets and Spark agree", () => {
+    expect(sheetsSummary(rows(true))).toBe("1 shift, booked in Spark");
+    expect(sheetsSummary(rows(true, true))).toBe("2 shifts, all booked in Spark");
+    expect(sheetsSummary(rows(true, false))).toBe("2 shifts, 1 does not match Spark");
+    expect(sheetsSummary(rows(false, true, false))).toBe("3 shifts, 2 do not match Spark");
   });
 });

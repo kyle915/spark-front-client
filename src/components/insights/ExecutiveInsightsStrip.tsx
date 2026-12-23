@@ -35,6 +35,9 @@ import {
   type MixBucket,
   type SkuRow,
 } from "@/components/insights/programPulseCopy";
+import { conversionBasePhrase } from "@/components/charts/programPerformanceHelpers";
+import { useFoldNumber } from "@/shared/foldOnPhone";
+import { RetryOnFailure } from "@/shared/RetryOnFailure";
 
 /**
  * Executive Insights strip: conversion (Retail+On-Prem), trial quality,
@@ -45,7 +48,7 @@ import {
 const fmt = (n: number) => n.toLocaleString();
 
 const ACTIVATION_BADGE_COLOR: Record<string, string> = {
-  retail: "var(--spark-orange)",
+  retail: "var(--spark-text)",
   onprem: "rgba(var(--spark-ink-rgb),0.65)",
   event: "var(--spark-sky)",
   other: "var(--spark-text-meta)",
@@ -53,36 +56,29 @@ const ACTIVATION_BADGE_COLOR: Record<string, string> = {
 
 const CHANNEL_SPLIT_PULSE_QUERY = `query ProgramPulseChannelSplit($tenantId: ID!, $startDate: String, $endDate: String) {
   tenantChannelSplit(tenantId: $tenantId, startDate: $startDate, endDate: $endDate) {
-    retailRecaps
-    onpremRecaps
-    fieldRecaps
-    totalRecaps
+    retailEvents
+    onpremEvents
+    fieldEvents
+    totalEvents
   }
 }`;
 
 type PulseChannelCounts = {
-  retailRecaps: number;
-  onpremRecaps: number;
-  fieldRecaps: number;
-  totalRecaps: number;
+  retailEvents: number;
+  onpremEvents: number;
+  fieldEvents: number;
+  totalEvents: number;
 };
 
-const rateChip = (
-  d: RateDelta,
-): { label: string; attention: boolean } | null => {
-  if (d.kind === "none") return null;
-  // Orange only when the rate moved the wrong way (attention-worthy).
-  const attention = d.kind === "pts" && d.pts < 0;
-  return { label: formatRateDeltaLabel(d), attention };
-};
+const rateChip = (d: RateDelta): string | null =>
+  d.kind === "none" ? null : formatRateDeltaLabel(d);
 
 const Tile: React.FC<{
   eyebrow: string;
   label: string;
   value: string;
   hint?: string;
-  chip?: { label: string; attention: boolean } | null;
-  accent?: "good" | "orange" | "neutral";
+  chip?: string | null;
   banded?: boolean;
 }> = ({
   eyebrow,
@@ -90,7 +86,6 @@ const Tile: React.FC<{
   value,
   hint,
   chip,
-  accent = "neutral",
   banded = false,
 }) => (
   <div
@@ -103,19 +98,10 @@ const Tile: React.FC<{
     <p className="spark-kpi-label text-xs">{eyebrow}</p>
     <p className="spark-kpi-label mt-0.5 text-spark-secondary">{label}</p>
     <div className="flex items-baseline gap-2 mt-1 flex-wrap">
-      <p
-        className={`spark-kpi-value${accent === "orange" ? " is-orange" : ""}`}
-        style={{ fontSize: "1.5rem" }}
-      >
+      <p className="spark-kpi-value" style={{ fontSize: "1.5rem" }}>
         {value}
       </p>
-      {chip ? (
-        <span
-          className={`spark-kpi-delta${chip.attention ? " is-attention" : ""}`}
-        >
-          {chip.label}
-        </span>
-      ) : null}
+      {chip ? <span className="spark-kpi-delta">{chip}</span> : null}
     </div>
     {hint ? (
       <p className="spark-stat-hint mt-1.5 text-xs tracking-[-0.005em]">
@@ -194,7 +180,19 @@ function driverDimensionTag(dimension: string): string {
   return dimension;
 }
 
-function driverChipTooltip(driver: ChangeDriverItem): string {
+type DriverFilters = {
+  onCrossFilterChain?: (chain: string) => void;
+  onCrossFilterState?: (state: string) => void;
+};
+
+/** Retailer and state rows filter the page, so they need a page that can be filtered. */
+function driverHasAction(driver: ChangeDriverItem, filters: DriverFilters): boolean {
+  if (driver.dimension === "chain") return Boolean(filters.onCrossFilterChain);
+  if (driver.dimension === "state") return Boolean(filters.onCrossFilterState);
+  return driver.dimension === "sku";
+}
+
+function driverChipTooltip(driver: ChangeDriverItem, hasAction: boolean): string {
   const unit = driver.metric === "conversion" ? "%" : "";
   const prior =
     driver.metric === "conversion"
@@ -204,17 +202,16 @@ function driverChipTooltip(driver: ChangeDriverItem): string {
     driver.metric === "conversion"
       ? `${driver.currentValue.toFixed(1)}${unit}`
       : Math.round(driver.currentValue).toLocaleString("en-US");
-  const action =
-    driver.dimension === "chain"
-      ? `Click to filter report by ${driver.label}`
-      : driver.dimension === "state"
-        ? `Click to filter report by ${driver.label}`
-        : `Click to inspect ${driver.label} on SKU Scorecard`;
+  const action = !hasAction
+    ? ""
+    : driver.dimension === "sku"
+      ? ` · Click to inspect ${driver.label} on SKU Scorecard`
+      : ` · Click to filter report by ${driver.label}`;
   const share =
     typeof driver.shareOfChangePct === "number" && Number.isFinite(driver.shareOfChangePct)
       ? ` · ${Math.round(driver.shareOfChangePct)}% of change`
       : "";
-  return `${prior} → ${curr}${share} · ${action}`;
+  return `${prior} → ${curr}${share}${action}`;
 }
 
 function skuDriverHref(key: string): string {
@@ -223,20 +220,19 @@ function skuDriverHref(key: string): string {
 
 const DriverLedgerRowContent: React.FC<{
   driver: ChangeDriverItem;
-  isDown: boolean;
   barPct: number;
-}> = ({ driver, isDown, barPct }) => (
+}> = ({ driver, barPct }) => (
   <>
     <span className="flex items-center gap-2 min-w-0">
       <span
-        className="text-xs font-medium uppercase tracking-wider shrink-0"
+        className="text-xs font-medium shrink-0"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {driverDimensionTag(driver.dimension)}
       </span>
       {" "}
       <span
-        className="text-xs font-medium truncate min-w-0"
+        className="text-xs font-medium break-words min-w-0"
         style={{ color: "var(--spark-text)" }}
       >
         {driver.label}
@@ -253,16 +249,13 @@ const DriverLedgerRowContent: React.FC<{
           className="block h-full rounded-full"
           style={{
             width: `${barPct}%`,
-            background: isDown ? "var(--spark-orange)" : "var(--spark-ok-ink)",
-            opacity: 0.78,
+            background: "rgba(var(--spark-ink-rgb),0.45)",
           }}
         />
       </span>
       <span
         className="text-xs font-semibold whitespace-nowrap"
-        style={{
-          color: isDown ? "var(--spark-orange)" : "var(--spark-ok-ink)",
-        }}
+        style={{ color: "var(--spark-text)" }}
       >
         {formatDriverDelta(driver)}
       </span>
@@ -270,78 +263,63 @@ const DriverLedgerRowContent: React.FC<{
   </>
 );
 
-const RouterDriverChipButton: React.FC<{
-  driver: ChangeDriverItem;
-  barPct: number;
-  onCrossFilterChain?: (chain: string) => void;
-  onCrossFilterState?: (state: string) => void;
-}> = ({ driver, barPct, onCrossFilterChain, onCrossFilterState }) => {
-  const navigate = useNavigate();
-  const isDown = driver.direction === "down" || driver.delta < 0;
-  const handleClick = () => {
-    if (driver.dimension === "chain") {
-      onCrossFilterChain?.(driver.key);
-    } else if (driver.dimension === "state") {
-      onCrossFilterState?.(driver.key);
-    } else if (driver.dimension === "sku") {
-      navigate(skuDriverHref(driver.key));
-    }
+type DriverRowProps = DriverFilters & { driver: ChangeDriverItem; barPct: number };
+
+const DRIVER_ROW_CLASS =
+  "w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[8px] text-left";
+const DRIVER_ROW_STYLE: React.CSSProperties = {
+  background: "transparent",
+  border: "1px solid var(--spark-hairline, var(--spark-border))",
+};
+
+/** A driver row: a button where it leads somewhere, plain text where it does not. */
+const DriverRow: React.FC<DriverRowProps & { openSku: (key: string) => void }> = ({
+  driver,
+  barPct,
+  onCrossFilterChain,
+  onCrossFilterState,
+  openSku,
+}) => {
+  const hasAction = driverHasAction(driver, { onCrossFilterChain, onCrossFilterState });
+  const shared = {
+    "data-testid": "what-changed-driver-chip",
+    "data-driver-dimension": driver.dimension,
+    "data-driver-key": driver.key,
+    title: driverChipTooltip(driver, hasAction),
+    style: DRIVER_ROW_STYLE,
   };
+  if (!hasAction) {
+    return (
+      <div {...shared} className={DRIVER_ROW_CLASS}>
+        <DriverLedgerRowContent driver={driver} barPct={barPct} />
+      </div>
+    );
+  }
   return (
     <button
+      data-print-keep
       type="button"
-      data-testid="what-changed-driver-chip"
-      data-driver-dimension={driver.dimension}
-      data-driver-key={driver.key}
-      onClick={handleClick}
-      title={driverChipTooltip(driver)}
-      className="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[8px] text-left cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
-      style={{
-        background: "transparent",
-        color: isDown ? "var(--spark-orange)" : "var(--spark-ok-ink)",
-        border: "1px solid var(--spark-hairline, var(--spark-border))",
+      {...shared}
+      onClick={() => {
+        if (driver.dimension === "chain") onCrossFilterChain?.(driver.key);
+        else if (driver.dimension === "state") onCrossFilterState?.(driver.key);
+        else openSku(driver.key);
       }}
+      className={`${DRIVER_ROW_CLASS} cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]`}
     >
-      <DriverLedgerRowContent driver={driver} isDown={isDown} barPct={barPct} />
+      <DriverLedgerRowContent driver={driver} barPct={barPct} />
     </button>
   );
 };
 
-const StaticDriverChipButton: React.FC<{
-  driver: ChangeDriverItem;
-  barPct: number;
-  onCrossFilterChain?: (chain: string) => void;
-  onCrossFilterState?: (state: string) => void;
-}> = ({ driver, barPct, onCrossFilterChain, onCrossFilterState }) => {
-  const isDown = driver.direction === "down" || driver.delta < 0;
-  const handleClick = () => {
-    if (driver.dimension === "chain") {
-      onCrossFilterChain?.(driver.key);
-    } else if (driver.dimension === "state") {
-      onCrossFilterState?.(driver.key);
-    } else if (driver.dimension === "sku" && typeof window !== "undefined") {
-      window.location.assign(skuDriverHref(driver.key));
-    }
-  };
-  return (
-    <button
-      type="button"
-      data-testid="what-changed-driver-chip"
-      data-driver-dimension={driver.dimension}
-      data-driver-key={driver.key}
-      onClick={handleClick}
-      title={driverChipTooltip(driver)}
-      className="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[8px] text-left cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]"
-      style={{
-        background: "transparent",
-        color: isDown ? "var(--spark-orange)" : "var(--spark-ok-ink)",
-        border: "1px solid var(--spark-hairline, var(--spark-border))",
-      }}
-    >
-      <DriverLedgerRowContent driver={driver} isDown={isDown} barPct={barPct} />
-    </button>
-  );
+const RouterDriverRow: React.FC<DriverRowProps> = (props) => {
+  const navigate = useNavigate();
+  return <DriverRow {...props} openSku={(key) => navigate(skuDriverHref(key))} />;
 };
+
+const StaticDriverRow: React.FC<DriverRowProps> = (props) => (
+  <DriverRow {...props} openSku={(key) => window.location.assign(skuDriverHref(key))} />
+);
 
 export const ExecutiveInsightsSkeleton: React.FC<{ chromeless?: boolean }> = ({
   chromeless = false,
@@ -389,36 +367,27 @@ export const WhatChangedDriversCard: React.FC<{
     Number.isFinite(convPts) &&
     Math.abs(convPts) >= 0.1;
 
+  const moved = hasConvPts
+    ? `Conversion ${convPts > 0 ? "+" : ""}${convPts.toFixed(1)} pts`
+    : null;
+  useFoldNumber(moved);
+
   if ((!text || hideText) && drivers.length === 0) return null;
 
   const content = (
     <>
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p
-          className="label-mini m-0"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          What changed
-        </p>
-        {hasConvPts ? (
+        <h2 className="spark-section-title" data-fold-title>What changed</h2>
+        {moved ? (
           <span
             className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
-            style={
-              convPts < 0
-                ? {
-                    background: "rgba(var(--spark-orange-rgb, 239, 90, 42), 0.10)",
-                    color: "var(--spark-orange)",
-                    border: "1px solid rgba(var(--spark-orange-rgb, 239, 90, 42), 0.28)",
-                  }
-                : {
-                    background: "var(--spark-ok-bg)",
-                    color: "var(--spark-ok-ink)",
-                    border: "1px solid var(--spark-ok-border)",
-                  }
-            }
+            style={{
+              background: "var(--spark-surface-2)",
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-hairline, var(--spark-border))",
+            }}
           >
-            Conversion {convPts > 0 ? "+" : ""}
-            {convPts.toFixed(1)} pts
+            {moved}
           </span>
         ) : null}
       </div>
@@ -436,10 +405,11 @@ export const WhatChangedDriversCard: React.FC<{
             1,
             ...drivers.map((d) => Math.abs(d.delta || 0)),
           );
+          // Two columns only where a row has room for its name.
           return (
             <div
               data-testid="what-changed-driver-ledger"
-              className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1.5 mt-2.5 print:hidden"
+              className="grid grid-cols-1 @3xl:grid-cols-2 gap-x-4 gap-y-1.5 mt-2.5"
               role="group"
               aria-label="What changed drivers"
             >
@@ -449,7 +419,7 @@ export const WhatChangedDriversCard: React.FC<{
                   Math.round((Math.abs(driver.delta || 0) / maxAbsDelta) * 100),
                 );
                 return inRouter ? (
-                  <RouterDriverChipButton
+                  <RouterDriverRow
                     key={`${driver.dimension}|${driver.key}|${driver.metric}`}
                     driver={driver}
                     barPct={barPct}
@@ -457,7 +427,7 @@ export const WhatChangedDriversCard: React.FC<{
                     onCrossFilterState={onCrossFilterState}
                   />
                 ) : (
-                  <StaticDriverChipButton
+                  <StaticDriverRow
                     key={`${driver.dimension}|${driver.key}|${driver.metric}`}
                     driver={driver}
                     barPct={barPct}
@@ -476,7 +446,7 @@ export const WhatChangedDriversCard: React.FC<{
   if (chromeless) {
     return (
       <div
-        className="mt-4 pt-3.5"
+        className="@container mt-4 pt-3.5"
         style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
         aria-label="What changed"
       >
@@ -487,7 +457,7 @@ export const WhatChangedDriversCard: React.FC<{
 
   return (
     <section
-      className="spark-card p-5 sm:p-6 spark-print-keep"
+      className="@container spark-card p-5 sm:p-6 spark-print-keep"
       aria-label="What changed"
       data-testid="what-changed-card"
     >
@@ -520,6 +490,7 @@ const WhatChangedOnlyCard: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
+  attempt: number;
   chromeless?: boolean;
   onCrossFilterChain?: (chain: string) => void;
   onCrossFilterState?: (state: string) => void;
@@ -527,6 +498,7 @@ const WhatChangedOnlyCard: React.FC<{
   tenantId,
   startDate,
   endDate,
+  attempt,
   chromeless = false,
   onCrossFilterChain,
   onCrossFilterState,
@@ -536,7 +508,7 @@ const WhatChangedOnlyCard: React.FC<{
   const data = useLazyLoadQuery<TenantWhatChangedQueryType>(
     TenantWhatChangedQuery,
     { tenantId, startDate, endDate, ...territoryArgs },
-    { fetchPolicy: "store-or-network" },
+    { fetchPolicy: attempt > 0 ? "network-only" : "store-or-network", fetchKey: attempt },
   );
   return (
     <WhatChangedDriversCard
@@ -659,11 +631,11 @@ const PulseCard: React.FC<{
   // Program pulse never reads 0 · 0 · 0 beneath non-zero approved recaps (e.g.
   // walk-ups or custom request statuses excluded from tenantActivationBreakdown).
   const mix = useMemo((): MixBucket[] => {
-    if (channelCounts && channelCounts.totalRecaps > 0) {
+    if (channelCounts && channelCounts.totalEvents > 0) {
       return [
-        { key: "retail", label: ACTIVATION_BADGE_LABEL.retail, count: channelCounts.retailRecaps },
-        { key: "onprem", label: ACTIVATION_BADGE_LABEL.onprem, count: channelCounts.onpremRecaps },
-        { key: "event", label: ACTIVATION_BADGE_LABEL.event, count: channelCounts.fieldRecaps },
+        { key: "retail", label: ACTIVATION_BADGE_LABEL.retail, count: channelCounts.retailEvents },
+        { key: "onprem", label: ACTIVATION_BADGE_LABEL.onprem, count: channelCounts.onpremEvents },
+        { key: "event", label: ACTIVATION_BADGE_LABEL.event, count: channelCounts.fieldEvents },
       ];
     }
     const buckets = mixData?.buckets ?? [];
@@ -748,11 +720,7 @@ const PulseCard: React.FC<{
   const sampled = conv?.engagements ?? 0;
   const convPctValue =
     conv?.pct != null && sampled > 0 && sold > 0 ? conv.pct : null;
-  const convPct = convPctValue != null ? `${Math.round(convPctValue)}%` : "—";
-  const convAccent =
-    convPctValue != null && convPctValue > 0 && convPctValue < 20
-      ? ("orange" as const)
-      : ("neutral" as const);
+  const convPct = convPctValue != null ? `${convPctValue.toFixed(1)}%` : "—";
 
   const oneLiner = useMemo(
     () =>
@@ -889,9 +857,7 @@ const PulseCard: React.FC<{
           value={convPct}
           hint={
             convPctValue != null
-              ? `${fmt(sold)} sold ÷ ${fmt(sampled)} ${
-                  conv.dryRecaps ? "sampled + engaged" : "sampled"
-                }${
+              ? `${conversionBasePhrase(sold, sampled)}${
                   conv.previousLabel &&
                   !(
                     convDelta?.kind === "sparse" &&
@@ -906,10 +872,11 @@ const PulseCard: React.FC<{
                 }${
                   convDelta?.kind === "sparse" ? ` · ${convDelta.note}` : ""
                 }${conversionSplitNote(conv)}`.trim()
-              : "No Retail / On-Prem sold ÷ sampled in this range"
+              : sold > 0
+                ? "No people or samples counted for conversion in this range"
+                : "No units recorded on retail or on-premise recaps in this range"
           }
           chip={convDelta ? rateChip(convDelta) : null}
-          accent={convAccent}
         />
         <Tile
           banded={chromeless}
@@ -928,7 +895,6 @@ const PulseCard: React.FC<{
               : "Hidden until first-time and consumers both exist"
           }
           chip={trial ? rateChip(trial.delta) : null}
-          accent="neutral"
         />
         <Tile
           banded={chromeless}
@@ -936,7 +902,6 @@ const PulseCard: React.FC<{
           label="Scheduled → approved"
           value={`${fmt(cadence?.scheduledNext7 ?? 0)} · ${fmt(cadence?.approvedRecapsLast7 ?? 0)}`}
           hint={`Next 7d scheduled · last 7d approved recaps`}
-          accent="neutral"
         />
       </div>
       )}
@@ -1053,6 +1018,7 @@ const sameRef = <T,>(prev: T, next: T) => prev === next;
 
 function PulseQueries(props: PulseProps) {
   const { tenantId, startDate, endDate, comparisonPeriod } = props;
+  const scope = useActiveTerritoryScope();
   const conv = useReported<ConvValue>(sameRef);
   const cadence = useReported<CadenceValue>(sameRef);
   const compare = useReported<CompareValue>(sameRef);
@@ -1073,7 +1039,7 @@ function PulseQueries(props: PulseProps) {
       .then((res) => {
         if (cancelled) return;
         const split = res?.data?.tenantChannelSplit ?? null;
-        if (split && typeof split.totalRecaps === "number") {
+        if (split && typeof split.totalEvents === "number") {
           setChannelCounts(split);
         }
       })
@@ -1110,18 +1076,25 @@ function PulseQueries(props: PulseProps) {
 
   if (props.mode === "what-changed") {
     return (
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={<ExecutiveInsightsSkeleton chromeless={props.chromeless} />}>
-          <WhatChangedOnlyCard
-            tenantId={tenantId}
-            startDate={startDate}
-            endDate={endDate}
-            chromeless={props.chromeless}
-            onCrossFilterChain={props.onCrossFilterChain}
-            onCrossFilterState={props.onCrossFilterState}
-          />
-        </Suspense>
-      </ErrorBoundary>
+      <RetryOnFailure
+        what="What changed"
+        resetKey={JSON.stringify([tenantId, startDate, endDate, territoryFilterArgs(scope)])}
+        className={props.chromeless ? "" : "spark-card px-5 py-4"}
+      >
+        {(attempt) => (
+          <Suspense fallback={<ExecutiveInsightsSkeleton chromeless={props.chromeless} />}>
+            <WhatChangedOnlyCard
+              tenantId={tenantId}
+              startDate={startDate}
+              endDate={endDate}
+              attempt={attempt}
+              chromeless={props.chromeless}
+              onCrossFilterChain={props.onCrossFilterChain}
+              onCrossFilterState={props.onCrossFilterState}
+            />
+          </Suspense>
+        )}
+      </RetryOnFailure>
     );
   }
 

@@ -8,23 +8,27 @@ import {
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
-import { ofAsked } from "@/lib/consumerBreakdown";
+import { ofSampled } from "@/lib/consumerBreakdown";
+import {
+  changeBadge,
+  hiddenChangeNote,
+  percentChange,
+  pointChange,
+  type PeriodChange,
+} from "@/lib/periodDelta";
+import { soldOfCounted } from "@/lib/resultLabels";
 import { LeafTabs } from "@/motion/LeafTabs";
-import { KpiDeltaBadge, type KpiDirection } from "@/motion/StudioKpiCard";
-import { splitDeltaLabel } from "@/motion/sparklineMath";
+import { KpiDeltaBadge } from "@/motion/StudioKpiCard";
 import { ClientProgramSnapshotQuery } from "@/api/queries/ClientProgramSnapshotQuery";
 import type { ClientProgramSnapshotQuery as ClientProgramSnapshotQueryType } from "@api/queries/__generated__/ClientProgramSnapshotQuery.graphql";
 import { conversionFigure } from "@/components/pages/reports/conversionTile";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import {
-  formatPercentDelta,
-  formatPointDelta,
-} from "@/components/pages/reports/programReportHelpers";
-import {
   computeSnapshotHorizon,
   formatPriorCount,
   formatPriorRate,
   normalizeDashboardRatePct,
+  snapshotWindow,
   SNAPSHOT_HORIZON_OPTIONS,
   type ClientSnapshotHorizon,
 } from "./clientSnapshotHelpers";
@@ -39,20 +43,12 @@ const EMPTY_DASHBOARD_METRICS = {
   purchaseIntentBase: 0,
 };
 
-/**
- * Formats a purchase-intent denominator label without duplicating "asked" when
- * `ofAsked()` already returned `"of 835 asked"`.
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function formatAskedBasis(asked: string | null | undefined): string {
-  const clean = (asked ?? "").trim();
-  if (!clean) return "";
-  return /\basked\b/i.test(clean) ? clean : `${clean} asked`;
-}
-
 export interface ClientPurchaseIntentSummary {
-  horizon: ClientSnapshotHorizon;
+  /** The dates the figure covers. */
+  startDate: string;
+  endDate: string;
   rate: string;
+  /** "of 1,240 people sampled where an answer was recorded", when known. */
   asked: string | null;
   priorText: string | null;
 }
@@ -62,6 +58,8 @@ export interface ClientProgramSnapshotProps {
   /** Controlled horizon lifted into SparkClientDashboard (falls back to internal state when omitted). */
   horizon?: ClientSnapshotHorizon;
   onHorizonChange?: (next: ClientSnapshotHorizon) => void;
+  /** The exact dates to read, when they are not one of the horizons. */
+  dates?: { heading: string; startDate: string; endDate: string };
   /** Omit outer .spark-card border/background when fused above WeeklySummaryCard. */
   embeddedInCard?: boolean;
   /**
@@ -72,12 +70,14 @@ export interface ClientProgramSnapshotProps {
   hideDuplicateKpis?: boolean;
   /** Optional callback so Client Home can surface Purchase Intent in the top KPI header strip with zero extra queries. */
   onPurchaseIntentChange?: (summary: ClientPurchaseIntentSummary | null) => void;
+  /** Above 0, asks the server again after a failure. */
+  attempt?: number;
 }
 
 /**
  * Brand Client Program Snapshot — 30d / 90d / YTD horizon (controlled from
  * Client Home or standalone via LeafTabs), 5 buyer-critical KPIs (Events Run,
- * Consumers Sampled, Units Sold, Sample-to-Sale Conversion %, and Purchase
+ * Consumers Sampled, Units Sold, Conversion %, and Purchase
  * Intent) flattened into a single-row hairline-divided strip with crisp
  * KpiDeltaBadge pills + prior figures, plus a welcoming "Launch in progress"
  * onboarding card when a newly launched brand has 0 completed recaps yet.
@@ -90,16 +90,21 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   tenantId,
   horizon: controlledHorizon,
   onHorizonChange,
+  dates,
   embeddedInCard = false,
   hideDuplicateKpis = false,
   onPurchaseIntentChange,
+  attempt = 0,
 }) => {
   const [uncontrolledHorizon, setUncontrolledHorizon] =
     useState<ClientSnapshotHorizon>("30d");
   const isControlled = controlledHorizon !== undefined;
   const horizon = isControlled ? controlledHorizon : uncontrolledHorizon;
   const handleHorizonChange = onHorizonChange ?? setUncontrolledHorizon;
-  const windowInfo = useMemo(() => computeSnapshotHorizon(horizon), [horizon]);
+  const windowInfo = useMemo(
+    () => (dates ? snapshotWindow(dates) : computeSnapshotHorizon(horizon)),
+    [dates, horizon],
+  );
   const {
     startDate,
     endDate,
@@ -108,6 +113,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
     heading,
     priorLabel,
     priorRangeDisplay,
+    spanDays,
   } = windowInfo;
 
   const { isClient } = useSparkRole();
@@ -157,7 +163,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       includeKpiSnapshot,
       ...territoryArgs,
     },
-    { fetchPolicy: "store-or-network" },
+    { fetchPolicy: attempt > 0 ? "network-only" : "store-or-network", fetchKey: attempt },
   );
 
   const m = snapshotData?.currentDashboard?.metrics ?? EMPTY_DASHBOARD_METRICS;
@@ -191,12 +197,15 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
     [upcomingRollup?.topRetailers],
   );
 
-  const intent = ofAsked(m.purchaseIntent, m.purchaseIntentBase);
+  const willing = snapshotData?.currentDashboard?.performanceInsights?.willingToPurchase;
+  const priorWilling = snapshotData?.priorDashboard?.performanceInsights?.willingToPurchase;
+  const intent = ofSampled(m.purchaseIntent, m.purchaseIntentBase, willing);
   const hasPriorActivity = (prior.totalEvents ?? 0) > 0;
   const hasPriorConv = (convKpis?.previousRecaps ?? 0) > 0;
   const priorIntentPctForSummary = normalizeDashboardRatePct(
     prior.purchaseIntent,
     prior.purchaseIntentBase,
+    priorWilling,
   );
   const priorIntentSummaryText =
     hasPriorActivity && priorIntentPctForSummary != null
@@ -207,7 +216,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
     (m.totalEvents ?? 0) > 0 || (m.consumersSampled ?? 0) > 0 || sold > 0;
 
   const intentRate = intent?.rate ?? null;
-  const intentAsked = intent?.asked ?? null;
+  const intentBasis = intent?.basis ?? null;
 
   useEffect(() => {
     if (!onPurchaseIntentChange) return;
@@ -216,17 +225,19 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       return;
     }
     onPurchaseIntentChange({
-      horizon,
+      startDate,
+      endDate,
       rate: intentRate,
-      asked: intentAsked,
+      asked: intentBasis,
       priorText: priorIntentSummaryText,
     });
   }, [
     onPurchaseIntentChange,
     hasActivity,
-    horizon,
+    startDate,
+    endDate,
     intentRate,
-    intentAsked,
+    intentBasis,
     priorIntentSummaryText,
   ]);
 
@@ -286,7 +297,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
                   upcomingRetailers.length > 0
                     ? ` across ${upcomingRetailers.join(", ")}`
                     : ""
-                }. Consumers sampled, units sold, sample-to-sale conversion, and store photos will populate here automatically as recaps are approved.`
+                }. Consumers sampled, units sold, conversion, and store photos will populate here automatically as recaps are approved.`
               : "Switch to a wider window above or schedule your next retail activation to start tracking consumers sampled, units sold, and conversion."}
           </p>
         </div>
@@ -329,53 +340,69 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
     );
   }
 
-  const eventsDelta = hasPriorActivity
-    ? formatPercentDelta(m.totalEvents, prior.totalEvents, priorLabel)
-    : null;
-  const sampledDelta = hasPriorActivity
-    ? formatPercentDelta(m.consumersSampled, prior.consumersSampled, priorLabel)
-    : null;
-  const soldDelta = hasPriorConv
-    ? formatPercentDelta(sold, convKpis?.previousSold, priorLabel)
-    : null;
-  const convDelta = hasPriorConv
-    ? formatPointDelta(convPct, convKpis?.previousPct, priorLabel)
-    : null;
   const currentIntentPct = normalizeDashboardRatePct(
     m.purchaseIntent,
     m.purchaseIntentBase,
+    willing,
   );
   const priorIntentPct = normalizeDashboardRatePct(
     prior.purchaseIntent,
     prior.purchaseIntentBase,
+    priorWilling,
   );
-  const intentDelta =
-    hasPriorActivity && currentIntentPct != null && priorIntentPct != null
-      ? formatPointDelta(currentIntentPct, priorIntentPct, priorLabel)
-      : null;
+  const comparedWith = `the prior ${spanDays} days`;
+  // An event has at least one approved recap, so the event count is a safe
+  // floor for the recaps behind these figures.
+  const activityCounts = {
+    currentCount: m.totalEvents,
+    previousCount: prior.totalEvents,
+    priorLabel: comparedWith,
+  };
+  const conversionCounts = {
+    currentCount: convKpis?.recaps ?? 0,
+    previousCount: convKpis?.previousRecaps ?? 0,
+    priorLabel: comparedWith,
+  };
+  const intentChange = pointChange({
+    current: currentIntentPct,
+    previous: priorIntentPct,
+    currentBase: m.purchaseIntentBase,
+    previousBase: prior.purchaseIntentBase,
+    ...activityCounts,
+  });
+  const intentBadge = changeBadge(intentChange);
+  const intentSub = intentBasis ?? "said they'd buy";
 
   const tiles: Array<{
     key: string;
     label: string;
     value: string;
     sub: string;
-    delta: { text: string; direction: KpiDirection } | null;
+    change: PeriodChange;
     priorFigure: string | null;
   }> = [
     {
       key: "events",
       label: m.totalEvents === 1 ? "Event run" : "Events run",
       value: fmtNum(m.totalEvents),
-      sub: "approved recaps",
-      delta: eventsDelta,
+      sub: "with an approved recap",
+      change: percentChange({
+        current: m.totalEvents,
+        previous: prior.totalEvents,
+        ...activityCounts,
+      }),
       priorFigure: hasPriorActivity ? formatPriorCount(prior.totalEvents) : null,
     },
     {
       key: "sampled",
       label: "Consumers sampled",
       value: fmtNum(m.consumersSampled),
-      sub: "field engagements",
-      delta: sampledDelta,
+      sub: "from approved recaps",
+      change: percentChange({
+        current: m.consumersSampled,
+        previous: prior.consumersSampled,
+        ...activityCounts,
+      }),
       priorFigure: hasPriorActivity
         ? formatPriorCount(prior.consumersSampled)
         : null,
@@ -384,8 +411,12 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       key: "sold",
       label: "Units sold",
       value: sold > 0 || convSampled > 0 ? fmtNum(sold) : "—",
-      sub: "retail & on-premise",
-      delta: soldDelta,
+      sub: "retail and on-premise",
+      change: percentChange({
+        current: sold,
+        previous: convKpis?.previousSold,
+        ...conversionCounts,
+      }),
       priorFigure: hasPriorConv
         ? formatPriorCount(convKpis?.previousSold)
         : null,
@@ -395,10 +426,15 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       label: "Conversion",
       value: convDisplay,
       sub:
-        sold > 0 && convSampled > 0
-          ? `${sold.toLocaleString()} ÷ ${convSampled.toLocaleString()} sampled`
-          : "sample-to-sale",
-      delta: convDelta,
+        soldOfCounted(sold, convSampled) ??
+        "units sold ÷ counted for conversion",
+      change: pointChange({
+        current: convPct,
+        previous: convKpis?.previousPct,
+        currentBase: convSampled,
+        previousBase: convKpis?.previousEngagements,
+        ...conversionCounts,
+      }),
       priorFigure: hasPriorConv
         ? formatPriorRate(convKpis?.previousPct)
         : null,
@@ -407,14 +443,17 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       key: "intent",
       label: "Purchase intent",
       value: intent ? intent.rate : "—",
-      sub: intent?.asked ? formatAskedBasis(intent.asked) : "said they'd buy",
-      delta: intentDelta,
+      sub: intentSub,
+      change: intentChange,
       priorFigure:
         hasPriorActivity && priorIntentPct != null
           ? formatPriorRate(priorIntentPct)
           : null,
     },
   ];
+  const tileNote = (t: (typeof tiles)[number]) =>
+    [t.sub, t.priorFigure].filter(Boolean).join(" · ");
+  const hiddenNote = hiddenChangeNote(tiles.map((t) => t.change));
 
   const showComparisonSubtitle = hasPriorActivity || hasPriorConv;
   const cardTiles = hideDuplicateKpis
@@ -517,20 +556,13 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
             >
               {intent?.rate}
             </span>
-            {intentDelta ? (
-              <span title={intentDelta.text}>
-                <KpiDeltaBadge
-                  direction={intentDelta.direction}
-                  label={splitDeltaLabel(intentDelta.text).figure}
-                />
-              </span>
-            ) : null}
+            {intentBadge ? <KpiDeltaBadge {...intentBadge} /> : null}
           </div>
           <span
             className="text-xs tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            {intent?.asked ? formatAskedBasis(intent.asked) : "said they'd buy"}
+            {intentSub}
             {hasPriorActivity && priorIntentPct != null
               ? ` · ${formatPriorRate(priorIntentPct)} ${priorLabel}`
               : ""}
@@ -584,9 +616,9 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
               tiles: cardTiles.map((t) => ({
                 label: t.label,
                 value: t.value,
-                delta: t.delta ? splitDeltaLabel(t.delta.text).figure : null,
-                direction: t.delta?.direction,
-                sublabel: t.priorFigure ?? t.sub,
+                delta: t.change.text || null,
+                direction: t.change.direction ?? "flat",
+                sublabel: tileNote(t),
               })),
             }}
           />
@@ -641,20 +673,13 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
                 >
                   {intent.rate}
                 </span>
-                {intentDelta ? (
-                  <span title={intentDelta.text}>
-                    <KpiDeltaBadge
-                      direction={intentDelta.direction}
-                      label={splitDeltaLabel(intentDelta.text).figure}
-                    />
-                  </span>
-                ) : null}
+                {intentBadge ? <KpiDeltaBadge {...intentBadge} /> : null}
               </div>
               <span
                 className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                {intent.asked ? formatAskedBasis(intent.asked) : "said they'd buy"}
+                {intentSub}
                 {hasPriorActivity && priorIntentPct != null
                   ? ` · ${formatPriorRate(priorIntentPct)} ${priorLabel}`
                   : ""}
@@ -671,7 +696,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
             }}
           >
             {tiles.map((t, idx) => {
-              const shortDelta = t.delta ? splitDeltaLabel(t.delta.text).figure : null;
+              const badge = changeBadge(t.change);
               const cellDividerClass =
                 idx === 0
                   ? "pr-4 pb-3.5 lg:p-0 lg:pr-4"
@@ -707,28 +732,27 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
                       >
                         {t.value}
                       </span>
-                      {t.delta && shortDelta ? (
-                        <span title={t.delta.text}>
-                          <KpiDeltaBadge
-                            direction={t.delta.direction}
-                            label={shortDelta}
-                          />
-                        </span>
-                      ) : null}
+                      {badge ? <KpiDeltaBadge {...badge} /> : null}
                     </div>
                     <p
                       className="text-xs leading-snug m-0 tab-num"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
-                      {t.delta && shortDelta
-                        ? (t.priorFigure ?? `vs ${priorLabel}`)
-                        : t.sub}
+                      {tileNote(t)}
                     </p>
                   </dd>
                 </div>
               );
             })}
           </dl>
+          {hiddenNote ? (
+            <p
+              className="text-xs mt-3 mb-0 tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {hiddenNote}
+            </p>
+          ) : null}
 
           <WhatChangedLine
             tenantId={tenantId}

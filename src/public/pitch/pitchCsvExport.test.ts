@@ -62,6 +62,7 @@ describe("pitchCsvExport", () => {
           unitsPerDemo: 23.3,
           conversionPct: 20,
           sharePct: 58.4,
+          conversionBase: 2100,
         },
       ],
     });
@@ -72,7 +73,7 @@ describe("pitchCsvExport", () => {
     expect(csv).toContain("Supported Cost,Cost / Unit Sold");
     expect(csv).toContain("Retailer Banner Summary");
     expect(csv).toContain("Winning SKUs");
-    expect(csv).toContain("Mango Chainsaw,Sparkling,18,2100,420,23.3,20,58.4");
+    expect(csv).toContain("Mango Chainsaw,Sparkling,18,2100,420,23.3,20,58.4,2100");
   });
 
   it("builds a Public Program Summary CSV with totals and market shares", () => {
@@ -88,16 +89,19 @@ describe("pitchCsvExport", () => {
         states: 2,
       },
       markets: [
-        { state: "TX", activations: 15 },
-        { state: "CA", activations: 5 },
+        { state: "TX", activations: 15, events: 12 },
+        { state: "CA", activations: 5, events: 6 },
       ],
       photos: [],
     });
 
     expect(csv).toContain("Live Field Program Summary,Liquid Death");
     expect(csv).toContain("Products Sold,620");
-    expect(csv).toContain("TX,15,75");
-    expect(csv).toContain("CA,5,25");
+    expect(csv).toContain("Approved recaps,20");
+    expect(csv).toContain("Events,18");
+    expect(csv).toContain("State,Events,Share %,Approved recaps");
+    expect(csv).toContain("TX,12,66.7,15");
+    expect(csv).toContain("CA,6,33.3,5");
   });
 
   it("sanitizes filenames cleanly", () => {

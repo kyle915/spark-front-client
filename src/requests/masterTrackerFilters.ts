@@ -42,6 +42,8 @@ export type TrackerUrlState = {
   dateRange: TrackerDateRange;
   market: string;
   planId: string | null;
+  /** One retailer chain, every way its stores are named. */
+  chain: string | null;
   /** Set only when `dateRange === "custom"` and from/to are valid. */
   customRange: TrackerCustomRange | null;
 };
@@ -66,7 +68,7 @@ function parseCustomRange(
   return { startDate: from, endDate: to };
 }
 
-/** Parse Master Tracker filter state from URL query params (`?status=`, `?when=`, `?market=`, `?plan=`, plus `?from=&to=` for `when=custom`). */
+/** Parse Master Tracker filter state from URL query params (`?status=`, `?when=`, `?market=`, `?plan=`, `?chain=`, plus `?from=&to=` for `when=custom`). */
 export function parseTrackerUrlParams(
   params: URLSearchParams,
 ): TrackerUrlState {
@@ -98,7 +100,9 @@ export function parseTrackerUrlParams(
   const rawPlan = (params.get("plan") || "").trim();
   const planId = rawPlan || null;
 
-  return { status, dateRange, market, planId, customRange };
+  const chain = (params.get("chain") || "").trim() || null;
+
+  return { status, dateRange, market, planId, chain, customRange };
 }
 
 /** Merge updated Master Tracker filter values into URLSearchParams, omitting defaults to keep URLs clean. */
@@ -150,6 +154,11 @@ export function buildTrackerUrlParams(
   if (patch.planId !== undefined) {
     if (patch.planId) next.set("plan", patch.planId);
     else next.delete("plan");
+  }
+
+  if (patch.chain !== undefined) {
+    if (patch.chain) next.set("chain", patch.chain);
+    else next.delete("chain");
   }
 
   return next;

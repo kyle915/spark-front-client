@@ -195,7 +195,8 @@ describe("remembered brand logo", () => {
       }),
     );
     await useAuthStore.getState().loadFromStorage();
-    await vi.waitFor(() => expect(answered).toHaveBeenCalled());
+    // The code that asks loads on demand, which can take a while on a busy machine.
+    await vi.waitFor(() => expect(answered).toHaveBeenCalled(), { timeout: 4000 });
     return storage;
   }
   const settle = () => new Promise((resolve) => setTimeout(resolve, 20));

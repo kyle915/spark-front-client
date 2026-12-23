@@ -310,7 +310,7 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub readout & prior-wind
     await page.mouse.move(box.x + box.width * 0.76, box.y + box.height * 0.45);
     await expect(hoverCard).toBeVisible({ timeout: 2_000 });
     await expect(hoverCard).toContainText("Prior");
-    await expect(hoverCard).toContainText("Variance");
+    await expect(hoverCard).not.toContainText("Variance");
 
     await page.mouse.move(Math.max(0, box.x - 24), Math.max(0, box.y - 24));
     await canvas.dispatchEvent("mouseleave");
@@ -1238,7 +1238,7 @@ test.describe("R5: whatsNew.ts announces R2-R16 cleanly without R1 leaks", () =>
       const guards = attachCrashGuards(page);
       await openR2Route(page, {
         path: persona === "client-single" ? "/client-dashboard" : "/requests/list",
-        readyText: persona === "client-single" ? "Home" : "Master tracker",
+        readyText: persona === "client-single" ? "Dashboard" : "Master tracker",
         persona,
       });
 
@@ -1328,7 +1328,7 @@ test.describe("F26: R1-Ported-Polish (.spark-card/Space Grotesk/signed-out redir
       const guards = attachCrashGuards(page);
       await openR2Route(page, {
         path: "/client-dashboard",
-        readyText: "Home",
+        readyText: "Dashboard",
         mode,
         persona: "client-single",
       });

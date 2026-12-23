@@ -330,7 +330,6 @@ const RebatesBody: React.FC<{
     return raw.filter((row) =>
       matchesTerritoryScope(scope, {
         storeLabel: row.storeName,
-        text: row.storeName,
       }),
     );
   }, [analytics.topStores, scope]);

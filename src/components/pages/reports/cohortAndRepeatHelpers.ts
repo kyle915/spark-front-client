@@ -392,7 +392,7 @@ export function buildRepeatCurveCsv(curve: RepeatCurveLike): string {
 
   for (const c of curve.byCadence) {
     rows.push([
-      "Rebook Cadence Gap",
+      "Weeks between demos",
       c.label,
       "",
       "",
@@ -430,6 +430,10 @@ export function buildRepeatCurveCsv(curve: RepeatCurveLike): string {
   ].join("\n");
 }
 
+/** What one row of the comparison is: "retailer" or "market". */
+export const cohortNoun = (groupBy: "retailer" | "market", count: number): string =>
+  `${groupBy}${count === 1 ? "" : "s"}`;
+
 /** Builds an executive Cohort Benchmark & Repeat-Demo Cadence brief for clipboard copy. */
 export function formatCohortAndCadenceBrief(args: {
   startDate: string;
@@ -445,7 +449,7 @@ export function formatCohortAndCadenceBrief(args: {
 
   if (matrix && matrix.rows.length > 0) {
     const bench = computeCohortBenchmarkSummary(matrix);
-    const noun = groupBy === "market" ? "markets" : "retailer banners";
+    const noun = cohortNoun(groupBy, bench.cohortCount);
     const benchParts = [
       `${bench.cohortCount} ${noun}`,
       `${bench.visits.toLocaleString("en-US")} demos`,
@@ -480,7 +484,7 @@ export function formatCohortAndCadenceBrief(args: {
     ).slice(0, 3);
     if (topPerformers.length > 0) {
       lines.push(
-        `Top ${groupBy === "market" ? "Markets" : "Retailer Banners"}:`,
+        `Top ${groupBy === "market" ? "Markets" : "Retailers"}:`,
       );
       for (const r of topPerformers) {
         const metrics = [
@@ -508,17 +512,18 @@ export function formatCohortAndCadenceBrief(args: {
       lines.push(`- Sweet Spot: ${curve.sweetSpotCallout || curve.headline}`);
     }
     if (curve.recommendedCadence) {
-      lines.push(`- Recommended Cadence: ${curve.recommendedCadence}`);
+      lines.push(`- When to go back: ${curve.recommendedCadence}`);
     }
     const ordinalSummary = curve.byVisitOrdinal
       .map((b) => {
+        const demos = `${b.visits} ${b.visits === 1 ? "demo" : "demos"}`;
         const stat =
           b.conversionPct != null
-            ? `${b.conversionPct}% conv`
+            ? `${b.conversionPct}% conv, `
             : b.avgUnitsSold != null
-              ? `${b.avgUnitsSold.toFixed(1)} u/demo`
-              : `${b.visits} demos`;
-        return `${b.label} (${stat}, n=${b.visits})`;
+              ? `${b.avgUnitsSold.toFixed(1)} u/demo, `
+              : "";
+        return `${b.label} (${stat}${demos})`;
       })
       .join(" → ");
     if (ordinalSummary) {

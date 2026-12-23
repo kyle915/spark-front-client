@@ -1,15 +1,14 @@
 import React, { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
-  AlertCircle,
   ArrowUpDown,
   MessageSquareQuote,
-  Swords,
   TrendingUp,
 } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   TenantSentimentQuery,
+  TenantVoiceIntelligenceBasicsQuery,
   TenantVoiceIntelligenceQuery,
 } from "@/api/queries/VoiceIntelligenceQueries";
 import type { VoiceIntelligenceQueriesTenantQuery as VoiceQueryType } from "@api/queries/__generated__/VoiceIntelligenceQueriesTenantQuery.graphql";
@@ -22,10 +21,52 @@ import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { computeMicroBarPct } from "./tableMagnitudeMath";
 
 type SliceTab = "sku" | "retailer" | "market";
-type VoiceSliceSortKey = "label" | "recapsCount" | "likelyPct";
+type VoiceSliceSortKey = "label" | "recapsCount" | "leaned";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
+
+/** Toward buying, mixed, away from buying. No orange: that is kept for things
+ * a person must act on. */
+const LEAN_COLORS = [
+  "var(--spark-text)",
+  "rgba(var(--spark-ink-rgb), 0.45)",
+  "rgba(var(--spark-ink-rgb), 0.2)",
+] as const;
+
+/** "Chains: Kroger · Markets: TX, CO", with only the parts that are known. */
+const whereNamed = (row: {
+  topRetailers: ReadonlyArray<string>;
+  topMarkets: ReadonlyArray<string>;
+  topSkus: ReadonlyArray<string>;
+}) =>
+  [
+    ["Chains", row.topRetailers.slice(0, 3)] as const,
+    ["Markets", row.topMarkets.slice(0, 3)] as const,
+    ["SKUs", row.topSkus.slice(0, 2)] as const,
+  ]
+    .filter(([, names]) => names.length > 0)
+    .map(([label, names]) => `${label}: ${names.join(", ")}`)
+    .join(" · ");
+
+const NOTES_NOT_READ =
+  "No recap notes have been read for objections, buying signals or competitors in these dates yet. They appear here once recaps are approved and their notes are read.";
+
+const recapWord = (n: number) => (n === 1 ? "recap" : "recaps");
+
+/** "4 of 12 recaps": how many recaps, with the base they are counted from. */
+const ofRecaps = (count: number, base: number) =>
+  `${count.toLocaleString()} of ${base.toLocaleString()} ${recapWord(base)}`;
+
+/** Share of a row's recaps leaning toward buying, for sorting only; null when
+ * none of its notes say. */
+const leanedShare = (row: {
+  readonly likelyRecaps: number | null | undefined;
+  readonly intentRecaps: number | null | undefined;
+}) =>
+  row.likelyRecaps != null && row.intentRecaps
+    ? row.likelyRecaps / row.intentRecaps
+    : null;
 
 export const VoiceIntelligenceSkeleton: React.FC<{ compact?: boolean }> = ({
   compact = false,
@@ -137,16 +178,13 @@ const SentimentStripInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         <div className="flex items-center gap-2 flex-wrap">
           <TrendingUp size={14} style={{ color: "var(--spark-lime)" }} />
           <span className="text-xs font-semibold" style={TEXT}>
-            Overall shopper sentiment
+            Summary of shopper comments
           </span>
-          <span className="chip chip-sm chip-lime tab-num">
-            {s.positivePct}% positive
+          <span className="text-xs tab-num" style={META}>
+            Written by AI from{" "}
+            {s.sampleSize > 0 ? `${s.sampleSize.toLocaleString()} ` : ""}
+            shopper comments on approved recaps, not only the dates on this page
           </span>
-          {s.sampleSize > 0 ? (
-            <span className="text-xs tab-num" style={META}>
-              across {s.sampleSize.toLocaleString()} field comments
-            </span>
-          ) : null}
         </div>
         {s.summary ? (
           <p className="text-xs m-0 leading-relaxed" style={META}>
@@ -167,13 +205,20 @@ const SentimentStripInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   );
 };
 
-const VoiceIntelligenceInner: React.FC<{
+type VoicePanelProps = {
   tenantId: string;
   startDate?: string | null;
   endDate?: string | null;
   scope?: ActiveTerritoryScope;
   compact?: boolean;
-}> = ({ tenantId, startDate, endDate, scope, compact = false }) => {
+};
+
+const VoiceIntelligenceInner: React.FC<
+  VoicePanelProps & {
+    /** Leave out the counts a server from before them cannot answer. */
+    basicsOnly?: boolean;
+  }
+> = ({ tenantId, startDate, endDate, scope, compact = false, basicsOnly = false }) => {
   const [sliceTab, setSliceTab] = useState<SliceTab>("sku");
   const [sliceSortKey, setSliceSortKey] = useState<VoiceSliceSortKey>("recapsCount");
   const [sliceSortDir, setSliceSortDir] = useState<"asc" | "desc">("desc");
@@ -183,7 +228,7 @@ const VoiceIntelligenceInner: React.FC<{
   );
 
   const data = useLazyLoadQuery<VoiceQueryType>(
-    TenantVoiceIntelligenceQuery,
+    basicsOnly ? TenantVoiceIntelligenceBasicsQuery : TenantVoiceIntelligenceQuery,
     {
       tenantId,
       startDate: startDate || null,
@@ -211,15 +256,13 @@ const VoiceIntelligenceInner: React.FC<{
         if (sliceSortKey === "label") {
           return a.label.localeCompare(b.label) * dir;
         }
-        if (sliceSortKey === "likelyPct") {
-          const aValid = typeof a.likelyPct === "number" && Number.isFinite(a.likelyPct);
-          const bValid = typeof b.likelyPct === "number" && Number.isFinite(b.likelyPct);
-          if (!aValid && !bValid) return b.recapsCount - a.recapsCount;
-          if (!aValid) return 1;
-          if (!bValid) return -1;
-          if (a.likelyPct !== b.likelyPct) {
-            return ((a.likelyPct as number) - (b.likelyPct as number)) * dir;
-          }
+        if (sliceSortKey === "leaned") {
+          const aShare = leanedShare(a);
+          const bShare = leanedShare(b);
+          if (aShare === null && bShare === null) return b.recapsCount - a.recapsCount;
+          if (aShare === null) return 1;
+          if (bShare === null) return -1;
+          if (aShare !== bShare) return (aShare - bShare) * dir;
           return b.recapsCount - a.recapsCount;
         }
         if (a.recapsCount !== b.recapsCount) {
@@ -253,14 +296,15 @@ const VoiceIntelligenceInner: React.FC<{
     mixed: 0,
     unlikely: 0,
     unknown: 0,
-    likelyPct: null,
   };
+  const tone = vi.commentTone;
   const topObjections = vi.topObjections ?? [];
   const topCompetitors = vi.topCompetitors ?? [];
   const verbatimQuotes = vi.verbatimQuotes ?? [];
   const quoteClusters = vi.quoteClusters ?? [];
 
   const totalKnownIntent = intent.likely + intent.mixed + intent.unlikely;
+  // Bar widths only. The words next to the bar are recap counts.
   const likelyShare =
     totalKnownIntent > 0 ? Math.round((intent.likely / totalKnownIntent) * 100) : 0;
   const mixedShare =
@@ -269,10 +313,15 @@ const VoiceIntelligenceInner: React.FC<{
     totalKnownIntent > 0 ? Math.max(0, 100 - likelyShare - mixedShare) : 0;
 
   const hasSignals =
+    Boolean(tone) ||
     (vi.recapsAnalyzed ?? 0) > 0 ||
     topObjections.length > 0 ||
     topCompetitors.length > 0 ||
     verbatimQuotes.length > 0;
+
+  // Nothing found and nothing read are two different things.
+  const notesNotRead =
+    !vi.recapsAnalyzed && topObjections.length === 0 && topCompetitors.length === 0;
 
   if (!hasSignals && compact) {
     return null;
@@ -280,20 +329,21 @@ const VoiceIntelligenceInner: React.FC<{
 
   return (
     <section
-      className="spark-card p-5 sm:p-6 space-y-5"
-      aria-label="Shopper objections, purchase intent and competitor intelligence"
+      className={compact ? "space-y-5" : "spark-card p-5 sm:p-6 space-y-5"}
+      aria-label="Shopper objections, buying signals and competitors"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p
-            className="mono text-xs uppercase mb-1"
-            style={{ letterSpacing: "0.14em", ...META }}
-          >
-            Voice of the shopper · {vi.recapsAnalyzed} analyzed recaps
-          </p>
-          <h2 className="display text-base sm:text-lg font-bold m-0" style={TEXT}>
-            Objections, Purchase Intent &amp; Competitors
-          </h2>
+          <h2 className="spark-section-title">Objections, buying signals and competitors</h2>
+          {hasSignals ? (
+            <p className="spark-section-note tab-num">
+              AI reads the notes on approved recaps and sorts what shoppers said.
+              Counts are recaps, not shoppers.
+              {vi.recapsAnalyzed > 0
+                ? ` Objections, buying signals and competitors come from ${vi.recapsAnalyzed.toLocaleString()} ${recapWord(vi.recapsAnalyzed)} with notes it could sort.`
+                : ""}
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
@@ -312,32 +362,39 @@ const VoiceIntelligenceInner: React.FC<{
 
       {!hasSignals ? (
         <p className="text-xs m-0" style={META}>
-          Shopper objections, purchase intent, and competitor mentions appear here automatically as recaps are reviewed in this window.
+          {NOTES_NOT_READ}
         </p>
       ) : (
         <>
-          {/* Purchase-Intent Distribution Bar */}
+          {tone ? (
+            <div data-testid="voice-comment-tone" className="space-y-1 text-xs tab-num">
+              <p className="m-0 font-semibold" style={TEXT}>
+                Praise in {ofRecaps(tone.praiseRecaps, tone.recapsRead)} with shopper comments read
+              </p>
+              <p className="m-0" style={META}>
+                Complaints in {tone.complaintRecaps.toLocaleString()}, requests in{" "}
+                {tone.requestRecaps.toLocaleString()}. One recap can count more than once.
+              </p>
+            </div>
+          ) : null}
+
+          {/* Which way each recap's notes lean on buying, in recaps */}
           {totalKnownIntent > 0 ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold" style={TEXT}>
-                  Observed purchase intent
-                </span>
-                <span className="tab-num font-semibold" style={{ color: "var(--spark-lime)" }}>
-                  {intent.likelyPct != null ? `${intent.likelyPct}% likely to buy` : `${likelyShare}% likely`}
-                </span>
-              </div>
+            <div data-testid="voice-buying-lean">
+              <p className="mt-0 mb-2 text-xs tab-num font-semibold" style={TEXT}>
+                Notes leaned toward buying in {ofRecaps(intent.likely, totalKnownIntent)}
+              </p>
               <div
                 className="h-2.5 w-full rounded-full overflow-hidden flex"
                 style={{ background: "var(--spark-surface-2)" }}
                 role="img"
-                aria-label={`Purchase intent: ${likelyShare}% likely, ${mixedShare}% mixed, ${unlikelyShare}% unlikely`}
+                aria-label={`Recaps whose notes lean toward buying: ${intent.likely}, mixed: ${intent.mixed}, away from buying: ${intent.unlikely}`}
               >
                 {likelyShare > 0 ? (
                   <div
                     style={{
                       width: `${likelyShare}%`,
-                      background: "var(--spark-lime)",
+                      background: LEAN_COLORS[0],
                     }}
                   />
                 ) : null}
@@ -345,7 +402,7 @@ const VoiceIntelligenceInner: React.FC<{
                   <div
                     style={{
                       width: `${mixedShare}%`,
-                      background: "var(--spark-gold, #d97706)",
+                      background: LEAN_COLORS[1],
                     }}
                   />
                 ) : null}
@@ -353,125 +410,132 @@ const VoiceIntelligenceInner: React.FC<{
                   <div
                     style={{
                       width: `${unlikelyShare}%`,
-                      background: "var(--spark-orange)",
+                      background: LEAN_COLORS[2],
                     }}
                   />
                 ) : null}
               </div>
-              <div className="flex flex-wrap gap-4 text-xs tab-num" style={META}>
-                <span>Likely: {intent.likely} ({likelyShare}%)</span>
-                <span>Mixed: {intent.mixed} ({mixedShare}%)</span>
-                <span>Unlikely: {intent.unlikely} ({unlikelyShare}%)</span>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs tab-num" style={META}>
+                {(
+                  [
+                    ["Toward buying", intent.likely],
+                    ["Mixed", intent.mixed],
+                    ["Away from buying", intent.unlikely],
+                  ] as const
+                ).map(([label, count], i) => (
+                  <span key={label} className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-sm shrink-0"
+                      style={{ background: LEAN_COLORS[i] }}
+                    />
+                    {label}: {count}
+                  </span>
+                ))}
+                {intent.unknown > 0 ? (
+                  <span>Notes do not say: {intent.unknown} (left out)</span>
+                ) : null}
               </div>
             </div>
           ) : null}
 
           {/* Objections + Competitors 2-col */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div
-              className="rounded-xl p-4 space-y-3"
-              style={{
-                background: "var(--spark-surface-2, var(--spark-surface))",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              <div className="flex items-center gap-1.5 text-xs font-semibold" style={TEXT}>
-                <AlertCircle size={14} style={{ color: "var(--spark-orange)" }} />
-                <span>Top Shopper Objections</span>
-              </div>
-              {topObjections.length === 0 ? (
-                <p className="text-xs m-0" style={META}>
-                  No recurring objections logged in this period.
-                </p>
-              ) : (
-                <ul className="space-y-2.5 m-0 p-0 list-none">
-                  {topObjections.slice(0, compact ? 4 : 8).map((obj) => (
-                    <li
-                      key={obj.label}
-                      className="rounded-lg p-2.5 space-y-1"
-                      style={{
-                        background: "var(--spark-surface)",
-                        border: "1px solid var(--spark-border)",
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold" style={TEXT}>
-                          {obj.label}
-                        </span>
-                        <span className="chip chip-sm chip-orange tab-num">
-                          {obj.count} ({obj.sharePct}%)
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 text-xs" style={META}>
-                        {obj.topRetailers.length > 0 ? (
-                          <span>Chains: {obj.topRetailers.slice(0, 3).join(", ")}</span>
-                        ) : null}
-                        {obj.topMarkets.length > 0 ? (
-                          <span>· Markets: {obj.topMarkets.slice(0, 3).join(", ")}</span>
-                        ) : null}
-                        {obj.topSkus.length > 0 ? (
-                          <span>· SKUs: {obj.topSkus.slice(0, 2).join(", ")}</span>
-                        ) : null}
-                      </div>
-                      {!compact && obj.sampleQuotes[0] ? (
-                        <p className="text-xs italic m-0" style={META}>
-                          &ldquo;{obj.sampleQuotes[0]}&rdquo;
+          {notesNotRead ? (
+            <p className="text-xs m-0" style={META}>
+              {NOTES_NOT_READ}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div
+                className="rounded-xl p-4 space-y-3"
+                style={{
+                  background: "var(--spark-surface-2, var(--spark-surface))",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-semibold" style={TEXT}>
+                  <span>Top shopper objections</span>
+                </div>
+                {topObjections.length === 0 ? (
+                  <p className="text-xs m-0" style={META}>
+                    No objections found in the notes read.
+                  </p>
+                ) : (
+                  <ul className="space-y-2.5 m-0 p-0 list-none">
+                    {topObjections.slice(0, compact ? 4 : 8).map((obj) => (
+                      <li
+                        key={obj.label}
+                        className="rounded-lg p-2.5 space-y-1"
+                        style={{
+                          background: "var(--spark-surface)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold" style={TEXT}>
+                            {obj.label}
+                          </span>
+                          <span className="chip chip-sm chip-muted tab-num shrink-0 whitespace-nowrap">
+                            {ofRecaps(obj.count, vi.recapsAnalyzed)}
+                          </span>
+                        </div>
+                        <p className="m-0 text-xs" style={META}>
+                          {whereNamed(obj)}
                         </p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div
-              className="rounded-xl p-4 space-y-3"
-              style={{
-                background: "var(--spark-surface-2, var(--spark-surface))",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              <div className="flex items-center gap-1.5 text-xs font-semibold" style={TEXT}>
-                <Swords size={14} style={{ color: "var(--spark-text-secondary)" }} />
-                <span>Competitors Named at the Shelf</span>
+                        {!compact && obj.sampleQuotes[0] ? (
+                          <p className="text-xs italic m-0" style={META}>
+                            &ldquo;{obj.sampleQuotes[0]}&rdquo;
+                          </p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              {topCompetitors.length === 0 ? (
-                <p className="text-xs m-0" style={META}>
-                  No competitor brands named in reviewed recaps yet.
-                </p>
-              ) : (
-                <ul className="space-y-2.5 m-0 p-0 list-none">
-                  {topCompetitors.slice(0, compact ? 4 : 8).map((comp) => (
-                    <li
-                      key={comp.label}
-                      className="rounded-lg p-2.5 space-y-1"
-                      style={{
-                        background: "var(--spark-surface)",
-                        border: "1px solid var(--spark-border)",
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold" style={TEXT}>
-                          {comp.label}
-                        </span>
-                        <span className="chip chip-sm chip-muted tab-num">
-                          {comp.count} mention{comp.count === 1 ? "" : "s"} ({comp.sharePct}%)
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 text-xs" style={META}>
-                        {comp.topRetailers.length > 0 ? (
-                          <span>Chains: {comp.topRetailers.slice(0, 3).join(", ")}</span>
-                        ) : null}
-                        {comp.topMarkets.length > 0 ? (
-                          <span>· Markets: {comp.topMarkets.slice(0, 3).join(", ")}</span>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+
+              <div
+                className="rounded-xl p-4 space-y-3"
+                style={{
+                  background: "var(--spark-surface-2, var(--spark-surface))",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-semibold" style={TEXT}>
+                  <span>Competitors named in recap notes</span>
+                </div>
+                {topCompetitors.length === 0 ? (
+                  <p className="text-xs m-0" style={META}>
+                    No competitor brands named in the notes read.
+                  </p>
+                ) : (
+                  <ul className="space-y-2.5 m-0 p-0 list-none">
+                    {topCompetitors.slice(0, compact ? 4 : 8).map((comp) => (
+                      <li
+                        key={comp.label}
+                        className="rounded-lg p-2.5 space-y-1"
+                        style={{
+                          background: "var(--spark-surface)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold" style={TEXT}>
+                            {comp.label}
+                          </span>
+                          <span className="chip chip-sm chip-muted tab-num shrink-0 whitespace-nowrap">
+                            {ofRecaps(comp.count, vi.recapsAnalyzed)}
+                          </span>
+                        </div>
+                        <p className="m-0 text-xs" style={META}>
+                          {whereNamed({ ...comp, topSkus: [] })}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Slice Breakdown Table (Full View) */}
           {!compact &&
@@ -529,6 +593,7 @@ const VoiceIntelligenceInner: React.FC<{
                         }
                       >
                         <button
+                          data-print-keep
                           type="button"
                           onClick={() => toggleSliceSort("label")}
                           className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline"
@@ -560,6 +625,7 @@ const VoiceIntelligenceInner: React.FC<{
                         }
                       >
                         <button
+                          data-print-keep
                           type="button"
                           onClick={() => toggleSliceSort("recapsCount")}
                           className="inline-flex items-center gap-1 justify-end ml-auto bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline"
@@ -574,31 +640,34 @@ const VoiceIntelligenceInner: React.FC<{
                           <ArrowUpDown size={11} aria-hidden="true" />
                         </button>
                       </th>
-                      <th
-                        className="py-2 px-2 font-semibold text-right whitespace-nowrap"
-                        aria-sort={
-                          sliceSortKey === "likelyPct"
-                            ? sliceSortDir === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <button
-                          type="button"
-                          onClick={() => toggleSliceSort("likelyPct")}
-                          className="inline-flex items-center gap-1 justify-end ml-auto bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline"
-                          style={{
-                            color:
-                              sliceSortKey === "likelyPct"
-                                ? "var(--spark-text)"
-                                : "var(--spark-text-meta)",
-                          }}
+                      {basicsOnly ? null : (
+                        <th
+                          className="py-2 px-2 font-semibold text-right whitespace-nowrap"
+                          aria-sort={
+                            sliceSortKey === "leaned"
+                              ? sliceSortDir === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
                         >
-                          <span>Likely %</span>
-                          <ArrowUpDown size={11} aria-hidden="true" />
-                        </button>
-                      </th>
+                          <button
+                            data-print-keep
+                            type="button"
+                            onClick={() => toggleSliceSort("leaned")}
+                            className="inline-flex items-center gap-1 justify-end ml-auto bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer hover:underline"
+                            style={{
+                              color:
+                                sliceSortKey === "leaned"
+                                  ? "var(--spark-text)"
+                                  : "var(--spark-text-meta)",
+                            }}
+                          >
+                            <span>Leaned toward buying</span>
+                            <ArrowUpDown size={11} aria-hidden="true" />
+                          </button>
+                        </th>
+                      )}
                       <th className="py-2 px-3 font-semibold">Top objections</th>
                       <th className="py-2 pl-2 pr-3 font-semibold">Competitors</th>
                     </tr>
@@ -609,7 +678,8 @@ const VoiceIntelligenceInner: React.FC<{
                         row.recapsCount,
                         maxSliceRecaps,
                       );
-                      const isLowSample = row.recapsCount < 3;
+                      const base = row.intentRecaps ?? 0;
+                      const hasLean = row.likelyRecaps != null && base > 0;
                       return (
                         <tr
                           key={`${row.dimension}-${row.label}`}
@@ -645,30 +715,14 @@ const VoiceIntelligenceInner: React.FC<{
                               </div>
                             </div>
                           </td>
-                          <td
-                            className="py-2 px-2 text-right tab-num font-semibold whitespace-nowrap"
-                            style={isLowSample ? META : TEXT}
-                          >
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <span>
-                                {row.likelyPct != null ? `${row.likelyPct}%` : "—"}
-                              </span>
-                              {isLowSample && row.likelyPct != null ? (
-                                <span
-                                  data-testid="voice-low-sample-badge"
-                                  className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
-                                  style={{
-                                    background: "var(--spark-surface-2)",
-                                    color: "var(--spark-text-meta)",
-                                    border: "1px solid var(--spark-border)",
-                                  }}
-                                  title="Low sample size (fewer than 3 recaps)"
-                                >
-                                  n={row.recapsCount}
-                                </span>
-                              ) : null}
-                            </div>
-                          </td>
+                          {basicsOnly ? null : (
+                            <td
+                              className="py-2 px-2 text-right tab-num font-semibold whitespace-nowrap"
+                              style={base < 3 ? META : TEXT}
+                            >
+                              {hasLean ? ofRecaps(row.likelyRecaps ?? 0, base) : "—"}
+                            </td>
+                          )}
                           <td className="py-2 px-3" style={META}>
                             {row.topObjections.length > 0
                               ? row.topObjections.slice(0, 2).join(", ")
@@ -694,10 +748,10 @@ const VoiceIntelligenceInner: React.FC<{
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5 text-xs font-semibold" style={TEXT}>
                   <MessageSquareQuote size={14} style={{ color: "var(--spark-lime)" }} />
-                  <span>Repeating Shopper Quote Clusters</span>
+                  <span>Repeating shopper quotes</span>
                 </div>
                 <span className="text-xs" style={META}>
-                  Grouped semantically across stores &amp; markets
+                  Similar quotes grouped by AI
                 </span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -737,7 +791,7 @@ const VoiceIntelligenceInner: React.FC<{
             <div className="space-y-2.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold" style={TEXT}>
                 <MessageSquareQuote size={14} style={{ color: "var(--spark-lime)" }} />
-                <span>Verbatim Field Quotes</span>
+                <span>Quotes from recap notes</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {verbatimQuotes.slice(0, 6).map((q, idx) => (
@@ -766,16 +820,15 @@ const VoiceIntelligenceInner: React.FC<{
   );
 };
 
-export const VoiceIntelligencePanel: React.FC<{
-  tenantId: string;
-  startDate?: string | null;
-  endDate?: string | null;
-  scope?: ActiveTerritoryScope;
-  compact?: boolean;
-}> = (props) => {
+export const VoiceIntelligencePanel: React.FC<
+  VoicePanelProps & {
+    /** Goes on the panel itself, so an empty one leaves no line or gap. */
+    className?: string;
+  }
+> = ({ className = "", ...props }) => {
   if (!props.tenantId) return null;
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 empty:hidden ${className}`.trim()}>
       <ErrorBoundary fallback={null}>
         <Suspense fallback={null}>
           <SentimentStripInner tenantId={props.tenantId} />
@@ -783,7 +836,9 @@ export const VoiceIntelligencePanel: React.FC<{
       </ErrorBoundary>
       <ErrorBoundary fallback={null}>
         <Suspense fallback={<VoiceIntelligenceSkeleton compact={props.compact} />}>
-          <VoiceIntelligenceInner {...props} />
+          <ErrorBoundary fallback={<VoiceIntelligenceInner {...props} basicsOnly />}>
+            <VoiceIntelligenceInner {...props} />
+          </ErrorBoundary>
         </Suspense>
       </ErrorBoundary>
     </div>

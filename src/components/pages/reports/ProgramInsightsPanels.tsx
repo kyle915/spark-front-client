@@ -7,8 +7,8 @@ import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   ArrowRight,
+  ArrowUpRight,
   Briefcase,
-  Camera,
   MoveHorizontal,
   Tag,
   TrendingUp,
@@ -22,7 +22,11 @@ import {
 } from "@/store/buyerPackStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { approvedRecapsLabel, countedForConversion } from "@/lib/resultLabels";
+import { ScrollTable } from "@/shared/ScrollTable";
 import { CanEdit } from "@/shared/ViewOnly";
+import { useFoldNumber } from "@/shared/foldOnPhone";
+import { useViewOnly } from "@/hooks/useViewOnly";
 
 export type InsightsData = NonNullable<
   InsightsQueryType["response"]["tenantProgramDashboardInsights"]
@@ -38,6 +42,8 @@ const fmtMoney = (v: number | null | undefined) =>
 
 const fmtInt = (v: number | null | undefined) =>
   v != null && Number.isFinite(v) ? Math.round(v).toLocaleString("en-US") : "0";
+
+const countOf = (n: number, noun: string): string => `${fmtInt(n)} ${noun}${n === 1 ? "" : "s"}`;
 
 const fmtShortDate = (iso: string | null | undefined): string => {
   if (!iso) return "";
@@ -85,8 +91,8 @@ export const MsrpDispersionPanel: React.FC<{
     >
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-          <p className="label-mini m-0">Retailer price dispersion &amp; MSRP</p>
-          <p className="text-xs mt-1 m-0" style={metaStyle}>
+          <h2 className="spark-section-title">Retailer price dispersion &amp; MSRP</h2>
+          <p className="spark-section-note">
             Observed shelf and receipt unit prices across {data.totalObservations}{" "}
             reading{data.totalObservations === 1 ? "" : "s"}
             {data.targetMsrp != null
@@ -142,8 +148,8 @@ export const MsrpDispersionPanel: React.FC<{
               : Math.abs(variance) <= 5
                 ? "var(--spark-ok-ink)"
                 : variance > 5
-                  ? "var(--spark-orange, #c2410c)"
-                  : "var(--spark-info-ink)";
+                  ? "var(--spark-text)"
+                  : "var(--spark-text-secondary)";
           const hasRange = row.minPrice != null && row.maxPrice != null;
           const leftPct = hasRange ? pct(row.minPrice!) : 0;
           const widthPct = hasRange
@@ -154,28 +160,29 @@ export const MsrpDispersionPanel: React.FC<{
           return (
             <div
               key={row.chain}
-              className="grid grid-cols-1 sm:grid-cols-[170px_minmax(0,1fr)_140px] items-center gap-2 sm:gap-4 py-1.5"
+              className="grid grid-cols-1 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,10rem)] items-center gap-2 sm:gap-4 py-1.5"
             >
-              <div className="min-w-0 flex items-center gap-1.5">
+              <div className="min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 {onCrossFilterChain ? (
                   <button
+                    data-print-keep
                     type="button"
                     onClick={() => onCrossFilterChain(row.chain)}
-                    className="text-left text-sm font-medium truncate hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                    className="min-w-0 text-left text-sm font-medium break-words hover:underline bg-transparent border-0 p-0 cursor-pointer"
                     style={{ color: "var(--spark-text)" }}
                     title={`Filter report to ${row.chain}`}
                   >
                     {row.chain}
                   </button>
                 ) : (
-                  <span className="text-sm font-medium truncate">{row.chain}</span>
+                  <span className="min-w-0 text-sm font-medium break-words">{row.chain}</span>
                 )}
                 {row.missingPriceTagCount > 0 ? (
                   <span
                     className="shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded-full tab-num"
                     style={{
-                      background: "rgba(239, 90, 42, 0.12)",
-                      color: "var(--spark-orange, #c2410c)",
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text-secondary)",
                     }}
                     title={`${row.missingPriceTagCount} shelf photo${row.missingPriceTagCount === 1 ? "" : "s"} missing a visible price tag`}
                   >
@@ -227,7 +234,7 @@ export const MsrpDispersionPanel: React.FC<{
                 ) : null}
               </div>
 
-              <div className="flex items-baseline justify-between sm:justify-end gap-2 tab-num text-xs">
+              <div className="flex flex-wrap items-baseline justify-between sm:justify-end gap-x-2 tab-num text-xs">
                 <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
                   {fmtMoney(row.medianPrice)}
                 </span>
@@ -237,7 +244,7 @@ export const MsrpDispersionPanel: React.FC<{
                   </span>
                 ) : null}
                 <span className="text-xs" style={metaStyle}>
-                  n={row.observations}
+                  {countOf(row.observations, "price")}
                 </span>
               </div>
             </div>
@@ -275,34 +282,54 @@ export const MsrpDispersionPanel: React.FC<{
 
 // ── 2. Trial-to-Sale Funnel & SKU Performance Quadrant ──────────────────────
 
+const INK_TINT = "rgba(var(--spark-ink-rgb), 0.1)";
+
 const QUADRANT_META: Record<
   string,
-  { label: string; color: string; bg: string; hint: string }
+  { label: string; one: string; color: string; bg: string; leadsOn: string }
 > = {
   workhorse_winner: {
-    label: "Workhorse Winners",
+    label: "Top performers",
+    one: "Top performer",
     color: "var(--spark-ok-ink)",
     bg: "var(--spark-ok-bg)",
-    hint: "High reach + high conversion",
+    leadsOn: "on samples and conversion",
   },
   hidden_gem: {
-    label: "Hidden Gems",
-    color: "var(--spark-info-ink)",
-    bg: "var(--spark-info-bg)",
-    hint: "High conversion, ready for more demos",
+    label: "Hidden gems",
+    one: "Hidden gem",
+    color: "var(--spark-text)",
+    bg: INK_TINT,
+    leadsOn: "on conversion only",
   },
   traffic_driver: {
-    label: "Traffic Drivers",
-    color: "var(--spark-warn-badge-ink)",
-    bg: "var(--spark-warn-badge-bg)",
-    hint: "High sampling volume, lower close rate",
+    label: "Traffic drivers",
+    one: "Traffic driver",
+    color: "var(--spark-text)",
+    bg: "var(--spark-surface-2)",
+    leadsOn: "on samples only",
   },
   slow_mover: {
-    label: "Slow Movers",
+    label: "Slow movers",
+    one: "Slow mover",
     color: "var(--spark-text-secondary)",
     bg: "var(--spark-surface-2)",
-    hint: "Lower reach & conversion",
+    leadsOn: "on neither",
   },
+};
+
+/** What the group names mean, for the groups that are there. */
+const skuGroupsExplained = (
+  items: ReadonlyArray<{ readonly quadrant: string }>,
+): string => {
+  const groups = Object.entries(QUADRANT_META)
+    .filter(([key]) => items.some((i) => i.quadrant === key))
+    .map(([, { label, leadsOn }], i) =>
+      [label.toLowerCase(), i === 0 ? "match or beat it" : "", leadsOn]
+        .filter(Boolean)
+        .join(" "),
+    );
+  return groups.length > 0 ? `Compared with the median SKU, ${groups.join(", ")}.` : "";
 };
 
 export const FunnelAndSkuQuadrantPanel: React.FC<{
@@ -327,51 +354,66 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
   const hasFunnel =
     funnel.visitsCount > 0 &&
     (funnel.consumersSampled > 0 || funnel.unitsSold > 0);
+  useFoldNumber(
+    funnel.conversionPct != null
+      ? `${funnel.conversionPct.toFixed(1)}% conversion`
+      : hasFunnel
+        ? `${fmtInt(funnel.unitsSold)} sold`
+        : null,
+  );
 
   if (!hasFunnel && skuItems.length === 0) return null;
 
-  const funnelTop = Math.max(
-    1,
-    funnel.consumersSampled,
-    funnel.samplesPoured,
-    funnel.unitsSold,
-  );
-  const funnelSteps = [
+  // Sampled and poured cover every approved recap, so they are counts beside
+  // the funnel. The bars are the two figures the conversion rate is made of.
+  const plainCounts = [
     {
       label: "Consumers sampled",
       value: funnel.consumersSampled,
-      note: `${fmtInt(funnel.visitsCount)} approved demos`,
-      pct: Math.max(8, Math.round((funnel.consumersSampled / funnelTop) * 100)),
-      accent: false,
+      note: approvedRecapsLabel(funnel.visitsCount),
     },
     ...(funnel.samplesPoured > 0
       ? [
           {
             label: "Samples poured",
             value: funnel.samplesPoured,
-            note:
-              funnel.samplesPerConsumer != null
-                ? `${funnel.samplesPerConsumer.toFixed(1)} per consumer`
-                : "Across attributed SKUs",
-            pct: Math.max(
-              8,
-              Math.round((funnel.samplesPoured / funnelTop) * 100),
-            ),
-            accent: false,
+            note: "Recorded by SKU",
           },
         ]
       : []),
-    {
+  ];
+  const counted = countedForConversion(funnel.conversionBase);
+  const funnelTop = Math.max(1, funnel.conversionBase, funnel.unitsSold);
+  const barPct = (value: number) =>
+    Math.max(8, Math.round((value / funnelTop) * 100));
+  const funnelSteps = counted
+    ? [
+        {
+          label: "Counted for conversion",
+          value: funnel.conversionBase,
+          note: "On retail and on-premise recaps",
+          pct: barPct(funnel.conversionBase),
+          accent: false,
+        },
+        {
+          label: "Units sold",
+          value: funnel.unitsSold,
+          note:
+            funnel.conversionPct != null
+              ? `${funnel.conversionPct.toFixed(1)}% ${counted}`
+              : counted,
+          pct: barPct(funnel.unitsSold),
+          accent: true,
+        },
+      ]
+    : [];
+  if (!counted) {
+    plainCounts.push({
       label: "Units sold",
       value: funnel.unitsSold,
-      note:
-        funnel.conversionPct != null
-          ? `${funnel.conversionPct.toFixed(1)}% trial-to-sale`
-          : "Recorded demo sales",
-      pct: Math.max(8, Math.round((funnel.unitsSold / funnelTop) * 100)),
-      accent: true,
-    },
-  ];
+      note: "On retail and on-premise recaps",
+    });
+  }
 
   const visibleSkus =
     activeQuad === "all"
@@ -380,18 +422,17 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
 
   return (
     <section
-      aria-label="Trial to sale funnel and SKU quadrant"
-      className="pt-5"
-      style={hairlineBorder}
+      aria-label="Sampled to sold and SKU performance"
+      className="pt-5 border-t border-spark-hairline first:pt-0 first:border-t-0"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-          <p className="label-mini m-0">
-            Trial-to-sale funnel &amp; SKU performance quadrant
-          </p>
-          <p className="text-xs mt-1 m-0" style={metaStyle}>
-            How sampling traffic converts into retail units and which SKUs lead
-            on both reach and close rate.
+          <h2 className="spark-section-title" data-fold-title>
+            Sampled to sold, and how each SKU performs
+          </h2>
+          <p className="spark-section-note">
+            Units sold against the people or samples counted for conversion, and
+            which SKUs lead on both reach and close rate.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -428,6 +469,19 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
       <div className="grid gap-6 lg:grid-cols-12 items-start">
         {hasFunnel ? (
           <div className="lg:col-span-5 space-y-3">
+            <dl className="grid grid-cols-2 gap-3 mx-0 mt-0 mb-3 text-xs tab-num">
+              {plainCounts.map((item) => (
+                <div key={item.label}>
+                  <dt className="font-semibold text-spark-text">{item.label}</dt>
+                  <dd className="m-0 mt-0.5">
+                    <span className="block font-bold text-sm">
+                      {fmtInt(item.value)}
+                    </span>
+                    <span style={metaStyle}>{item.note}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
             {funnelSteps.map((step) => (
               <div key={step.label} className="space-y-1">
                 <div className="flex items-baseline justify-between gap-2 text-xs">
@@ -494,9 +548,9 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                 ) : null}
                 {funnel.ntbSharePct != null ? (
                   <>
-                    <div>
+                    <div className={funnel.brandSpend == null ? "col-span-2" : undefined}>
                       <p className="text-xs font-medium m-0" style={metaStyle}>
-                        % New-to-Brand
+                        New to the brand
                       </p>
                       <p
                         className="text-sm font-bold m-0 mt-0.5"
@@ -504,16 +558,18 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       >
                         {funnel.ntbSharePct.toFixed(1)}%
                       </p>
-                      {funnel.firstTimeConsumers > 0 ? (
+                      {funnel.firstTimeBase > 0 ? (
                         <p className="text-xs m-0" style={metaStyle}>
-                          {fmtInt(funnel.firstTimeConsumers)} new triers
+                          {fmtInt(funnel.firstTimeConsumers)} of{" "}
+                          {fmtInt(funnel.firstTimeBase)} people sampled where an
+                          answer was recorded
                         </p>
                       ) : null}
                     </div>
                     {funnel.costPerNtbTrier != null ? (
                       <div>
                         <p className="text-xs font-medium m-0" style={metaStyle}>
-                          Cost / NTB trier
+                          Cost per new consumer
                         </p>
                         <p className="text-sm font-bold m-0 mt-0.5">
                           {fmtMoney(funnel.costPerNtbTrier)}
@@ -529,8 +585,12 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
 
         {skuItems.length > 0 ? (
           <div className={hasFunnel ? "lg:col-span-7" : "lg:col-span-12"}>
+            <p className="text-xs m-0 mb-2" style={metaStyle}>
+              {skuGroupsExplained(skuItems)}
+            </p>
             <div className="flex flex-wrap items-center gap-1.5 mb-3">
               <button
+                data-print-keep
                 type="button"
                 onClick={() => setActiveQuad("all")}
                 className="px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer transition"
@@ -556,6 +616,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                 const active = activeQuad === key;
                 return (
                   <button
+                    data-print-keep
                     key={key}
                     type="button"
                     onClick={() => setActiveQuad(active ? "all" : key)}
@@ -565,7 +626,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       color: info.color,
                       border: `1px solid ${active ? info.color : "var(--spark-border)"}`,
                     }}
-                    title={info.hint}
+                    title={skuGroupsExplained([{ quadrant: key }])}
                   >
                     {info.label} ({count})
                   </button>
@@ -573,7 +634,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
               })}
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))]">
               {visibleSkus.slice(0, 8).map((sku) => {
                 const qInfo =
                   QUADRANT_META[sku.quadrant] ?? QUADRANT_META.slow_mover;
@@ -581,17 +642,17 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                 return (
                   <div
                     key={sku.productId}
-                    className="group/row rounded-xl px-3 py-2.5 flex flex-col justify-between gap-2"
+                    className="group/row min-w-0 rounded-xl px-3 py-2.5 flex flex-col justify-between gap-2"
                     style={{
                       border: "1px solid var(--spark-hairline, var(--spark-border))",
                       background: "var(--spark-surface)",
                     }}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
+                    <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
+                      <div className="min-w-0 flex-1 basis-40">
                         <Link
                           to={scorecardHref}
-                          className="block text-xs font-semibold truncate no-underline hover:underline"
+                          className="block text-xs font-semibold break-words no-underline hover:underline"
                           style={{ color: "var(--spark-text)" }}
                           title={`Inspect ${sku.productName} in Flavor & SKU Scorecard`}
                         >
@@ -601,10 +662,10 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                           {fmtInt(sku.samplesCount)} samples · {fmtInt(sku.unitsSold)}{" "}
                           sold
                           {sku.conversionPct != null
-                            ? ` · ${sku.conversionPct.toFixed(1)}% conv`
+                            ? ` · ${sku.conversionPct.toFixed(1)}%\u00a0conv`
                             : ""}
                           {sku.firstTimePct != null
-                            ? ` · ${sku.firstTimePct.toFixed(0)}% NTB`
+                            ? ` · ${sku.firstTimePct.toFixed(0)}% new to the brand`
                             : ""}
                         </p>
                       </div>
@@ -612,11 +673,11 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                         className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full"
                         style={{ background: qInfo.bg, color: qInfo.color }}
                       >
-                        {qInfo.label.split(" ")[0]}
+                        {qInfo.one}
                       </span>
                     </div>
                     <div
-                      className="flex items-center justify-between gap-2 pt-1.5"
+                      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1.5"
                       style={hairlineBorder}
                     >
                       <RowRevealAction label={sku.productName}>
@@ -641,10 +702,11 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       </RowRevealAction>
                       <Link
                         to={scorecardHref}
-                        className="inline-flex items-center gap-0.5 text-xs font-medium no-underline hover:underline whitespace-nowrap"
+                        className="ml-auto inline-flex items-center gap-0.5 text-xs font-medium no-underline hover:underline whitespace-nowrap"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
-                        <span>Scorecard ↗</span>
+                        <span>Scorecard</span>
+                        <ArrowUpRight size={12} aria-hidden />
                       </Link>
                     </div>
                   </div>
@@ -658,7 +720,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
       {((funnel.topNtbRetailers?.length ?? 0) > 0 ||
         skuItems.some((s) => s.firstTimePct != null)) ? (
         <div
-          className="mt-4 rounded-lg p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3"
+          className="mt-4 rounded-lg p-3.5 grid grid-cols-1 md:grid-cols-2 md:has-[>:only-child]:grid-cols-1 gap-3"
           style={{
             background: "var(--spark-surface-2)",
           }}
@@ -675,6 +737,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                 {(funnel.topNtbRetailers ?? []).slice(0, 4).map((r) =>
                   onCrossFilterChain ? (
                     <button
+                      data-print-keep
                       key={r.retailer}
                       type="button"
                       onClick={() => onCrossFilterChain(r.retailer)}
@@ -690,7 +753,9 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       <span style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}>
                         {r.ntbSharePct.toFixed(0)}% new
                       </span>
-                      <span style={metaStyle}>({fmtInt(r.firstTimeConsumers)})</span>
+                      <span style={metaStyle}>
+                        ({fmtInt(r.firstTimeConsumers)} of {fmtInt(r.sampledBase)})
+                      </span>
                     </button>
                   ) : (
                     <span
@@ -706,7 +771,9 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                       <span style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}>
                         {r.ntbSharePct.toFixed(0)}% new
                       </span>
-                      <span style={metaStyle}>({fmtInt(r.firstTimeConsumers)})</span>
+                      <span style={metaStyle}>
+                        ({fmtInt(r.firstTimeConsumers)} of {fmtInt(r.sampledBase)})
+                      </span>
                     </span>
                   ),
                 )}
@@ -776,8 +843,8 @@ const ACTION_BUCKETS = [
   {
     key: "fix_placement_price",
     label: "Fix placement / price",
-    tone: "var(--spark-info-ink)",
-    bg: "var(--spark-info-bg)",
+    tone: "var(--spark-text)",
+    bg: INK_TINT,
   },
   {
     key: "deprioritize",
@@ -793,6 +860,15 @@ const ACTION_BUCKETS = [
   },
 ] as const;
 
+/** A store is never fully in stock and out of stock in the same line. */
+const inStockText = (inStockPct: number, shortVisits: number): string => {
+  if (shortVisits === 0) return `${inStockPct.toFixed(0)}%`;
+  const visits = `${shortVisits} ${shortVisits === 1 ? "visit" : "visits"}`;
+  return inStockPct >= 100
+    ? `Empty spot at ${visits}`
+    : `${Math.min(99, Math.round(inStockPct))}%, out or an empty spot at ${visits}`;
+};
+
 export const StoreActionMatrixPanel: React.FC<{
   data: InsightsData["storeActionMatrix"];
   tenantId: string;
@@ -801,6 +877,7 @@ export const StoreActionMatrixPanel: React.FC<{
   onCrossFilterChain?: (chain: string) => void;
 }> = ({ data, tenantId, startDate, endDate, onCrossFilterChain }) => {
   const [selectedBucket, setSelectedBucket] = useState<string>("all");
+  const viewOnly = useViewOnly();
   const rows = data.rows ?? [];
   if (rows.length === 0) return null;
 
@@ -838,10 +915,10 @@ export const StoreActionMatrixPanel: React.FC<{
     >
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div>
-          <p className="label-mini m-0">
+          <h2 className="spark-section-title">
             What to do at each store
-          </p>
-          <p className="text-xs mt-1 m-0" style={metaStyle}>
+          </h2>
+          <p className="spark-section-note">
             {data.totalStores} store{data.totalStores === 1 ? "" : "s"} sorted by
             conversion and shelf stock. A store needs 30 samples before it gets
             a recommendation
@@ -855,6 +932,7 @@ export const StoreActionMatrixPanel: React.FC<{
 
       <div className="flex flex-wrap items-center gap-1.5 mb-3">
         <button
+          data-print-keep
           type="button"
           onClick={() => setSelectedBucket("all")}
           className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition tab-num"
@@ -879,6 +957,7 @@ export const StoreActionMatrixPanel: React.FC<{
           const active = selectedBucket === b.key;
           return (
             <button
+              data-print-keep
               key={b.key}
               type="button"
               onClick={() => setSelectedBucket(active ? "all" : b.key)}
@@ -906,7 +985,13 @@ export const StoreActionMatrixPanel: React.FC<{
           </CanEdit>
           {rebookVisits > 0 ? (
             <p className="text-xs m-0" style={metaStyle}>
-              These stores averaged {(rebookUnits / rebookVisits).toFixed(1)} units
+              {viewOnly ? (
+                <>
+                  <span className="font-semibold text-spark-text">Stores worth rebooking:</span>{" "}
+                  {rebookStores.map((r) => r.label).join(" · ")}.{" "}
+                </>
+              ) : null}
+              {rebookStores.length === 1 ? "This store" : "These stores"} averaged {(rebookUnits / rebookVisits).toFixed(1)} units
               sold per demo over {rebookVisits.toLocaleString("en-US")} demo
               {rebookVisits === 1 ? "" : "s"} in this period.
             </p>
@@ -916,7 +1001,7 @@ export const StoreActionMatrixPanel: React.FC<{
 
       <StoreConversionScatter rows={rows} median={data.medianConversionPct} />
 
-      <div className="overflow-x-auto -mx-1 px-1">
+      <ScrollTable className="-mx-1 px-1">
         <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
           <thead>
             <tr
@@ -925,7 +1010,7 @@ export const StoreActionMatrixPanel: React.FC<{
                 color: "var(--spark-text-meta)",
               }}
             >
-              <th className="text-left font-medium py-2 pr-3">Store</th>
+              <th className="text-left font-medium py-2 pr-3 min-w-56">Store</th>
               <th className="text-left font-medium py-2 px-2">Action</th>
               <th className="text-right font-medium py-2 px-2">Samples</th>
               <th className="text-right font-medium py-2 px-2">Sold</th>
@@ -950,6 +1035,7 @@ export const StoreActionMatrixPanel: React.FC<{
                   <td className="py-2.5 pr-3 max-w-[260px]">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <button
+                        data-print-keep
                         type="button"
                         onClick={() =>
                           useStoreSheetStore.getState().openStoreSheet({
@@ -957,7 +1043,7 @@ export const StoreActionMatrixPanel: React.FC<{
                             fallbackTitle: row.storeName,
                           })
                         }
-                        className="text-left font-semibold truncate hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                        className="text-left font-semibold hover:underline bg-transparent border-0 p-0 cursor-pointer"
                         style={{ color: "var(--spark-text)" }}
                       >
                         {row.storeName}
@@ -968,13 +1054,10 @@ export const StoreActionMatrixPanel: React.FC<{
                         </span>
                       ) : null}
                     </div>
-                    <p
-                      className="text-xs mt-0.5 m-0 truncate"
-                      style={metaStyle}
-                      title={row.reason}
-                    >
+                    <p className="text-xs mt-0.5 m-0" style={metaStyle}>
                       {onCrossFilterChain && banner ? (
                         <button
+                          data-print-keep
                           type="button"
                           onClick={() => onCrossFilterChain(banner)}
                           className="underline decoration-dotted bg-transparent border-0 p-0 mr-1.5 cursor-pointer"
@@ -1011,18 +1094,17 @@ export const StoreActionMatrixPanel: React.FC<{
                       ? `${row.conversionPct.toFixed(1)}%`
                       : "—"}
                   </td>
-                  <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
+                  <td className="py-2.5 px-2 text-right tab-num">
                     {row.inStockPct != null ? (
                       <span
                         style={{
                           color:
-                            row.oosCount > 0 || row.inStockPct < 80
+                            row.oosCount > 0
                               ? "var(--spark-orange, #c2410c)"
-                              : "var(--spark-ok-ink)",
+                              : "var(--spark-text)",
                         }}
                       >
-                        {row.inStockPct.toFixed(0)}%
-                        {row.oosCount > 0 ? ` (${row.oosCount} OOS)` : ""}
+                        {inStockText(row.inStockPct, row.oosCount)}
                       </span>
                     ) : (
                       <span style={metaStyle}>—</span>
@@ -1065,7 +1147,7 @@ export const StoreActionMatrixPanel: React.FC<{
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollTable>
     </section>
   );
 };
@@ -1111,10 +1193,10 @@ export const ShelfBeforeAfterPanel: React.FC<{
     >
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div>
-          <p className="label-mini m-0">
+          <h2 className="spark-section-title">
             Shelf progress across repeat visits
-          </p>
-          <p className="text-xs mt-1 m-0" style={metaStyle}>
+          </h2>
+          <p className="spark-section-note">
             Track facings expansion and drag the divider to compare earliest vs.
             latest shelf execution.
           </p>
@@ -1129,17 +1211,11 @@ export const ShelfBeforeAfterPanel: React.FC<{
                     color: "var(--spark-ok-ink)",
                     border: "1px solid var(--spark-ok-border)",
                   }
-                : active.facingsDelta < 0
-                  ? {
-                      background: "rgba(239, 90, 42, 0.12)",
-                      color: "var(--spark-orange, #c2410c)",
-                      border: "1px solid rgba(239, 90, 42, 0.28)",
-                    }
-                  : {
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text-secondary)",
-                      border: "1px solid var(--spark-border)",
-                    }
+                : {
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
+                  }
             }
           >
             <TrendingUp size={12} aria-hidden />
@@ -1344,14 +1420,16 @@ export const ShelfBeforeAfterPanel: React.FC<{
                   style={{
                     color:
                       snap.inStock === false
-                        ? "var(--spark-orange, #c2410c)"
+                        ? "var(--spark-text)"
                         : snap.inStock === true
                           ? "var(--spark-ok-ink)"
                           : "var(--spark-text-meta)",
                   }}
                 >
                   {snap.inStock === false
-                    ? "OOS"
+                    ? snap.emptySpot
+                      ? "Empty spot"
+                      : "Not on shelf"
                     : snap.inStock === true
                       ? "In stock"
                       : "—"}
@@ -1367,6 +1445,13 @@ export const ShelfBeforeAfterPanel: React.FC<{
 };
 
 // ── 5. Shelf Placement, Promo-Tag Lift & Adjacent Shelf Competitors ──────────
+
+const comparesPromo = (promo: InsightsData["shelfPlacementLift"]["promoTag"] | undefined): boolean =>
+  (promo?.promoVisits ?? 0) > 0 || (promo?.regularVisits ?? 0) > 0;
+
+const hasShelfPlacement = (data: InsightsData["shelfPlacementLift"] | undefined): boolean =>
+  Boolean(data?.placements?.length || data?.adjacentCompetitors?.length) ||
+  comparesPromo(data?.promoTag);
 
 export const ShelfPlacementAndPromoLiftPanel: React.FC<{
   data: InsightsData["shelfPlacementLift"];
@@ -1386,17 +1471,9 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
   );
 
   const promo = data?.promoTag;
-  const hasPromoComparison =
-    Boolean(promo) &&
-    ((promo?.promoVisits ?? 0) > 0 || (promo?.regularVisits ?? 0) > 0);
+  const hasPromoComparison = comparesPromo(promo);
 
-  if (
-    placements.length === 0 &&
-    !hasPromoComparison &&
-    competitors.length === 0
-  ) {
-    return null;
-  }
+  if (!hasShelfPlacement(data)) return null;
 
   return (
     <section
@@ -1406,10 +1483,10 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="label-mini m-0">
+          <h2 className="spark-section-title">
             Shelf placement &amp; promo-tag conversion lift
-          </p>
-          <p className="text-xs mt-1 m-0" style={metaStyle}>
+          </h2>
+          <p className="spark-section-note">
             Units sold per demo and conversion across {data.auditedVisits} audited
             shelf visit{data.auditedVisits === 1 ? "" : "s"}.
           </p>
@@ -1442,13 +1519,13 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
                 <div className="flex items-baseline justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className="font-semibold truncate"
+                      className="font-semibold break-words"
                       style={{ color: "var(--spark-text)" }}
                     >
                       {row.label}
                     </span>
                     <span className="text-xs tab-num" style={metaStyle}>
-                      n={row.visits}
+                      {countOf(row.visits, "visit")}
                     </span>
                   </div>
                   <div className="flex items-baseline gap-2 tab-num shrink-0">
@@ -1468,7 +1545,7 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
                           color:
                             row.liftVsAislePct > 0
                               ? "var(--spark-ok-ink)"
-                              : "var(--spark-orange, #c2410c)",
+                              : "var(--spark-text)",
                         }}
                       >
                         {row.liftVsAislePct > 0
@@ -1573,6 +1650,10 @@ export const ShelfPlacementAndPromoLiftPanel: React.FC<{
 
 // ── 6. Price-Point Elasticity Curve ─────────────────────────────────────────
 
+/** A price seen on fewer visits than this is not compared with another. */
+const MIN_PRICE_VISITS = 10;
+const enoughVisits = (tier: { readonly visits: number }) => tier.visits >= MIN_PRICE_VISITS;
+
 export const PriceElasticityPanel: React.FC<{
   data: InsightsData["priceElasticity"];
 }> = ({ data }) => {
@@ -1583,6 +1664,8 @@ export const PriceElasticityPanel: React.FC<{
   );
 
   if (tiers.length === 0) return null;
+  /** The price each multiplier is measured against. */
+  const topTier = tiers[tiers.length - 1];
 
   return (
     <section
@@ -1592,8 +1675,8 @@ export const PriceElasticityPanel: React.FC<{
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="label-mini m-0">Price-point elasticity curve</p>
-          <p className="text-xs mt-1 m-0" style={metaStyle}>
+          <h2 className="spark-section-title">Price-point elasticity curve</h2>
+          <p className="spark-section-note">
             Demo sales velocity across {data.totalPricedVisits} priced activation
             {data.totalPricedVisits === 1 ? "" : "s"}
             {data.referencePrice != null
@@ -1603,7 +1686,9 @@ export const PriceElasticityPanel: React.FC<{
           </p>
         </div>
         {data.promoVsPremiumMultiplier != null &&
-        data.promoVsPremiumMultiplier > 1.05 ? (
+        data.promoVsPremiumMultiplier > 1.05 &&
+        enoughVisits(tiers[0]) &&
+        enoughVisits(topTier) ? (
           <span
             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold tab-num"
             style={{
@@ -1629,13 +1714,13 @@ export const PriceElasticityPanel: React.FC<{
               <div className="flex items-baseline justify-between gap-2 text-xs">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className="font-semibold truncate"
+                    className="font-semibold break-words"
                     style={{ color: "var(--spark-text)" }}
                   >
                     {tier.label}
                   </span>
                   <span className="text-xs tab-num" style={metaStyle}>
-                    n={tier.visits}
+                    {countOf(tier.visits, "visit")}
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 tab-num shrink-0">
@@ -1647,7 +1732,10 @@ export const PriceElasticityPanel: React.FC<{
                       {tier.conversionPct.toFixed(1)}% conv
                     </span>
                   ) : null}
-                  {tier.volumeMultiplier != null && tiers.length >= 2 ? (
+                  {tier.volumeMultiplier != null &&
+                  tiers.length >= 2 &&
+                  enoughVisits(tier) &&
+                  enoughVisits(topTier) ? (
                     <span
                       className="font-semibold"
                       style={{
@@ -1716,10 +1804,10 @@ export const PosHaloLiftPanel: React.FC<{
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="label-mini m-0">
+          <h2 className="spark-section-title">
             Pre / during / post-demo POS halo lift
-          </p>
-          <p className="text-xs mt-1 m-0" style={metaStyle}>
+          </h2>
+          <p className="spark-section-note">
             Weekly store register units aligned around activation week across{" "}
             {data.matchedStores} POS-matched store
             {data.matchedStores === 1 ? "" : "s"}.
@@ -1910,6 +1998,17 @@ const ProgramInsightsBandInner: React.FC<{
     );
   }
 
+  const { msrpDispersion, priceElasticity, shelfPlacementLift, visionTelemetry } = insights;
+  if (
+    !msrpDispersion?.chains?.length &&
+    !priceElasticity?.tiers?.length &&
+    !hasShelfPlacement(shelfPlacementLift) &&
+    !visionTelemetry?.taggedPhotoCount &&
+    !insights.shelfBeforeAfter?.length
+  ) {
+    return null;
+  }
+
   return (
     <div className="space-y-6 mt-5">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6 has-[>:only-child]:lg:grid-cols-1">
@@ -1951,14 +2050,10 @@ export const VisionTelemetryPanel: React.FC<{
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold m-0 flex items-center gap-1.5" style={metaStyle}>
-            <Camera size={12} aria-hidden />
-            Field photo vision intelligence
-          </p>
-          <h3 className="text-[15px] font-bold mt-1 m-0" style={{ color: "var(--spark-text)" }}>
+          <h2 className="spark-section-title">
             Setup placement, crowd energy &amp; SKU visual verification
-          </h3>
-          <p className="text-xs mt-0.5 m-0" style={metaStyle}>
+          </h2>
+          <p className="spark-section-note">
             Computed from {fmtInt(data.taggedPhotoCount)} AI-tagged approved field photos
             {data.avgQualityScore != null ? ` · ${data.avgQualityScore.toFixed(0)}/100 avg photo quality` : ""}
             {data.skuVisualMatchRatePct != null && data.skuEvaluatedRecaps > 0
@@ -1970,8 +2065,8 @@ export const VisionTelemetryPanel: React.FC<{
           <span
             className="text-xs font-medium px-2.5 py-1 rounded-full tab-num"
             style={{
-              background: "var(--spark-warn-bg, rgba(245, 158, 11, 0.12))",
-              color: "var(--spark-warn-ink, #b45309)",
+              background: "var(--spark-surface-2)",
+              color: "var(--spark-text-secondary)",
             }}
           >
             {fmtInt(totalIssues)} photo quality flag{totalIssues === 1 ? "" : "s"}
@@ -2075,11 +2170,12 @@ export const ProgramInsightsBand: React.FC<{
   <Suspense
     fallback={
       <div
+        aria-busy="true"
         className="mt-5 pt-4 flex items-center gap-2 text-xs"
         style={{ ...hairlineBorder, ...metaStyle }}
       >
         <TrendingUp size={13} strokeWidth={1.65} aria-hidden />
-        Loading program intelligence…
+        Loading…
       </div>
     }
   >

@@ -49,7 +49,7 @@ describe("Brand Client Dashboard Upgrades", () => {
     expect(w90.priorLabel).toBe("prior 90d");
 
     const wYtd = computeSnapshotHorizon("ytd", ref);
-    expect(wYtd.heading).toBe("Year to date");
+    expect(wYtd.heading).toBe("This year");
     expect(wYtd.startDate).toBe("2026-01-01");
     expect(wYtd.endDate).toBe("2026-11-28");
     expect(wYtd.priorEnd).toBe("2025-12-31");
@@ -224,18 +224,20 @@ describe("Brand Client Dashboard Upgrades", () => {
     const dashSrc = readFileSync(
       join(
         SRC_ROOT,
-        "components/pages/client-dashboard/SparkClientDashboard.tsx",
+        "components/pages/dashboard-event/ProgramDashboard.tsx",
       ),
       "utf8",
     );
     expect(dashSrc).toContain('aria-label="Overview date horizon"');
-    expect(dashSrc).toContain("horizon={horizon}");
-    expect(dashSrc).toContain("startDate={horizonWindow.startDate}");
-    expect(dashSrc).toContain("endDate={horizonWindow.endDate}");
-    expect(dashSrc).not.toContain('aria-label="Schedule horizon"');
-    expect(dashSrc).toContain("lg:grid-cols-2");
-    expect(dashSrc).toContain("retailerBarFillPct(row.count, maxRetailerCount)");
-    expect(dashSrc).toContain('background: "var(--spark-surface-2)"');
+    expect(dashSrc).toContain("horizon={period.horizon}");
+    expect(dashSrc).toContain("startDate={dates.startDate}");
+    expect(dashSrc).toContain("endDate={dates.endDate}");
+    const aheadSrc = readFileSync(
+      join(SRC_ROOT, "components/pages/dashboard-event/WeekAheadPanel.tsx"),
+      "utf8",
+    );
+    expect(aheadSrc).not.toContain('aria-label="Schedule horizon"');
+    expect(aheadSrc).toContain("retailerBarFillPct(row.count, maxRetailerCount)");
 
     const snapSrc = readFileSync(
       join(

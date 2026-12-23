@@ -44,6 +44,7 @@ import type { AccountMapStoreSignalsQuery as AccountMapStoreSignalsQueryType } f
 import environment from "@/api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { bestSpelling, spellingKey } from "@/lib/placeNames";
 import { prefersReducedMotion } from "@/shared/map/mapFit";
 import { COVERAGE_MARK } from "@/shared/map/markerIcons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -77,7 +78,6 @@ import {
   hasFilters,
   marketOptions,
   noPositionWords,
-  retailerChainKey,
   retailerOptions,
   stateOptions,
   storeCounts,
@@ -1153,14 +1153,20 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const bannerCoverage = useMemo(() => {
     const byChain = new Map<
       string,
-      { key: string; label: string; total: number; activated: number }
+      { key: string; spellings: Map<string, number>; total: number; activated: number }
     >();
     for (const s of retailBannerStores) {
       const label = extractRetailerBannerName(s.name) || s.name.trim();
       if (!label) continue;
-      const key = retailerChainKey(s.name);
+      const key = spellingKey(s.name);
       if (!key) continue;
-      const cur = byChain.get(key) ?? { key, label, total: 0, activated: 0 };
+      const cur = byChain.get(key) ?? {
+        key,
+        spellings: new Map<string, number>(),
+        total: 0,
+        activated: 0,
+      };
+      cur.spellings.set(label, (cur.spellings.get(label) ?? 0) + 1);
       cur.total += 1;
       if (s.coverage !== "never_visited") cur.activated += 1;
       byChain.set(key, cur);
@@ -1168,7 +1174,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     return Array.from(byChain.values())
       .filter((b) => b.total >= 2)
       .sort((a, b) => b.total - a.total)
-      .slice(0, 6);
+      .slice(0, 6)
+      .map(({ spellings, ...b }) => ({ ...b, label: bestSpelling(spellings) }));
   }, [retailBannerStores]);
 
   const overdueStoreKeys = useMemo(() => {
@@ -1924,7 +1931,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     [pageSize, bumpWaveRefreshKey],
   );
   const onlyRetailer = useCallback((name: string) => {
-    setRetailerFilter(retailerChainKey(name));
+    setRetailerFilter(spellingKey(name));
     setSelectedKey(null);
   }, []);
 

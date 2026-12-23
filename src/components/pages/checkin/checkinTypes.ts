@@ -185,6 +185,9 @@ export type Context = {
   // Present only for brands whose recap title must be "Store Name #1234"
   // (Torch); the values prefill the recap form's Store boxes.
   storeIdentity?: StoreIdentity | null;
+  // Present at a retail demo at a chain whose stores are numbered: the recap
+  // form shows one optional box, filled in when Spark knows the number.
+  storeNumberAsk?: StoreNumberAsk | null;
   session?: {
     ambassadorName: string;
     clock: Clock;
@@ -307,3 +310,6 @@ export type Photo = {
 
 /** Prefill for the recap form's Store boxes (brands that need "Store Name #1234"). */
 export type StoreIdentity = { name: string; number: string };
+
+/** The optional store number box, with the number Spark has ("" when none). */
+export type StoreNumberAsk = { number: string };

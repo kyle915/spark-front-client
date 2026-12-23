@@ -5,21 +5,13 @@ import environment from "@/api/relay/environment";
 import { RetailersQuery } from "@/api/queries/RetailersQuery";
 import type { RetailersQuery as RetailersQueryType } from "@api/queries/__generated__/RetailersQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import { chainRowKey } from "@/shared/chainNames";
 import {
+  chainsInStoreNames,
   normalizeTerritoryChains,
   normalizeTerritoryStates,
   US_STATES,
 } from "@/shared/usStates";
-
-function extractSuggestedChain(rawName: string | null | undefined): string {
-  const cleaned = (rawName ?? "").replace(/\s+/g, " ").trim();
-  if (!cleaned) return "";
-  const stripped = cleaned
-    .replace(/\s+#\d+.*$/, "")
-    .replace(/\s+[—–-]\s+[^—–-]+$/, "")
-    .trim();
-  return stripped.length >= 2 ? stripped : cleaned;
-}
 
 export const TerritoryPickerBody: React.FC<{
   initialStates: readonly string[];
@@ -67,10 +59,8 @@ export const TerritoryPickerBody: React.FC<{
       .toPromise()
       .then((res) => {
         if (cancelled) return;
-        const names = (res?.retailers?.edges ?? [])
-          .map((e) => extractSuggestedChain(e?.node?.name))
-          .filter(Boolean);
-        setSuggestedChains(normalizeTerritoryChains(names).slice(0, 14));
+        const names = (res?.retailers?.edges ?? []).map((e) => e?.node?.name);
+        setSuggestedChains(chainsInStoreNames(names).slice(0, 14));
       })
       .catch(() => {
         if (!cancelled) setSuggestedChains([]);
@@ -103,10 +93,10 @@ export const TerritoryPickerBody: React.FC<{
   };
 
   const toggleChain = (chain: string) => {
-    const key = chain.toLowerCase();
+    const key = chainRowKey(chain);
     setDraftChains((prev) =>
-      prev.some((c) => c.toLowerCase() === key)
-        ? prev.filter((c) => c.toLowerCase() !== key)
+      prev.some((c) => chainRowKey(c) === key)
+        ? prev.filter((c) => chainRowKey(c) !== key)
         : normalizeTerritoryChains([...prev, chain]),
     );
   };
@@ -139,7 +129,7 @@ export const TerritoryPickerBody: React.FC<{
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="territory-state-search"
-            className="text-xs font-semibold uppercase tracking-wide"
+            className="text-xs font-semibold"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             States
@@ -208,7 +198,7 @@ export const TerritoryPickerBody: React.FC<{
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="territory-chain-input"
-            className="text-xs font-semibold uppercase tracking-wide"
+            className="text-xs font-semibold"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             Retail chains
@@ -259,9 +249,7 @@ export const TerritoryPickerBody: React.FC<{
         {allChainOptions.length > 0 ? (
           <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pt-0.5">
             {allChainOptions.map((chain) => {
-              const selected = draftChains.some(
-                (c) => c.toLowerCase() === chain.toLowerCase(),
-              );
+              const selected = draftChains.includes(chain);
               return (
                 <button
                   key={chain}

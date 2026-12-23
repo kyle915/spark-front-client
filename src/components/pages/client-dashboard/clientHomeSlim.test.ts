@@ -9,41 +9,78 @@ function read(rel: string): string {
   return readFileSync(join(root, rel), "utf8");
 }
 
-describe("client home stays slim", () => {
-  const dash = read(
-    "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
-  );
-  const insights = read("src/components/pages/insights/SparkInsights.tsx");
+const client = read("src/components/pages/client-dashboard/SparkClientDashboard.tsx");
+const staff = read("src/components/pages/dashboard-event/DashboardEvent.tsx");
+const page = read("src/components/pages/dashboard-event/ProgramDashboard.tsx");
 
-  it("renames the home title and keeps week-ahead plus the weekly summary outside Performance", () => {
-    expect(dash).not.toContain('title="Today"');
-    expect(dash).toContain('title="Home"');
-    expect(dash).toContain("<WeekAheadPanel");
-    expect(dash).toContain('layout="showcase"');
-    expect(dash).not.toContain("<WeeklySummaryCard");
-    expect(dash).not.toContain("WeeklyNarrationCard");
-    expect(dash).toContain("<ClientApprovalsBody");
-    expect(dash).not.toContain("tenantWeeklySummary");
+describe("client home stays slim", () => {
+  it("is the shared results page with the client's decisions on top", () => {
+    expect(client).toContain("<ProgramDashboard");
+    expect(client).toContain('title="Dashboard"');
+    expect(client).toContain("<ClientApprovalsBody");
+    expect(client).toContain("<SparkSheet");
+    expect(client).toContain("Needs you");
+    expect(client).not.toMatch(/staffOnly=|results=|today=|\bstaff\b\s*$/m);
   });
 
-  it("shows program performance on first paint with no hide control", () => {
-    expect(dash).not.toContain("performanceOpen");
-    expect(dash).not.toContain('"HIDE"');
-    expect(dash).not.toContain('"SHOW"');
-    expect(dash).toContain("Needs you");
-    // The Quick links card repeated the sidebar and was removed (Nov 2026).
-    expect(dash).not.toContain(">Quick links<");
-    expect(dash).toContain("<SparkSheet");
-    expect(dash).toContain("hideHeaderActions");
-    expect(dash).toContain("initialRange={horizon}");
-    expect(dash).not.toContain('label: "Performance"');
-    expect(dash).toContain(
-      "<ProgramReportBody embedded initialRange={horizon} fixedWindow={reportWindow} />",
+  it("keeps week-ahead and photos, and leaves the weekly summary to the weekly page", () => {
+    expect(page).toContain("<WeekAheadPanel");
+    expect(page).toContain('layout="showcase"');
+    for (const src of [client, page]) {
+      expect(src).not.toContain("WeeklySummaryCard");
+      expect(src).not.toContain("WeeklyNarrationCard");
+      expect(src).not.toContain("tenantWeeklySummary");
+      // The Quick links card repeated the sidebar and was removed (Nov 2026).
+      expect(src).not.toContain(">Quick links<");
+    }
+  });
+
+  it("shows program performance on first paint, with no way for a client to hide it", () => {
+    expect(page).toContain("hideHeaderActions");
+    expect(page).toContain("forceMount={!staff ||");
+    expect(page).toContain(
+      "onHideResults={results ? () => results.setHidden(true) : undefined}",
     );
-    expect(insights).toContain("rangePills");
-    expect(insights).toContain("omitNarration");
-    expect(insights).toContain("<WeeklySummaryCard");
-    expect(insights).not.toContain("WeeklyNarrationCard");
-    expect(insights).toContain("<PaceToGoalHero");
+  });
+});
+
+describe("one results page for staff and clients", () => {
+  it("builds both from the same component, with results written once", () => {
+    expect(staff).toContain("<ProgramDashboard");
+    for (const src of [client, staff]) {
+      expect(src).not.toContain("<ProgramPerformanceStage");
+      expect(src).not.toContain("<ProgramReportBody");
+      expect(src).not.toContain("<ClientFieldProofStrip");
+    }
+  });
+
+  it("never imports staff-only parts into the shared page or client Home", () => {
+    for (const src of [client, page]) {
+      for (const part of [
+        "AdminWorkQueue",
+        "StaffToday",
+        "StaffResults",
+        "DemoCompletion",
+        "ClockSummary",
+        "StaffingGlance",
+        "OnTheSheets",
+        "WhatToDoNext",
+        "nextSteps",
+        "MetroBreakdown",
+      ]) {
+        expect(src, part).not.toContain(part);
+      }
+    }
+  });
+
+  it("has one place for links to the store and product lists, at the lists themselves", () => {
+    const stage = read("src/components/charts/ProgramPerformanceStage.tsx");
+    expect(page).not.toContain('id="report-velocity"');
+    expect(stage.match(/id="report-velocity"/g)).toHaveLength(1);
+    expect(stage).toMatch(/id="report-velocity"[^<]*<Suspense[^>]*\/>\}>\s*<StageRankedLists/);
+  });
+
+  it("shows neither page until it knows staff are signed in", () => {
+    expect(staff).toContain("return !user || isClient ? <DashboardSkeleton /> : <StaffDashboard />;");
   });
 });

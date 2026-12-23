@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchQuery, useRelayEnvironment } from "react-relay/hooks";
 import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import type { AccountMapQuery as AccountMapQueryType } from "@/api/queries/__generated__/AccountMapQuery.graphql";
+import { labelCounts, spellingKey } from "@/lib/placeNames";
 import { isPlottable } from "@/shared/map/mapFit";
 
 export interface PlanAccountStore {
@@ -39,7 +40,7 @@ function buildStores(
   rawPins: AccountMapQueryType["response"]["accountMapPins"],
 ): CachedResult {
   const byKey = new Map<string, PlanAccountStore>();
-  const retailerCounts = new Map<string, number>();
+  const retailerNames: string[] = [];
   const stateCounts = new Map<string, number>();
 
   for (const pin of rawPins ?? []) {
@@ -56,12 +57,7 @@ function buildStores(
       `${name.toLowerCase()}|${address.toLowerCase()}`
     ).trim();
 
-    if (retailerName) {
-      retailerCounts.set(
-        retailerName,
-        (retailerCounts.get(retailerName) ?? 0) + 1,
-      );
-    }
+    if (retailerName) retailerNames.push(retailerName);
     if (/^[A-Z]{2}$/.test(stateCode)) {
       stateCounts.set(stateCode, (stateCounts.get(stateCode) ?? 0) + 1);
     }
@@ -98,10 +94,10 @@ function buildStores(
     return a.name.localeCompare(b.name);
   });
 
-  const retailerSuggestions = Array.from(retailerCounts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const retailerSuggestions = labelCounts(retailerNames, spellingKey)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, 14)
-    .map(([label]) => label);
+    .map((row) => row.name);
 
   const stateSuggestions =
     stateCounts.size > 0

@@ -19,6 +19,8 @@ import {
   type SeriesRow,
   type Trends,
 } from "@/lib/mentionTrends";
+import { ScrollTable } from "@/shared/ScrollTable";
+import { useFoldNumber } from "@/shared/foldOnPhone";
 
 const TEXT = { color: "var(--spark-text)" } as const;
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -38,15 +40,18 @@ const SPARK_H = 32;
 type Props = { tenantId: string; endDate?: string };
 
 const Heading: React.FC = () => (
-  <h3 className="display font-bold mb-1" style={{ letterSpacing: "-0.02em" }}>
-    {TITLE}
-  </h3>
+  <>
+    <h2 className="spark-section-title" data-fold-title>{TITLE}</h2>
+    <p className="spark-section-note">
+      Always the last six months, not the dates picked for the page.
+    </p>
+  </>
 );
 
 const Quiet: React.FC<{ children: ReactNode }> = ({ children }) => (
   <section aria-label={TITLE}>
     <Heading />
-    <p className="text-sm py-2" style={META}>
+    <p className="spark-section-line">
       {children}
     </p>
   </section>
@@ -160,10 +165,11 @@ const Row: React.FC<{
   const tone = polarityWord(row.polarity);
   return (
     <li
-      className="grid gap-x-5 gap-y-1 py-3 border-b items-start md:[grid-template-columns:minmax(0,1fr)_132px_13rem]"
+      className="grid gap-x-5 gap-y-1 py-3 border-b items-start sm:[grid-template-columns:minmax(0,1fr)_13rem] sm:[grid-template-rows:auto_1fr] xl:[grid-template-columns:minmax(0,1fr)_132px_13rem] xl:[grid-template-rows:auto]"
       style={RULE}
     >
-      <div className="min-w-0">
+      {/* Beside the sidebar there is room for two columns: the chart sits over its change. */}
+      <div className="min-w-0 sm:row-span-2 xl:row-span-1">
         <p className="text-sm font-medium break-words" style={TEXT}>
           {row.label}
           {tone ? (
@@ -180,7 +186,7 @@ const Row: React.FC<{
         ) : null}
       </div>
       <Spark row={row} trends={trends} maxShare={maxShare} />
-      <div className="text-xs md:text-right">
+      <div className="text-xs xl:text-right">
         {word ? (
           <p className="text-sm font-medium" style={TEXT}>
             {word}
@@ -202,9 +208,9 @@ const Group: React.FC<{
   const maxShare = useMemo(() => groupMaxShare(rows, trends), [rows, trends]);
   return (
     <div>
-      <h4 className="text-[13px] font-medium pb-1 border-b" style={{ ...SECONDARY, ...RULE }}>
+      <h3 className="spark-section-subtitle pb-1 border-b" style={RULE}>
         {title}
-      </h4>
+      </h3>
       {rows.length === 0 ? (
         <p className="text-sm py-3" style={META}>
           {empty}
@@ -241,7 +247,7 @@ const Legend: React.FC<{ trends: Trends }> = ({ trends }) => (
 const NumbersTable: React.FC<{ rows: readonly SeriesRow[]; trends: Trends }> = ({ rows, trends }) => (
   <details className="text-xs" style={META}>
     <summary className="cursor-pointer select-none">Show the numbers</summary>
-    <div className="overflow-x-auto mt-2">
+    <ScrollTable className="mt-2">
       <table className="text-xs border-collapse">
         <thead>
           <tr style={SECONDARY}>
@@ -280,7 +286,7 @@ const NumbersTable: React.FC<{ rows: readonly SeriesRow[]; trends: Trends }> = (
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollTable>
   </details>
 );
 
@@ -296,6 +302,12 @@ export const MentionTrendsView: React.FC<{ result: Result }> = ({ result }) => {
       priorMonth: result.priorMonth,
     }),
     [result],
+  );
+  const recaps = result.recapCounts.reduce((sum, n) => sum + n, 0);
+  useFoldNumber(
+    result.status === "ready" && recaps > 0
+      ? `${recaps.toLocaleString("en-US")} ${recaps === 1 ? "recap" : "recaps"} with comments`
+      : null,
   );
 
   if (result.status === "not_tagged") {
@@ -322,7 +334,7 @@ export const MentionTrendsView: React.FC<{ result: Result }> = ({ result }) => {
     <section aria-label={TITLE} className="flex flex-col gap-5">
       <div>
         <Heading />
-        <p className="text-xs" style={META}>
+        <p className="spark-section-note">
           {trendsBasis(trends, result.minMonthRecaps, result.minTrendMentions)}
         </p>
       </div>

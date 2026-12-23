@@ -69,6 +69,7 @@ export function sanitizePhotosOnlyContext(ctx: Context): Context {
     brandReadiness: undefined,
     storePrepKit: undefined,
     storeIdentity: null,
+    storeNumberAsk: null,
     event: ctx.event
       ? {
           ...ctx.event,

@@ -114,14 +114,12 @@ describe("ChartHeadlineMetric, ChartCard, and ChartBlock scrubbing SSR & wiring"
     expect(html).toContain("Table");
   });
 
-  it("wires ref-guarded hover, native canvas mouseleave, and Chart/Table reset in ConsumerCharts and SparkReports", () => {
-    const consumerCharts = readSrc("components/charts/ConsumerCharts.tsx");
-    expect(consumerCharts).toContain("ChartHeadlineMetric");
-    expect(consumerCharts).toContain("computeWeeklyScrubReadout");
-    expect(consumerCharts).toContain("lastHoveredIndexRef");
-    expect(consumerCharts).toContain('addEventListener("mouseleave"');
-    expect(consumerCharts).toContain("onModeChange={handleModeChange}");
-    expect(consumerCharts).toContain("onPlotMouseLeave={resetHover}");
+  it("wires ref-guarded hover, native canvas mouseleave, and Chart/Table reset in WeeklyPlot and SparkReports", () => {
+    const weeklyPlot = readSrc("components/charts/WeeklyPlot.tsx");
+    expect(weeklyPlot).toContain("lastHoveredIndexRef");
+    expect(weeklyPlot).toContain('addEventListener("mouseleave"');
+    expect(weeklyPlot).toContain("onModeChange={handleModeChange}");
+    expect(weeklyPlot).toContain("onPlotMouseLeave={resetHover}");
 
     const sparkReports = readSrc("components/pages/reports/SparkReports.tsx");
     expect(sparkReports).toContain("RequestsPerWeekCard");

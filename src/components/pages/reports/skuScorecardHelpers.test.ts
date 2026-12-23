@@ -230,6 +230,19 @@ describe("R12 SKU Scorecard helpers", () => {
     expect(csv).toContain("Tropical Punch 12oz");
     expect(csv).toContain("22.1,27.7%,71.5%");
   });
+
+  it("leaves the new consumer column out of the file when no product has a share", () => {
+    const file = (items: SkuScorecardItemLike[]) =>
+      buildSkuScorecardCsv(
+        { totalSkus: 2, totalDemos: 26, totalSamples: 2020, totalUnitsSold: 530 },
+        items,
+        { brandName: "Spark Demo", rangeLabel: "Last 90 days", startDate: "2026-08-31", endDate: "2026-11-29" },
+      );
+    expect(file(SAMPLE_ITEMS)).toContain("Conversion %,First-Time Buyer %,Top Retailers");
+    const without = file(SAMPLE_ITEMS.map((i) => ({ ...i, firstTimePct: null })));
+    expect(without).toContain("Conversion %,Top Retailers");
+    expect(without).not.toContain("First-Time");
+  });
 });
 
 describe("R12 SparkHubTabs longest-match fix & route wiring", () => {

@@ -122,12 +122,7 @@ describe("Wave 28 — All 22 P0 + P1 + P2 Clean-Tech Design, UX, Visual Integrit
     expect(html).not.toContain("<polyline");
   });
 
-  it("P0-5 & P1-6: wires TerritoryScopeOverrideProvider on SparkInsights, ChannelComparisonStrip on SparkReports & honest % stats / tooltip flip", () => {
-    const insightsSrc = readRepo(
-      "src/components/pages/insights/SparkInsights.tsx",
-    );
-    expect(insightsSrc).toContain("TerritoryScopeOverrideProvider");
-
+  it("P0-5 & P1-6: ChannelComparisonStrip on SparkReports & honest % stats / tooltip flip", () => {
     const reportsSrc = readRepo("src/components/pages/reports/SparkReports.tsx");
     expect(reportsSrc).toContain("ChannelComparisonStrip");
     const reportsQuerySrc = readRepo(

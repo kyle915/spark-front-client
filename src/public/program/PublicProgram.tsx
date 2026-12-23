@@ -21,7 +21,12 @@ import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { formatCalendarDate } from "@/utils/calendarDate";
 import { directThumbUrl } from "@/utils/thumb";
 import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
-import { programStats, type ProgramSharePayload } from "./programShare";
+import { campaignConversion } from "@/reports/campaignFunnel";
+import {
+  programMarketCounts,
+  programStats,
+  type ProgramSharePayload,
+} from "./programShare";
 
 const muted = "var(--recap-muted, #5c6154)";
 const text = "var(--recap-text, #14160f)";
@@ -271,28 +276,10 @@ const PublicProgram: React.FC = () => {
   }
 
   const stats = programStats(data.totals);
-  const topMarkets = data.markets.slice(0, 12);
-  const totalMarketActs = Math.max(
-    1,
-    data.totals.activations ||
-      data.markets.reduce((sum, m) => sum + m.activations, 0),
-  );
-  const maxMarketActs = Math.max(
-    1,
-    ...topMarkets.map((m) => m.activations),
-  );
-  const convRate =
-    data.totals.productsSold > 0 &&
-    (data.totals.samplesDistributed > 0 || data.totals.consumersReached > 0)
-      ? (() => {
-          const base =
-            data.totals.samplesDistributed > 0
-              ? data.totals.samplesDistributed
-              : data.totals.consumersReached;
-          const pct = (data.totals.productsSold / base) * 100;
-          return pct <= 100 ? `${pct.toFixed(1)}%` : null;
-        })()
-      : null;
+  const marketCounts = programMarketCounts(data);
+  const topMarkets = marketCounts.markets.slice(0, 12);
+  const maxMarketCount = Math.max(1, ...topMarkets.map((m) => m.count));
+  const conversion = campaignConversion(data.totals);
 
   const marketPhotoMatches = selectedMarket
     ? data.photos.filter((p) => {
@@ -327,7 +314,7 @@ const PublicProgram: React.FC = () => {
         ? `Since ${periodStartLabel}`
         : periodEndLabel
           ? `Through ${periodEndLabel}`
-          : "All-time approved activations";
+          : "All approved events";
   const dateWindowMeta = [
     periodWindowLabel,
     updatedDateLabel ? `Updated ${updatedDateLabel}` : "",
@@ -541,13 +528,15 @@ const PublicProgram: React.FC = () => {
                     value: s.value,
                     glow: idx === 0,
                   })),
-                  ...(convRate ? [{ label: "Conversion", value: convRate }] : []),
+                  ...(conversion
+                    ? [{ label: `Sold, of ${conversion.base}`, value: conversion.pct }]
+                    : []),
                 ]}
               />
             </section>
           ) : (
             <p className="text-sm" style={{ color: muted }}>
-              Results will appear here once the first activations are approved.
+              Results will appear here once the first recaps are approved.
             </p>
           )}
 
@@ -666,7 +655,7 @@ const PublicProgram: React.FC = () => {
                 <span className="text-xs tab-num" style={{ color: muted }}>
                   {selectedMarket
                     ? `Focused on ${selectedMarket}`
-                    : `Top ${topMarkets.length} ${topMarkets.length === 1 ? "market" : "markets"}`}
+                    : `Top ${topMarkets.length} ${topMarkets.length === 1 ? "market" : "markets"} by ${marketCounts.unit}`}
                 </span>
               </div>
               {topMarkets.length > 1 ? (
@@ -708,7 +697,7 @@ const PublicProgram: React.FC = () => {
                           border: `1px solid ${active ? "#14160f" : border}`,
                         }}
                       >
-                        {m.state} ({m.activations})
+                        {m.state} ({m.count})
                       </button>
                     );
                   })}
@@ -718,10 +707,10 @@ const PublicProgram: React.FC = () => {
                 {topMarkets.map((m) => {
                   const barPct = Math.min(
                     100,
-                    Math.max(4, Math.round((m.activations / maxMarketActs) * 100)),
+                    Math.max(4, Math.round((m.count / maxMarketCount) * 100)),
                   );
                   const sharePct = Math.round(
-                    (m.activations / totalMarketActs) * 100,
+                    (m.count / marketCounts.total) * 100,
                   );
                   const isSelected = selectedMarket === m.state;
                   const dimmed = Boolean(selectedMarket && !isSelected);
@@ -747,7 +736,7 @@ const PublicProgram: React.FC = () => {
                           </span>
                           <span className="tab-num text-xs" style={{ color: muted }}>
                             <strong className="font-semibold text-sm" style={{ color: text }}>
-                              {m.activations.toLocaleString("en-US")}
+                              {m.count.toLocaleString("en-US")}
                             </strong>
                             {sharePct > 0 ? ` · ${sharePct}%` : ""}
                           </span>
@@ -785,7 +774,7 @@ const PublicProgram: React.FC = () => {
           ) : null}
 
           <p className="text-xs pt-2" style={{ color: muted }}>
-            Compiled from approved activations on Spark by Ignite Productions. Figures update automatically as recaps are approved.
+            Compiled from approved recaps on Spark by Ignite Productions. Figures update automatically as recaps are approved.
           </p>
         </main>
         </RecapDocument>

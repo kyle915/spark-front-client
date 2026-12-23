@@ -6,6 +6,7 @@ import {
   ClientRecapDeckPdfQuery,
   ClientRecapDecksQuery,
 } from "@/api/queries/ClientRecapDraftQuery";
+import { useFoldNumber } from "@/shared/foldOnPhone";
 import type { ClientRecapDraftQueryDecksQuery as DecksQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryDecksQuery.graphql";
 import type { ClientRecapDraftQueryDeckPdfQuery as DeckPdfQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryDeckPdfQuery.graphql";
 import type { ClientRecapDraftQueryDeckPayloadQuery as DeckPayloadQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryDeckPayloadQuery.graphql";
@@ -42,6 +43,9 @@ const RecapDecksCard: React.FC<{ tenantId: string | null; staffView?: boolean }>
     };
   }, [tenantId]);
 
+  useFoldNumber(
+    decks.length > 0 ? `${decks.length} ${decks.length === 1 ? "deck" : "decks"}` : null,
+  );
   if (!tenantId || decks.length === 0) return null;
 
   const download = async (uuid: string) => {
@@ -92,10 +96,8 @@ const RecapDecksCard: React.FC<{ tenantId: string | null; staffView?: boolean }>
 
   return (
     <section className="spark-card p-5 sm:p-6 spark-scale" aria-label="Recap decks">
-      <h2 className="text-sm font-semibold m-0" style={{ color: "var(--spark-text)" }}>
-        Recap decks
-      </h2>
-      <p className="text-xs mt-1 mb-0" style={{ color: "var(--spark-text-meta)" }}>
+      <h2 className="spark-section-title" data-fold-title>Recap decks</h2>
+      <p className="spark-section-note">
         {staffView
           ? "Decks shared with this brand. Brand users see this same list."
           : "Campaign recaps from Ignite: headline numbers, where the program ran, what consumers said and photos from the field."}

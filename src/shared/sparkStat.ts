@@ -309,13 +309,20 @@ export function recapListKpis(input: {
       label: "Conv",
       value: conv,
       hint: !convApplies
-        ? "n/a · Retail + on-prem only"
+        ? "n/a · Retail and on-premise only"
         : withNotInTotals(
-            input.conversionDryDemos
-              ? `Retail + on-prem · incl. ${input.conversionDryDemos} dry demo${
-                  input.conversionDryDemos === 1 ? "" : "s"
-                } vs people engaged`
-              : "Retail + on-prem",
+            [
+              hasConv
+                ? `${input.conversionSold.toLocaleString()} of ${input.conversionEngagements.toLocaleString()}, retail and on-premise`
+                : "Retail and on-premise",
+              input.conversionDryDemos
+                ? `incl. ${input.conversionDryDemos} dry demo${
+                    input.conversionDryDemos === 1 ? "" : "s"
+                  } vs people engaged`
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
           ),
       tone: hasConv ? "lime" : "default",
     },

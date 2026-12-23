@@ -60,6 +60,7 @@ import type { RebookLastCrewMutation as RebookLastCrewMutationType } from "@api/
 import { SaveStoreLogisticsNotesMutation } from "@/api/mutations/SaveStoreLogisticsNotesMutation";
 import type { SaveStoreLogisticsNotesMutation as SaveStoreLogisticsNotesMutationType } from "@api/mutations/__generated__/SaveStoreLogisticsNotesMutation.graphql";
 import { barSeries, chartOptions, peakIndex, percentLabel, valueLabels } from "@/lib/sparkChart";
+import { countedForConversion } from "@/lib/resultLabels";
 import { useAppearance } from "@/theme/appearance";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { directThumbUrl } from "@/utils/thumb";
@@ -681,7 +682,7 @@ export const StoreProfileContent: React.FC<{
   const handleExportStoreCsv = () => {
     downloadStoreCsv(
       `store-${(store.name || "profile").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`,
-      ["Date", "Activation Type", "Status", "Consumers Sampled", "Units Sold", "Conversion %"],
+      ["Date", "Activation Type", "Status", "Consumers Sampled", "Units Sold", "Conversion %", "Conversion base"],
       store.visits.map((v) => [
         v.date ?? "",
         activationLabel(v.activationType) || "",
@@ -689,6 +690,7 @@ export const StoreProfileContent: React.FC<{
         v.consumers,
         v.unitsSold,
         v.conversion,
+        v.conversionBase,
       ]),
     );
   };
@@ -752,7 +754,11 @@ export const StoreProfileContent: React.FC<{
       `${count(totals.visits)} ${totals.visits === 1 ? "visit" : "visits"}`,
       `${count(totals.consumers)} sampled`,
       `${count(totals.unitsSold)} sold`,
-      totals.conversion != null ? `${totals.conversion}% conv` : "",
+      totals.conversion != null
+        ? [`${totals.conversion}% conversion`, countedForConversion(totals.conversionBase)]
+            .filter(Boolean)
+            .join(", ")
+        : "",
       totals.lastVisit ? `latest ${dayLabel(totals.lastVisit)}` : "",
     ]
       .filter(Boolean)
@@ -1077,9 +1083,7 @@ export const StoreProfileContent: React.FC<{
                   {
                     label: "Conversion",
                     value: percent(totals.conversion),
-                    note: `${count(totals.approvedRecaps)} approved ${
-                      totals.approvedRecaps === 1 ? "recap" : "recaps"
-                    }`,
+                    note: countedForConversion(totals.conversionBase),
                   },
                 ],
               }}
@@ -1193,9 +1197,7 @@ export const StoreProfileContent: React.FC<{
         <Figure
           label="Conversion"
           value={percent(totals.conversion)}
-          note={`${count(totals.approvedRecaps)} approved ${
-            totals.approvedRecaps === 1 ? "recap" : "recaps"
-          }`}
+          note={countedForConversion(totals.conversionBase) ?? undefined}
         />
       </dl>
     </section>
@@ -1756,7 +1758,11 @@ export const StoreProfileContent: React.FC<{
                 const figures = [
                   v.consumers != null ? `${count(v.consumers)} sampled` : "",
                   v.unitsSold != null ? `${count(v.unitsSold)} sold` : "",
-                  v.conversion != null ? `${v.conversion}% conv` : "",
+                  v.conversion != null
+                    ? [`${v.conversion}% conversion`, countedForConversion(v.conversionBase)]
+                        .filter(Boolean)
+                        .join(", ")
+                    : "",
                 ].filter(Boolean);
                 const shelfCheck = timelineJoin.checkByVisit.get(v.eventUuid);
                 const visitPhotos = timelineJoin.photosByVisit.get(v.eventUuid) ?? [];
@@ -1997,7 +2003,7 @@ export const StoreProfileContent: React.FC<{
                       <span className="tab-num shrink-0 text-xs text-spark-secondary">
                         {count(p.samples)} sampled
                         {p.sold != null ? ` · ${count(p.sold)} sold` : ""}
-                        {convPct != null ? ` · ${convPct}% conv` : ""}
+                        {convPct != null ? ` · ${convPct}% of sampled` : ""}
                       </span>
                     </div>
                     {barPct > 0 ? (

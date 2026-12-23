@@ -1,5 +1,6 @@
 import type { SplitRow } from "@/lib/consumerBreakdown";
 import { mondayOf } from "@/lib/consumerBreakdown";
+import { approvedRecapsLabel, countedForConversion } from "@/lib/resultLabels";
 
 export type ReportChartMetric = "sampled" | "avg" | "activations";
 
@@ -7,7 +8,10 @@ export interface PriorDateWindow {
   startDate: string;
   endDate: string;
   spanDays: number;
+  /** "prior 30d", or the month: "Sep 2026". */
   shortLabel: string;
+  /** For a sentence: "the prior 30 days", or "September 2026". */
+  longLabel: string;
 }
 
 const formatYmd = (d: Date): string => {
@@ -43,8 +47,23 @@ export function computeInclusiveTrailingWindow(
   };
 }
 
+/** 1, 3 or 12 when the dates are one whole calendar month, quarter or year, else 0. */
+function wholeMonths(start: Date, end: Date): number {
+  if (start.getDate() !== 1) return 0;
+  const endsAfter = (months: number) =>
+    end.getTime() === new Date(start.getFullYear(), start.getMonth() + months, 0).getTime();
+  const spans = [1, ...(start.getMonth() % 3 === 0 ? [3] : []), ...(start.getMonth() === 0 ? [12] : [])];
+  return spans.find(endsAfter) ?? 0;
+}
+
+/** A quarter. Nobody counts "1452d": past this the labels stop naming the days. */
+const LONGEST_NAMED_SPAN = 92;
+
 /**
- * Computes the immediately preceding date window of equal inclusive day length.
+ * The dates a period is compared with, by the server's rule
+ * (recaps/period_change.py `previous_window`): a whole calendar month, quarter
+ * or year against the one before it, anything else against the same number of
+ * days ending the day before it starts.
  */
 export function computePriorDateWindow(
   startDate: string,
@@ -59,16 +78,38 @@ export function computePriorDateWindow(
     Math.round((end.getTime() - start.getTime()) / msPerDay) + 1,
   );
   const prevEnd = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1);
+  const months = wholeMonths(start, end);
+  if (months) {
+    const from = new Date(prevEnd.getFullYear(), prevEnd.getMonth() - (months - 1), 1);
+    const name = (style: "short" | "long") => {
+      if (months === 12) return String(prevEnd.getFullYear());
+      const last = prevEnd.toLocaleDateString("en-US", { month: style, year: "numeric" });
+      return months === 1
+        ? last
+        : `${from.toLocaleDateString("en-US", { month: style })} to ${last}`;
+    };
+    return {
+      startDate: formatYmd(from),
+      endDate: formatYmd(prevEnd),
+      spanDays: Math.round((prevEnd.getTime() - from.getTime()) / msPerDay) + 1,
+      shortLabel: name("short"),
+      longLabel: name("long"),
+    };
+  }
   const prevStart = new Date(
     prevEnd.getFullYear(),
     prevEnd.getMonth(),
     prevEnd.getDate() - (spanDays - 1),
   );
+  const countDays = spanDays <= LONGEST_NAMED_SPAN;
   return {
     startDate: formatYmd(prevStart),
     endDate: formatYmd(prevEnd),
     spanDays,
-    shortLabel: `prior ${spanDays}d`,
+    shortLabel: countDays ? `prior ${spanDays}d` : "prior period",
+    longLabel: countDays
+      ? `the prior ${spanDays} ${spanDays === 1 ? "day" : "days"}`
+      : "the prior period",
   };
 }
 
@@ -128,16 +169,30 @@ export function formatPointDelta(
   };
 }
 
+/** One week, store or state from the consumer breakdown. */
+export interface ReportCountRow {
+  consumers: number;
+  /** Recaps with a sampled number. */
+  recaps: number;
+  approvedRecaps?: number;
+  /** Events whose recap has a sampled number: only ever a divisor. */
+  events?: number;
+  /** Events with an approved recap: what an "Events" label prints. */
+  approvedEvents?: number;
+}
+
 export function metricValueForRow(
-  consumers: number,
-  recaps: number,
+  row: ReportCountRow,
   metric: ReportChartMetric,
 ): number {
-  if (metric === "activations") return Math.max(0, recaps);
-  if (metric === "avg") {
-    return recaps > 0 ? Math.round(consumers / recaps) : 0;
+  if (metric === "activations") {
+    return Math.max(0, row.approvedEvents ?? row.events ?? row.recaps);
   }
-  return Math.max(0, consumers);
+  if (metric === "avg") {
+    const events = row.events ?? row.recaps;
+    return events > 0 ? Math.round(row.consumers / events) : 0;
+  }
+  return Math.max(0, row.consumers);
 }
 
 export function metricAxisTitle(
@@ -146,12 +201,12 @@ export function metricAxisTitle(
 ): { title: string; measure: string } {
   if (baseNoun === "week") {
     if (metric === "activations") {
-      return { title: "Approved activations per week", measure: "Activations" };
+      return { title: "Events per week", measure: "Events" };
     }
     if (metric === "avg") {
       return {
-        title: "Avg consumers sampled per activation",
-        measure: "Avg sampled / activation",
+        title: "Avg consumers sampled per event",
+        measure: "Avg sampled / event",
       };
     }
     return { title: "Consumers sampled per week", measure: "Consumers sampled" };
@@ -159,14 +214,14 @@ export function metricAxisTitle(
   const place = baseNoun === "store" ? "store" : "state";
   if (metric === "activations") {
     return {
-      title: `Approved activations by ${place}`,
-      measure: "Activations",
+      title: `Events by ${place}`,
+      measure: "Events",
     };
   }
   if (metric === "avg") {
     return {
-      title: `Avg sampled per activation by ${place}`,
-      measure: "Avg sampled / activation",
+      title: `Avg sampled per event by ${place}`,
+      measure: "Avg sampled / event",
     };
   }
   return {
@@ -176,7 +231,7 @@ export function metricAxisTitle(
 }
 
 export function transformWeeklyByMetric(
-  weeks: ReadonlyArray<{ weekStart: string; consumers: number; recaps: number }>,
+  weeks: ReadonlyArray<ReportCountRow & { weekStart: string }>,
   metric: ReportChartMetric,
   today: Date = new Date(),
 ): { labels: string[]; values: number[]; hasData: boolean } {
@@ -189,31 +244,26 @@ export function transformWeeklyByMetric(
       day: "numeric",
     });
   });
-  const values = weeks.map((w) => metricValueForRow(w.consumers, w.recaps, metric));
+  const values = weeks.map((w) => metricValueForRow(w, metric));
   return { labels, values, hasData: values.some((v) => v > 0) };
 }
 
 export function alignPriorWeeklyValues(
   targetLength: number,
-  priorWeeks: ReadonlyArray<{ consumers: number; recaps: number }>,
+  priorWeeks: ReadonlyArray<ReportCountRow>,
   metric: ReportChartMetric,
 ): Array<number | null> {
   if (targetLength <= 0) return [];
   const out: Array<number | null> = [];
   for (let i = 0; i < targetLength; i += 1) {
     const row = priorWeeks[i];
-    out.push(row ? metricValueForRow(row.consumers, row.recaps, metric) : null);
+    out.push(row ? metricValueForRow(row, metric) : null);
   }
   return out;
 }
 
 export function transformSplitRowsByMetric(
-  rows: ReadonlyArray<{
-    label: string;
-    kind: string;
-    consumers: number;
-    recaps: number;
-  }>,
+  rows: ReadonlyArray<ReportCountRow & { label: string; kind: string }>,
   metric: ReportChartMetric,
 ): SplitRow[] {
   return rows
@@ -221,7 +271,7 @@ export function transformSplitRowsByMetric(
     .map((r) => ({
       label: r.label,
       kind: r.kind,
-      consumers: metricValueForRow(r.consumers, r.recaps, metric),
+      consumers: metricValueForRow(r, metric),
     }));
 }
 
@@ -234,12 +284,14 @@ export interface ProgramReportExportInput {
   approvedRecaps: number;
   unitsSold: number;
   conversionPct: number | null;
+  /** What the conversion rate divides by. */
+  conversionBase: number;
   eventsRun: number;
   samplesPerHour: number | null;
   unitsPerHour: number | null;
-  byWeek: ReadonlyArray<{ weekStart: string; consumers: number; recaps: number }>;
-  byStore: ReadonlyArray<{ label: string; kind: string; consumers: number; recaps: number }>;
-  byState: ReadonlyArray<{ label: string; kind: string; consumers: number; recaps: number }>;
+  byWeek: ReadonlyArray<ReportCountRow & { weekStart: string }>;
+  byStore: ReadonlyArray<ReportCountRow & { label: string; kind: string }>;
+  byState: ReadonlyArray<ReportCountRow & { label: string; kind: string }>;
   skus: ReadonlyArray<{ product: string; samples: number }>;
   topEfficiencyStores: ReadonlyArray<{
     label: string;
@@ -258,6 +310,13 @@ const csvCell = (val: string | number | null | undefined): string => {
   }
   return str;
 };
+
+/** Columns added after the original ones, so existing spreadsheets keep working. */
+const EVENT_COLUMNS = ["Events", "Avg / Event with a sample count"];
+const eventCells = (r: ReportCountRow): Array<number | null | undefined> => [
+  r.approvedEvents,
+  r.events ? Math.round(r.consumers / r.events) : null,
+];
 
 export function buildProgramReportCsv(input: ProgramReportExportInput): string {
   const lines: string[] = [];
@@ -284,16 +343,26 @@ export function buildProgramReportCsv(input: ProgramReportExportInput): string {
   if (input.unitsPerHour != null) {
     row("Units Sold / Staffed Hour", input.unitsPerHour.toFixed(1));
   }
+  if (input.conversionPct != null) {
+    row("Conversion base (retail and on-premise)", input.conversionBase);
+  }
   lines.push("");
 
   if (input.byWeek.length > 0) {
-    row("Week Starting", "Consumers Sampled", "Approved Recaps", "Avg / Recap");
+    row(
+      "Week Starting",
+      "Consumers Sampled",
+      "Approved Recaps",
+      "Avg / Recap",
+      ...EVENT_COLUMNS,
+    );
     for (const w of input.byWeek) {
       row(
         w.weekStart,
         w.consumers,
-        w.recaps,
+        w.approvedRecaps ?? w.recaps,
         w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0,
+        ...eventCells(w),
       );
     }
     lines.push("");
@@ -303,13 +372,20 @@ export function buildProgramReportCsv(input: ProgramReportExportInput): string {
     (s) => (s.kind === "named" || s.kind === "venue") && s.consumers > 0,
   );
   if (namedStores.length > 0) {
-    row("Store / Venue", "Consumers Sampled", "Approved Recaps", "Avg / Recap");
+    row(
+      "Store / Venue",
+      "Consumers Sampled",
+      "Approved Recaps",
+      "Avg / Recap",
+      ...EVENT_COLUMNS,
+    );
     for (const s of namedStores) {
       row(
         s.label,
         s.consumers,
-        s.recaps,
+        s.approvedRecaps ?? s.recaps,
         s.recaps > 0 ? Math.round(s.consumers / s.recaps) : 0,
+        ...eventCells(s),
       );
     }
     lines.push("");
@@ -319,9 +395,9 @@ export function buildProgramReportCsv(input: ProgramReportExportInput): string {
     (s) => s.kind === "named" && s.consumers > 0,
   );
   if (namedStates.length > 0) {
-    row("State", "Consumers Sampled", "Approved Recaps");
+    row("State", "Consumers Sampled", "Approved Recaps", ...EVENT_COLUMNS);
     for (const s of namedStates) {
-      row(s.label, s.consumers, s.recaps);
+      row(s.label, s.consumers, s.approvedRecaps ?? s.recaps, ...eventCells(s));
     }
     lines.push("");
   }
@@ -351,8 +427,13 @@ export function buildProgramReportCsv(input: ProgramReportExportInput): string {
 }
 
 export function buildProgramExecutiveBrief(input: ProgramReportExportInput): string {
-  const convStr =
-    input.conversionPct != null ? `${input.conversionPct.toFixed(1)}%` : "—";
+  const counted = countedForConversion(input.conversionBase);
+  const soldLine = [
+    input.unitsSold.toLocaleString("en-US"),
+    counted && input.conversionPct != null
+      ? ` ${counted}, ${input.conversionPct.toFixed(1)}%`
+      : "",
+  ].join("");
   const topStores = input.byStore
     .filter((s) => s.kind === "named" && s.consumers > 0)
     .slice(0, 5);
@@ -363,9 +444,9 @@ export function buildProgramExecutiveBrief(input: ProgramReportExportInput): str
 
   const lines: string[] = [
     `${input.brandName} — Program Report (${input.rangeLabel}: ${input.startDate} → ${input.endDate})`,
-    `• Consumers sampled: ${input.consumersSampled.toLocaleString("en-US")} across ${input.approvedRecaps.toLocaleString("en-US")} approved recaps`,
-    `• Retail & on-premise units sold: ${input.unitsSold.toLocaleString("en-US")} (${convStr} conversion)`,
-    `• Events run: ${input.eventsRun.toLocaleString("en-US")}`,
+    `• Consumers sampled: ${input.consumersSampled.toLocaleString("en-US")}`,
+    `• Events run: ${input.eventsRun.toLocaleString("en-US")}, ${approvedRecapsLabel(input.approvedRecaps)}`,
+    `• Retail and on-premise units sold: ${soldLine}`,
   ];
 
   if (input.samplesPerHour != null || input.unitsPerHour != null) {
@@ -421,7 +502,7 @@ export interface WeeklySalesSeriesPoint {
 }
 
 export function alignWeeklyOverlayValues(
-  weeks: ReadonlyArray<{ weekStart: string; consumers: number; recaps: number }>,
+  weeks: ReadonlyArray<ReportCountRow & { weekStart: string }>,
   overlayMetric: WeeklyOverlayMetric,
   weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>,
 ): { label: string; isPercent: boolean; values: Array<number | null> } | null {
@@ -436,11 +517,8 @@ export function alignWeeklyOverlayValues(
   let label = "";
   let isPercent = false;
   const values: Array<number | null> = weeks.map((w) => {
-    if (overlayMetric === "activations") {
-      return Math.max(0, w.recaps);
-    }
-    if (overlayMetric === "avg") {
-      return w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0;
+    if (overlayMetric === "activations" || overlayMetric === "avg") {
+      return metricValueForRow(w, overlayMetric);
     }
     const match = salesMap.get(w.weekStart);
     if (overlayMetric === "sold") {
@@ -452,8 +530,8 @@ export function alignWeeklyOverlayValues(
     return null;
   });
 
-  if (overlayMetric === "activations") label = "Activations";
-  else if (overlayMetric === "avg") label = "Avg sampled / demo";
+  if (overlayMetric === "activations") label = "Events";
+  else if (overlayMetric === "avg") label = "Avg sampled / event";
   else if (overlayMetric === "sold") label = "Units sold";
   else if (overlayMetric === "conversion") {
     label = "Conversion %";

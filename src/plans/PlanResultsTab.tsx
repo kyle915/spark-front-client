@@ -111,7 +111,7 @@ export function buildPlanResultsBriefText(opts: {
     "",
     `Pacing: ${fmtInt(kpis.verifiedCount)} / ${fmtInt(targetTotal)} ${pureDrop ? "delivered drops" : "verified stops"}${pacingPct != null ? ` (${pacingPct}%)` : ""} · ${fmtInt(kpis.plannedCount)} scheduled · ${fmtInt(kpis.executedCount)} recapped`,
     `Consumers sampled: ${fmtInt(kpis.consumersSampled)}${targets.targetSamples ? ` (${pctOf(kpis.consumersSampled, targets.targetSamples)}% of ${fmtInt(targets.targetSamples)} goal)` : ""}`,
-    `Units sold: ${fmtInt(kpis.unitsSold)}${kpis.conversionPct != null ? ` (${kpis.conversionPct}% sample-to-sale)` : ""}`,
+    `Units sold: ${fmtInt(kpis.unitsSold)}${kpis.conversionPct != null ? ` (${kpis.conversionPct}% of ${fmtInt(kpis.consumersSampled)} sampled)` : ""}`,
   ];
 
   if (kpis.casesCommitted > 0 || targets.targetCases) {

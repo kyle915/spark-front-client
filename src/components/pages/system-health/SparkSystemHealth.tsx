@@ -6,12 +6,22 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import LeafTabs from "@/motion/LeafTabs";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import {
+  AI_ESTIMATE_NOTE,
+  NOT_RECORDED,
+  aiBreakdowns,
+  aiCoverage,
+  aiDailyLimits,
+  aiRowLabel,
+  askSparkFigures,
+  claudeTakeoverText,
   fetchAdminAiTelemetry,
+  fmtAiUsd as fmtUsd,
   runAdminAiDiagnostic,
   type AdminAiChatQuality,
   type AdminAiDiagnosticResult,
   type AdminAiTelemetrySnapshot,
   type AdminAiThumbsDownCluster,
+  type AiBreakdown,
   type AiTelemetryWindowHours,
 } from "@/components/settings/adminAiTelemetryClient";
 import {
@@ -197,9 +207,6 @@ const fmtAgo = (hours: number | null): string => {
 type SystemHealthTab = "overview" | "crons" | "checkin" | "ai";
 const VALID_TABS: readonly SystemHealthTab[] = ["overview", "crons", "checkin", "ai"];
 
-const fmtUsd = (n: number): string =>
-  `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`;
-
 const fmtTok = (n: number): string =>
   n >= 1_000_000
     ? `${(n / 1_000_000).toFixed(2)}M`
@@ -262,7 +269,7 @@ const Inner: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errorQuery, setErrorQuery] = useState("");
   const [issueKindFilter, setIssueKindFilter] = useState<string>("all");
-  const [aiTab, setAiTab] = useState<"feature" | "model" | "tenant">("feature");
+  const [aiTab, setAiTab] = useState<AiBreakdown>("feature");
   const [aiWindowHours, setAiWindowHours] = useState<AiTelemetryWindowHours>(24);
   const [aiWindowData, setAiWindowData] = useState<AdminAiTelemetrySnapshot | null>(null);
   const [aiWindowLoading, setAiWindowLoading] = useState(false);
@@ -287,22 +294,29 @@ const Inner: React.FC = () => {
     [searchParams, setSearchParams],
   );
 
-  const handleSelectAiWindow = useCallback(async (nextHours: AiTelemetryWindowHours) => {
-    setAiWindowHours(nextHours);
-    if (nextHours === 24) {
-      setAiWindowData(null);
-      return;
-    }
-    setAiWindowLoading(true);
-    try {
-      const snap = await fetchAdminAiTelemetry(nextHours);
-      setAiWindowData(snap);
-    } catch {
-      /* keep prior telemetry visible on transient error */
-    } finally {
-      setAiWindowLoading(false);
-    }
-  }, []);
+  // The page's own query has the 24-hour basics. The AI tab asks for the rest:
+  // the split by provider, the daily warning and what was not recorded.
+  const serverTime = health?.serverTime;
+  const aiTabOpen = activeTab === "ai";
+  useEffect(() => {
+    if (!aiTabOpen || !serverTime) return;
+    let current = true;
+    const loadWindow = async () => {
+      setAiWindowLoading(true);
+      try {
+        const snap = await fetchAdminAiTelemetry(aiWindowHours);
+        if (current) setAiWindowData(snap);
+      } catch {
+        /* keep prior telemetry visible on transient error */
+      } finally {
+        if (current) setAiWindowLoading(false);
+      }
+    };
+    void loadWindow();
+    return () => {
+      current = false;
+    };
+  }, [aiTabOpen, aiWindowHours, serverTime]);
 
   const handleRunAiDiagnostic = useCallback(async () => {
     setAiDiagLoading(true);
@@ -454,44 +468,13 @@ const Inner: React.FC = () => {
     [],
   );
 
-  const activeAi =
-    health?.aiTelemetry
-      ? aiWindowHours !== 24 && aiWindowData
-        ? aiWindowData
-        : health.aiTelemetry
-      : null;
+  const activeAi: AdminAiTelemetrySnapshot | null = health?.aiTelemetry
+    ? aiWindowData && (aiWindowHours !== 24 || aiWindowData.windowHours === 24)
+      ? aiWindowData
+      : health.aiTelemetry
+    : null;
 
-  const aiBreakdownOptions = useMemo(
-    () =>
-      [
-        {
-          key: "feature" as const,
-          label: "Feature",
-          count: activeAi?.byFeature.length ?? 0,
-        },
-        {
-          key: "model" as const,
-          label: "Model",
-          count: activeAi?.byModel.length ?? 0,
-        },
-        {
-          key: "tenant" as const,
-          label: "Brand",
-          count: activeAi?.byTenant.length ?? 0,
-        },
-      ] as const,
-    [activeAi?.byFeature.length, activeAi?.byModel.length, activeAi?.byTenant.length],
-  );
-
-  const topAiCapPct =
-    health?.aiTelemetry && health.aiTelemetry.dailyCapUsd > 0
-      ? Math.min(
-          100,
-          Math.round(
-            (health.aiTelemetry.dailySpendUsd / health.aiTelemetry.dailyCapUsd) * 100,
-          ),
-        )
-      : 0;
+  const topAiCapPct = health?.aiTelemetry ? aiDailyLimits(health.aiTelemetry).pct : 0;
 
   const configuredWebhooks = emailConfig
     ? [
@@ -632,7 +615,7 @@ const Inner: React.FC = () => {
                 }
                 subline={
                   health.aiTelemetry ? (
-                    <span className="tab-num">{topAiCapPct}% of daily cap</span>
+                    <span className="tab-num">{topAiCapPct}% of the daily stop</span>
                   ) : (
                     "Telemetry unavailable"
                   )
@@ -704,7 +687,11 @@ const Inner: React.FC = () => {
                       <span className="font-medium">AI spend &amp; reliability</span>
                       <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
                         {health.aiTelemetry
-                          ? `${fmtUsd(health.aiTelemetry.dailySpendUsd)} of ${fmtUsd(health.aiTelemetry.dailyCapUsd)} daily cap (${topAiCapPct}%) · ${health.aiTelemetry.cacheHitRatePct.toFixed(1)}% cache hit · ${health.aiTelemetry.errors} errors`
+                          ? `${fmtUsd(health.aiTelemetry.dailySpendUsd)} of the ${fmtUsd(health.aiTelemetry.dailyCapUsd)} daily stop (${topAiCapPct}%) · ${
+                              aiCoverage(health.aiTelemetry).recorded
+                                ? `${health.aiTelemetry.cacheHitRatePct.toFixed(1)}% cache hit · ${health.aiTelemetry.errors} errors`
+                                : "cache and errors not recorded"
+                            }`
                           : "AI telemetry is not available in this environment."}
                       </p>
                     </div>
@@ -1217,28 +1204,22 @@ const Inner: React.FC = () => {
           {activeTab === "ai" ? (
             activeAi ? (() => {
               const ai = activeAi;
-              const windowSpend =
-                "windowSpendUsd" in ai && typeof ai.windowSpendUsd === "number"
-                  ? ai.windowSpendUsd
-                  : ai.dailySpendUsd;
+              const windowSpend = ai.windowSpendUsd ?? ai.dailySpendUsd;
               const windowLabel =
                 ai.windowHours >= 720 ? "30d" : ai.windowHours >= 168 ? "7d" : `${ai.windowHours}h`;
-              const capPct = ai.dailyCapUsd > 0 ? Math.min(100, Math.round((ai.dailySpendUsd / ai.dailyCapUsd) * 100)) : 0;
-              const tabRows =
-                aiTab === "model"
-                  ? ai.byModel
-                  : aiTab === "tenant"
-                    ? ai.byTenant
-                    : ai.byFeature;
+              const limits = aiDailyLimits(ai);
+              const coverage = aiCoverage(ai);
+              const breakdowns = aiBreakdowns(ai);
+              const breakdown = breakdowns.find((b) => b.key === aiTab) ?? breakdowns[0];
+              const tabRows = breakdown.rows;
               const maxRowSpend = Math.max(0, ...tabRows.map((r) => r.spendUsd));
-              const chatQuality: AdminAiChatQuality | null =
-                "chatQuality" in ai && ai.chatQuality ? ai.chatQuality : null;
+              const chatQuality: AdminAiChatQuality | null = ai.chatQuality ?? null;
               return (
-                <section aria-label="OpenAI spend, cache, and reliability" className="space-y-4">
+                <section aria-label="AI spend, cache, and reliability" className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-baseline gap-2.5">
                       <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
-                        AI Spend, Cache &amp; Reliability
+                        AI spend, cache and reliability
                       </h2>
                       <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                         Rolling {ai.windowHours >= 168 ? `${Math.round(ai.windowHours / 24)}d` : `${ai.windowHours}h`} across all Spark OpenAI &amp; Claude endpoints
@@ -1264,7 +1245,7 @@ const Inner: React.FC = () => {
                         ariaLabel="System Health AI spend timeframe"
                         value={String(aiWindowHours) as "24" | "168" | "720"}
                         onChange={(next) =>
-                          void handleSelectAiWindow(Number(next) as AiTelemetryWindowHours)
+                          setAiWindowHours(Number(next) as AiTelemetryWindowHours)
                         }
                         options={aiWindowOptions}
                       />
@@ -1276,8 +1257,8 @@ const Inner: React.FC = () => {
                       <span className="chip chip-sm chip-lime">
                         {ai.storeDisabled ? "Privacy: store=false" : "store=default"}
                       </span>
-                      {ai.capExceeded ? (
-                        <span className="chip chip-sm chip-orange">Daily cap exceeded</span>
+                      {limits.alert ? (
+                        <span className="chip chip-sm chip-orange">{limits.alert}</span>
                       ) : null}
                     </div>
                   </div>
@@ -1355,21 +1336,31 @@ const Inner: React.FC = () => {
                       />
                       <KpiCell
                         label="Cache hit rate"
-                        value={`${ai.cacheHitRatePct.toFixed(1)}%`}
+                        value={coverage.recorded ? `${ai.cacheHitRatePct.toFixed(1)}%` : NOT_RECORDED}
                         tone={ai.cacheHitRatePct >= 25 ? "var(--spark-ok-ink)" : undefined}
                       />
                       <KpiCell
                         label="Flex tier share"
-                        value={`${ai.flexSharePct.toFixed(1)}%`}
+                        value={coverage.recorded ? `${ai.flexSharePct.toFixed(1)}%` : NOT_RECORDED}
                       />
                       <KpiCell
                         label="Fallbacks / errors"
-                        value={`${ai.fallbacks} / ${ai.errors}`}
-                        tone={ai.errors > 0 ? "var(--spark-orange)" : undefined}
+                        value={
+                          coverage.recorded || ai.fallbacks > 0 || ai.errors > 0
+                            ? `${ai.fallbacks} / ${ai.errors}`
+                            : NOT_RECORDED
+                        }
+                        subline={claudeTakeoverText(ai)}
                       />
                       <KpiCell
                         label="Avg latency"
-                        value={ai.avgLatencyMs > 0 ? `${ai.avgLatencyMs}ms` : "—"}
+                        value={
+                          coverage.recorded
+                            ? ai.avgLatencyMs > 0
+                              ? `${ai.avgLatencyMs}ms`
+                              : "—"
+                            : NOT_RECORDED
+                        }
                         className="col-span-2 lg:col-span-1"
                       />
                     </div>
@@ -1377,12 +1368,14 @@ const Inner: React.FC = () => {
 
                   <div className="spark-card p-4 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span style={{ color: "var(--spark-text-secondary)" }}>
-                        Daily spend cap: <strong className="tab-num">{fmtUsd(ai.dailySpendUsd)}</strong> /{" "}
-                        <span className="tab-num">{fmtUsd(ai.dailyCapUsd)}</span> ({capPct}%)
+                      <span className="tab-num" style={{ color: "var(--spark-text-secondary)" }}>
+                        {limits.text}
                       </span>
                       <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
-                        {ai.calls.toLocaleString()} calls · {fmtTok(ai.inputTokens)} in ({fmtTok(ai.cachedTokens)} cached) · {fmtTok(ai.outputTokens)} out
+                        {ai.calls.toLocaleString()} calls ·{" "}
+                        {coverage.recorded
+                          ? `${fmtTok(ai.inputTokens)} in (${fmtTok(ai.cachedTokens)} cached) · ${fmtTok(ai.outputTokens)} out`
+                          : "tokens not recorded"}
                         {ai.flexCalls > 0 ? ` · ${ai.flexCalls} flex (${ai.flexFallbacks} auto-retried)` : ""}
                       </span>
                     </div>
@@ -1393,15 +1386,15 @@ const Inner: React.FC = () => {
                       <div
                         className="h-full rounded-full transition-[width,background-color]"
                         style={{
-                          width: `${capPct}%`,
-                          background: ai.capExceeded
-                            ? "var(--spark-orange)"
-                            : capPct >= 80
-                              ? "var(--spark-gold)"
-                              : "var(--spark-lime)",
+                          width: `${limits.pct}%`,
+                          background: limits.color,
                         }}
                       />
                     </div>
+                    <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+                      {coverage.note ? `${coverage.note} ` : ""}
+                      {AI_ESTIMATE_NOTE}
+                    </p>
                   </div>
 
                   <div className="spark-card overflow-hidden">
@@ -1412,29 +1405,36 @@ const Inner: React.FC = () => {
                       <span className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
                         Breakdown by
                       </span>
-                      <LeafTabs<"feature" | "model" | "tenant">
+                      <LeafTabs<AiBreakdown>
                         size="sm"
+                        className="flex-wrap"
                         ariaLabel="AI telemetry breakdown dimension"
-                        value={aiTab}
+                        value={breakdown.key}
                         onChange={setAiTab}
-                        options={aiBreakdownOptions}
+                        options={breakdowns.map((b) => ({
+                          key: b.key,
+                          label: b.label,
+                          count: coverage.recorded ? b.rows.length : null,
+                        }))}
                       />
                     </div>
                     {tabRows.length === 0 ? (
                       <div className="p-5 text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                        No OpenAI calls recorded in this rolling {ai.windowHours}h window yet.
+                        {coverage.recorded
+                          ? `No AI calls in the last ${windowLabel}.`
+                          : `${NOT_RECORDED} for the last ${windowLabel}.`}
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs" style={{ minWidth: 680 }}>
                           <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
                             <tr className="text-left mono" style={{ fontSize: 12, letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}>
-                              <th className="px-4 py-2.5">{aiTab.toUpperCase()}</th>
-                              <th className="px-4 py-2.5 text-right">CALLS</th>
-                              <th className="px-4 py-2.5 text-right">TOKENS (IN / OUT)</th>
-                              <th className="px-4 py-2.5 text-right">CACHE HIT</th>
-                              <th className="px-4 py-2.5 text-right">FALLBACKS / ERR</th>
-                              <th className="px-4 py-2.5 text-right">EST. SPEND</th>
+                              <th className="px-4 py-2.5">{breakdown.label}</th>
+                              <th className="px-4 py-2.5 text-right">Calls</th>
+                              <th className="px-4 py-2.5 text-right">Tokens (in / out)</th>
+                              <th className="px-4 py-2.5 text-right">Cache hit</th>
+                              <th className="px-4 py-2.5 text-right">Fallbacks / errors</th>
+                              <th className="px-4 py-2.5 text-right">Est. spend</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1445,7 +1445,9 @@ const Inner: React.FC = () => {
                                   : 0;
                               return (
                                 <tr key={r.key} style={{ borderBottom: "1px solid var(--spark-border)" }}>
-                                  <td className="px-4 py-2.5 font-medium mono">{r.key}</td>
+                                  <td className="px-4 py-2.5 font-medium">
+                                    {aiRowLabel(breakdown.key, r.key)}
+                                  </td>
                                   <td className="px-4 py-2.5 text-right tab-num">{r.calls.toLocaleString()}</td>
                                   <td className="px-4 py-2.5 text-right tab-num" style={{ color: "var(--spark-text-secondary)" }}>
                                     {fmtTok(r.inputTokens)} / {fmtTok(r.outputTokens)}
@@ -1454,7 +1456,7 @@ const Inner: React.FC = () => {
                                     {r.cacheHitRatePct.toFixed(1)}%
                                   </td>
                                   <td className="px-4 py-2.5 text-right tab-num">
-                                    <span style={{ color: r.errors > 0 ? "var(--spark-orange)" : "var(--spark-text-meta)" }}>
+                                    <span style={{ color: r.errors > 0 ? "var(--spark-text)" : "var(--spark-text-meta)" }}>
                                       {r.fallbacks} / {r.errors}
                                     </span>
                                   </td>
@@ -1488,10 +1490,8 @@ const Inner: React.FC = () => {
                   </div>
 
                   {chatQuality ? (() => {
-                    const up = typeof chatQuality.thumbsUp === "number" ? chatQuality.thumbsUp : 0;
-                    const down = typeof chatQuality.thumbsDown === "number" ? chatQuality.thumbsDown : 0;
-                    const totalFb = up + down;
-                    const helpfulPct = totalFb > 0 ? Math.round((up / totalFb) * 100) : null;
+                    const figures = askSparkFigures(chatQuality);
+                    const { helpfulPct } = figures;
                     const unsupported =
                       typeof chatQuality.unsupportedTurns === "number"
                         ? chatQuality.unsupportedTurns
@@ -1507,7 +1507,7 @@ const Inner: React.FC = () => {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <h3 className="text-sm font-semibold m-0" style={{ color: "var(--spark-text)" }}>
-                              Ask Spark Quality &amp; Cache
+                              Ask Spark quality and cache
                             </h3>
                             <p className="text-xs m-0 mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
                               Prompt cache hit rate, reasoning tokens, and user feedback signals.
@@ -1526,38 +1526,30 @@ const Inner: React.FC = () => {
                           >
                             <KpiCell
                               label="Cache hit"
-                              value={
-                                typeof chatQuality.cacheHitPct === "number"
-                                  ? `${chatQuality.cacheHitPct.toFixed(1)}%`
-                                  : "—"
-                              }
+                              value={figures.cacheHit}
                             />
                             <KpiCell
-                              label="Avg reasoning tokens"
-                              value={
-                                typeof chatQuality.avgReasoningTokens === "number"
-                                  ? Math.round(chatQuality.avgReasoningTokens).toLocaleString()
-                                  : "—"
-                              }
+                              label="Reasoning tokens per question"
+                              value={figures.reasoning}
                             />
                             <KpiCell
-                              label="Thumbs up / down"
-                              value={`${up.toLocaleString()} / ${down.toLocaleString()}`}
+                              label="Thumbs down"
+                              value={figures.thumbsDown}
+                              subline={`Thumbs up: ${figures.thumbsUp.toLowerCase()}`}
                             />
                             <KpiCell
                               label="Unsupported turns"
                               value={unsupported != null ? unsupported.toLocaleString() : "—"}
-                              tone={unsupported != null && unsupported > 0 ? "var(--spark-orange)" : undefined}
                             />
                           </div>
                         </div>
                         {clusters.length > 0 ? (
                           <div className="space-y-1.5">
                             <p
-                              className="mono text-xs m-0"
-                              style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
+                              className="text-xs mt-0 mb-1.5"
+                              style={{ color: "var(--spark-text-meta)" }}
                             >
-                              TOP THUMBS-DOWN CLUSTERS
+                              Top thumbs-down topics
                             </p>
                             <div className="flex flex-wrap gap-1.5">
                               {clusters.slice(0, 6).map((item, idx) => {

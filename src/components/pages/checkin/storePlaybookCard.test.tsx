@@ -39,7 +39,7 @@ describe("StorePrepKitCard auto-surfaced Store Playbook Cheat Sheet", () => {
     );
 
     expect(html).toContain('data-testid="store-playbook-cheat-sheet"');
-    expect(html).toContain("Store Playbook");
+    expect(html).toContain("Store playbook");
     expect(html).toContain("From 4 prior visits");
     expect(html).toContain("Mango 12oz moves fastest (32 sold · 184 sampled)");
     expect(html).toContain("Check in at Customer Service before setting up.");

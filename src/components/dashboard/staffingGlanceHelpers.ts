@@ -67,10 +67,7 @@ export function buildSevenDayStaffingSummary(
     const key = fmtYmd(dt);
     const counts = byDay.get(key) ?? { total: 0, staffed: 0 };
     const unstaffed = counts.total - counts.staffed;
-    const label =
-      i === 0
-        ? "Today"
-        : dt.toLocaleDateString("en-US", { weekday: "short" });
+    const label = dt.toLocaleDateString("en-US", { weekday: "short" });
     days.push({
       ymd: key,
       label,

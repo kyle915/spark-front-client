@@ -1,4 +1,5 @@
-import { retailerChainKey, type CoverageFilter } from "./accountStores";
+import { spellingKey } from "@/lib/placeNames";
+import type { CoverageFilter } from "./accountStores";
 import { stripAiWaveSearchParams } from "./aiWaveParams";
 import { stripPlanWaveSearchParams } from "./planWavePrefill";
 
@@ -80,7 +81,7 @@ export function normalizeRetailerParam(raw: string | null | undefined): string {
   if (!raw) return "all";
   const trimmed = raw.trim();
   if (!trimmed || trimmed.toLowerCase() === "all") return "all";
-  return retailerChainKey(trimmed) || "all";
+  return spellingKey(trimmed) || "all";
 }
 
 function normalizeStatesList(raw: readonly string[] | string | null | undefined): string[] {

@@ -36,6 +36,7 @@ import { clientOrigin, photoAlbumPublicUrl } from "@/utils/publicHosts";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { directThumbUrl } from "@/utils/thumb";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { foldLabels, marketLabelKey, spellingKey } from "@/lib/placeNames";
 import { storePlace } from "@/recap/storePlace";
 import { cleanEventName, formatEventDate, joinDistinct } from "@/utils/eventLabel";
 import {
@@ -124,17 +125,7 @@ const EMPTY_WALL_OPTIONS: WallFilterOptions = {
   categories: [],
 };
 
-const mergeUniqueSorted = (
-  a: ReadonlyArray<string>,
-  b: ReadonlyArray<string>,
-): string[] => {
-  const seen = new Set<string>();
-  for (const item of [...a, ...b]) {
-    const cleaned = item.trim();
-    if (cleaned) seen.add(cleaned);
-  }
-  return Array.from(seen).sort((x, y) => x.localeCompare(y));
-};
+const asWritten = (value: string): string => value;
 
 const photoStore = (p: PhotoRow, brandName: string) =>
   storePlace({
@@ -148,12 +139,14 @@ const photoTitle = (p: PhotoRow, brandName: string): string =>
   photoStore(p, brandName).name || "Store";
 
 /** Place, market when it says something else, then the date once. */
-const photoSubline = (p: PhotoRow, brandName: string): string =>
-  joinDistinct([
-    photoStore(p, brandName).place,
-    p.market,
+const photoSubline = (p: PhotoRow, brandName: string): string => {
+  const place = photoStore(p, brandName).place;
+  return joinDistinct([
+    place,
+    p.market && marketLabelKey(p.market) !== marketLabelKey(place ?? "") ? p.market : "",
     p.eventDate ? formatEventDate(p.eventDate) : "",
   ]);
+};
 
 const PhotoWallBody: React.FC<{
   scope: ActiveTerritoryScope;
@@ -289,21 +282,24 @@ const PhotoWallBody: React.FC<{
 
   // Derive filter suggestions from both server facets and currently loaded photos.
   useEffect(() => {
-    const retailers = mergeUniqueSorted(
-      wall.retailers ?? [],
-      photos.map((p) => cleanEventName(p.retailer) || cleanEventName(p.store)),
+    const retailers = foldLabels(
+      [
+        ...(wall.retailers ?? []),
+        ...photos.map((p) => cleanEventName(p.retailer) || cleanEventName(p.store)),
+      ],
+      spellingKey,
     );
-    const markets = mergeUniqueSorted(
-      wall.markets ?? [],
-      photos.map((p) => p.market || p.state || ""),
+    const markets = foldLabels(
+      [...(wall.markets ?? []), ...photos.map((p) => p.market || p.state || "")],
+      marketLabelKey,
     );
-    const skus = mergeUniqueSorted(
-      wall.skus ?? [],
-      photos.flatMap((p) => p.skus ?? []),
+    const skus = foldLabels(
+      [...(wall.skus ?? []), ...photos.flatMap((p) => p.skus ?? [])],
+      asWritten,
     );
-    const categories = mergeUniqueSorted(
-      wall.categories ?? [],
-      photos.map((p) => p.category || ""),
+    const categories = foldLabels(
+      [...(wall.categories ?? []), ...photos.map((p) => p.category || "")],
+      asWritten,
     );
     onOptions({ retailers, markets, skus, categories });
   }, [wall.retailers, wall.markets, wall.skus, wall.categories, photos, onOptions]);
@@ -1296,10 +1292,10 @@ export const PhotoWallPage: React.FC = () => {
 
   const mergeOptions = useCallback((next: WallFilterOptions) => {
     setFilterOptions((prev) => ({
-      retailers: mergeUniqueSorted(prev.retailers, next.retailers),
-      markets: mergeUniqueSorted(prev.markets, next.markets),
-      skus: mergeUniqueSorted(prev.skus, next.skus),
-      categories: mergeUniqueSorted(prev.categories, next.categories),
+      retailers: foldLabels([...prev.retailers, ...next.retailers], spellingKey),
+      markets: foldLabels([...prev.markets, ...next.markets], marketLabelKey),
+      skus: foldLabels([...prev.skus, ...next.skus], asWritten),
+      categories: foldLabels([...prev.categories, ...next.categories], asWritten),
     }));
   }, []);
 

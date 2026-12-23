@@ -121,8 +121,8 @@ describe("layout-shift (CLS) guardrails", () => {
     const guard = readRepoFile("src/layout/TenantGuard.tsx");
     expect(guard).not.toContain('from "@/api/queries/PilotQueries"');
 
-    const storeInsights = readRepoFile("src/components/ai/StoreInsightsCards.tsx");
-    expect(storeInsights).not.toContain('from "@/api/mutations/PilotMutations"');
+    const storeDecision = readRepoFile("src/components/pages/dashboard-event/StoreDecisionForm.tsx");
+    expect(storeDecision).not.toContain('from "@/api/mutations/PilotMutations"');
 
     for (const pilotPage of [
       "src/pilot/BuyerReportPage.tsx",

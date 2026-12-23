@@ -129,10 +129,14 @@ describe("Anti-AI Design & Client/Buyer UX Upgrades", () => {
     const dash = read(
       "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
     );
-    expect(dash).toContain('aria-label="Needs your decision"');
-    expect(dash).toContain('data-testid="client-home-plain-summary"');
+    expect(dash).toContain('viewOnly ? "Open items" : "Needs your decision"');
     expect(dash).not.toContain("ClientRecommendedActionsWorkbench");
-    expect(dash).toContain("<ClientProgramSnapshot");
+    const results = read(
+      "src/components/pages/dashboard-event/ProgramDashboard.tsx",
+    );
+    expect(results).toContain('data-testid="client-home-plain-summary"');
+    expect(results).not.toContain("ClientRecommendedActionsWorkbench");
+    expect(results).toContain("<ClientProgramSnapshot");
   });
 
   it("5. Computes Client Rebates funnel & retail basket ROI benchmarks and wires inline store/SKU search", () => {

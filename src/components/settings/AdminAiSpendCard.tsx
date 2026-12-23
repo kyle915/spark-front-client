@@ -2,12 +2,24 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Activity, AlertTriangle, CheckCircle2, RefreshCw, Zap } from "lucide-react";
 import {
+  AI_ESTIMATE_NOTE,
+  NOT_RECORDED,
+  aiBreakdowns,
+  aiCoverage,
+  aiDailyLimits,
+  aiRowLabel,
+  askSparkFigures,
+  claudeTakeoverText,
   fetchAdminAiTelemetry,
+  fmtAiUsd as fmtUsd,
+  requeueReceipts,
   runAdminAiDiagnostic,
   type AdminAiChatQuality,
   type AdminAiDiagnosticResult,
   type AdminAiTelemetrySnapshot,
   type AdminAiThumbsDownCluster,
+  type AdminReceiptRequeueReport,
+  type AiBreakdown,
   type AiTelemetryWindowHours,
 } from "./adminAiTelemetryClient";
 
@@ -25,10 +37,8 @@ function normalizeClusterItem(
 }
 
 function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }) {
-  const up = typeof chatQuality.thumbsUp === "number" ? chatQuality.thumbsUp : 0;
-  const down = typeof chatQuality.thumbsDown === "number" ? chatQuality.thumbsDown : 0;
-  const totalFeedback = up + down;
-  const helpfulPct = totalFeedback > 0 ? Math.round((up / totalFeedback) * 100) : null;
+  const figures = askSparkFigures(chatQuality);
+  const { helpfulPct } = figures;
   const unsupported =
     typeof chatQuality.unsupportedTurns === "number" ? chatQuality.unsupportedTurns : null;
   const clusters = Array.isArray(chatQuality.topThumbsDownClusters)
@@ -47,7 +57,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
           <h4 className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
-            Ask Spark Quality &amp; Cache
+            Ask Spark quality and cache
           </h4>
           <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
             Prompt cache efficiency, reasoning depth, and grounded feedback signals.
@@ -72,13 +82,9 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
             className="mono text-xs"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
-            CACHE HIT
+            Cache hit
           </div>
-          <div className="text-base font-bold tab-num mt-0.5">
-            {typeof chatQuality.cacheHitPct === "number"
-              ? `${chatQuality.cacheHitPct.toFixed(1)}%`
-              : "—"}
-          </div>
+          <div className="text-base font-bold tab-num mt-0.5">{figures.cacheHit}</div>
         </div>
         <div
           className="rounded-lg p-2.5"
@@ -91,13 +97,9 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
             className="mono text-xs"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
-            AVG REASONING
+            Reasoning tokens per question
           </div>
-          <div className="text-base font-bold tab-num mt-0.5">
-            {typeof chatQuality.avgReasoningTokens === "number"
-              ? `${Math.round(chatQuality.avgReasoningTokens).toLocaleString()} tok`
-              : "—"}
-          </div>
+          <div className="text-base font-bold tab-num mt-0.5">{figures.reasoning}</div>
         </div>
         <div
           className="rounded-lg p-2.5"
@@ -110,12 +112,12 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
             className="mono text-xs"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
-            THUMBS UP / DOWN
+            Thumbs down
           </div>
           <div className="text-base font-bold tab-num mt-0.5">
-            {up.toLocaleString()}{" "}
+            {figures.thumbsDown}{" "}
             <span className="text-xs font-normal" style={{ color: "var(--spark-text-meta)" }}>
-              / {down.toLocaleString()}
+              Thumbs up: {figures.thumbsUp.toLowerCase()}
             </span>
           </div>
         </div>
@@ -130,17 +132,9 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
             className="mono text-xs"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
-            UNSUPPORTED
+            Unsupported
           </div>
-          <div
-            className="text-base font-bold tab-num mt-0.5"
-            style={{
-              color:
-                unsupported != null && unsupported > 0
-                  ? "var(--spark-orange)"
-                  : "var(--spark-text)",
-            }}
-          >
+          <div className="text-base font-bold tab-num mt-0.5">
             {unsupported != null ? unsupported.toLocaleString() : "—"}
           </div>
         </div>
@@ -152,7 +146,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
             className="mono text-xs"
             style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
           >
-            TOP THUMBS-DOWN CLUSTERS
+            Top thumbs-down topics
           </div>
           <div className="flex flex-wrap gap-1.5">
             {clusters.slice(0, 6).map((item, idx) => {
@@ -192,14 +186,111 @@ const WINDOW_OPTIONS: ReadonlyArray<{
   { hours: 720, label: "30d" },
 ];
 
-function fmtUsd(n: number): string {
-  return `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`;
-}
-
 function fmtTok(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
   return String(n);
+}
+
+/**
+ * Receipts that used up their tries while the AI was failing. Checking only
+ * counts them; a second click puts them back in line.
+ */
+function ReceiptRequeueSection() {
+  const [report, setReport] = useState<AdminReceiptRequeueReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (apply: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setReport(await requeueReceipts(apply));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not check receipts.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const receipts = (n: number) => `${n.toLocaleString()} ${n === 1 ? "receipt" : "receipts"}`;
+  const buttonStyle = {
+    border: "1px solid var(--spark-border)",
+    background: "var(--spark-surface)",
+    color: "var(--spark-text)",
+  };
+  const buttonClass =
+    "px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50";
+
+  return (
+    <div
+      data-testid="admin-ai-receipt-requeue"
+      className="rounded-xl p-3 space-y-2 text-xs"
+      style={{
+        background: "var(--spark-surface)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-0.5 min-w-0">
+          <h4 className="text-xs font-semibold m-0">Receipts left unread</h4>
+          <p className="m-0" style={{ color: "var(--spark-text-meta)" }}>
+            Finds receipts that used up their three tries because the AI gave no answer.
+            Checking changes nothing.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void run(false)}
+          disabled={busy}
+          className={buttonClass}
+          style={buttonStyle}
+        >
+          {busy ? "Working…" : "Check receipts"}
+        </button>
+      </div>
+
+      {error ? (
+        <p role="alert" className="m-0" style={{ color: "var(--spark-orange)" }}>
+          {error}
+        </p>
+      ) : null}
+
+      {report ? (
+        <div role="status" className="space-y-2">
+          <p className="m-0">
+            {!report.dryRun
+              ? `${receipts(report.requeued)} back in line. The hourly run reads them, a few at a time.`
+              : report.found === 0
+                ? `No receipts from the last ${report.sinceDays} days are stuck.`
+                : `${receipts(report.found)} from the last ${report.sinceDays} days: ${report.byBrand
+                    .map((row) => `${row.brand} ${row.count.toLocaleString()}`)
+                    .join(", ")}.`}
+            {report.dryRun && report.tooOld > 0
+              ? ` ${receipts(report.tooOld)} on older recaps can only be read from the recap itself, with Re-check.`
+              : ""}
+          </p>
+          {report.dryRun && report.found > 0 ? (
+            <>
+              <p style={{ color: "var(--spark-text-meta)" }}>
+                Spark did not save why they failed, so a few may be photos OpenAI could not read.
+                Reading them again uses credits.
+              </p>
+              <button
+                type="button"
+                onClick={() => void run(true)}
+                disabled={busy}
+                className={buttonClass}
+                style={buttonStyle}
+              >
+                Put {receipts(report.found)} back in line
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -208,7 +299,7 @@ function fmtTok(n: number): string {
  */
 const AdminAiSpendCard: React.FC = () => {
   const [hours, setHours] = useState<AiTelemetryWindowHours>(168);
-  const [tab, setTab] = useState<"feature" | "model" | "tenant">("feature");
+  const [tab, setTab] = useState<AiBreakdown>("feature");
   const [data, setData] = useState<AdminAiTelemetrySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -250,25 +341,20 @@ const AdminAiSpendCard: React.FC = () => {
   }, [hours, load]);
 
   const windowSpend = data ? (data.windowSpendUsd ?? data.dailySpendUsd) : 0;
-  const dailySpend = data?.dailySpendUsd ?? 0;
-  const dailyCap = data?.dailyCapUsd ?? 50;
-  const capPct =
-    dailyCap > 0 ? Math.min(100, Math.round((dailySpend / dailyCap) * 100)) : 0;
-  const rows =
-    !data
-      ? []
-      : tab === "model"
-        ? data.byModel
-        : tab === "tenant"
-          ? data.byTenant
-          : data.byFeature;
+  const breakdowns = data ? aiBreakdowns(data) : [];
+  const active = breakdowns.find((b) => b.key === tab) ?? breakdowns[0];
+  const rows = active?.rows ?? [];
+  const coverage = data ? aiCoverage(data) : null;
+  const limits = data ? aiDailyLimits(data) : null;
 
-  const windowLabel = hours === 24 ? "24h" : hours === 168 ? "7d" : "30d";
+  // Follows the loaded figures, not the button just clicked.
+  const shownHours = data?.windowHours ?? hours;
+  const windowLabel = shownHours === 24 ? "24h" : shownHours === 168 ? "7d" : "30d";
 
   return (
     <section
       data-testid="admin-ai-spend-card"
-      aria-label="AI Usage and Spend Breakdown"
+      aria-label="AI usage and spend"
       className="rounded-xl p-4 space-y-3.5"
       style={{
         background: "rgba(var(--spark-ink-rgb),0.025)",
@@ -280,16 +366,16 @@ const AdminAiSpendCard: React.FC = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <Activity size={15} strokeWidth={1.65} />
             <h3 className="text-sm font-semibold m-0">
-              AI Usage &amp; Spend Breakdown
+              AI usage and spend
             </h3>
-            {data?.capExceeded ? (
-              <span className="chip chip-sm chip-orange">Daily cap hit</span>
+            {limits?.alert ? (
+              <span className="chip chip-sm chip-orange">{limits.alert}</span>
             ) : (
               <span className="chip chip-sm chip-muted">Ignite Admin</span>
             )}
           </div>
           <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-            OpenAI &amp; Claude prose, Ask Spark, OCR, photo tagging, and Visual Studio spend vs. shared daily budget.
+            What Spark's AI features use, by feature, model, provider and brand.
           </p>
         </div>
 
@@ -398,7 +484,7 @@ const AdminAiSpendCard: React.FC = () => {
                 <AlertTriangle size={14} style={{ color: "var(--spark-orange)" }} />
               )}
               <span>
-                Live AI Connectivity Check —{" "}
+                Live AI connectivity check:{" "}
                 {diagnostic.allConfiguredHealthy
                   ? "All configured models reachable"
                   : "Issue detected on a configured provider"}
@@ -484,7 +570,7 @@ const AdminAiSpendCard: React.FC = () => {
         <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
           Loading {windowLabel} AI usage telemetry…
         </p>
-      ) : data ? (
+      ) : data && coverage && limits ? (
         <>
           {data.providers ? (
             <div
@@ -496,8 +582,8 @@ const AdminAiSpendCard: React.FC = () => {
               }}
             >
               <span
-                className="mono text-xs uppercase font-semibold"
-                style={{ letterSpacing: "0.08em", color: "var(--spark-text-meta)" }}
+                className="text-xs font-semibold"
+                style={{ color: "var(--spark-text-meta)" }}
               >
                 Routing
               </span>
@@ -539,6 +625,7 @@ const AdminAiSpendCard: React.FC = () => {
                 <strong style={{ color: "var(--spark-text)" }}>
                   {data.providers.failoverEnabled ? "On" : "Off"}
                 </strong>
+                {` · ${claudeTakeoverText(data) ?? "Claude taking over: not recorded"}`}
               </span>
             </div>
           ) : null}
@@ -557,7 +644,7 @@ const AdminAiSpendCard: React.FC = () => {
                   color: "var(--spark-text-meta)",
                 }}
               >
-                {windowLabel.toUpperCase()} EST. SPEND
+                {windowLabel} est. spend
               </div>
               <div className="text-lg font-bold tab-num mt-0.5">
                 {fmtUsd(windowSpend)}
@@ -577,7 +664,7 @@ const AdminAiSpendCard: React.FC = () => {
                   color: "var(--spark-text-meta)",
                 }}
               >
-                24H VS CAP
+                Last 24h / daily stop
               </div>
               <div
                 className="text-lg font-bold tab-num mt-0.5"
@@ -587,12 +674,12 @@ const AdminAiSpendCard: React.FC = () => {
                     : "var(--spark-text)",
                 }}
               >
-                {fmtUsd(dailySpend)}{" "}
+                {fmtUsd(data.dailySpendUsd)}{" "}
                 <span
                   className="text-xs font-normal"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  / {fmtUsd(dailyCap)}
+                  / {data.dailyCapUsd > 0 ? fmtUsd(data.dailyCapUsd) : "none set"}
                 </span>
               </div>
             </div>
@@ -610,7 +697,7 @@ const AdminAiSpendCard: React.FC = () => {
                   color: "var(--spark-text-meta)",
                 }}
               >
-                CALLS · CACHE HIT
+                Calls · cache hit
               </div>
               <div className="text-lg font-bold tab-num mt-0.5">
                 {data.calls.toLocaleString()}{" "}
@@ -618,7 +705,7 @@ const AdminAiSpendCard: React.FC = () => {
                   className="text-xs font-medium"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  · {data.cacheHitRatePct.toFixed(0)}%
+                  · {coverage.recorded ? `${data.cacheHitRatePct.toFixed(0)}%` : NOT_RECORDED}
                 </span>
               </div>
             </div>
@@ -636,29 +723,25 @@ const AdminAiSpendCard: React.FC = () => {
                   color: "var(--spark-text-meta)",
                 }}
               >
-                FALLBACKS / ERR
+                Fallbacks / errors
               </div>
-              <div
-                className="text-lg font-bold tab-num mt-0.5"
-                style={{
-                  color:
-                    data.errors > 0
-                      ? "var(--spark-orange)"
-                      : "var(--spark-text)",
-                }}
-              >
-                {data.fallbacks} / {data.errors}
+              <div className="text-lg font-bold tab-num mt-0.5">
+                {coverage.recorded || data.fallbacks > 0 || data.errors > 0
+                  ? `${data.fallbacks} / ${data.errors}`
+                  : NOT_RECORDED}
               </div>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span style={{ color: "var(--spark-text-secondary)" }}>
-                Rolling 24h daily cap utilization ({capPct}%)
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+              <span className="tab-num" style={{ color: "var(--spark-text-secondary)" }}>
+                {limits.text}
               </span>
               <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
-                {fmtTok(data.inputTokens)} in ({fmtTok(data.cachedTokens)} cached) · {fmtTok(data.outputTokens)} out
+                {coverage.recorded
+                  ? `${fmtTok(data.inputTokens)} in (${fmtTok(data.cachedTokens)} cached) · ${fmtTok(data.outputTokens)} out`
+                  : "Tokens not recorded"}
               </span>
             </div>
             <div
@@ -668,12 +751,8 @@ const AdminAiSpendCard: React.FC = () => {
               <div
                 className="h-full rounded-full transition-[width,background-color]"
                 style={{
-                  width: `${capPct}%`,
-                  background: data.capExceeded
-                    ? "var(--spark-orange)"
-                    : capPct >= 80
-                      ? "var(--spark-gold)"
-                      : "var(--spark-lime)",
+                  width: `${limits.pct}%`,
+                  background: limits.color,
                 }}
               />
             </div>
@@ -697,29 +776,24 @@ const AdminAiSpendCard: React.FC = () => {
                   color: "var(--spark-text-meta)",
                 }}
               >
-                TOP {windowLabel.toUpperCase()} BY
+                {windowLabel} split by
               </span>
               <div
-                className="pill-group"
+                className="pill-group flex-wrap"
                 role="tablist"
                 aria-label="Admin AI breakdown dimension"
               >
-                {(
-                  [
-                    { id: "feature" as const, label: `Feature (${data.byFeature.length})` },
-                    { id: "model" as const, label: `Model (${data.byModel.length})` },
-                    { id: "tenant" as const, label: `Brand (${data.byTenant.length})` },
-                  ] as const
-                ).map((item) => (
+                {breakdowns.map((item) => (
                   <button
-                    key={item.id}
+                    key={item.key}
                     type="button"
                     role="tab"
-                    aria-selected={tab === item.id}
-                    onClick={() => setTab(item.id)}
-                    className={`pill-btn ${tab === item.id ? "on" : ""}`}
+                    aria-selected={active?.key === item.key}
+                    onClick={() => setTab(item.key)}
+                    className={`pill-btn ${active?.key === item.key ? "on" : ""}`}
                   >
                     {item.label}
+                    {coverage.recorded ? ` (${item.rows.length})` : ""}
                   </button>
                 ))}
               </div>
@@ -730,7 +804,9 @@ const AdminAiSpendCard: React.FC = () => {
                 className="px-3 py-3 text-xs m-0"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                No OpenAI calls recorded in this {windowLabel} window yet.
+                {coverage.recorded
+                  ? `No AI calls in the last ${windowLabel}.`
+                  : `${NOT_RECORDED} for the last ${windowLabel}.`}
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -746,10 +822,10 @@ const AdminAiSpendCard: React.FC = () => {
                         borderBottom: "1px solid var(--spark-border)",
                       }}
                     >
-                      <th className="px-3 py-2">{tab.toUpperCase()}</th>
-                      <th className="px-3 py-2 text-right">CALLS</th>
-                      <th className="px-3 py-2 text-right">CACHE</th>
-                      <th className="px-3 py-2 text-right">EST. SPEND</th>
+                      <th className="px-3 py-2">{active?.label}</th>
+                      <th className="px-3 py-2 text-right">Calls</th>
+                      <th className="px-3 py-2 text-right hidden sm:table-cell">Cache</th>
+                      <th className="px-3 py-2 text-right">Est. spend</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -758,14 +834,14 @@ const AdminAiSpendCard: React.FC = () => {
                         key={row.key}
                         style={{ borderBottom: "1px solid var(--spark-border)" }}
                       >
-                        <td className="px-3 py-2 font-medium mono truncate max-w-[200px]">
-                          {row.key}
+                        <td className="px-3 py-2 font-medium truncate max-w-[200px]">
+                          {aiRowLabel(active?.key ?? "feature", row.key)}
                         </td>
                         <td className="px-3 py-2 text-right tab-num">
                           {row.calls.toLocaleString()}
                         </td>
                         <td
-                          className="px-3 py-2 text-right tab-num"
+                          className="px-3 py-2 text-right tab-num hidden sm:table-cell"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           {row.cacheHitRatePct.toFixed(0)}%
@@ -780,6 +856,16 @@ const AdminAiSpendCard: React.FC = () => {
               </div>
             )}
           </div>
+
+          <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            {rows.length > 6
+              ? `Showing 6 of ${rows.length}. System Health lists them all. `
+              : ""}
+            {coverage.note ? `${coverage.note} ` : ""}
+            {AI_ESTIMATE_NOTE}
+          </p>
+
+          <ReceiptRequeueSection />
 
           {data.chatQuality ? (
             <ChatQualitySection chatQuality={data.chatQuality} />

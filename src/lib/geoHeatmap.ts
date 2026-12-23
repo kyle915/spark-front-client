@@ -1,14 +1,11 @@
 /**
  * Colour and framing rules for the Geographic performance map.
  *
- * Colour: one blue, light to dark, so more activity always reads as a
- * stronger fill. The stops are the dataviz skill's blue ramp (the same
- * blue as Spark's first series colour), checked with `validate_palette.js
- * --ordinal`: monotone lightness, visible step gaps, single hue, and the
- * faintest stop clears 2:1 against the card in each appearance. Dark mode
- * runs the ramp the other way (more = lighter), so the strongest state is
- * always the one that stands out most from the card (light: steps 250–700,
- * dark: steps 600–300, each validated in its own appearance).
+ * Colour: the page's own green in steps, so more activity always reads as
+ * a stronger fill. The steps run through `--spark-ok-rgb`: lightness only
+ * goes one way, the gaps are visible, and the faintest one clears 2:1
+ * against the card in each appearance. Dark mode runs the other way (more =
+ * lighter), so the strongest state always stands out most from the card.
  *
  * States with no activity are a flat neutral grey, not the bottom of the
  * ramp, so "none" never looks like "a little".
@@ -19,10 +16,8 @@ type Rgb = [number, number, number];
 
 // Fewest → most.
 const RAMP: Record<Mode, string[]> = {
-  light: ["#86b6ef", "#3987e5", "#256abf", "#184f95", "#0d366b"],
-  // Stops at a saturated mid blue rather than running to near-white, so the
-  // top state reads as "most", not as a pale blank.
-  dark: ["#184f95", "#256abf", "#3987e5", "#6da7ec"],
+  light: ["#a7ba89", "#829c5a", "#5f7c33", "#3f5c12", "#233a06"],
+  dark: ["#28594a", "#357b61", "#4bae87", "#6ee7b7"],
 };
 
 /** Fill for a state with no activity: neutral, quieter than any data step. */
@@ -54,7 +49,7 @@ export function rampColor(t: number, mode: Mode): string {
 /**
  * Where a value sits on the ramp. Anchored at zero, so a state with half the
  * leader's total sits halfway up the ramp. A small floor keeps the smallest
- * real value visibly blue next to the grey "no activity" fill.
+ * real value visibly green next to the grey "no activity" fill.
  */
 export function rampPosition(value: number, max: number): number {
   if (!(max > 0) || !(value > 0)) return 0;

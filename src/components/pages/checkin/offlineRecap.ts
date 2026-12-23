@@ -245,6 +245,9 @@ export type PendingRecap = {
   usedCorpoCard?: boolean | null;
   storeName?: string;
   storeNumber?: string;
+  /** What the optional store number box was filled in with; absent when the
+   *  form did not show it. */
+  storeNumberShown?: string;
   /** Multi-brand walk-up: one entry per other brand sampled; [] = single brand. */
   coBrands?: {
     tenantId: string;
@@ -634,12 +637,12 @@ export function pendingRecapToDraftFields(pending: PendingRecap): {
       pending.usedCorpoCard === true || pending.usedCorpoCard === false
         ? pending.usedCorpoCard
         : null,
-    ...(pending.storeName
+    ...(pending.storeName || pending.storeNumberShown !== undefined
       ? {
           store: {
-            name: pending.storeName,
+            name: pending.storeName ?? "",
             number: pending.storeNumber ?? "",
-            noNumber: !(pending.storeNumber ?? "").trim(),
+            noNumber: Boolean(pending.storeName) && !(pending.storeNumber ?? "").trim(),
           },
         }
       : {}),
@@ -661,6 +664,7 @@ export async function enqueueRecap(
     usedCorpoCard?: boolean | null;
     storeName?: string;
     storeNumber?: string;
+    storeNumberShown?: string;
     coBrands?: PendingRecap["coBrands"];
     submitCheck?: RecapCheckAnswers;
     submittedAt?: string;
@@ -697,6 +701,7 @@ export async function enqueueRecap(
     usedCorpoCard: args.usedCorpoCard,
     storeName: args.storeName,
     storeNumber: args.storeNumber,
+    storeNumberShown: args.storeNumberShown,
     coBrands: args.coBrands,
     ...(args.submitCheck ? { submitCheck: args.submitCheck } : {}),
   };
@@ -1077,7 +1082,12 @@ async function flushRecapOnce(
       usedCorpoCard: pending.usedCorpoCard,
       ...(pending.storeName
         ? { storeName: pending.storeName, storeNumber: pending.storeNumber ?? "" }
-        : {}),
+        : pending.storeNumberShown !== undefined
+          ? {
+              storeNumber: pending.storeNumber ?? "",
+              storeNumberShown: pending.storeNumberShown,
+            }
+          : {}),
       ...(coBrandsForPost ? { coBrands: coBrandsForPost } : {}),
       ...(pending.submitCheck ? pending.submitCheck : {}),
       forceNew: pending.forceNew,

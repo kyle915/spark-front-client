@@ -63,6 +63,7 @@ import {
   computeDeckWinners,
   filterSkuScorecardItems,
   formatSkuLineReviewBrief,
+  hasFirstTimeShare,
   pickDefaultComparisonIds,
   sortSkuScorecardItems,
   toggleComparisonSku,
@@ -80,12 +81,43 @@ import {
   rateCellTintStyle,
 } from "./tableMagnitudeMath";
 import { LeafTabs } from "@/motion/LeafTabs";
+import {
+  MIN_COMPARE_RECAPS,
+  changeBadge,
+  percentChange,
+  pointChange,
+  type PeriodChange,
+} from "@/lib/periodDelta";
+import { soldOfCounted } from "@/lib/resultLabels";
 import { TableHairlineMeter } from "./TableHairlineMeter";
 import { CanEdit } from "@/shared/ViewOnly";
 
 export type SkuScorecardItemWithBases = SkuScorecardItemLike & {
   readonly conversionSampledBase?: number | null | undefined;
   readonly firstTimeBase?: number | null | undefined;
+};
+
+const unitsChange = (item: SkuScorecardItemWithBases): PeriodChange =>
+  percentChange({
+    current: item.unitsSold,
+    previous: item.priorUnitsSold,
+    currentCount: item.demosCount,
+    previousCount: item.priorDemosCount ?? 0,
+  });
+
+const conversionChange = (item: SkuScorecardItemWithBases): PeriodChange =>
+  pointChange({
+    current: item.conversionPct,
+    previous: item.priorConversionPct,
+    currentCount: item.demosCount,
+    previousCount: item.priorDemosCount ?? 0,
+    currentBase: item.conversionSampledBase,
+  });
+
+/** A SKU's change since the period before; nothing when it rests on too little. */
+const SkuChange: React.FC<{ change: PeriodChange }> = ({ change }) => {
+  const badge = changeBadge(change);
+  return badge ? <KpiDeltaBadge {...badge} /> : null;
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -197,6 +229,7 @@ export const SkuComparisonMatrix: React.FC<{
     () => computeNumericRange(items.map((i) => i.firstTimePct)),
     [items],
   );
+  const hasFirstTime = hasFirstTimeShare(items);
   const maxSold = useMemo(
     () => items.reduce((m, i) => Math.max(m, i.unitsSold), 0),
     [items],
@@ -390,18 +423,7 @@ export const SkuComparisonMatrix: React.FC<{
                         : "—"}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      {sku.conversionDeltaPp != null ? (
-                        <KpiDeltaBadge
-                          direction={
-                            sku.conversionDeltaPp > 0.2
-                              ? "up"
-                              : sku.conversionDeltaPp < -0.2
-                                ? "down"
-                                : "flat"
-                          }
-                          label={`${sku.conversionDeltaPp > 0 ? "+" : ""}${sku.conversionDeltaPp.toFixed(1)}pp`}
-                        />
-                      ) : null}
+                      <SkuChange change={conversionChange(sku)} />
                       {isLeader ? <LeaderPill /> : null}
                     </div>
                   </div>
@@ -434,7 +456,7 @@ export const SkuComparisonMatrix: React.FC<{
                         }}
                         title="Low sample (fewer than 3 demos)"
                       >
-                        Low sample · n={sku.demosCount}
+                        Low sample · {sku.demosCount} {sku.demosCount === 1 ? "demo" : "demos"}
                       </span>
                     </div>
                   ) : null}
@@ -443,90 +465,92 @@ export const SkuComparisonMatrix: React.FC<{
             })}
           </tr>
 
-          {/* Row 3: First-Time Buyer % */}
-          <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
-            <th
-              scope="row"
-              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap sticky left-0 z-[1]"
-              style={{
-                color: "var(--spark-text-secondary)",
-                background: "var(--spark-surface)",
-              }}
-            >
-              First-Time Buyer %
-            </th>
-            {items.map((sku) => {
-              const isLeader = winners.firstTimeMaxId === sku.productId;
-              const lowSample = isLowSampleDemoCount(sku.demosCount);
-              const tint = lowSample
-                ? undefined
-                : rateCellTintStyle(
-                    computeRateTintAlpha(sku.firstTimePct, firstTimeRange),
-                    showRateColors,
-                  );
-              const firstTimeBase = sku.firstTimeBase ?? 0;
-              return (
-                <td
-                  key={sku.productId}
-                  className="px-4 py-3 tab-num"
-                  style={{
-                    borderLeft:
-                      "1px solid var(--spark-hairline, var(--spark-border))",
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`text-base font-bold ${tint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
-                      style={{
-                        color: isLeader
-                          ? "var(--spark-ok-ink)"
-                          : "var(--spark-text)",
-                        ...(tint ?? {}),
-                      }}
-                    >
-                      {sku.firstTimePct != null
-                        ? `${sku.firstTimePct.toFixed(1)}%`
-                        : "—"}
-                    </span>
-                    {isLeader ? <LeaderPill /> : null}
-                  </div>
-                  {sku.firstTimePct != null ? (
-                    <TableHairlineMeter
-                      pct={sku.firstTimePct}
-                      name="first-time"
-                      tone={showRateColors && !lowSample ? "ok" : "default"}
-                      align="left"
-                      className="mt-1.5"
-                    />
-                  ) : null}
-                  {firstTimeBase > 0 ? (
-                    <div
-                      className="text-xs font-normal mt-0.5"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      n={firstTimeBase.toLocaleString("en-US")}
-                    </div>
-                  ) : null}
-                  {lowSample ? (
-                    <div className="mt-1">
+          {/* Row 3: first-time buyers, when the recap says it for each product */}
+          {hasFirstTime ? (
+            <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
+              <th
+                scope="row"
+                className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap sticky left-0 z-[1]"
+                style={{
+                  color: "var(--spark-text-secondary)",
+                  background: "var(--spark-surface)",
+                }}
+              >
+                First-Time Buyer %
+              </th>
+              {items.map((sku) => {
+                const isLeader = winners.firstTimeMaxId === sku.productId;
+                const lowSample = isLowSampleDemoCount(sku.demosCount);
+                const tint = lowSample
+                  ? undefined
+                  : rateCellTintStyle(
+                      computeRateTintAlpha(sku.firstTimePct, firstTimeRange),
+                      showRateColors,
+                    );
+                const firstTimeBase = sku.firstTimeBase ?? 0;
+                return (
+                  <td
+                    key={sku.productId}
+                    className="px-4 py-3 tab-num"
+                    style={{
+                      borderLeft:
+                        "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
                       <span
-                        data-testid="sku-low-sample-badge"
-                        className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
+                        className={`text-base font-bold ${tint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
                         style={{
-                          background: "var(--spark-surface-2)",
-                          color: "var(--spark-text-meta)",
-                          border: "1px solid var(--spark-border)",
+                          color: isLeader
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                          ...(tint ?? {}),
                         }}
-                        title="Low sample (fewer than 3 demos)"
                       >
-                        Low sample · n={sku.demosCount}
+                        {sku.firstTimePct != null
+                          ? `${sku.firstTimePct.toFixed(1)}%`
+                          : "—"}
                       </span>
+                      {isLeader ? <LeaderPill /> : null}
                     </div>
-                  ) : null}
-                </td>
-              );
-            })}
-          </tr>
+                    {sku.firstTimePct != null ? (
+                      <TableHairlineMeter
+                        pct={sku.firstTimePct}
+                        name="first-time"
+                        tone={showRateColors && !lowSample ? "ok" : "default"}
+                        align="left"
+                        className="mt-1.5"
+                      />
+                    ) : null}
+                    {firstTimeBase > 0 ? (
+                      <div
+                        className="text-xs font-normal mt-0.5"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        of {firstTimeBase.toLocaleString("en-US")} consumers
+                      </div>
+                    ) : null}
+                    {lowSample ? (
+                      <div className="mt-1">
+                        <span
+                          data-testid="sku-low-sample-badge"
+                          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text-meta)",
+                            border: "1px solid var(--spark-border)",
+                          }}
+                          title="Low sample (fewer than 3 demos)"
+                        >
+                          Low sample · {sku.demosCount} {sku.demosCount === 1 ? "demo" : "demos"}
+                        </span>
+                      </div>
+                    ) : null}
+                  </td>
+                );
+              })}
+            </tr>
+          ) : null}
 
           {/* Row 4: Units Sold */}
           <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
@@ -564,18 +588,7 @@ export const SkuComparisonMatrix: React.FC<{
                       <CountReel value={sku.unitsSold} />
                     </span>
                     <div className="flex items-center gap-1.5">
-                      {sku.unitsDeltaPct != null ? (
-                        <KpiDeltaBadge
-                          direction={
-                            sku.unitsDeltaPct > 0.5
-                              ? "up"
-                              : sku.unitsDeltaPct < -0.5
-                                ? "down"
-                                : "flat"
-                          }
-                          label={`${sku.unitsDeltaPct > 0 ? "+" : ""}${sku.unitsDeltaPct.toFixed(1)}%`}
-                        />
-                      ) : null}
+                      <SkuChange change={unitsChange(sku)} />
                       {isLeader ? <LeaderPill /> : null}
                     </div>
                   </div>
@@ -840,6 +853,7 @@ export const SkuScorecardTable: React.FC<{
     () => computeNumericRange(items.map((i) => i.firstTimePct)),
     [items],
   );
+  const hasFirstTime = hasFirstTimeShare(items);
   const footer = useMemo(() => computeSkuTableFooter(items), [items]);
 
   const keyTakeaways = useMemo(() => {
@@ -866,40 +880,36 @@ export const SkuScorecardTable: React.FC<{
         ? Math.round((topVolume.unitsSold / footer.totalUnitsSold) * 1000) / 10
         : null;
 
-    const withUnitsDelta = items.filter(
-      (i) => typeof i.unitsDeltaPct === "number" && Number.isFinite(i.unitsDeltaPct),
+    // The largest rise, or the largest move when nothing rose.
+    const biggest = (
+      changeOf: (item: SkuScorecardItemWithBases) => PeriodChange,
+      size: (item: SkuScorecardItemWithBases) => number,
+    ) => {
+      const moved = items
+        .map((item) => ({ item, change: changeOf(item), size: Math.abs(size(item)) }))
+        .filter(({ change }) => change.direction !== null)
+        .sort((a, b) => b.size - a.size);
+      return moved.find(({ change }) => change.direction === "up") ?? moved[0];
+    };
+    const unitsMover = biggest(
+      unitsChange,
+      (i) => (i.unitsSold - (i.priorUnitsSold ?? 0)) / (i.priorUnitsSold || 1),
     );
-    const withConvDelta = items.filter(
-      (i) =>
-        typeof i.conversionDeltaPp === "number" &&
-        Number.isFinite(i.conversionDeltaPp),
+    const conversionMover = biggest(
+      conversionChange,
+      (i) => (i.conversionPct ?? 0) - (i.priorConversionPct ?? 0),
     );
 
     let moverHeadline = "—";
-    let moverDetail = "Prior-window comparison unlocks as demos accumulate";
-    if (withUnitsDelta.length > 0) {
-      const positive = withUnitsDelta.filter((i) => (i.unitsDeltaPct ?? 0) > 0);
-      const pool = positive.length > 0 ? positive : withUnitsDelta;
-      const best = [...pool].sort(
-        (a, b) =>
-          Math.abs(b.unitsDeltaPct ?? 0) - Math.abs(a.unitsDeltaPct ?? 0),
-      )[0];
-      const delta = best.unitsDeltaPct ?? 0;
-      moverHeadline = `${best.productName} (${delta > 0 ? "+" : ""}${delta.toFixed(0)}% units)`;
-      moverDetail =
-        best.priorUnitsSold != null
-          ? `${best.unitsSold.toLocaleString("en-US")} vs ${best.priorUnitsSold.toLocaleString("en-US")} prior window`
-          : "Largest unit movement vs prior window";
-    } else if (withConvDelta.length > 0) {
-      const positive = withConvDelta.filter((i) => (i.conversionDeltaPp ?? 0) > 0);
-      const pool = positive.length > 0 ? positive : withConvDelta;
-      const best = [...pool].sort(
-        (a, b) =>
-          Math.abs(b.conversionDeltaPp ?? 0) - Math.abs(a.conversionDeltaPp ?? 0),
-      )[0];
-      const delta = best.conversionDeltaPp ?? 0;
-      moverHeadline = `${best.productName} (${delta > 0 ? "+" : ""}${delta.toFixed(1)}pp conv)`;
-      moverDetail = "Largest conversion shift vs prior window";
+    let moverDetail = `Needs ${MIN_COMPARE_RECAPS} approved recaps for a SKU in both periods`;
+    if (unitsMover) {
+      const { item, change } = unitsMover;
+      moverHeadline = `${item.productName} (${change.text} units)`;
+      moverDetail = `${item.unitsSold.toLocaleString("en-US")} sold, ${(item.priorUnitsSold ?? 0).toLocaleString("en-US")} in the prior period`;
+    } else if (conversionMover) {
+      const { item, change } = conversionMover;
+      moverHeadline = `${item.productName} (${change.text} conversion)`;
+      moverDetail = change.explanation;
     } else {
       const topFirstTime = items
         .filter(
@@ -908,8 +918,8 @@ export const SkuScorecardTable: React.FC<{
         )
         .sort((a, b) => (b.firstTimePct ?? -1) - (a.firstTimePct ?? -1))[0];
       if (topFirstTime) {
-        moverHeadline = `${topFirstTime.productName} (${topFirstTime.firstTimePct!.toFixed(1)}% NTB)`;
-        moverDetail = "Top first-time buyer recruiter in window";
+        moverHeadline = `${topFirstTime.productName} (${topFirstTime.firstTimePct!.toFixed(1)}% new to the brand)`;
+        moverDetail = "Largest share of first-time buyers in these dates";
       }
     }
 
@@ -1023,7 +1033,11 @@ export const SkuScorecardTable: React.FC<{
               style={{ color: "var(--spark-text-meta)" }}
             >
               {keyTakeaways.topConverter
-                ? `${keyTakeaways.topConverter.demosCount} demos · ${keyTakeaways.topConverter.unitsSold.toLocaleString("en-US")} sold`
+                ? (soldOfCounted(
+                    keyTakeaways.topConverter.unitsSold,
+                    keyTakeaways.topConverter.conversionSampledBase,
+                  ) ??
+                  `${keyTakeaways.topConverter.demosCount} demos · ${keyTakeaways.topConverter.unitsSold.toLocaleString("en-US")} sold`)
                 : "Needs retail/on-premise conversion counts"}
             </p>
           </div>
@@ -1189,7 +1203,7 @@ export const SkuScorecardTable: React.FC<{
                               }}
                               title="Low sample (fewer than 3 demos)"
                             >
-                              Low sample · n={item.demosCount}
+                              Low sample · {item.demosCount} {item.demosCount === 1 ? "demo" : "demos"}
                             </span>
                           ) : (
                             <span
@@ -1284,22 +1298,7 @@ export const SkuScorecardTable: React.FC<{
                             ? `${item.conversionPct.toFixed(1)}%`
                             : "—"}
                         </span>
-                        {item.conversionDeltaPp != null ? (
-                          <span
-                            className="text-xs font-medium"
-                            style={{
-                              color:
-                                item.conversionDeltaPp > 0.2
-                                  ? "var(--spark-ok-ink)"
-                                  : item.conversionDeltaPp < -0.2
-                                    ? "var(--spark-orange)"
-                                    : "var(--spark-text-meta)",
-                            }}
-                          >
-                            {item.conversionDeltaPp > 0 ? "+" : ""}
-                            {item.conversionDeltaPp.toFixed(1)}pp
-                          </span>
-                        ) : null}
+                        <SkuChange change={conversionChange(item)} />
                       </div>
                     </div>
 
@@ -1324,22 +1323,7 @@ export const SkuScorecardTable: React.FC<{
                         >
                           {item.unitsSold.toLocaleString("en-US")}
                         </span>
-                        {item.unitsDeltaPct != null ? (
-                          <span
-                            className="text-xs font-medium"
-                            style={{
-                              color:
-                                item.unitsDeltaPct > 0.5
-                                  ? "var(--spark-ok-ink)"
-                                  : item.unitsDeltaPct < -0.5
-                                    ? "var(--spark-orange)"
-                                    : "var(--spark-text-meta)",
-                            }}
-                          >
-                            {item.unitsDeltaPct > 0 ? "+" : ""}
-                            {item.unitsDeltaPct.toFixed(0)}%
-                          </span>
-                        ) : null}
+                        <SkuChange change={unitsChange(item)} />
                       </div>
                     </div>
 
@@ -1367,23 +1351,25 @@ export const SkuScorecardTable: React.FC<{
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span
-                      className="inline-flex items-center gap-1 tab-num"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      <span>First-Time %</span>
+                    {hasFirstTime ? (
                       <span
-                        className={`font-semibold ${firstTimeTint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
-                        style={{
-                          color: "var(--spark-text)",
-                          ...(firstTimeTint ?? {}),
-                        }}
+                        className="inline-flex items-center gap-1 tab-num"
+                        style={{ color: "var(--spark-text-meta)" }}
                       >
-                        {item.firstTimePct != null
-                          ? `${item.firstTimePct.toFixed(1)}%`
-                          : "—"}
+                        <span>First-Time %</span>
+                        <span
+                          className={`font-semibold ${firstTimeTint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
+                          style={{
+                            color: "var(--spark-text)",
+                            ...(firstTimeTint ?? {}),
+                          }}
+                        >
+                          {item.firstTimePct != null
+                            ? `${item.firstTimePct.toFixed(1)}%`
+                            : "—"}
+                        </span>
                       </span>
-                    </span>
+                    ) : null}
                     <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                       {topRetailer ? (
                         <span
@@ -1453,11 +1439,15 @@ export const SkuScorecardTable: React.FC<{
                     label: "Conv %",
                     align: "right",
                   },
-                  {
-                    key: "firstTimePct",
-                    label: "First-Time",
-                    align: "right",
-                  },
+                  ...(hasFirstTime
+                    ? [
+                        {
+                          key: "firstTimePct",
+                          label: "First-Time",
+                          align: "right",
+                        } as const,
+                      ]
+                    : []),
                 ] as const
               ).map((col, idx) => {
                 const active = sortKey === col.key;
@@ -1602,23 +1592,7 @@ export const SkuScorecardTable: React.FC<{
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-semibold whitespace-nowrap align-top">
                     <div className="flex items-center justify-end gap-1.5">
                       <span>{item.unitsSold.toLocaleString("en-US")}</span>
-                      {item.unitsDeltaPct != null ? (
-                        <span
-                          className="text-xs font-medium"
-                          style={{
-                            color:
-                              item.unitsDeltaPct > 0.5
-                                ? "var(--spark-ok-ink)"
-                                : item.unitsDeltaPct < -0.5
-                                  ? "var(--spark-orange)"
-                                  : "var(--spark-text-meta)",
-                          }}
-                          title={`Prior window: ${item.priorUnitsSold ?? 0} units`}
-                        >
-                          {item.unitsDeltaPct > 0 ? "+" : ""}
-                          {item.unitsDeltaPct.toFixed(0)}%
-                        </span>
-                      ) : null}
+                      <SkuChange change={unitsChange(item)} />
                     </div>
                     <TableHairlineMeter
                       pct={soldBarPct}
@@ -1662,22 +1636,7 @@ export const SkuScorecardTable: React.FC<{
                         className="ml-auto max-w-[84px]"
                       />
                     ) : null}
-                    {item.conversionDeltaPp != null ? (
-                      <div
-                        className="text-xs"
-                        style={{
-                          color:
-                            item.conversionDeltaPp > 0.2
-                              ? "var(--spark-ok-ink)"
-                              : item.conversionDeltaPp < -0.2
-                                ? "var(--spark-orange)"
-                                : "var(--spark-text-meta)",
-                        }}
-                      >
-                        {item.conversionDeltaPp > 0 ? "+" : ""}
-                        {item.conversionDeltaPp.toFixed(1)}pp
-                      </div>
-                    ) : null}
+                    <SkuChange change={conversionChange(item)} />
                     {sampledBase > 0 ? (
                       <div
                         className="text-xs font-normal mt-0.5"
@@ -1698,60 +1657,62 @@ export const SkuScorecardTable: React.FC<{
                           }}
                           title="Low sample (fewer than 3 demos)"
                         >
-                          Low sample · n={item.demosCount}
+                          Low sample · {item.demosCount} {item.demosCount === 1 ? "demo" : "demos"}
                         </span>
                       </div>
                     ) : null}
                   </td>
-                  <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top">
-                    <div>
-                      <span
-                        className={
-                          firstTimeTint
-                            ? "inline-flex items-center px-1.5 py-0.5 rounded-md"
-                            : undefined
-                        }
-                        style={firstTimeTint}
-                      >
-                        {item.firstTimePct != null
-                          ? `${item.firstTimePct.toFixed(1)}%`
-                          : "—"}
-                      </span>
-                    </div>
-                    {item.firstTimePct != null ? (
-                      <TableHairlineMeter
-                        pct={item.firstTimePct}
-                        name="first-time"
-                        tone={showRateColors && !lowSample ? "ok" : "default"}
-                        align="right"
-                        className="ml-auto max-w-[84px]"
-                      />
-                    ) : null}
-                    {firstTimeBase > 0 ? (
-                      <div
-                        className="text-xs font-normal mt-0.5"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        n={firstTimeBase.toLocaleString("en-US")}
-                      </div>
-                    ) : null}
-                    {lowSample ? (
-                      <div className="mt-1">
+                  {hasFirstTime ? (
+                    <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top">
+                      <div>
                         <span
-                          data-testid="sku-low-sample-badge"
-                          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
-                          style={{
-                            background: "var(--spark-surface-2)",
-                            color: "var(--spark-text-meta)",
-                            border: "1px solid var(--spark-border)",
-                          }}
-                          title="Low sample (fewer than 3 demos)"
+                          className={
+                            firstTimeTint
+                              ? "inline-flex items-center px-1.5 py-0.5 rounded-md"
+                              : undefined
+                          }
+                          style={firstTimeTint}
                         >
-                          Low sample · n={item.demosCount}
+                          {item.firstTimePct != null
+                            ? `${item.firstTimePct.toFixed(1)}%`
+                            : "—"}
                         </span>
                       </div>
-                    ) : null}
-                  </td>
+                      {item.firstTimePct != null ? (
+                        <TableHairlineMeter
+                          pct={item.firstTimePct}
+                          name="first-time"
+                          tone={showRateColors && !lowSample ? "ok" : "default"}
+                          align="right"
+                          className="ml-auto max-w-[84px]"
+                        />
+                      ) : null}
+                      {firstTimeBase > 0 ? (
+                        <div
+                          className="text-xs font-normal mt-0.5"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          of {firstTimeBase.toLocaleString("en-US")} consumers
+                        </div>
+                      ) : null}
+                      {lowSample ? (
+                        <div className="mt-1">
+                          <span
+                            data-testid="sku-low-sample-badge"
+                            className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              color: "var(--spark-text-meta)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                            title="Low sample (fewer than 3 demos)"
+                          >
+                            Low sample · {item.demosCount} {item.demosCount === 1 ? "demo" : "demos"}
+                          </span>
+                        </div>
+                      ) : null}
+                    </td>
+                  ) : null}
                   <td
                     className="px-2.5 lg:px-3 py-2.5 max-w-[10.5rem] align-top"
                     style={{ color: "var(--spark-text-secondary)" }}
@@ -1820,11 +1781,13 @@ export const SkuScorecardTable: React.FC<{
                     ? `wtd ${footer.weightedConversionPct.toFixed(1)}%`
                     : "—"}
                 </td>
-                <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
-                  {footer.avgFirstTimePct != null
-                    ? `avg ${footer.avgFirstTimePct.toFixed(1)}%`
-                    : "—"}
-                </td>
+                {hasFirstTime ? (
+                  <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
+                    {footer.avgFirstTimePct != null
+                      ? `avg ${footer.avgFirstTimePct.toFixed(1)}%`
+                      : "—"}
+                  </td>
+                ) : null}
                 <td
                   className="px-2.5 lg:px-3 py-2.5"
                   style={{ color: "var(--spark-text-meta)" }}

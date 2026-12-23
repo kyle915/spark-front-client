@@ -584,9 +584,12 @@ const PORTFOLIO_BRANDS: PortfolioBrandRow[] = [
     tenantUuid: "u-1",
     tenantName: "Sparkling Citrus Co.",
     recapsApproved: 20,
+    eventsApproved: 16,
     consumersSampled: 2400,
     unitsSold: 600,
     conversionPct: 25.0,
+    conversionSold: 500,
+    conversionBase: 2000,
     spendAmount: 8500,
     budgetTarget: 10000,
     pacingPct: 85,
@@ -599,9 +602,12 @@ const PORTFOLIO_BRANDS: PortfolioBrandRow[] = [
     tenantUuid: "u-2",
     tenantName: "Alpine Cold Brew",
     recapsApproved: 10,
+    eventsApproved: 10,
     consumersSampled: 1000,
     unitsSold: 380,
     conversionPct: 38.0,
+    conversionSold: 380,
+    conversionBase: 1000,
     spendAmount: 11800,
     budgetTarget: 10000,
     pacingPct: 118,
@@ -614,9 +620,12 @@ const PORTFOLIO_BRANDS: PortfolioBrandRow[] = [
     tenantUuid: "u-3",
     tenantName: "Botanical Tonic",
     recapsApproved: 8,
+    eventsApproved: 8,
     consumersSampled: 640,
     unitsSold: 128,
     conversionPct: 20.0,
+    conversionSold: 128,
+    conversionBase: 640,
     spendAmount: 2400,
     budgetTarget: 8000,
     pacingPct: 30,
@@ -629,9 +638,12 @@ const PORTFOLIO_BRANDS: PortfolioBrandRow[] = [
     tenantUuid: "u-4",
     tenantName: "=FORMULA_BRAND",
     recapsApproved: 4,
+    eventsApproved: 4,
     consumersSampled: 400,
     unitsSold: 0,
     conversionPct: null,
+    conversionSold: 0,
+    conversionBase: 0,
     spendAmount: 1500,
     budgetTarget: 0,
     pacingPct: null,
@@ -649,7 +661,12 @@ const PORTFOLIO_DATA: PortfolioDataLike = {
   totalRecapsApproved: 42,
   totalConsumersSampled: 4440,
   totalUnitsSold: 1108,
-  overallConversionPct: 25.0,
+  overallConversionPct: 27.7,
+  totalConversionBase: 3640,
+  priorTotalRecapsApproved: 30,
+  priorTotalConsumersSampled: 3700,
+  priorTotalUnitsSold: 100,
+  conversionDeltaPp: null,
   totalSpendAmount: 24200,
   totalBudgetTarget: 28000,
   overallPacingPct: 86,
@@ -904,14 +921,6 @@ describe("Wave 14 #2A — TenantGeoHeatmap Navigation Fix & GeoHeatmapView Upgra
     } finally {
       dom.cleanup();
     }
-
-    // SparkInsights keeps local state filter synchronized with TenantGeoHeatmap & InsightsTimeline
-    const insightsSrc = readSrc(
-      "src/components/pages/insights/SparkInsights.tsx",
-    );
-    expect(insightsSrc).toContain("selectedState={selectedState}");
-    expect(insightsSrc).toContain("onClearState={() => setSelectedState(null)}");
-    expect(insightsSrc).toContain('data-testid="insights-active-state-pill"');
   });
 });
 
@@ -1210,7 +1219,8 @@ describe("Wave 14 #1C/#4C — CohortAndRepeatSection Ranked Bars & Sticky Column
 
 describe("Wave 14 #4B — Multi-Brand Portfolio Overhaul", () => {
   it("computes attention flags, takeaways, sorting (nulls sink last), search, and formula-safe CSV export", () => {
-    expect(avgSampledPerEvent(PORTFOLIO_BRANDS[0])).toBe(120);
+    // 20 recaps on 16 events: averages divide by events.
+    expect(avgSampledPerEvent(PORTFOLIO_BRANDS[0])).toBe(150);
     expect(brandNeedsAttention(PORTFOLIO_BRANDS[0])).toBe(false);
     expect(brandAttentionReasons(PORTFOLIO_BRANDS[1])).toEqual([
       "Over budget (118%)",
@@ -1277,7 +1287,12 @@ describe("Wave 14 #4B — Multi-Brand Portfolio Overhaul", () => {
 
     // CSV escapes formula injection cells cleanly
     const csv = buildPortfolioCsv(PORTFOLIO_BRANDS);
-    expect(csv).toContain("Brand,Events (Approved Recaps),Consumers Sampled");
+    const [header, first] = csv.split("\n");
+    expect(header).toContain("Brand,Events,Consumers Sampled");
+    expect(
+      header.endsWith("Attention Flags,Approved recaps,Conversion base,Conversion units"),
+    ).toBe(true);
+    expect(first).toMatch(/^Sparkling Citrus Co\.,16,2400,.*,20,2000,500$/);
     expect(csv).toContain("'=FORMULA_BRAND");
     expect(csv).toContain("Over budget (118%); 4 pending recaps");
   });
@@ -1313,6 +1328,15 @@ describe("Wave 14 #4B — Multi-Brand Portfolio Overhaul", () => {
     expect(html).toContain("Alpine Cold Brew");
     expect(html).toContain("Sparkling Citrus Co.");
     expect(html).toContain("3 brands flagged");
+
+    // The footer percent is the brands' conversion units over their base.
+    expect(((500 + 380 + 128) / (2000 + 1000 + 640)) * 100).toBeCloseTo(27.7, 1);
+    expect(html).toMatch(/27\.7%<span[^>]*>of 3,640 counted for conversion/);
+    expect(html).toMatch(/25\.0%<span[^>]*>of 2,000 counted for conversion/);
+    // Totals follow the shared change rule: a percent, or the earlier figure.
+    expect(html).toContain("+20%");
+    expect(html).toContain("Up from 100");
+    expect(html).not.toContain("&gt;+500%");
 
     // Interactive filter, sort, comparison metric toggle, and brand click
     const dom = installInteractiveMiniDom();
@@ -1362,7 +1386,7 @@ describe("Wave 14 #4B — Multi-Brand Portfolio Overhaul", () => {
         dom.click(avgMetricBtn);
       });
       const comparisonSection = dom.byTestId("portfolio-velocity-comparison");
-      expect(comparisonSection?.textContent).toContain("120");
+      expect(comparisonSection?.textContent).toContain("150");
 
       // Clicking a brand bar opens that brand's workspace
       const firstBarBtn = dom.findAll(

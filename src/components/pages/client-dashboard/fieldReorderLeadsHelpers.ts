@@ -1,3 +1,4 @@
+import { inChains, storeNameOf } from "@/shared/chainNames";
 import { formatEventDate } from "@/utils/eventLabel";
 
 export type FieldLeadFilterKey = "all" | "reorder" | "stockout" | "competitor";
@@ -30,18 +31,13 @@ export function filterFieldSignalLeads(
   const statesSet = new Set(
     (territory?.states ?? []).map((s) => s.trim().toUpperCase()).filter(Boolean),
   );
-  const chainsLow = (territory?.chains ?? [])
-    .map((c) => c.trim().toLowerCase())
-    .filter(Boolean);
+  const chains = territory?.chains ?? [];
 
   return rows.filter((row) => {
     if (statesSet.size > 0 && row.stateCode) {
       if (!statesSet.has(row.stateCode.trim().toUpperCase())) return false;
     }
-    if (chainsLow.length > 0) {
-      const hay = `${row.chain} ${row.storeName}`.toLowerCase();
-      if (!chainsLow.some((c) => hay.includes(c))) return false;
-    }
+    if (!inChains(storeNameOf([row.chain, row.storeName]), chains)) return false;
 
     const hasReorder = Boolean(
       row.reorderOpportunity.trim() ||

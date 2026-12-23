@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { periodEnd } from "./weekCoverage";
+import type { StageUnit } from "./weeklyStageSeries";
 
 /** A dated note on the weekly chart. Ignite staff write them; the brand reads them. */
 export interface ChartNote {
@@ -31,15 +33,14 @@ const REMOVE_GQL = `
   mutation RemoveChartNote($id: ID!) { removeChartNote(id: $id) { success message } }
 `;
 
-function plusDays(ymd: string, days: number): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
-/** Notes dated inside the seven days starting at `weekStart` (YYYY-MM-DD). */
-export function notesInWeek(notes: readonly ChartNote[], weekStart: string): ChartNote[] {
+/** Notes dated inside the week or month starting at `weekStart` (YYYY-MM-DD). */
+export function notesInWeek(
+  notes: readonly ChartNote[],
+  weekStart: string,
+  unit: StageUnit = "week",
+): ChartNote[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return [];
-  const weekEnd = plusDays(weekStart, 6);
+  const weekEnd = periodEnd(weekStart, unit);
   return notes.filter((n) => n.date >= weekStart && n.date <= weekEnd);
 }
 
@@ -69,9 +70,11 @@ const FAILED = "That did not save. Try again.";
 export function useChartNotes(
   tenantId: string,
   weeks: ReadonlyArray<{ weekStart: string }>,
+  unit: StageUnit = "week",
 ): ChartNotes {
   const first = weeks[0]?.weekStart ?? "";
-  const last = weeks[weeks.length - 1]?.weekStart ?? "";
+  const lastStart = weeks[weeks.length - 1]?.weekStart ?? "";
+  const last = lastStart ? periodEnd(lastStart, unit) : "";
   const scope = `${tenantId}|${first}|${last}`;
   const [loaded, setLoaded] = useState<{ scope: string; notes: ChartNote[] } | null>(null);
   const [version, setVersion] = useState(0);
@@ -81,7 +84,7 @@ export function useChartNotes(
     let active = true;
     executeAuthenticatedGraphQL<{ chartNotes?: ChartNote[] | null }>(
       NOTES_GQL,
-      { tenantId, startDate: first, endDate: plusDays(last, 6) },
+      { tenantId, startDate: first, endDate: last },
       { operationKind: "query", bypassCache: version > 0 },
     )
       // The chart stands on its own, so a failed load only leaves the notes off.

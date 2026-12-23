@@ -10,6 +10,7 @@ import {
   trackerStatusToServer,
   trackerSortToServer,
 } from "./masterTrackerFilters";
+import { trackerTerritoryArgs } from "./masterTrackerHelpers";
 
 describe("masterTrackerFilters", () => {
   it("says why the tracker is empty without guessing a number", () => {
@@ -62,6 +63,7 @@ describe("masterTrackerFilters", () => {
       dateRange: "all",
       market: "all",
       planId: null,
+      chain: null,
       customRange: null,
     });
 
@@ -74,6 +76,7 @@ describe("masterTrackerFilters", () => {
       dateRange: "next30",
       market: "CA",
       planId: "42",
+      chain: null,
       customRange: null,
     });
 
@@ -86,6 +89,7 @@ describe("masterTrackerFilters", () => {
       dateRange: "all",
       market: "all",
       planId: null,
+      chain: null,
       customRange: null,
     });
   });
@@ -177,6 +181,31 @@ describe("masterTrackerFilters", () => {
       planId: null,
     });
     expect(cleared.toString()).toBe("foo=bar");
+  });
+
+  it("carries one retailer in the address and drops it when cleared", () => {
+    const params = buildTrackerUrlParams(new URLSearchParams("when=next30"), {
+      chain: "Whole Foods Market",
+    });
+    expect(params.toString()).toBe("when=next30&chain=Whole+Foods+Market");
+    expect(parseTrackerUrlParams(params).chain).toBe("Whole Foods Market");
+    expect(buildTrackerUrlParams(params, { chain: null }).toString()).toBe("when=next30");
+    expect(parseTrackerUrlParams(new URLSearchParams("chain=%20")).chain).toBeNull();
+  });
+
+  it("asks for the one retailer inside the pinned states", () => {
+    const pinned: Parameters<typeof trackerTerritoryArgs>[0] = {
+      active: true,
+      states: ["TX"],
+      chains: ["Whole Foods Market", "Sprouts Farmers Market"],
+      mode: "territory",
+      summaryLabel: "South",
+    };
+    expect(trackerTerritoryArgs(pinned, "Whole Foods Market")).toEqual({
+      states: ["TX"],
+      chains: ["Whole Foods Market"],
+    });
+    expect(trackerTerritoryArgs(pinned, null).chains).toHaveLength(2);
   });
 
   it("rolls Active up and leaves All as the tracker total", () => {

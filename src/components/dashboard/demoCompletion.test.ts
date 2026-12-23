@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientWaitLabel, completionSteps } from "./demoCompletion";
+import { clientWaitLabel, completionSteps, type Reliability } from "./demoCompletion";
 
 const base = { days: 30, clientWaitHours: 20, clientWaitDemos: 2 };
 
@@ -12,6 +12,21 @@ describe("completionSteps", () => {
       [7, "2 demos still owe a recap"],
       [7, null],
     ]);
+  });
+
+  it("asks a person to act only on recaps more than a day late, and never on more than are owed", () => {
+    const d = { ...base, booked: 10, worked: 9, filed: 6, approved: 6 };
+    const filed = (recapsMissing: number) =>
+      completionSteps(d, { recapsMissing } as Reliability).find((s) => s.key === "filed");
+    expect(filed(0)).toMatchObject({
+      lost: "3 demos still owe a recap, none past 24 hours",
+      late: false,
+    });
+    expect(filed(1)).toMatchObject({
+      lost: "3 demos still owe a recap, 1 past 24 hours",
+      late: true,
+    });
+    expect(filed(8)?.lost).toBe("3 demos still owe a recap, all past 24 hours");
   });
 });
 

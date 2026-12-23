@@ -31,9 +31,6 @@ import {
   FusedKpiHeaderBand,
   type FusedKpiTile,
 } from "@/components/charts/FusedKpiHeaderBand";
-import type { FusedKpiDelta } from "@/components/charts/fusedKpiTabs";
-import type { KpiDirection } from "@/motion/StudioKpiCard";
-import { ABSURD_PCT_THRESHOLD } from "@/lib/periodDelta";
 import {
   RankedBarList,
   RankedBarModeToggle,
@@ -41,6 +38,17 @@ import {
 import type { RankedDisplayMode } from "@/components/charts/rankedBarListMath";
 import { escapeCsvFormulaCell } from "@/components/pages/reports/cohortAndRepeatHelpers";
 import { computeMicroBarPct } from "@/components/pages/reports/tableMagnitudeMath";
+import {
+  CONVERSION_TIP,
+  countedForConversion,
+  soldOfCounted,
+} from "@/lib/resultLabels";
+import {
+  changeBadge,
+  givenChangeBadge,
+  hiddenChangeNote,
+  percentChange,
+} from "@/lib/periodDelta";
 import { MultiBrandPortfolioQuery } from "@/api/queries/PortfolioQueries";
 import type { PortfolioQueriesMultiBrandPortfolioQuery } from "@/api/queries/__generated__/PortfolioQueriesMultiBrandPortfolioQuery.graphql";
 
@@ -48,7 +56,7 @@ export type RangePreset = "7d" | "30d" | "90d" | "ytd";
 
 export type PortfolioSortKey =
   | "tenantName"
-  | "recapsApproved"
+  | "eventsApproved"
   | "consumersSampled"
   | "unitsSold"
   | "conversionPct"
@@ -71,9 +79,15 @@ export interface PortfolioBrandRow {
   readonly tenantUuid: string;
   readonly tenantName: string;
   readonly recapsApproved: number;
+  /** Events with an approved recap; two recaps on one event count once. */
+  readonly eventsApproved: number;
   readonly consumersSampled: number;
+  /** Units from every channel. */
   readonly unitsSold: number;
   readonly conversionPct?: number | null;
+  /** The two counts conversionPct is made from. */
+  readonly conversionSold: number;
+  readonly conversionBase: number;
   readonly spendAmount: number;
   readonly budgetTarget: number;
   readonly pacingPct?: number | null;
@@ -88,6 +102,7 @@ export interface PortfolioDataLike {
   readonly startDate: string;
   readonly endDate: string;
   readonly totalRecapsApproved: number;
+  readonly totalConversionBase: number;
   readonly totalConsumersSampled: number;
   readonly totalUnitsSold: number;
   readonly overallConversionPct?: number | null;
@@ -99,10 +114,6 @@ export interface PortfolioDataLike {
   readonly priorTotalRecapsApproved?: number | null;
   readonly priorTotalConsumersSampled?: number | null;
   readonly priorTotalUnitsSold?: number | null;
-  readonly priorOverallConversionPct?: number | null;
-  readonly recapsDeltaPct?: number | null;
-  readonly consumersSampledDeltaPct?: number | null;
-  readonly unitsSoldDeltaPct?: number | null;
   readonly conversionDeltaPp?: number | null;
   readonly caveat: string;
   readonly brands: ReadonlyArray<PortfolioBrandRow>;
@@ -158,48 +169,42 @@ function money(n: number): string {
   });
 }
 
-function formatPortfolioPctDelta(
-  pct: number | null | undefined,
-): FusedKpiDelta | null {
-  if (typeof pct !== "number" || !Number.isFinite(pct)) return null;
-  if (Math.abs(pct) > ABSURD_PCT_THRESHOLD) {
-    return {
-      direction: pct > 0 ? "up" : "down",
-      label:
-        pct > 0 ? `>+${ABSURD_PCT_THRESHOLD}%` : `<-${ABSURD_PCT_THRESHOLD}%`,
-      sublabel: "vs prior",
-    };
-  }
-  const rounded = Math.round(pct * 10) / 10;
-  const direction: KpiDirection =
-    rounded > 0 ? "up" : rounded < 0 ? "down" : "flat";
-  const sign = rounded > 0 ? "+" : "";
-  const label = Number.isInteger(rounded)
-    ? `${sign}${rounded}%`
-    : `${sign}${rounded.toFixed(1)}%`;
-  return { direction, label, sublabel: "vs prior" };
-}
-
-function formatPortfolioPpDelta(
-  pp: number | null | undefined,
-): FusedKpiDelta | null {
-  if (typeof pp !== "number" || !Number.isFinite(pp)) return null;
-  const rounded = Math.round(pp * 10) / 10;
-  const direction: KpiDirection =
-    rounded > 0 ? "up" : rounded < 0 ? "down" : "flat";
-  const sign = rounded > 0 ? "+" : "";
+/** Each headline total against the same number of days before. */
+function portfolioChanges(p: PortfolioDataLike) {
+  const change = (current: number, previous: number | null | undefined) =>
+    percentChange({
+      current,
+      previous,
+      currentCount: p.totalRecapsApproved,
+      previousCount: p.priorTotalRecapsApproved ?? 0,
+    });
   return {
-    direction,
-    label: `${sign}${rounded.toFixed(1)} pp`,
-    sublabel: "conv vs prior",
+    sampled: change(p.totalConsumersSampled, p.priorTotalConsumersSampled),
+    sold: change(p.totalUnitsSold, p.priorTotalUnitsSold),
+    recaps: change(p.totalRecapsApproved, p.priorTotalRecapsApproved),
+    // The API checks both bases and sends nothing when either is too small.
+    conversion: givenChangeBadge(p.conversionDeltaPp, "points"),
   };
 }
 
-/** Average consumers sampled per approved recap/event for a brand. */
+/** Conversion for a set of brands, from the two counts it is made of. */
+function conversionTotals(brands: ReadonlyArray<PortfolioBrandRow>): {
+  base: number;
+  pct: number | null;
+} {
+  const sold = brands.reduce((s, b) => s + b.conversionSold, 0);
+  const base = brands.reduce((s, b) => s + b.conversionBase, 0);
+  return { base, pct: base > 0 ? Math.round((sold / base) * 1000) / 10 : null };
+}
+
+const eventsLabel = (n: number): string =>
+  `${n.toLocaleString("en-US")} ${n === 1 ? "event" : "events"}`;
+
+/** Average consumers sampled per event with an approved recap. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function avgSampledPerEvent(b: PortfolioBrandRow): number {
-  if (b.recapsApproved <= 0 || b.consumersSampled <= 0) return 0;
-  return Math.round((b.consumersSampled / b.recapsApproved) * 10) / 10;
+  if (b.eventsApproved <= 0 || b.consumersSampled <= 0) return 0;
+  return Math.round((b.consumersSampled / b.eventsApproved) * 10) / 10;
 }
 
 /** Plain-English reasons why a brand is flagged for executive attention. */
@@ -429,7 +434,7 @@ export function buildPortfolioCsv(
 ): string {
   const headers = [
     "Brand",
-    "Events (Approved Recaps)",
+    "Events",
     "Consumers Sampled",
     "Units Sold",
     "Conversion %",
@@ -441,14 +446,17 @@ export function buildPortfolioCsv(
     "Upcoming 30d Shifts",
     "POS Feeds",
     "Attention Flags",
+    "Approved recaps",
+    "Conversion base",
+    "Conversion units",
   ];
   const rows = brands.map((b) => [
     b.tenantName,
-    b.recapsApproved,
+    b.eventsApproved,
     b.consumersSampled,
     b.unitsSold,
     b.conversionPct != null ? b.conversionPct.toFixed(1) : "",
-    b.recapsApproved > 0 ? avgSampledPerEvent(b).toFixed(1) : "",
+    b.eventsApproved > 0 ? avgSampledPerEvent(b).toFixed(1) : "",
     Math.round(b.spendAmount),
     Math.round(b.budgetTarget),
     b.budgetTarget > 0 && b.pacingPct != null ? Math.round(b.pacingPct) : "",
@@ -456,6 +464,9 @@ export function buildPortfolioCsv(
     b.upcomingShifts,
     b.posActiveImports,
     brandAttentionReasons(b).join("; ") || "On track",
+    b.recapsApproved,
+    b.conversionBase,
+    b.conversionSold,
   ]);
   return [
     headers.map(escapeCsvFormulaCell).join(","),
@@ -471,38 +482,38 @@ export function buildPortfolioExecutiveBrief(
 ): string {
   const brands = brandsOverride ?? portfolio.brands;
   const takeaways = computePortfolioTakeaways(brands);
-  const events = brands.reduce((s, b) => s + b.recapsApproved, 0);
+  const events = brands.reduce((s, b) => s + b.eventsApproved, 0);
   const sampled = brands.reduce((s, b) => s + b.consumersSampled, 0);
   const sold = brands.reduce((s, b) => s + b.unitsSold, 0);
   const spend = brands.reduce((s, b) => s + b.spendAmount, 0);
   const budget = brands.reduce((s, b) => s + b.budgetTarget, 0);
   const pending = brands.reduce((s, b) => s + b.pendingRecaps, 0);
   const upcoming = brands.reduce((s, b) => s + b.upcomingShifts, 0);
-  const convPct =
-    brandsOverride == null && portfolio.overallConversionPct != null
-      ? portfolio.overallConversionPct
-      : sampled > 0 && sold > 0
-        ? Math.round((sold / sampled) * 1000) / 10
-        : null;
+  const conversion = conversionTotals(brands);
+  const conversionLine =
+    conversion.pct != null
+      ? `${conversion.pct.toFixed(1)}% retail and on-premise conversion, ${countedForConversion(conversion.base)}`
+      : null;
   const pacingPct =
     budget > 0 ? Math.round((spend / budget) * 100) : null;
 
   const deltaParts: string[] = [];
   if (brandsOverride == null) {
-    const sampledD = formatPortfolioPctDelta(portfolio.consumersSampledDeltaPct);
-    const soldD = formatPortfolioPctDelta(portfolio.unitsSoldDeltaPct);
-    const recapsD = formatPortfolioPctDelta(portfolio.recapsDeltaPct);
-    const convD = formatPortfolioPpDelta(portfolio.conversionDeltaPp);
-    if (sampledD) deltaParts.push(`sampled ${sampledD.label}`);
-    if (soldD) deltaParts.push(`units sold ${soldD.label}`);
-    if (convD) deltaParts.push(`conv ${convD.label}`);
-    if (recapsD) deltaParts.push(`events ${recapsD.label}`);
+    const changes = portfolioChanges(portfolio);
+    if (changes.sampled.text) deltaParts.push(`sampled ${changes.sampled.text}`);
+    if (changes.sold.text) deltaParts.push(`units sold ${changes.sold.text}`);
+    if (changes.conversion) {
+      deltaParts.push(`conversion ${changes.conversion.label}`);
+    }
+    if (changes.recaps.text) {
+      deltaParts.push(`approved recaps ${changes.recaps.text}`);
+    }
   }
 
   const lines: string[] = [
     `*Portfolio Executive Brief · ${portfolio.startDate} → ${portfolio.endDate}* (${brands.length} ${brands.length === 1 ? "brand" : "brands"})`,
-    `• *Totals:* ${events.toLocaleString("en-US")} approved events · ${sampled.toLocaleString("en-US")} sampled · ${sold.toLocaleString("en-US")} units sold${
-      convPct != null ? ` (${convPct.toFixed(1)}% conv)` : ""
+    `• *Totals:* ${eventsLabel(events)} · ${sampled.toLocaleString("en-US")} sampled · ${sold.toLocaleString("en-US")} units sold${
+      conversionLine ? ` (${conversionLine})` : ""
     } · ${money(spend)} spend${
       budget > 0 ? ` (${pacingPct ?? 0}% of ${money(budget)} target)` : ""
     }`,
@@ -519,7 +530,7 @@ export function buildPortfolioExecutiveBrief(
     const convSummary = rankedConverters
       .map(
         (b) =>
-          `${b.tenantName} ${b.conversionPct?.toFixed(1)}% (${b.unitsSold.toLocaleString("en-US")} sold / ${b.recapsApproved} ${b.recapsApproved === 1 ? "event" : "events"})`,
+          `${b.tenantName} ${b.conversionPct?.toFixed(1)}% (${[soldOfCounted(b.conversionSold, b.conversionBase), eventsLabel(b.eventsApproved)].filter(Boolean).join(", ")})`,
       )
       .join(" · ");
     lines.push(`• *Top converting:* ${convSummary}`);
@@ -527,7 +538,7 @@ export function buildPortfolioExecutiveBrief(
   if (takeaways.topVolume) {
     const tv = takeaways.topVolume;
     lines.push(
-      `• *Top volume:* ${tv.tenantName} — ${tv.consumersSampled.toLocaleString("en-US")} sampled across ${tv.recapsApproved.toLocaleString("en-US")} ${tv.recapsApproved === 1 ? "event" : "events"}`,
+      `• *Top volume:* ${tv.tenantName} — ${tv.consumersSampled.toLocaleString("en-US")} sampled across ${eventsLabel(tv.eventsApproved)}`,
     );
   }
   if (takeaways.attentionBrands.length > 0) {
@@ -548,6 +559,15 @@ export function buildPortfolioExecutiveBrief(
 
   return lines.join("\n");
 }
+
+const ConversionBase: React.FC<{ base: number }> = ({ base }) => {
+  const counted = countedForConversion(base);
+  return counted ? (
+    <span className="block text-xs font-normal whitespace-normal text-spark-meta">
+      {counted}
+    </span>
+  ) : null;
+};
 
 function downloadPortfolioCsv(filename: string, csvText: string) {
   const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
@@ -717,14 +737,11 @@ export const PortfolioBodyView: React.FC<{
       value: valueFor(b),
       sublabel:
         velocityMetric === "conversion"
-          ? `${b.unitsSold.toLocaleString("en-US")} sold · ${b.recapsApproved} ${b.recapsApproved === 1 ? "event" : "events"}`
+          ? (soldOfCounted(b.conversionSold, b.conversionBase) ??
+            eventsLabel(b.eventsApproved))
           : velocityMetric === "avgPerEvent"
-            ? `${b.consumersSampled.toLocaleString("en-US")} sampled · ${b.recapsApproved} ${b.recapsApproved === 1 ? "event" : "events"}`
-            : `${b.recapsApproved} ${b.recapsApproved === 1 ? "event" : "events"}${
-                b.conversionPct != null
-                  ? ` · ${b.conversionPct.toFixed(1)}% conv`
-                  : ""
-              }`,
+            ? `${b.consumersSampled.toLocaleString("en-US")} sampled · ${eventsLabel(b.eventsApproved)}`
+            : eventsLabel(b.eventsApproved),
     }));
     return {
       cfg: activeCfg,
@@ -736,17 +753,14 @@ export const PortfolioBodyView: React.FC<{
   }, [p.brands, velocityMetric, showAllComparison]);
 
   const footerTotals = useMemo(() => {
-    const events = visibleBrands.reduce((s, b) => s + b.recapsApproved, 0);
+    const events = visibleBrands.reduce((s, b) => s + b.eventsApproved, 0);
     const sampled = visibleBrands.reduce((s, b) => s + b.consumersSampled, 0);
     const sold = visibleBrands.reduce((s, b) => s + b.unitsSold, 0);
     const spend = visibleBrands.reduce((s, b) => s + b.spendAmount, 0);
     const budget = visibleBrands.reduce((s, b) => s + b.budgetTarget, 0);
     const pending = visibleBrands.reduce((s, b) => s + b.pendingRecaps, 0);
     const upcoming = visibleBrands.reduce((s, b) => s + b.upcomingShifts, 0);
-    const convPct =
-      sampled > 0 && sold > 0
-        ? Math.round((sold / sampled) * 1000) / 10
-        : null;
+    const conversion = conversionTotals(visibleBrands);
     const pacingPct =
       budget > 0 ? Math.round((spend / budget) * 100) : null;
     return {
@@ -757,7 +771,7 @@ export const PortfolioBodyView: React.FC<{
       budget,
       pending,
       upcoming,
-      convPct,
+      conversion,
       pacingPct,
     };
   }, [visibleBrands]);
@@ -771,17 +785,19 @@ export const PortfolioBodyView: React.FC<{
     );
   }
 
-  const sampledDelta = formatPortfolioPctDelta(p.consumersSampledDeltaPct);
-  const soldDelta = formatPortfolioPctDelta(p.unitsSoldDeltaPct);
-  const recapsDelta = formatPortfolioPctDelta(p.recapsDeltaPct);
-  const convDelta = formatPortfolioPpDelta(p.conversionDeltaPp);
+  const changes = portfolioChanges(p);
+  const changeNote = hiddenChangeNote([
+    changes.sampled,
+    changes.sold,
+    changes.recaps,
+  ]);
 
   const kpiItems: FusedKpiTile[] = [
     {
       key: "sampled",
       label: "Consumers sampled",
       figure: p.totalConsumersSampled.toLocaleString("en-US"),
-      delta: sampledDelta,
+      delta: changeBadge(changes.sampled),
       note: `${p.brandCount} active brand${p.brandCount === 1 ? "" : "s"}`,
       infoTip:
         "Total consumers sampled across all client-approved recaps in your connected brands for this window.",
@@ -790,15 +806,18 @@ export const PortfolioBodyView: React.FC<{
       key: "sold",
       label: "Units sold",
       figure: p.totalUnitsSold.toLocaleString("en-US"),
-      delta: soldDelta ?? convDelta,
+      delta: changeBadge(changes.sold),
       note:
         p.overallConversionPct != null
-          ? `${p.overallConversionPct.toFixed(1)}% retail conversion${
-              convDelta ? ` (${convDelta.label} vs prior)` : ""
-            }`
-          : "Retail & on-premise",
-      infoTip:
-        "Total product units sold across retail and on-premise activations. Conversion % equals units sold divided by consumers sampled.",
+          ? [
+              `All channels. ${p.overallConversionPct.toFixed(1)}% retail and on-premise conversion`,
+              countedForConversion(p.totalConversionBase),
+              changes.conversion ? `(${changes.conversion.label})` : null,
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : "All channels",
+      infoTip: `Units sold on every approved recap. Conversion is ${CONVERSION_TIP.charAt(0).toLowerCase()}${CONVERSION_TIP.slice(1)}`,
     },
     {
       key: "spend",
@@ -815,7 +834,7 @@ export const PortfolioBodyView: React.FC<{
       key: "approved",
       label: "Approved recaps",
       figure: p.totalRecapsApproved.toLocaleString("en-US"),
-      delta: recapsDelta,
+      delta: changeBadge(changes.recaps),
       note:
         p.totalPendingRecaps > 0
           ? `${p.totalPendingRecaps} awaiting review`
@@ -839,7 +858,7 @@ export const PortfolioBodyView: React.FC<{
     align: "left" | "right";
   }> = [
     { key: "tenantName", label: "Brand", align: "left" },
-    { key: "recapsApproved", label: "Events", align: "right" },
+    { key: "eventsApproved", label: "Events", align: "right" },
     { key: "consumersSampled", label: "Sampled", align: "right" },
     { key: "unitsSold", label: "Units Sold", align: "right" },
     { key: "conversionPct", label: "Conv %", align: "right" },
@@ -858,6 +877,9 @@ export const PortfolioBodyView: React.FC<{
           items={kpiItems}
           ariaLabel="Portfolio headline KPIs"
         />
+        {changeNote ? (
+          <p className="px-5 pb-3 text-xs m-0 text-spark-meta">{changeNote}</p>
+        ) : null}
       </section>
 
       {p.brands.length === 0 ? (
@@ -912,8 +934,10 @@ export const PortfolioBodyView: React.FC<{
                         {takeaways.topConverting.conversionPct?.toFixed(1)}%
                       </span>{" "}
                       conversion ·{" "}
-                      {takeaways.topConverting.unitsSold.toLocaleString("en-US")}{" "}
-                      units sold
+                      {soldOfCounted(
+                        takeaways.topConverting.conversionSold,
+                        takeaways.topConverting.conversionBase,
+                      )}
                       {takeaways.topConvertingLowSample
                         ? ` (n=${takeaways.topConverting.recapsApproved} recaps)`
                         : ""}
@@ -950,12 +974,7 @@ export const PortfolioBodyView: React.FC<{
                         )}
                       </span>{" "}
                       sampled across{" "}
-                      {takeaways.topVolume.recapsApproved.toLocaleString(
-                        "en-US",
-                      )}{" "}
-                      {takeaways.topVolume.recapsApproved === 1
-                        ? "event"
-                        : "events"}
+                      {eventsLabel(takeaways.topVolume.eventsApproved)}
                     </p>
                   </>
                 ) : (
@@ -1397,6 +1416,7 @@ export const PortfolioBodyView: React.FC<{
                               ? `${b.conversionPct.toFixed(1)}%`
                               : "—"}
                           </span>
+                          <ConversionBase base={b.conversionBase} />
                         </div>
                       </div>
 
@@ -1406,7 +1426,7 @@ export const PortfolioBodyView: React.FC<{
                       >
                         <div className="flex items-center gap-3 tab-num">
                           <span>
-                            {b.recapsApproved.toLocaleString("en-US")} events
+                            {eventsLabel(b.eventsApproved)}
                           </span>
                           <span>{money(b.spendAmount)}</span>
                           {b.pendingRecaps > 0 ? (
@@ -1621,7 +1641,7 @@ export const PortfolioBodyView: React.FC<{
                             </div>
                           </td>
 
-                          {/* Events (Approved recaps) */}
+                          {/* Events with an approved recap */}
                           <td className="p-3 text-right tab-num whitespace-nowrap">
                             <span className="inline-flex items-center gap-1 font-medium">
                               <CheckCircle2
@@ -1629,7 +1649,7 @@ export const PortfolioBodyView: React.FC<{
                                 style={META}
                                 aria-hidden="true"
                               />
-                              {b.recapsApproved.toLocaleString("en-US")}
+                              {b.eventsApproved.toLocaleString("en-US")}
                             </span>
                           </td>
 
@@ -1698,6 +1718,7 @@ export const PortfolioBodyView: React.FC<{
                             {b.conversionPct != null
                               ? `${b.conversionPct.toFixed(1)}%`
                               : "—"}
+                            <ConversionBase base={b.conversionBase} />
                           </td>
 
                           {/* Spend / Pacing + inline pacing progress bar */}
@@ -1882,9 +1903,10 @@ export const PortfolioBodyView: React.FC<{
                         {footerTotals.sold.toLocaleString("en-US")}
                       </td>
                       <td className="p-3 text-right tab-num">
-                        {footerTotals.convPct != null
-                          ? `${footerTotals.convPct.toFixed(1)}%`
+                        {footerTotals.conversion.pct != null
+                          ? `${footerTotals.conversion.pct.toFixed(1)}%`
                           : "—"}
+                        <ConversionBase base={footerTotals.conversion.base} />
                       </td>
                       <td className="p-3 text-right tab-num whitespace-nowrap">
                         {money(footerTotals.spend)}

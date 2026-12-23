@@ -5,7 +5,7 @@ import { getGoogleMapsApiKey } from "@/shared/map/mapsApiKey";
 import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
 import {
   buildCampaignFunnel,
-  computeCampaignConversionPct,
+  campaignConversion,
   type CampaignFunnelInput,
 } from "./campaignFunnel";
 import {
@@ -254,7 +254,7 @@ const CampaignReportView: React.FC<{
   mapApiKey?: string;
 }> = ({ report, mapApiKey }) => {
   const { kpis } = report;
-  const convPct = computeCampaignConversionPct(kpis);
+  const conversion = useMemo(() => campaignConversion(kpis), [kpis]);
   const funnel = useMemo(() => buildCampaignFunnel(kpis), [kpis]);
 
   const kpiItems = useMemo<RecapKpiItem[]>(() => {
@@ -264,13 +264,13 @@ const CampaignReportView: React.FC<{
       { label: "Samples handed out", value: nf(kpis.samplesDistributed) },
       { label: "Units sold", value: nf(kpis.productsSold) },
     ];
-    if (convPct) {
-      out.push({ label: "Conversion", value: convPct });
+    if (conversion) {
+      out.push({ label: `Sold, of ${conversion.base}`, value: conversion.pct });
     } else if (kpis.totalEngagements > 0) {
       out.push({ label: "Engagements", value: nf(kpis.totalEngagements) });
     }
     return out;
-  }, [kpis, convPct]);
+  }, [kpis, conversion]);
 
   const packSplit = [
     kpis.cansSold > 0 ? `${nf(kpis.cansSold)} cans sold` : null,

@@ -1,5 +1,7 @@
 import type { WeeklyOverlayMetric } from "@/components/charts/ConsumerCharts";
-import type { DeltaBadge } from "./programReportHelpers";
+import type { ofSampled } from "@/lib/consumerBreakdown";
+import type { PeriodChange } from "@/lib/periodDelta";
+import { countedForConversion } from "@/lib/resultLabels";
 
 export const ymdLocal = (d: Date) => {
   const y = d.getFullYear();
@@ -186,7 +188,7 @@ export const SHARE_READINESS_CLIENT_QUERY = `
       states: $states
       chains: $chains
     ) {
-      recaps
+      approvedRecaps
     }
   }
 `;
@@ -218,7 +220,7 @@ export const SHARE_READINESS_STAFF_QUERY = `
       states: $states
       chains: $chains
     ) {
-      recaps
+      approvedRecaps
     }
     tenantProgramHealth(
       tenantId: $tenantId
@@ -289,7 +291,7 @@ export const SHARE_READINESS_STAFF_NO_BREAKDOWN_QUERY = `
 
 export interface ShareReadinessResult {
   tenantPhotoGallery?: { total?: number | null } | null;
-  tenantConsumerBreakdown?: { recaps?: number | null } | null;
+  tenantConsumerBreakdown?: { approvedRecaps?: number | null } | null;
   tenantProgramHealth?: {
     filed?: number | null;
     approved?: number | null;
@@ -297,30 +299,40 @@ export interface ShareReadinessResult {
   } | null;
 }
 
+type SampledRate = NonNullable<ReturnType<typeof ofSampled>>;
+
+/** " (up 18% from 1,204 in the prior 90 days)", or nothing when no change is shown. */
+const changeInBrackets = (change: PeriodChange | null | undefined): string =>
+  change?.text && change.kind !== "new"
+    ? ` (${change.explanation.charAt(0).toLowerCase()}${change.explanation.slice(1)})`
+    : "";
+
 export function buildReportsKeyTakeawaysBullets({
   consumersSampled,
   approvedRecaps,
   unitsSold,
   conversionPct,
+  conversionBase,
   eventsRun,
-  intentRate,
-  awarenessRate,
-  consumersDelta,
-  soldDelta,
-  conversionDelta,
-  eventsDelta,
+  intent,
+  awareness,
+  consumersChange,
+  soldChange,
+  conversionChange,
+  eventsChange,
 }: {
   consumersSampled: number | null;
   approvedRecaps?: number | null;
   unitsSold?: number | null;
   conversionPct?: number | null;
+  conversionBase?: number | null;
   eventsRun?: number | null;
-  intentRate?: string | null;
-  awarenessRate?: string | null;
-  consumersDelta?: DeltaBadge | null;
-  soldDelta?: DeltaBadge | null;
-  conversionDelta?: DeltaBadge | null;
-  eventsDelta?: DeltaBadge | null;
+  intent?: SampledRate | null;
+  awareness?: SampledRate | null;
+  consumersChange?: PeriodChange | null;
+  soldChange?: PeriodChange | null;
+  conversionChange?: PeriodChange | null;
+  eventsChange?: PeriodChange | null;
 }): string[] {
   const bullets: string[] = [];
 
@@ -331,37 +343,39 @@ export function buildReportsKeyTakeawaysBullets({
         : typeof eventsRun === "number" && eventsRun > 0
           ? ` across ${eventsRun.toLocaleString("en-US")} ${eventsRun === 1 ? "event" : "events"}`
           : "";
-    const deltaPart = consumersDelta ? ` (${consumersDelta.text})` : "";
+    const deltaPart = changeInBrackets(consumersChange);
     bullets.push(
       `${consumersSampled.toLocaleString("en-US")} consumers sampled${recapsPart}${deltaPart}.`,
     );
   } else if (typeof eventsRun === "number" && eventsRun > 0) {
-    const deltaPart = eventsDelta ? ` (${eventsDelta.text})` : "";
+    const deltaPart = changeInBrackets(eventsChange);
     bullets.push(
-      `${eventsRun.toLocaleString("en-US")} ${eventsRun === 1 ? "event" : "events"} run with filed recaps${deltaPart}.`,
+      `${eventsRun.toLocaleString("en-US")} ${eventsRun === 1 ? "event" : "events"} with an approved recap${deltaPart}.`,
     );
   }
 
   if (typeof unitsSold === "number" && unitsSold > 0) {
+    const counted = countedForConversion(conversionBase);
     const convPart =
-      typeof conversionPct === "number" && Number.isFinite(conversionPct)
-        ? ` at ${conversionPct.toFixed(1)}% conversion`
+      counted && typeof conversionPct === "number"
+        ? `, ${conversionPct.toFixed(1)}% ${counted}`
         : "";
-    const deltaPart = conversionDelta
-      ? ` (${conversionDelta.text})`
-      : soldDelta
-        ? ` (${soldDelta.text})`
-        : "";
+    const deltaPart =
+      (convPart ? changeInBrackets(conversionChange) : "") ||
+      changeInBrackets(soldChange);
     bullets.push(
       `${unitsSold.toLocaleString("en-US")} retail and on-premise units sold${convPart}${deltaPart}.`,
     );
   }
 
-  const sentimentParts: string[] = [];
-  if (intentRate) sentimentParts.push(`${intentRate} purchase intent`);
-  if (awarenessRate) sentimentParts.push(`${awarenessRate} brand awareness`);
-  if (sentimentParts.length > 0) {
-    bullets.push(`Shopper survey signals: ${sentimentParts.join(" · ")}.`);
+  for (const [label, rate] of [
+    ["Purchase intent", intent],
+    ["Brand awareness", awareness],
+  ] as const) {
+    if (!rate) continue;
+    bullets.push(
+      `${label}: ${[rate.rate, rate.basis].filter(Boolean).join(" ")}.`,
+    );
   }
 
   return bullets;

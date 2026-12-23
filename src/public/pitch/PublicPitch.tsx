@@ -62,6 +62,7 @@ import {
   type PitchPayload,
   type PitchPhoto,
   type PitchSlideDescriptor,
+  type PitchWinningSku,
 } from "./pitchDeckTypes";
 
 const muted = "var(--recap-muted, #5c6154)";
@@ -85,6 +86,22 @@ export interface InstantBuyerQaItem {
   headline: string;
   answer: string;
   supporting?: string;
+}
+
+/** "of 1,980" under a SKU's conversion, when that is not the samples beside it. */
+function SkuConversionBase({ sku }: { sku: PitchWinningSku }) {
+  if (
+    sku.conversionPct == null ||
+    !sku.conversionBase ||
+    sku.conversionBase === sku.samplesCount
+  ) {
+    return null;
+  }
+  return (
+    <span className="block text-xs text-recap-muted">
+      of {fmtPitchNum(sku.conversionBase)}
+    </span>
+  );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -1307,21 +1324,13 @@ const PublicPitch: React.FC = () => {
     (acc, pl) => {
       acc.visits += Number(pl.visits || 0);
       acc.unitsSold += Number(pl.unitsSold || 0);
-      if (pl.conversionPct != null) {
-        acc.convWeightedSum += Number(pl.conversionPct) * Number(pl.visits || 0);
-        acc.convWeight += Number(pl.visits || 0);
-      }
       return acc;
     },
-    { visits: 0, unitsSold: 0, convWeightedSum: 0, convWeight: 0 },
+    { visits: 0, unitsSold: 0 },
   );
   const placementWeightedUnitsPerDemo =
     placementTotals.visits > 0
       ? Math.round((placementTotals.unitsSold / placementTotals.visits) * 10) / 10
-      : null;
-  const placementWeightedConv =
-    placementTotals.convWeight > 0
-      ? Math.round((placementTotals.convWeightedSum / placementTotals.convWeight) * 10) / 10
       : null;
 
   const sortedWinningSkus = [...winningSkus].sort((a, b) => {
@@ -1416,6 +1425,9 @@ const PublicPitch: React.FC = () => {
         ? Math.round((repUnitsNum / totalSamplesNum) * 1000) / 10
         : null;
 
+  // Retail and on-premise recaps only, so it can differ from samples handed out.
+  const conversionBase = Number(kpis.conversionBase ?? 0);
+
   const kpiItems: RecapKpiItem[] = [
     { label: "Verified doors", value: fmtPitchNum(kpis.storesActivated) },
     { label: "Demos completed", value: fmtPitchNum(kpis.totalVisits) },
@@ -1425,7 +1437,10 @@ const PublicPitch: React.FC = () => {
       glow: true,
     },
     {
-      label: "Conversion",
+      label:
+        conversionBase > 0 && conversionBase !== totalSamplesNum
+          ? `Conversion, of ${fmtPitchNum(conversionBase)} counted`
+          : "Conversion",
       value: conversionPctVal != null ? fmtPitchPct(conversionPctVal) : "—",
     },
     {
@@ -2774,7 +2789,7 @@ const PublicPitch: React.FC = () => {
                                     : "—"}
                                 </td>
                                 <td className="py-2.5 px-3 text-right">
-                                  {fmtPitchPct(placementWeightedConv)}
+                                  —
                                 </td>
                                 <td className="py-2.5 px-3 text-right text-recap-muted">
                                   {data.merchandisingLift.secondaryDisplayMultiplier != null
@@ -3080,6 +3095,7 @@ const PublicPitch: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-3 text-right tab-num text-recap-text">
                             {fmtPitchPct(sku.conversionPct)}
+                            <SkuConversionBase sku={sku} />
                           </td>
                           <td className="py-2.5 pl-3 text-right tab-num text-recap-muted">
                             {fmtPitchPct(sku.sharePct)}
@@ -4616,7 +4632,7 @@ const PublicPitch: React.FC = () => {
                                 : "—"}
                             </td>
                             <td className="py-2.5 px-3 text-right">
-                              {fmtPitchPct(placementWeightedConv)}
+                              —
                             </td>
                             <td className="py-2.5 px-3 text-right text-recap-muted">
                               {data.merchandisingLift.secondaryDisplayMultiplier != null
@@ -4771,6 +4787,7 @@ const PublicPitch: React.FC = () => {
                             </td>
                             <td className="py-2.5 px-3 text-right tab-num text-recap-text">
                               {fmtPitchPct(sku.conversionPct)}
+                            <SkuConversionBase sku={sku} />
                             </td>
                             <td className="py-2.5 px-3 text-right tab-num text-recap-muted">
                               {fmtPitchPct(sku.sharePct)}

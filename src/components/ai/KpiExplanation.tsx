@@ -15,6 +15,11 @@ import {
   type KpiMetric,
 } from "@/lib/kpiExplain";
 
+/** What the explained number covers: a calendar year, or dates and filters. */
+export type KpiExplainPeriod =
+  | { year: number | null }
+  | { startDate: string; endDate: string; states?: string[]; chains?: string[] };
+
 /**
  * "How is this counted?" for one Program KPI tile.
  *
@@ -47,12 +52,13 @@ class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
 const Body: React.FC<{
   tenantId: string;
   metric: KpiMetric;
-  year: number | null;
-}> = ({ tenantId, metric, year }) => {
+  period: KpiExplainPeriod;
+  scopeNote?: string;
+}> = ({ tenantId, metric, period, scopeNote }) => {
   const { isAdmin } = useSparkRole();
   const data = useLazyLoadQuery<ExplanationQueryType>(
     TenantKpiExplanationQuery,
-    { tenantId, metric, year },
+    { tenantId, metric, ...period },
     { fetchPolicy: "store-or-network" },
   );
   const e = data.tenantKpiExplanation;
@@ -74,6 +80,11 @@ const Body: React.FC<{
       <p className="text-[13px] leading-snug" style={{ color: "var(--spark-text)" }}>
         {e.summary}
       </p>
+      {scopeNote ? (
+        <p className="text-xs" style={META}>
+          {scopeNote}
+        </p>
+      ) : null}
 
       {e.sources.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -168,11 +179,13 @@ const Body: React.FC<{
 export const KpiExplainTrigger: React.FC<{
   tenantId: string;
   metric: KpiMetric | undefined;
-  year: number | null;
+  period: KpiExplainPeriod;
   label: string;
+  /** Said when the page is filtered by something the explanation is not. */
+  scopeNote?: string;
   className?: string;
   children: ReactNode;
-}> = ({ tenantId, metric, year, label, className, children }) => {
+}> = ({ tenantId, metric, period, label, scopeNote, className, children }) => {
   const [open, setOpen] = useState(false);
   useEscapeClose(open, () => setOpen(false), { priority: LAYER_PRIORITY.MENU });
   if (!metric) return <div className={className}>{children}</div>;
@@ -207,7 +220,7 @@ export const KpiExplainTrigger: React.FC<{
                 </p>
               }
             >
-              <Body tenantId={tenantId} metric={metric} year={year} />
+              <Body tenantId={tenantId} metric={metric} period={period} scopeNote={scopeNote} />
             </Suspense>
           </Quiet>
         )}

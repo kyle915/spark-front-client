@@ -50,6 +50,8 @@ export function LeafTabs<T extends string>({
     left: number;
     width: number;
     visible: boolean;
+    /** Set only when the tabs wrap onto more than one line. */
+    row?: { top: number; height: number; bottom: "auto" };
   }>({ left: 0, width: 0, visible: false });
 
   const measure = useCallback(() => {
@@ -58,12 +60,16 @@ export function LeafTabs<T extends string>({
       setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
       return;
     }
+    const { offsetTop: top, offsetHeight: height } = activeEl;
+    const wrapped =
+      variant === "pill" && (containerRef.current?.clientHeight ?? 0) >= height * 2;
     setIndicator({
       left: activeEl.offsetLeft,
       width: activeEl.offsetWidth,
       visible: activeEl.offsetWidth > 0,
+      row: wrapped ? { top, height, bottom: "auto" } : undefined,
     });
-  }, [value]);
+  }, [value, variant]);
 
   useLayoutEffect(() => {
     measure();
@@ -130,6 +136,7 @@ export function LeafTabs<T extends string>({
           width: indicator.width,
           transform: `translateX(${indicator.left}px)`,
           opacity: indicator.visible ? 1 : 0,
+          ...indicator.row,
         }}
       />
       {options.map((opt, idx) => {

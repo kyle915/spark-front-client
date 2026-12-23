@@ -18,6 +18,7 @@ export const MonthHighlightQuery = graphql`
         name
         market
         conversion
+        conversionBase
         consumers
         unitsSold
         recaps

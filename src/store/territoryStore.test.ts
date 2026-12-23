@@ -51,6 +51,7 @@ vi.mock("@/hooks/usePublicFormLink", () => ({
 
 import {
   US_STATES,
+  chainsInStoreNames,
   extractStateCodeFromAddress,
   formatTerritorySummary,
   matchesTerritory,
@@ -172,6 +173,27 @@ describe("R10 usStates & territory matching helpers", () => {
         },
         scope,
       ),
+    ).toBe(true);
+  });
+
+  it("lists each chain once, however its stores are written", () => {
+    expect(
+      chainsInStoreNames([
+        "HEB", "H-E-B #614", "Heb 725", "Walmart - Austin", "Walmart", "N/A", "Target Liquor",
+      ]),
+    ).toEqual(["H-E-B", "Walmart", "Target Liquor"]);
+    expect(normalizeTerritoryChains(["HEB", "H-E-B", "Publix"])).toEqual(["HEB", "Publix"]);
+  });
+
+  it("matches a chain by its rule, not by a word in the name", () => {
+    const target = { states: [], chains: ["Target"] };
+    expect(matchesTerritory({ retailerNames: ["Target #1201"] }, target)).toBe(true);
+    expect(matchesTerritory({ retailerNames: ["Target Liquor"] }, target)).toBe(false);
+    expect(
+      matchesTerritoryEvent({ name: "Target spring demo", retailer: { name: "Publix #42" } }, target),
+    ).toBe(false);
+    expect(
+      matchesTerritoryEvent({ name: "8/16/2026 - 1 Main St (Target #12) · Demo" }, target),
     ).toBe(true);
   });
 

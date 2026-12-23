@@ -1,4 +1,3 @@
-import { flushSync } from "react-dom";
 import type { ProgramBriefRequest } from "./ProgramBriefCard";
 import { ReportSectionNav } from "./ReportSectionNav";
 import useStickyState from "@/hooks/useStickyState";
@@ -12,6 +11,7 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { thumbUrl } from "@/utils/thumb";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import { EmptySection } from "@/shared/EmptySection";
 import SparkInfoTip from "@/shared/SparkInfoTip";
 import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -42,6 +42,12 @@ import {
 } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
+import { openFoldAt, useFoldNumber, useFoldsOnPhone } from "@/shared/foldOnPhone";
+import { PhoneFold } from "@/shared/PhoneFold";
+import { chainLabel } from "@/shared/chainNames";
+import { PrintNote } from "@/shared/PrintNote";
+import { StillLoading } from "@/shared/StillLoading";
+import { usePrintEverything } from "@/shared/usePrintEverything";
 import {
   buildReportsUrlParams,
   parseReportsUrlParams,
@@ -84,7 +90,7 @@ import { ProgramReportHeaderQuery } from "@/api/queries/ProgramReportHeaderQuery
 import type { ProgramReportHeaderQuery as ProgramReportHeaderQueryType } from "@api/queries/__generated__/ProgramReportHeaderQuery.graphql";
 import { ProgramReportOverviewQuery } from "@/api/queries/ProgramReportOverviewQuery";
 import type { ProgramReportOverviewQuery as ProgramReportOverviewQueryType } from "@api/queries/__generated__/ProgramReportOverviewQuery.graphql";
-import { KpiExplainTrigger } from "@/components/ai/KpiExplanation";
+import { KpiExplainTrigger, type KpiExplainPeriod } from "@/components/ai/KpiExplanation";
 import { useAuthStore } from "@/store/authStore";
 import {
   normalizeSharedPeriod,
@@ -93,7 +99,6 @@ import {
 } from "@/store/reportingPeriodStore";
 import {
   TerritoryScopeOverrideProvider,
-  matchesTerritoryScope,
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
@@ -117,10 +122,7 @@ import type { WeeklyOverlayMetric } from "@/components/charts/ConsumerCharts";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { pickTopStoresForWave, storeKeysByLabel } from "@/components/charts/rebookTopStores";
 import { ChannelComparisonStrip } from "@/components/charts/ProgramPerformanceStage";
-import {
-  purchaseIntentBaseNote,
-  type TenantChannelSplitData,
-} from "@/components/charts/programPerformanceHelpers";
+import type { TenantChannelSplitData } from "@/components/charts/programPerformanceHelpers";
 import { buildTrackerUrlParams } from "@/requests/masterTrackerFilters";
 
 const ReportsRebookTopStores: React.FC<{
@@ -165,17 +167,30 @@ import {
   KpiDeltaBadge,
   StudioKpiSkeleton,
 } from "@/motion/StudioKpiCard";
-import { splitDeltaLabel } from "@/motion/sparklineMath";
-import { ofAsked } from "@/lib/consumerBreakdown";
+import { FIELD_PHOTO_PAGE, leadLastToEnd } from "@/utils/fieldPhoto";
+import { ofSampled } from "@/lib/consumerBreakdown";
+import {
+  changeBadge,
+  hiddenChangeNote,
+  percentChange,
+  pointChange,
+  type PeriodChange,
+} from "@/lib/periodDelta";
+import {
+  BRAND_AWARENESS_TIP,
+  CONVERSION_TIP,
+  EVENTS_TIP,
+  PURCHASE_INTENT_TIP,
+  approvedRecapsLabel,
+  countedForConversion,
+  soldOfCounted,
+} from "@/lib/resultLabels";
 import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
 import type { TenantConversionKpisQuery as TenantConversionKpisQueryType } from "@api/queries/__generated__/TenantConversionKpisQuery.graphql";
 import {
   buildProgramExecutiveBrief,
   buildProgramReportCsv,
   computePriorDateWindow,
-  formatPercentDelta,
-  formatPointDelta,
-  type DeltaBadge,
   type ReportChartMetric,
 } from "./programReportHelpers";
 import { DeferredReportBand } from "./DeferredReportBand";
@@ -281,9 +296,6 @@ const ProductRegions = lazy(() =>
   })),
 );
 
-const purchaseIntentNote = (staff: boolean): string =>
-  `Formula: Shoppers planning to buy ÷ shoppers asked. ${purchaseIntentBaseNote(staff)}`;
-
 /** Section a URL hash points at. Repeat-store links share the cohort section. */
 const sectionForHash = () => {
   if (typeof window === "undefined") return null;
@@ -296,10 +308,6 @@ const sectionForHash = () => {
         : id;
   return REPORT_SECTIONS.find((sec) => sec.id === target) ?? null;
 };
-
-const ChartEmpty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="spark-chart-empty h-full">{children}</div>
-);
 
 const RankedBars: React.FC<{
   label: string;
@@ -358,7 +366,7 @@ const EventsPerWeekChart: React.FC<{
   attachBarRef,
 }) => {
   if (values.every((v) => v === 0)) {
-    return <ChartEmpty>No requests created in this window.</ChartEmpty>;
+    return <p className="spark-section-line">No requests came in during these dates.</p>;
   }
   return (
     <Suspense
@@ -458,6 +466,13 @@ const RequestsPerWeekCard: React.FC = () => {
     [labels, values, activeScrubIndex],
   );
 
+  const requests = values.reduce((sum, count) => sum + count, 0);
+  useFoldNumber(
+    requests > 0
+      ? `${requests.toLocaleString("en-US")} ${requests === 1 ? "request" : "requests"}`
+      : null,
+  );
+
   const selectedWeekInfo = useMemo(() => {
     if (selectedIndex === null || selectedIndex < 0 || selectedIndex >= keys.length) {
       return null;
@@ -485,7 +500,7 @@ const RequestsPerWeekCard: React.FC = () => {
   return (
     <ChartCard
       title="Requests per week"
-      subtitle="Inbound activation volume. Click a week bar to inspect."
+      subtitle="Counted on the day each request came in, not the day of its event."
       headline={
         hasRequests ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -505,7 +520,7 @@ const RequestsPerWeekCard: React.FC = () => {
                   to={selectedWeekInfo.href}
                   className="font-semibold no-underline hover:underline text-spark-text whitespace-nowrap"
                 >
-                  View in tracker →
+                  Events that week →
                 </Link>
                 <button
                   type="button"
@@ -521,6 +536,7 @@ const RequestsPerWeekCard: React.FC = () => {
         ) : undefined
       }
       onPlotMouseLeave={resetHover}
+      fit={!hasRequests}
     >
       <EventsPerWeekChart
         labels={labels}
@@ -546,14 +562,17 @@ const ActivationMixChart: React.FC = () => {
       }));
     return rankRows(mergeSameLabel(foldToOther(rows, 7)));
   }, [rollup.byRequestType]);
+  const total = mix.reduce((sum, r) => sum + r.value, 0);
+  useFoldNumber(
+    mix.length > 0 ? `${sharePercent(mix[0].value, total)}% ${mix[0].label}` : null,
+  );
 
   if (mix.length === 0) {
-    return <ChartEmpty>No requests in this date range.</ChartEmpty>;
+    return <p className="spark-section-line">No requests came in during these dates.</p>;
   }
-  const total = mix.reduce((sum, r) => sum + r.value, 0);
   if (mix.length === 1) {
     return (
-      <div className="flex h-full flex-col justify-center gap-1">
+      <div className="flex flex-col gap-1">
         <p className="tab-num text-3xl font-semibold text-spark-text tracking-[-0.035em]">
           {total.toLocaleString()}
         </p>
@@ -576,80 +595,61 @@ const ActivationMixChart: React.FC = () => {
   );
 };
 
-const AllFieldPhotosQueryBody: React.FC<{
+const PhotosCard: React.FC<{ tabs?: React.ReactNode; children: React.ReactNode }> = ({
+  tabs,
+  children,
+}) => (
+  <div className="spark-card p-5 sm:p-6 spark-print-keep" id="report-photos">
+    <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+      <h2 className="spark-section-title">Photos</h2>
+      {tabs}
+    </div>
+    {children}
+  </div>
+);
+
+const AllFieldPhotos: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
+  territory: { states?: string[]; chains?: string[] };
   extra: ReadonlyArray<{ url: string; caption: string }>;
-}> = ({ tenantId, startDate, endDate, extra }) => {
-  const scope = useActiveTerritoryScope();
-  const singleState =
-    scope.active && scope.states.length === 1 ? scope.states[0] : null;
+  tabs?: React.ReactNode;
+}> = ({ tenantId, startDate, endDate, territory, extra, tabs }) => {
   const data = useLazyLoadQuery<TenantPhotoGalleryQueryType>(
     TenantPhotoGalleryQuery,
     {
       tenantId,
       startDate,
       endDate,
-      state: singleState,
       picksOnly: false,
-      first: 36,
+      first: FIELD_PHOTO_PAGE,
       offset: 0,
+      ...territory,
     },
     { fetchPolicy: "store-or-network" },
   );
   const photos = useMemo(
     () =>
-      (data?.tenantPhotoGallery?.photos ?? [])
-        .filter((p) =>
-          !scope.active
-            ? true
-            : matchesTerritoryScope(scope, {
-                stateCode: p.state,
-                retailer: p.store,
-              }),
-        )
-        .slice(0, 24)
-        .map((p) => ({
-          url: thumbUrl(p.url, 800) || p.url,
-          caption: bestPhotoCaption({
-            caption: p.caption,
-            store: p.store,
-            state: p.state,
-            eventDate: p.eventDate,
-          }),
-        })),
-    [data, scope],
+      leadLastToEnd(data.tenantPhotoGallery.photos.slice(0, 24)).map((p) => ({
+        url: thumbUrl(p.url, 800) || p.url,
+        caption: bestPhotoCaption(p),
+      })),
+    [data],
   );
   const dedupedExtra = extra.filter((frame) => !photos.some((photo) => photo.url === frame.url));
   const allPhotos = [...photos, ...dedupedExtra];
   if (allPhotos.length === 0) {
     return (
-      <p className="text-sm text-spark-meta">
+      <EmptySection title="Photos" id="report-photos">
         No photos from approved recaps in these dates.
-      </p>
+      </EmptySection>
     );
   }
-  return <CampaignPhotoHighlights photos={allPhotos} />;
-};
-
-const AllFieldPhotosLoader: React.FC<{
-  tenantId: string | null;
-  startDate: string;
-  endDate: string;
-  extra: ReadonlyArray<{ url: string; caption: string }>;
-}> = ({ tenantId, startDate, endDate, extra }) => {
-  if (!tenantId) {
-    if (extra.length === 0) return null;
-    return <CampaignPhotoHighlights photos={[...extra]} />;
-  }
   return (
-    <AllFieldPhotosQueryBody
-      tenantId={tenantId}
-      startDate={startDate}
-      endDate={endDate}
-      extra={extra}
-    />
+    <PhotosCard tabs={tabs}>
+      <CampaignPhotoHighlights photos={allPhotos} />
+    </PhotosCard>
   );
 };
 
@@ -703,43 +703,39 @@ const FieldPhotos: React.FC<{
     });
     return { best: split.best.map(toView), rest: split.rest.map(toView) };
   }, [best]);
+  if (!tenantId) return null;
   const hasBest = picked.best.length > 0;
-  const showAll = !hasBest || view === "all";
+  const tabs = hasBest ? (
+    <LeafTabs
+      size="sm"
+      ariaLabel="Which photos to show"
+      className="print:hidden"
+      value={view}
+      onChange={setView}
+      options={[
+        { key: "best", label: "Best photos" },
+        { key: "all", label: "All photos" },
+      ]}
+    />
+  ) : null;
+  if (hasBest && view !== "all") {
+    return (
+      <PhotosCard tabs={tabs}>
+        <CampaignPhotoHighlights photos={picked.best} />
+      </PhotosCard>
+    );
+  }
   return (
-    <div className="spark-card p-5 sm:p-6 spark-print-keep" id="report-photos">
-      {hasBest ? (
-        <LeafTabs
-          size="sm"
-          ariaLabel="Which photos to show"
-          className="mb-3 print:hidden"
-          value={view}
-          onChange={setView}
-          options={[
-            { key: "best", label: "Best photos" },
-            { key: "all", label: "All photos" },
-          ]}
-        />
-      ) : null}
-      <Suspense
-        fallback={
-          <div
-            className="min-h-[220px] rounded-lg spark-skeleton-bar"
-            aria-hidden="true"
-          />
-        }
-      >
-        {showAll ? (
-          <AllFieldPhotosLoader
-            tenantId={tenantId}
-            startDate={startStr}
-            endDate={endStr}
-            extra={picked.rest}
-          />
-        ) : (
-          <CampaignPhotoHighlights photos={picked.best} />
-        )}
-      </Suspense>
-    </div>
+    <Suspense fallback={<ReportPhotoGridSkeleton />}>
+      <AllFieldPhotos
+        tenantId={tenantId}
+        startDate={startStr}
+        endDate={endStr}
+        territory={territoryArgs}
+        extra={picked.rest}
+        tabs={tabs}
+      />
+    </Suspense>
   );
 };
 
@@ -917,41 +913,25 @@ const ChartCard: React.FC<{
   subtitle: string;
   headline?: React.ReactNode;
   onPlotMouseLeave?: () => void;
-  tall?: boolean;
-  empty?: boolean;
+  /** As tall as what is in it, for a card that holds a figure or a line and no chart. */
+  fit?: boolean;
   children: React.ReactNode;
-}> = ({ title, subtitle, headline, onPlotMouseLeave, tall, empty, children }) => (
+}> = ({ title, subtitle, headline, onPlotMouseLeave, fit, children }) => (
   <div className="spark-card p-5 sm:p-6 spark-print-keep">
-    <h3 className="spark-title font-semibold mb-1">{title}</h3>
-    <p
-      className={headline ? "text-xs mb-2.5 text-spark-meta" : "text-xs mb-3 text-spark-meta"}
-    >
-      {subtitle}
-    </p>
+    <h2 className="spark-section-title" data-fold-title>{title}</h2>
+    <p className="spark-section-note mb-3">{subtitle}</p>
     {headline ? <div className="mb-3">{headline}</div> : null}
     <div
-      className={
-        tall
-          ? "relative h-[200px] sm:h-[260px] md:h-[300px]"
-          : "relative h-[180px] sm:h-[240px] md:h-[260px]"
-      }
+      className={fit ? "relative" : "relative h-[180px] sm:h-[240px] md:h-[260px]"}
       onMouseLeave={onPlotMouseLeave}
     >
-      {empty ? (
-        <ChartEmpty>No data for this range yet.</ChartEmpty>
-      ) : (
-        <Suspense
-          fallback={
-            <div
-              className="grid place-items-center h-full text-xs text-spark-meta"
-            >
-              Loading…
-            </div>
-          }
-        >
-          {children}
-        </Suspense>
-      )}
+      <Suspense
+        fallback={
+          <div className="grid place-items-center h-full text-xs text-spark-meta">Loading…</div>
+        }
+      >
+        {children}
+      </Suspense>
     </div>
   </div>
 );
@@ -959,31 +939,32 @@ const ChartCard: React.FC<{
 const RequestChartsRow: React.FC = () => {
   const rollup = useReportsRequestsRollup();
   if (rollup.totalCount <= 0) return null;
+  const types = rollup.byRequestType.filter((r) => r.count > 0).length;
   return (
-    <div className="space-y-2">
-      <div className="grid lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2">
-          <RequestsPerWeekCard />
-        </div>
-        <ChartCard title="Activation mix" subtitle="Requests by type in this range.">
+    <div className="phone-fold-group grid lg:grid-cols-3 gap-5 items-start">
+      <PhoneFold title="Requests per week" note="Requests, week by week" eager className="lg:col-span-2">
+        <RequestsPerWeekCard />
+      </PhoneFold>
+      <PhoneFold title="Activation mix" note="Requests by activation type" eager>
+        <ChartCard title="Activation mix" subtitle="The same requests, by type." fit={types < 2}>
           <ActivationMixChart />
         </ChartCard>
-      </div>
+      </PhoneFold>
     </div>
   );
 };
 
 /* ───────────────────────── summary ───────────────────────── */
 
-const DeltaPill: React.FC<{ badge: DeltaBadge | null }> = ({ badge }) => {
+const DeltaPill: React.FC<{ change: PeriodChange | null | undefined }> = ({
+  change,
+}) => {
+  const badge = change ? changeBadge(change) : null;
   if (!badge) return null;
   // The comparison window is named once in the summary header.
   return (
     <div className="mt-1.5">
-      <KpiDeltaBadge
-        direction={badge.direction}
-        label={splitDeltaLabel(badge.text).figure}
-      />
+      <KpiDeltaBadge {...badge} />
     </div>
   );
 };
@@ -991,7 +972,7 @@ const DeltaPill: React.FC<{ badge: DeltaBadge | null }> = ({ badge }) => {
 const SummaryItem: React.FC<{
   label: string;
   figure: React.ReactNode;
-  delta?: DeltaBadge | null;
+  delta?: PeriodChange | null;
   note?: React.ReactNode;
   infoTip?: string;
   explainSlot?: React.ReactNode;
@@ -1045,7 +1026,7 @@ const SummaryItem: React.FC<{
     ) : null}
     {delta ? (
       <div className="col-span-2">
-        <DeltaPill badge={delta} />
+        <DeltaPill change={delta} />
       </div>
     ) : null}
     {note ? (
@@ -1125,42 +1106,21 @@ export interface ReportsKeyTakeawaysProps {
   approvedRecaps?: number | null;
   unitsSold?: number | null;
   conversionPct?: number | null;
+  conversionBase?: number | null;
   eventsRun?: number | null;
-  intentRate?: string | null;
-  awarenessRate?: string | null;
-  consumersDelta?: DeltaBadge | null;
-  soldDelta?: DeltaBadge | null;
-  conversionDelta?: DeltaBadge | null;
-  eventsDelta?: DeltaBadge | null;
+  intent?: ReturnType<typeof ofSampled>;
+  awareness?: ReturnType<typeof ofSampled>;
+  consumersChange?: PeriodChange | null;
+  soldChange?: PeriodChange | null;
+  conversionChange?: PeriodChange | null;
+  eventsChange?: PeriodChange | null;
 }
 
 export const ReportsKeyTakeaways: React.FC<ReportsKeyTakeawaysProps> = ({
   rangeLabel,
-  consumersSampled,
-  approvedRecaps,
-  unitsSold,
-  conversionPct,
-  eventsRun,
-  intentRate,
-  awarenessRate,
-  consumersDelta,
-  soldDelta,
-  conversionDelta,
-  eventsDelta,
+  ...figures
 }) => {
-  const bullets = buildReportsKeyTakeawaysBullets({
-    consumersSampled,
-    approvedRecaps,
-    unitsSold,
-    conversionPct,
-    eventsRun,
-    intentRate,
-    awarenessRate,
-    consumersDelta,
-    soldDelta,
-    conversionDelta,
-    eventsDelta,
-  });
+  const bullets = buildReportsKeyTakeawaysBullets(figures);
 
   if (bullets.length === 0) return null;
 
@@ -1171,11 +1131,7 @@ export const ReportsKeyTakeaways: React.FC<ReportsKeyTakeawaysProps> = ({
       className="spark-card p-5 sm:p-6 spark-print-keep"
     >
       <div className="flex items-baseline justify-between gap-2 flex-wrap">
-        <h2
-          className="display text-base font-semibold m-0 text-spark-text tracking-[-0.02em]"
-        >
-          Key takeaways
-        </h2>
+        <h2 className="spark-section-title">Key takeaways</h2>
         <span
           className="text-xs tab-num text-spark-meta"
         >
@@ -1199,27 +1155,36 @@ export const ReportsKeyTakeaways: React.FC<ReportsKeyTakeawaysProps> = ({
 const PriorConsumersDelta: React.FC<{
   tenantId: string;
   currentTotal: number;
+  currentRecaps: number;
   priorStartDate: string;
   priorEndDate: string;
-  priorShortLabel: string;
-  onDelta?: (badge: DeltaBadge | null) => void;
+  priorLabel: string;
+  onChange?: (change: PeriodChange) => void;
 }> = ({
   tenantId,
   currentTotal,
+  currentRecaps,
   priorStartDate,
   priorEndDate,
-  priorShortLabel,
-  onDelta,
+  priorLabel,
+  onChange,
 }) => {
   const prior = useConsumerBreakdown(tenantId, priorStartDate, priorEndDate);
-  const badge = useMemo(
-    () => formatPercentDelta(currentTotal, prior?.total, priorShortLabel),
-    [currentTotal, prior?.total, priorShortLabel],
+  const change = useMemo(
+    () =>
+      percentChange({
+        current: currentTotal,
+        previous: prior?.total,
+        currentCount: currentRecaps,
+        previousCount: prior?.approvedRecaps ?? prior?.recaps ?? 0,
+        priorLabel,
+      }),
+    [currentTotal, currentRecaps, prior, priorLabel],
   );
   useEffect(() => {
-    onDelta?.(badge);
-  }, [badge, onDelta]);
-  return <DeltaPill badge={badge} />;
+    onChange?.(change);
+  }, [change, onChange]);
+  return <DeltaPill change={change} />;
 };
 
 const ConsumersSummary: React.FC<{
@@ -1229,9 +1194,9 @@ const ConsumersSummary: React.FC<{
   everyRecap: number | null | undefined;
   channelSplitTotalRecaps?: number | null;
   comparePrior: boolean;
-  explainYear: number | null;
-  onLoaded?: (payload: { total: number; recaps: number }) => void;
-  onPriorDelta?: (badge: DeltaBadge | null) => void;
+  explainPeriod: KpiExplainPeriod;
+  onLoaded?: (payload: { total: number; approvedRecaps: number }) => void;
+  onPriorChange?: (change: PeriodChange) => void;
 }> = ({
   tenantId,
   startDate,
@@ -1239,26 +1204,25 @@ const ConsumersSummary: React.FC<{
   everyRecap,
   channelSplitTotalRecaps,
   comparePrior,
-  explainYear,
+  explainPeriod,
   onLoaded,
-  onPriorDelta,
+  onPriorChange,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const { isAdmin } = useSparkRole();
+  const approvedRecaps = Math.max(
+    breakdown?.recaps ?? 0,
+    breakdown?.approvedRecaps ?? channelSplitTotalRecaps ?? 0,
+  );
   useEffect(() => {
     if (!breakdown) return;
-    onLoaded?.({ total: breakdown.total, recaps: breakdown.recaps });
-  }, [breakdown, onLoaded]);
+    onLoaded?.({ total: breakdown.total, approvedRecaps });
+  }, [breakdown, approvedRecaps, onLoaded]);
   if (!breakdown) return <ConsumersUnavailable />;
   const waiting =
     isAdmin && typeof everyRecap === "number" && everyRecap > breakdown.total
       ? everyRecap
       : null;
-  const zeroSampledApproved =
-    typeof channelSplitTotalRecaps === "number" &&
-    channelSplitTotalRecaps > breakdown.recaps
-      ? channelSplitTotalRecaps - breakdown.recaps
-      : 0;
   const priorWin = comparePrior ? computePriorDateWindow(startDate, endDate) : null;
   return (
     <div className="min-w-0">
@@ -1271,7 +1235,7 @@ const ConsumersSummary: React.FC<{
           <KpiExplainTrigger
             tenantId={tenantId}
             metric="consumers_reached"
-            year={explainYear}
+            period={explainPeriod}
             label="Consumers sampled"
             className="!w-auto inline-flex whitespace-nowrap shrink-0"
           >
@@ -1287,20 +1251,19 @@ const ConsumersSummary: React.FC<{
             <PriorConsumersDelta
               tenantId={tenantId}
               currentTotal={breakdown.total}
+              currentRecaps={approvedRecaps}
               priorStartDate={priorWin.startDate}
               priorEndDate={priorWin.endDate}
-              priorShortLabel={priorWin.shortLabel}
-              onDelta={onPriorDelta}
+              priorLabel={priorWin.longLabel}
+              onChange={onPriorChange}
             />
           </Suspense>
         </ErrorBoundary>
       ) : null}
       <dd className="m-0 mt-1.5 text-xs text-spark-meta">
-        on {breakdown.recaps.toLocaleString()} approved{" "}
-        {breakdown.recaps === 1 ? "recap" : "recaps"}
-        {zeroSampledApproved > 0
-          ? ` (+${zeroSampledApproved.toLocaleString()} with 0 sampled)`
-          : ""}
+        {approvedRecaps > breakdown.recaps
+          ? `from ${breakdown.recaps.toLocaleString()} of ${approvedRecapsLabel(approvedRecaps)}`
+          : approvedRecapsLabel(approvedRecaps)}
         {waiting !== null ? (
           <span className="block">
             {waiting.toLocaleString()} counting every recap filed, approved or not
@@ -1321,20 +1284,49 @@ const ConsumersUnavailable: React.FC = () => (
   />
 );
 
+/** Units sold and conversion, each against the period before. */
+const conversionChanges = (
+  kpis:
+    | TenantConversionKpisQueryType["response"]["tenantConversionKpis"]
+    | undefined,
+): { soldChange: PeriodChange | null; conversionChange: PeriodChange | null } => {
+  if (!kpis) return { soldChange: null, conversionChange: null };
+  const counts = {
+    currentCount: kpis.recaps,
+    previousCount: kpis.previousRecaps,
+    priorLabel: kpis.previousLabel?.trim() || undefined,
+  };
+  return {
+    soldChange: percentChange({
+      current: kpis.sold,
+      previous: kpis.previousSold,
+      ...counts,
+    }),
+    conversionChange: pointChange({
+      current: kpis.pct,
+      previous: kpis.previousPct,
+      currentBase: kpis.engagements,
+      previousBase: kpis.previousEngagements,
+      ...counts,
+    }),
+  };
+};
+
 const PeriodUnitsSoldHeadline: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
   comparePrior: boolean;
-  explainYear: number | null;
+  explainPeriod: KpiExplainPeriod;
   onLoaded?: (payload: {
     sold: number;
-    soldDelta: DeltaBadge | null;
+    soldChange: PeriodChange | null;
     conversionPct: number | null;
+    conversionBase: number;
     conversionFigure: string;
-    conversionDelta: DeltaBadge | null;
+    conversionChange: PeriodChange | null;
   }) => void;
-}> = ({ tenantId, startDate, endDate, comparePrior, explainYear, onLoaded }) => {
+}> = ({ tenantId, startDate, endDate, comparePrior, explainPeriod, onLoaded }) => {
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantConversionKpisQueryType>(
@@ -1346,16 +1338,9 @@ const PeriodUnitsSoldHeadline: React.FC<{
   const sold = kpis?.sold ?? 0;
   const sampled = kpis?.engagements ?? 0;
   const pct = kpis?.pct ?? null;
-  const priorLabel = kpis?.previousLabel?.trim() || "prior window";
-  const soldDelta = useMemo(
-    () =>
-      comparePrior ? formatPercentDelta(sold, kpis?.previousSold, priorLabel) : null,
-    [comparePrior, sold, kpis?.previousSold, priorLabel],
-  );
-  const convDelta = useMemo(
-    () =>
-      comparePrior ? formatPointDelta(pct, kpis?.previousPct, priorLabel) : null,
-    [comparePrior, pct, kpis?.previousPct, priorLabel],
+  const { soldChange, conversionChange } = useMemo(
+    () => conversionChanges(comparePrior ? kpis : undefined),
+    [comparePrior, kpis],
   );
   const convFigure = useMemo(
     () => conversionFigure(sold, sampled, pct),
@@ -1364,25 +1349,26 @@ const PeriodUnitsSoldHeadline: React.FC<{
   useEffect(() => {
     onLoaded?.({
       sold,
-      soldDelta,
+      soldChange,
       conversionPct: pct,
+      conversionBase: sampled,
       conversionFigure: convFigure,
-      conversionDelta: convDelta,
+      conversionChange,
     });
-  }, [sold, soldDelta, pct, convFigure, convDelta, onLoaded]);
+  }, [sold, soldChange, pct, sampled, convFigure, conversionChange, onLoaded]);
   return (
     <SummaryItem
       tier="headline"
       label="Units sold"
       figure={sold > 0 ? sold.toLocaleString() : "—"}
-      delta={soldDelta}
+      delta={soldChange}
       note={sold > 0 ? "retail and on-premise recaps" : "No units sold recorded in approved recaps"}
       infoTip="Retail and on-premise units sold across approved recaps in this window (excludes Event Activations)."
       explainSlot={
         <KpiExplainTrigger
           tenantId={tenantId}
           metric="products_sold"
-          year={explainYear}
+          period={explainPeriod}
           label="Units sold"
           className="!w-auto inline-flex whitespace-nowrap shrink-0"
         >
@@ -1400,8 +1386,7 @@ const PeriodConversionSupport: React.FC<{
   startDate: string;
   endDate: string;
   comparePrior: boolean;
-  totalSampled?: number | null;
-}> = ({ tenantId, startDate, endDate, comparePrior, totalSampled }) => {
+}> = ({ tenantId, startDate, endDate, comparePrior }) => {
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantConversionKpisQueryType>(
@@ -1414,35 +1399,18 @@ const PeriodConversionSupport: React.FC<{
   const sampled = kpis?.engagements ?? 0;
   const pct = kpis?.pct;
   const figure = conversionFigure(sold, sampled, pct);
-  const priorLabel = kpis?.previousLabel?.trim() || "prior window";
-  const convDelta = comparePrior
-    ? formatPointDelta(pct, kpis?.previousPct, priorLabel)
-    : null;
-  const baseDiffers =
-    typeof totalSampled === "number" && totalSampled > 0 && totalSampled !== sampled;
-  const counts: React.ReactNode =
-    sold > 0 && sampled > 0 && baseDiffers ? (
-      <span>
-        {sold.toLocaleString()} sold / {sampled.toLocaleString()} samples
-        <span className="block opacity-85">
-          {sampled > (totalSampled ?? 0)
-            ? "Counts samples, and one person can take several"
-            : "Retail & on-premise demos only"}
-        </span>
-      </span>
-    ) : sold > 0 || sampled > 0 ? (
-      `${sold.toLocaleString()} sold / ${sampled.toLocaleString()} samples`
-    ) : (
-      "No units sold recorded in approved recaps"
-    );
+  const { conversionChange } = conversionChanges(comparePrior ? kpis : undefined);
   return (
     <SummaryItem
       tier="supporting"
       label="Conversion"
       figure={figure}
-      delta={convDelta}
-      note={counts}
-      infoTip="Units sold ÷ samples handed out, from approved retail and on-premise recaps. Recaps with no sample count use people sampled. Event activations are left out."
+      delta={conversionChange}
+      note={
+        soldOfCounted(sold, sampled) ??
+        "No units sold recorded in approved recaps"
+      }
+      infoTip={CONVERSION_TIP}
     />
   );
 };
@@ -1456,7 +1424,7 @@ const ShareReadinessGuardrail: React.FC<{
   chains?: string[];
   isClient: boolean;
   fallbackDemosCount: number | null;
-  preloadedBreakdown?: { recaps: number } | null;
+  preloadedBreakdown?: { approvedRecaps: number } | null;
   canWidenTo90d: boolean;
   onWidenTo90d: () => void;
   onNavigateAway: () => void;
@@ -1475,9 +1443,7 @@ const ShareReadinessGuardrail: React.FC<{
   onNavigateAway,
 }) => {
   const preloadedRecaps =
-    preloadedBreakdown && typeof preloadedBreakdown.recaps === "number"
-      ? preloadedBreakdown.recaps
-      : null;
+    preloadedBreakdown?.approvedRecaps ?? null;
   const [state, setState] = useState<{
     loading: boolean;
     demoCount: number | null;
@@ -1525,7 +1491,7 @@ const ShareReadinessGuardrail: React.FC<{
       .then((res) => {
         if (cancelled) return;
         const galleryTotal = res.data?.tenantPhotoGallery?.total;
-        const bdRecaps = res.data?.tenantConsumerBreakdown?.recaps;
+        const bdRecaps = res.data?.tenantConsumerBreakdown?.approvedRecaps;
         const health = !isClient ? res.data?.tenantProgramHealth : null;
         const unapproved =
           !isClient && health
@@ -1638,8 +1604,7 @@ const ShareReadinessGuardrail: React.FC<{
         {lowSample && effectiveDemos !== null ? (
           <li className="leading-snug tab-num">
             <span>
-              Small sample slice ({effectiveDemos}{" "}
-              {effectiveDemos === 1 ? "demo" : "demos"}) — consider widening to 90d before sharing externally.
+              Only {approvedRecapsLabel(effectiveDemos)} in this window. Consider widening to 90d before sharing externally.
             </span>
             {canWidenTo90d ? (
               <button
@@ -1687,6 +1652,8 @@ const ShareReadinessGuardrail: React.FC<{
 
 interface ProgramReportBodyInnerProps {
   embedded: boolean;
+  pagePrinting: boolean;
+  pageLoadAll: boolean;
   initialUrlPatch: ReturnType<typeof parseReportsUrlParams>;
   rangeKey: RangeKey;
   setRangeKey: (next: RangeKey) => void;
@@ -1719,6 +1686,8 @@ export function ProgramReportBody({
   embedded = false,
   initialRange,
   fixedWindow,
+  printing = false,
+  loadAll = false,
 }: {
   /** Renders the sections alone, under a page that has its own headline and dates. */
   embedded?: boolean;
@@ -1726,6 +1695,10 @@ export function ProgramReportBody({
   fixedWindow?: { label: string; startDate: string; endDate: string };
   /** Preserves the parent dashboard's selected reporting period (30d / 90d / ytd) when embedded. */
   initialRange?: SharedReportHorizon;
+  /** The page above is being printed. */
+  printing?: boolean;
+  /** Load the sections further down now, before they are reached. */
+  loadAll?: boolean;
 } = {}) {
   const { tenantId } = useAuthStore();
   const [searchParams] = useSearchParams();
@@ -1886,6 +1859,8 @@ export function ProgramReportBody({
   const reportContent = (
     <ProgramReportBodyInner
       embedded={embedded}
+      pagePrinting={printing}
+      pageLoadAll={loadAll}
       initialUrlPatch={initialUrlPatch}
       rangeKey={rangeKey}
       setRangeKey={setRangeKey}
@@ -1940,6 +1915,8 @@ export function ProgramReportBody({
 
 function ProgramReportBodyInner({
   embedded,
+  pagePrinting,
+  pageLoadAll,
   initialUrlPatch,
   rangeKey,
   setRangeKey,
@@ -1975,9 +1952,12 @@ function ProgramReportBodyInner({
   );
   const [forceMountBands, setForceMountBands] = useState(false);
   const bandResetKey = `${startYmd}|${endYmd}|${crossChain}|${crossState}`;
-  // Paper cannot scroll, so every section loads before it prints.
-  const [printing, setPrinting] = useState(false);
+  const foldsOnPhone = useFoldsOnPhone();
   const reportRootRef = useRef<HTMLDivElement | null>(null);
+  // Inside the dashboard, the page prints itself and says when.
+  const ownPrint = usePrintEverything(reportRootRef, !embedded);
+  const printing = embedded ? pagePrinting : ownPrint.printing;
+  const mountBands = forceMountBands || (embedded ? pageLoadAll : ownPrint.loadAll);
   const [briefRequest, setBriefRequest] = useState<ProgramBriefRequest | null>(null);
   const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
   const [velocityKpiTab, setVelocityKpiTab] = useState<VelocityKpiTab>("sampled");
@@ -2032,44 +2012,6 @@ function ProgramReportBodyInner({
     searchParams,
     setSearchParams,
   ]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onBeforePrint = () => flushSync(() => setPrinting(true));
-    const onAfterPrint = () => setPrinting(false);
-    window.addEventListener("beforeprint", onBeforePrint);
-    window.addEventListener("afterprint", onAfterPrint);
-    return () => {
-      window.removeEventListener("beforeprint", onBeforePrint);
-      window.removeEventListener("afterprint", onAfterPrint);
-    };
-  }, []);
-
-  /** Loads the sections further down first, so the PDF is not a page of placeholders. */
-  const printFullReport = useCallback(async () => {
-    setPrinting(true);
-    const pending = () =>
-      reportRootRef.current?.querySelector(
-        ".spark-skeleton-bar, [aria-busy='true'], [data-deferred-report-band='pending']",
-      );
-    const wait = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
-    const giveUpAt = Date.now() + 15_000;
-    await wait(400);
-    while (pending() && Date.now() < giveUpAt) await wait(200);
-    await wait(600);
-    window.print();
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
-      if (e.key.toLowerCase() !== "p") return;
-      e.preventDefault();
-      if (!e.repeat) void printFullReport();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [printFullReport]);
 
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const rangePopoverRef = useRef<HTMLDivElement | null>(null);
@@ -2128,6 +2070,7 @@ function ProgramReportBodyInner({
     setExportMenuOpen(false);
     setBriefRequest((prev) => ({ kind, id: (prev?.id ?? 0) + 1 }));
     window.setTimeout(() => {
+      openFoldAt(briefSlotRef.current);
       briefSlotRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 250);
   };
@@ -2156,6 +2099,9 @@ function ProgramReportBodyInner({
     },
     [startTransition, setCrossState],
   );
+  // Inside another page there is no chip to clear a chain or state filter with, so rows do not set one.
+  const crossFilterChain = embedded ? undefined : toggleCrossChain;
+  const crossFilterState = embedded ? undefined : toggleCrossState;
   const reportScopeOverride = useMemo(
     () => (crossChain.trim() || crossState.trim() ? territoryArgs : null),
     [crossChain, crossState, territoryArgs],
@@ -2205,73 +2151,92 @@ function ProgramReportBodyInner({
   }, [selectedDayRange?.from, selectedDayRange?.to]);
   const m = headerData.eventDashboard.metrics;
   const pm = headerData.priorDashboard?.metrics ?? null;
-  const intent = ofAsked(m.purchaseIntent, m.purchaseIntentBase);
-  const awareness = ofAsked(m.brandAwareness, m.brandAwarenessBase);
-  const intentPctNum = normalizeDashboardRatePct(
-    m.purchaseIntent,
-    m.purchaseIntentBase,
-  );
-  const awarenessPctNum = normalizeDashboardRatePct(
-    m.brandAwareness,
-    m.brandAwarenessBase,
-  );
+  const said = headerData.eventDashboard.performanceInsights;
+  const saidBefore = headerData.priorDashboard?.performanceInsights;
+  const intent = ofSampled(m.purchaseIntent, m.purchaseIntentBase, said?.willingToPurchase);
+  const awareness = ofSampled(m.brandAwareness, m.brandAwarenessBase, said?.knewAboutBrand);
   const priorShortLabel = priorWin?.shortLabel ?? "prior window";
-  const eventsDelta = useMemo(
-    () =>
-      comparePrior && pm
-        ? formatPercentDelta(m.totalEvents, pm.totalEvents, priorShortLabel)
-        : null,
-    [comparePrior, pm, m.totalEvents, priorShortLabel],
-  );
-  const intentDelta = useMemo(() => {
-    if (!comparePrior || !pm) return null;
-    const prevIntentPct = normalizeDashboardRatePct(
-      pm.purchaseIntent,
-      pm.purchaseIntentBase,
-    );
-    return formatPointDelta(intentPctNum, prevIntentPct, priorShortLabel);
-  }, [comparePrior, pm, intentPctNum, priorShortLabel]);
-  const awarenessDelta = useMemo(() => {
-    if (!comparePrior || !pm) return null;
-    const prevAwarePct = normalizeDashboardRatePct(
-      pm.brandAwareness,
-      pm.brandAwarenessBase,
-    );
-    return formatPointDelta(awarenessPctNum, prevAwarePct, priorShortLabel);
-  }, [comparePrior, pm, awarenessPctNum, priorShortLabel]);
+  const { eventsChange, intentChange, awarenessChange } = useMemo(() => {
+    if (!comparePrior || !pm) {
+      return { eventsChange: null, intentChange: null, awarenessChange: null };
+    }
+    // An event has at least one approved recap, so the event count is a safe
+    // floor for the recaps behind these figures.
+    const counts = {
+      currentCount: m.totalEvents,
+      previousCount: pm.totalEvents,
+      priorLabel: priorWin?.longLabel,
+    };
+    const rateChange = (
+      rate: "purchaseIntent" | "brandAwareness",
+      count: "willingToPurchase" | "knewAboutBrand",
+    ) => {
+      const currentBase = m[`${rate}Base`];
+      const previousBase = pm[`${rate}Base`];
+      return pointChange({
+        current: normalizeDashboardRatePct(m[rate], currentBase, said?.[count]),
+        previous: normalizeDashboardRatePct(pm[rate], previousBase, saidBefore?.[count]),
+        currentBase,
+        previousBase,
+        ...counts,
+      });
+    };
+    return {
+      eventsChange: percentChange({
+        current: m.totalEvents,
+        previous: pm.totalEvents,
+        ...counts,
+      }),
+      intentChange: rateChange("purchaseIntent", "willingToPurchase"),
+      awarenessChange: rateChange("brandAwareness", "knewAboutBrand"),
+    };
+  }, [comparePrior, m, pm, said, saidBefore, priorWin]);
 
-  const explainYear =
-    range.start.getFullYear() === range.end.getFullYear()
-      ? range.end.getFullYear()
-      : null;
+  const explainPeriod = useMemo(
+    () => ({ startDate: startYmd, endDate: endYmd, ...territoryArgs }),
+    [startYmd, endYmd, territoryArgs],
+  );
 
   const [showSampledBreakdown, setShowSampledBreakdown] = useState(false);
   const [loadedConsumers, setLoadedConsumers] = useState<{
     total: number;
-    recaps: number;
+    approvedRecaps: number;
   } | null>(null);
-  const [consumersDelta, setConsumersDelta] = useState<DeltaBadge | null>(null);
+  const [consumersChange, setConsumersChange] = useState<PeriodChange | null>(
+    null,
+  );
   const [loadedConversion, setLoadedConversion] = useState<{
     sold: number;
-    soldDelta: DeltaBadge | null;
+    soldChange: PeriodChange | null;
     conversionPct: number | null;
+    conversionBase: number;
     conversionFigure: string;
-    conversionDelta: DeltaBadge | null;
+    conversionChange: PeriodChange | null;
   } | null>(null);
+  const changeNote = comparePrior
+    ? hiddenChangeNote([
+        consumersChange,
+        loadedConversion?.soldChange,
+        loadedConversion?.conversionChange,
+        eventsChange,
+        intentChange,
+        awarenessChange,
+      ])
+    : null;
   const briefSlotRef = useRef<HTMLDivElement | null>(null);
   const [briefHasContent, setBriefHasContent] = useState(false);
 
   const kpiWindowKey = `${tenantId ?? ""}|${startYmd}|${endYmd}|${crossChain}|${crossState}`;
   useEffect(() => {
     setLoadedConsumers(null);
-    setConsumersDelta(null);
+    setConsumersChange(null);
     setLoadedConversion(null);
     setBriefRequest(null);
   }, [kpiWindowKey]);
 
   useEffect(() => {
     if (!comparePrior) {
-      setConsumersDelta(null);
+      setConsumersChange(null);
     }
   }, [comparePrior]);
 
@@ -2310,37 +2275,35 @@ function ProgramReportBodyInner({
   }, [tenantId, startYmd, endYmd]);
 
   const handleConsumersLoaded = useCallback(
-    (payload: { total: number; recaps: number }) => {
+    (payload: { total: number; approvedRecaps: number }) => {
       setLoadedConsumers((prev) =>
-        prev && prev.total === payload.total && prev.recaps === payload.recaps
+        prev &&
+        prev.total === payload.total &&
+        prev.approvedRecaps === payload.approvedRecaps
           ? prev
           : payload,
       );
     },
     [],
   );
-  const handleConsumersPriorDelta = useCallback((badge: DeltaBadge | null) => {
-    setConsumersDelta((prev) =>
-      prev?.text === badge?.text && prev?.direction === badge?.direction
-        ? prev
-        : badge,
-    );
-  }, []);
   const handleConversionLoaded = useCallback(
     (payload: {
       sold: number;
-      soldDelta: DeltaBadge | null;
+      soldChange: PeriodChange | null;
       conversionPct: number | null;
+      conversionBase: number;
       conversionFigure: string;
-      conversionDelta: DeltaBadge | null;
+      conversionChange: PeriodChange | null;
     }) => {
       setLoadedConversion((prev) =>
         prev &&
         prev.sold === payload.sold &&
         prev.conversionPct === payload.conversionPct &&
+        prev.conversionBase === payload.conversionBase &&
         prev.conversionFigure === payload.conversionFigure &&
-        prev.soldDelta?.text === payload.soldDelta?.text &&
-        prev.conversionDelta?.text === payload.conversionDelta?.text
+        prev.soldChange?.explanation === payload.soldChange?.explanation &&
+        prev.conversionChange?.explanation ===
+          payload.conversionChange?.explanation
           ? prev
           : payload,
       );
@@ -2398,9 +2361,13 @@ function ProgramReportBodyInner({
       startDate: startYmd,
       endDate: endYmd,
       consumersSampled: breakdown?.total ?? m.consumersSampled ?? 0,
-      approvedRecaps: breakdown?.recaps ?? 0,
+      approvedRecaps: Math.max(
+        breakdown?.recaps ?? 0,
+        channelSplit?.totalRecaps ?? 0,
+      ),
       unitsSold: convKpis?.sold ?? 0,
       conversionPct: convKpis?.pct ?? null,
+      conversionBase: convKpis?.engagements ?? 0,
       eventsRun: m.totalEvents ?? 0,
       samplesPerHour: effData?.total?.samplesPerHour ?? null,
       unitsPerHour: effData?.total?.unitsPerHour ?? null,
@@ -2618,7 +2585,7 @@ function ProgramReportBodyInner({
             role="menuitem"
             onClick={() => {
               setExportMenuOpen(false);
-              void printFullReport();
+              void ownPrint.print();
             }}
             title="Save the full report as a print-ready PDF"
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2"
@@ -2727,10 +2694,38 @@ function ProgramReportBodyInner({
     </>
   );
 
+  const trialToSaleFunnel = tenantId ? (
+    <ErrorBoundary
+      key={`funnel-tab|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
+      fallback={null}
+    >
+      <Suspense
+        fallback={
+          <div
+            className="min-h-[240px] rounded-lg spark-skeleton-bar"
+            aria-hidden="true"
+          />
+        }
+      >
+        <ProgramInsightsBand
+          tenantId={tenantId}
+          startDate={startYmd}
+          endDate={endYmd}
+          states={territoryArgs.states}
+          chains={territoryArgs.chains}
+          periodLabel={range.label}
+          band="funnel_only"
+          onCrossFilterChain={crossFilterChain}
+        />
+      </Suspense>
+    </ErrorBoundary>
+  ) : null;
+
   return (
       <ReportsRangeContext.Provider value={range}>
         <TerritoryScopeOverrideProvider value={reportScopeOverride}>
         <div ref={reportRootRef} className="space-y-6 w-full spark-fade-in spark-scale [&_[id^=report-]]:scroll-mt-24">
+          <PrintNote text={ownPrint.printNote} />
           {/* Print-only executive masthead */}
           <header
             className="hidden print:flex items-center justify-between pb-4 mb-6"
@@ -3072,10 +3067,10 @@ function ProgramReportBodyInner({
                       border: "1px solid var(--spark-ok-border)",
                     }}
                   >
-                    <span>Filtered: {crossChain}</span>
+                    <span>Filtered: {chainLabel(crossChain)}</span>
                     <button
                       type="button"
-                      aria-label={`Clear ${crossChain} filter`}
+                      aria-label={`Clear ${chainLabel(crossChain)} filter`}
                       onClick={() => startTransition(() => setCrossChain(""))}
                       className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
                       style={{ color: "inherit" }}
@@ -3163,17 +3158,16 @@ function ProgramReportBodyInner({
           >
             <div className="flex items-baseline justify-between gap-2 flex-wrap mb-4">
               <div>
-                <h2
-                  className="display font-semibold text-base m-0 text-spark-text tracking-[-0.02em]"
-                >
-                  Program performance summary
-                </h2>
-                <p
-                  className="text-xs mt-0.5 m-0 tab-num text-spark-meta"
-                >
+                <h2 className="spark-section-title">Program performance summary</h2>
+                <p className="spark-section-note tab-num">
                   {range.label} ({startYmd} → {endYmd})
                   {comparePrior ? ` · vs ${priorShortLabel}` : ""}
                 </p>
+                {changeNote ? (
+                  <p className="text-xs mt-0.5 m-0 tab-num text-spark-meta">
+                    {changeNote}
+                  </p>
+                ) : null}
               </div>
               <div className="print:hidden">
                 <CopyBrandedCardButton
@@ -3188,12 +3182,12 @@ function ProgramReportBodyInner({
                       {
                         label: "Consumers sampled",
                         value: fmtNum(loadedConsumers?.total ?? m.consumersSampled),
-                        delta: comparePrior ? (consumersDelta?.text ?? null) : null,
-                        direction: comparePrior ? consumersDelta?.direction : undefined,
+                        delta: comparePrior ? consumersChange?.text || null : null,
+                        direction: consumersChange?.direction ?? "flat",
                         sublabel:
-                          loadedConsumers && loadedConsumers.recaps > 0
-                            ? `${loadedConsumers.recaps.toLocaleString()} approved recaps`
-                            : "approved recaps",
+                          loadedConsumers && loadedConsumers.approvedRecaps > 0
+                            ? approvedRecapsLabel(loadedConsumers.approvedRecaps)
+                            : "from approved recaps",
                       },
                       {
                         label: "Units sold",
@@ -3201,45 +3195,42 @@ function ProgramReportBodyInner({
                           loadedConversion && loadedConversion.sold > 0
                             ? loadedConversion.sold.toLocaleString()
                             : "—",
-                        delta: comparePrior
-                          ? (loadedConversion?.soldDelta?.text ?? null)
-                          : null,
-                        direction: comparePrior
-                          ? loadedConversion?.soldDelta?.direction
-                          : undefined,
-                        sublabel: "retail & on-premise",
+                        delta: loadedConversion?.soldChange?.text || null,
+                        direction:
+                          loadedConversion?.soldChange?.direction ?? "flat",
+                        sublabel: "retail and on-premise",
                       },
                       {
                         label: "Conversion %",
                         value: loadedConversion?.conversionFigure ?? "—",
-                        delta: comparePrior
-                          ? (loadedConversion?.conversionDelta?.text ?? null)
-                          : null,
-                        direction: comparePrior
-                          ? loadedConversion?.conversionDelta?.direction
-                          : undefined,
-                        sublabel: "units sold ÷ sampled",
+                        delta: loadedConversion?.conversionChange?.text || null,
+                        direction:
+                          loadedConversion?.conversionChange?.direction ?? "flat",
+                        sublabel:
+                          countedForConversion(
+                            loadedConversion?.conversionBase,
+                          ) ?? "units sold ÷ counted for conversion",
                       },
                       {
                         label: "Events run",
                         value: fmtNum(m.totalEvents),
-                        delta: comparePrior ? (eventsDelta?.text ?? null) : null,
-                        direction: comparePrior ? eventsDelta?.direction : undefined,
-                        sublabel: "events with recap",
+                        delta: eventsChange?.text || null,
+                        direction: eventsChange?.direction ?? "flat",
+                        sublabel: "with an approved recap",
                       },
                       {
                         label: "Purchase intent",
                         value: intent ? intent.rate : "—",
-                        delta: comparePrior ? (intentDelta?.text ?? null) : null,
-                        direction: comparePrior ? intentDelta?.direction : undefined,
-                        sublabel: intent?.asked ?? "shopper intent",
+                        delta: intentChange?.text || null,
+                        direction: intentChange?.direction ?? "flat",
+                        sublabel: intent?.basis ?? "said they'd buy",
                       },
                       {
                         label: "Brand awareness",
                         value: awareness ? awareness.rate : "—",
-                        delta: comparePrior ? (awarenessDelta?.text ?? null) : null,
-                        direction: comparePrior ? awarenessDelta?.direction : undefined,
-                        sublabel: awareness?.asked ?? "brand recall",
+                        delta: awarenessChange?.text || null,
+                        direction: awarenessChange?.direction ?? "flat",
+                        sublabel: awareness?.basis ?? "already knew the brand",
                       },
                     ],
                   }}
@@ -3281,9 +3272,9 @@ function ProgramReportBodyInner({
                           everyRecap={m.consumersSampled}
                           channelSplitTotalRecaps={channelSplit?.totalRecaps ?? null}
                           comparePrior={comparePrior}
-                          explainYear={explainYear}
+                          explainPeriod={explainPeriod}
                           onLoaded={handleConsumersLoaded}
-                          onPriorDelta={handleConsumersPriorDelta}
+                          onPriorChange={setConsumersChange}
                         />
                       </Suspense>
                     </ErrorBoundary>
@@ -3327,7 +3318,7 @@ function ProgramReportBodyInner({
                             startDate={startYmd}
                             endDate={endYmd}
                             comparePrior={comparePrior}
-                            explainYear={explainYear}
+                            explainPeriod={explainPeriod}
                             onLoaded={handleConversionLoaded}
                           />
                         </Suspense>
@@ -3365,7 +3356,7 @@ function ProgramReportBodyInner({
                           label="Conversion"
                           figure="—"
                           note="No units sold recorded in approved recaps"
-                          infoTip="Units sold ÷ samples handed out, from approved retail and on-premise recaps. Recaps with no sample count use people sampled. Event activations are left out."
+                          infoTip={CONVERSION_TIP}
                         />
                       }
                     >
@@ -3382,7 +3373,6 @@ function ProgramReportBodyInner({
                           startDate={startYmd}
                           endDate={endYmd}
                           comparePrior={comparePrior}
-                          totalSampled={loadedConsumers?.total ?? m.consumersSampled}
                         />
                       </Suspense>
                     </ErrorBoundary>
@@ -3392,7 +3382,7 @@ function ProgramReportBodyInner({
                       label="Conversion"
                       figure="—"
                       note="No units sold recorded in approved recaps"
-                      infoTip="Units sold ÷ samples handed out, from approved retail and on-premise recaps. Recaps with no sample count use people sampled. Event activations are left out."
+                      infoTip={CONVERSION_TIP}
                     />
                   )}
                 </div>
@@ -3405,19 +3395,19 @@ function ProgramReportBodyInner({
                   tier="supporting"
                   label="Events run"
                   figure={fmtNum(m.totalEvents)}
-                  delta={eventsDelta}
+                  delta={eventsChange}
                   note={
-                    isStaffView && channelSplit
-                      ? `events w/ any recap · ${channelSplit.totalRecaps.toLocaleString("en-US")} approved recaps`
-                      : "events with an approved recap"
+                    channelSplit && channelSplit.totalRecaps > m.totalEvents
+                      ? approvedRecapsLabel(channelSplit.totalRecaps)
+                      : "each with an approved recap"
                   }
-                  infoTip="Completed activations with at least one recap filed in this window (for Ignite staff, includes pending/unapproved recaps; channel split totals below count approved unarchived recaps)."
+                  infoTip={EVENTS_TIP}
                   explainSlot={
                     tenantId ? (
                       <KpiExplainTrigger
                         tenantId={tenantId}
                         metric="total_engagements"
-                        year={explainYear}
+                        period={explainPeriod}
                         label="Events run"
                         className="!w-auto inline-flex whitespace-nowrap shrink-0"
                       >
@@ -3436,13 +3426,13 @@ function ProgramReportBodyInner({
                   tier="supporting"
                   label="Purchase intent"
                   figure={intent ? intent.rate : "—"}
-                  delta={intentDelta}
+                  delta={intentChange}
                   note={
                     intent
-                      ? (intent.asked ?? undefined)
-                      : "not asked on these recaps"
+                      ? (intent.basis ?? undefined)
+                      : "not recorded on these recaps"
                   }
-                  infoTip={purchaseIntentNote(isStaffView)}
+                  infoTip={PURCHASE_INTENT_TIP}
                 />
               </div>
               <div
@@ -3452,13 +3442,13 @@ function ProgramReportBodyInner({
                   tier="supporting"
                   label="Brand awareness"
                   figure={awareness ? awareness.rate : "—"}
-                  delta={awarenessDelta}
+                  delta={awarenessChange}
                   note={
                     awareness
-                      ? (awareness.asked ?? undefined)
-                      : "not asked on these recaps"
+                      ? (awareness.basis ?? undefined)
+                      : "not recorded on these recaps"
                   }
-                  infoTip="Formula: Shoppers already familiar with the brand ÷ Shoppers asked on approved recaps that included the brand awareness question."
+                  infoTip={BRAND_AWARENESS_TIP}
                 />
               </div>
             </dl>
@@ -3645,7 +3635,7 @@ function ProgramReportBodyInner({
                         startDate={startYmd}
                         endDate={endYmd}
                         mode={velocityKpiTab}
-                        onCrossFilterChain={toggleCrossChain}
+                        onCrossFilterChain={crossFilterChain}
                       />
                     </Suspense>
                   </ErrorBoundary>
@@ -3657,7 +3647,7 @@ function ProgramReportBodyInner({
                     <Suspense
                       fallback={
                         <div
-                          className="min-h-[248px] spark-skeleton-bar rounded-[12px]"
+                          className="min-h-[300px] spark-skeleton-bar rounded-[12px]"
                           aria-hidden="true"
                         />
                       }
@@ -3681,8 +3671,7 @@ function ProgramReportBodyInner({
                               comparePrior={comparePrior}
                               overlayMetric={overlayMetric}
                               weeklyUnitsSeries={weeklyUnits}
-                              hideRestingHeadline
-                              height={248}
+                              height={300}
                             />
                           )}
                         </WeeklyUnitsOverlayBridge>
@@ -3695,8 +3684,7 @@ function ProgramReportBodyInner({
                           comparePrior={comparePrior}
                           overlayMetric={overlayMetric}
                           weeklyUnitsSeries={[]}
-                          hideRestingHeadline
-                          height={248}
+                          height={300}
                         />
                       )}
                     </Suspense>
@@ -3708,89 +3696,97 @@ function ProgramReportBodyInner({
 
           {tenantId ? (
             <>
-              <div ref={briefSlotRef}>
-                <ErrorBoundary
-                  key={`brief|${tenantId}|${startYmd}|${endYmd}`}
-                  fallback={
-                    isStaffView ? (
-                      <p className="text-sm text-spark-meta">
-                        The brief could not load.
-                      </p>
-                    ) : null
-                  }
-                >
-                  <Suspense fallback={null}>
-                    <CanEdit>
-                    <ProgramBriefCard
-                      tenantId={tenantId}
-                      startDate={startYmd}
-                      endDate={endYmd}
-                      states={territoryArgs.states}
-                      chains={territoryArgs.chains}
-                      preset={customIncomplete ? "90" : rangeKey}
-                      staff={isStaffView}
-                      canWrite={!customIncomplete}
-                      request={briefRequest}
-                    />
-                    </CanEdit>
-                  </Suspense>
-                </ErrorBoundary>
-              </div>
+              <CanEdit>
+              <PhoneFold title="Program brief" note="A short write-up of these dates" eager>
+                <div ref={briefSlotRef}>
+                  <ErrorBoundary
+                    key={`brief|${tenantId}|${startYmd}|${endYmd}`}
+                    fallback={
+                      isStaffView ? (
+                        <p className="text-sm text-spark-meta">
+                          The brief could not load.
+                        </p>
+                      ) : null
+                    }
+                  >
+                    <Suspense fallback={<StillLoading />}>
+                      <ProgramBriefCard
+                        tenantId={tenantId}
+                        startDate={startYmd}
+                        endDate={endYmd}
+                        states={territoryArgs.states}
+                        chains={territoryArgs.chains}
+                        preset={customIncomplete ? "90" : rangeKey}
+                        staff={isStaffView}
+                        canWrite={!customIncomplete}
+                        request={briefRequest}
+                      />
+                    </Suspense>
+                  </ErrorBoundary>
+                </div>
+              </PhoneFold>
+              </CanEdit>
               {printing && !isStaffView && !briefHasContent ? (
                 <ReportsKeyTakeaways
                   rangeLabel={range.label}
                   consumersSampled={loadedConsumers?.total ?? m.consumersSampled}
-                  approvedRecaps={loadedConsumers?.recaps ?? null}
+                  approvedRecaps={loadedConsumers?.approvedRecaps ?? null}
                   unitsSold={loadedConversion?.sold ?? null}
-                  conversionPct={loadedConversion?.conversionPct ?? null}
+                  conversionPct={loadedConversion?.conversionPct}
+                  conversionBase={loadedConversion?.conversionBase}
                   eventsRun={m.totalEvents}
-                  intentRate={intent ? intent.rate : null}
-                  awarenessRate={awareness ? awareness.rate : null}
-                  consumersDelta={comparePrior ? consumersDelta : null}
-                  soldDelta={comparePrior ? (loadedConversion?.soldDelta ?? null) : null}
-                  conversionDelta={
-                    comparePrior ? (loadedConversion?.conversionDelta ?? null) : null
-                  }
-                  eventsDelta={eventsDelta}
+                  intent={intent}
+                  awareness={awareness}
+                  consumersChange={comparePrior ? consumersChange : null}
+                  soldChange={loadedConversion?.soldChange}
+                  conversionChange={loadedConversion?.conversionChange}
+                  eventsChange={eventsChange}
                 />
               ) : null}
             </>
           ) : null}
 
           {tenantId ? (
-            <ErrorBoundary
-              key={`what-changed|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
-              fallback={null}
-            >
-              <Suspense
-                fallback={
-                  <div
-                    className="min-h-[84px] spark-skeleton-bar rounded-[12px]"
-                    aria-hidden="true"
-                  />
-                }
+            <PhoneFold title="What changed" note="These dates beside the ones before" eager>
+              <ErrorBoundary
+                key={`what-changed|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
+                fallback={null}
               >
-                <ExecutiveInsightsStrip
-                  tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  rangeLabel={range.label}
-                  comparisonPeriod={
-                    rangeKey === "30"
-                      ? "month"
-                      : rangeKey === "ytd"
-                        ? "year"
-                        : "quarter"
+                <Suspense
+                  fallback={
+                    <div
+                      className="min-h-[84px] spark-skeleton-bar rounded-[12px]"
+                      aria-hidden="true"
+                    />
                   }
-                  mode="what-changed"
-                  onCrossFilterChain={toggleCrossChain}
-                  onCrossFilterState={toggleCrossState}
-                />
-              </Suspense>
-            </ErrorBoundary>
+                >
+                  <ExecutiveInsightsStrip
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    rangeLabel={range.label}
+                    comparisonPeriod={
+                      rangeKey === "30"
+                        ? "month"
+                        : rangeKey === "ytd"
+                          ? "year"
+                          : "quarter"
+                    }
+                    mode="what-changed"
+                    onCrossFilterChain={crossFilterChain}
+                    onCrossFilterState={crossFilterState}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </PhoneFold>
           ) : null}
 
-          {tenantId ? (
+          {tenantId && embedded ? (
+            // The page above already lists stores, retailers, states and products.
+            <PhoneFold title="Sampled to sold, and how each SKU performs" note="From tasting to purchase, by product" eager>
+              <div className="spark-card p-5 sm:p-6 min-w-0 empty:hidden">{trialToSaleFunnel}</div>
+            </PhoneFold>
+          ) : tenantId ? (
             <section
               id="report-velocity"
               className="space-y-3 spark-print-keep"
@@ -3850,7 +3846,7 @@ function ProgramReportBodyInner({
                         startDate={startYmd}
                         endDate={endYmd}
                         metric={chartMetric}
-                        onCrossFilterChain={toggleCrossChain}
+                        onCrossFilterChain={crossFilterChain}
                       />
                     ) : (
                       <ConsumersByState
@@ -3858,12 +3854,12 @@ function ProgramReportBodyInner({
                         startDate={startYmd}
                         endDate={endYmd}
                         metric={chartMetric}
-                        onCrossFilterState={toggleCrossState}
+                        onCrossFilterState={crossFilterState}
                       />
                     )}
                   </Suspense>
 
-                  <Suspense fallback={null}>
+                  <Suspense fallback={<StillLoading />}>
                     <ReportsRebookTopStores
                       tenantId={tenantId}
                       startDate={startYmd}
@@ -3919,35 +3915,12 @@ function ProgramReportBodyInner({
                       />
                     </Suspense>
                   ) : (
-                    <ErrorBoundary
-                      key={`funnel-tab|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
-                      fallback={null}
-                    >
-                      <Suspense
-                        fallback={
-                          <div
-                            className="min-h-[240px] rounded-lg spark-skeleton-bar"
-                            aria-hidden="true"
-                          />
-                        }
-                      >
-                        <ProgramInsightsBand
-                          tenantId={tenantId}
-                          startDate={startYmd}
-                          endDate={endYmd}
-                          states={territoryArgs.states}
-                          chains={territoryArgs.chains}
-                          periodLabel={range.label}
-                          band="funnel_only"
-                          onCrossFilterChain={toggleCrossChain}
-                        />
-                      </Suspense>
-                    </ErrorBoundary>
+                    trialToSaleFunnel
                   )}
                 </div>
               </div>
 
-              <Suspense fallback={null}>
+              <Suspense fallback={<StillLoading />}>
                 <ConsumersAddUpNote
                   tenantId={tenantId}
                   startDate={startYmd}
@@ -3959,32 +3932,34 @@ function ProgramReportBodyInner({
           ) : null}
 
           {tenantId ? (
-            <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260} anchorId="report-cohorts">
-              <Suspense fallback={<PanelSkeleton label="Loading repeat-store analysis" />}>
-                <CohortAndRepeatSection
-                  tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  extraChains={territoryArgs.chains}
-                  extraStates={territoryArgs.states}
-                  onCrossFilterChain={toggleCrossChain}
-                  onCrossFilterState={toggleCrossState}
-                  onOpenProofPack={
-                    viewOnly
-                      ? undefined
-                      : (packScope) => {
-                          setBuyerPackScope(packScope);
-                          setBuyerPackOpen(true);
-                        }
-                  }
-                />
-              </Suspense>
-            </DeferredReportBand>
+            <PhoneFold title="Cohort comparison & repeat-visit lift" note="Retailers side by side, and return visits" id="report-cohorts" force={mountBands}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
+                <Suspense fallback={<PanelSkeleton label="Loading repeat-store analysis" />}>
+                  <CohortAndRepeatSection
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    extraChains={territoryArgs.chains}
+                    extraStates={territoryArgs.states}
+                    onCrossFilterChain={crossFilterChain}
+                    onCrossFilterState={crossFilterState}
+                    onOpenProofPack={
+                      viewOnly
+                        ? undefined
+                        : (packScope) => {
+                            setBuyerPackScope(packScope);
+                            setBuyerPackOpen(true);
+                          }
+                    }
+                  />
+                </Suspense>
+              </DeferredReportBand>
+            </PhoneFold>
           ) : null}
 
           {tenantId ? (
-            <div id="report-markets" className="spark-print-keep">
-              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
+            <PhoneFold title="Geographic performance" note="Results by state" id="report-markets" className="spark-print-keep" force={mountBands}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
                 <Suspense fallback={<PanelSkeleton label="Loading the map" />}>
                   <TenantGeoHeatmap
                     tenantId={tenantId}
@@ -3993,18 +3968,19 @@ function ProgramReportBodyInner({
                     states={territoryArgs.states}
                     chains={territoryArgs.chains}
                     rangeLabel={range.label}
-                    selectedState={crossState || null}
-                    onStateSelect={toggleCrossState}
+                    // Embedded, picking a state opens its own numbers on the map and filters nothing.
+                    selectedState={embedded ? undefined : crossState || null}
+                    onStateSelect={crossFilterState ?? (() => {})}
                     onClearState={() => startTransition(() => setCrossState(""))}
                   />
                 </Suspense>
               </DeferredReportBand>
-            </div>
+            </PhoneFold>
           ) : null}
 
           {tenantId ? (
-            <div id="report-efficiency" className="spark-print-keep">
-              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
+            <PhoneFold title="What works best" note="Best days, times and stores" id="report-efficiency" className="spark-print-keep" force={mountBands}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
                 <Suspense fallback={<PanelSkeleton label="Loading field efficiency" />}>
                   <FieldEfficiencySection
                     tenantId={tenantId}
@@ -4029,30 +4005,28 @@ function ProgramReportBodyInner({
                       chains={territoryArgs.chains}
                       periodLabel={range.label}
                       band="stores"
-                      onCrossFilterChain={toggleCrossChain}
+                      onCrossFilterChain={crossFilterChain}
                     />
                   </Suspense>
                 </ErrorBoundary>
               </DeferredReportBand>
-            </div>
+            </PhoneFold>
           ) : null}
 
           {tenantId ? (
-            <section className="spark-card p-5 sm:p-6 spark-print-keep space-y-6" id="report-themes">
-              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
-                <Suspense
-                  fallback={
-                    <div
-                      className="min-h-[180px] spark-skeleton-bar rounded-[12px]"
-                      aria-hidden="true"
-                    />
-                  }
-                >
-                  <FeedbackThemes tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
-                </Suspense>
-                <div
-                  className="pt-5 border-t border-spark-hairline"
-                >
+            <PhoneFold title="What consumers said" note="Themes in recap comments" id="report-themes" force={mountBands}>
+              <section className="spark-card p-5 sm:p-6 spark-print-keep space-y-6">
+                <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
+                  <Suspense
+                    fallback={
+                      <div
+                        className="min-h-[180px] spark-skeleton-bar rounded-[12px]"
+                        aria-hidden="true"
+                      />
+                    }
+                  >
+                    <FeedbackThemes tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+                  </Suspense>
                   <Suspense
                     fallback={
                       <div
@@ -4067,36 +4041,40 @@ function ProgramReportBodyInner({
                       endDate={endYmd}
                       scope={territoryScope}
                       compact
+                      className="pt-5 border-t border-spark-hairline"
                     />
                   </Suspense>
-                </div>
-              </DeferredReportBand>
-            </section>
+                </DeferredReportBand>
+              </section>
+            </PhoneFold>
           ) : null}
 
           {tenantId ? (
-            <div
-              className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-5 border-t border-spark-hairline spark-print-keep"
-              id="report-competitors"
-            >
-              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
-                <section className="min-w-0">
-                  <Suspense fallback={<PanelSkeleton label="Loading competitor mentions" />}>
-                    <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
-                  </Suspense>
-                </section>
-                <section className="min-w-0">
-                  <Suspense fallback={<PanelSkeleton label="Loading regional product demand" />}>
-                    <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
-                  </Suspense>
-                </section>
-              </DeferredReportBand>
+            <div className="phone-fold-group grid grid-cols-1 lg:grid-cols-2 gap-5 items-start spark-print-keep">
+              <PhoneFold title="Other brands people mentioned" note="Brands named in recap comments" id="report-competitors" force={mountBands}>
+                <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
+                  <section className="spark-card p-5 sm:p-6 min-w-0">
+                    <Suspense fallback={<PanelSkeleton label="Loading competitor mentions" />}>
+                      <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+                    </Suspense>
+                  </section>
+                </DeferredReportBand>
+              </PhoneFold>
+              <PhoneFold title="What sells where" note="Products by state" force={mountBands}>
+                <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
+                  <section className="spark-card p-5 sm:p-6 min-w-0">
+                    <Suspense fallback={<PanelSkeleton label="Loading regional product demand" />}>
+                      <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+                    </Suspense>
+                  </section>
+                </DeferredReportBand>
+              </PhoneFold>
             </div>
           ) : null}
 
           {tenantId ? (
-            <div id="report-shelf" className="spark-print-keep">
-              <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
+            <PhoneFold title="On shelf" note="What the shelf photos show" id="report-shelf" className="spark-print-keep" force={mountBands}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
                 <Suspense fallback={<PanelSkeleton label="Loading shelf summary" />}>
                   <OnShelfSummary tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
                 </Suspense>
@@ -4113,70 +4091,72 @@ function ProgramReportBodyInner({
                       chains={territoryArgs.chains}
                       periodLabel={range.label}
                       band="shelf"
-                      onCrossFilterChain={toggleCrossChain}
+                      onCrossFilterChain={crossFilterChain}
                     />
                   </Suspense>
                 </ErrorBoundary>
               </DeferredReportBand>
-            </div>
+            </PhoneFold>
           ) : null}
 
-                      <Suspense fallback={<ReportChartsGridSkeleton />}>
-              <RequestChartsRow />
-            </Suspense>
+          <Suspense fallback={foldsOnPhone ? <StillLoading /> : <ReportChartsGridSkeleton />}>
+            <RequestChartsRow />
+          </Suspense>
 
           {tenantId ? (
-            <div id="report-totals">
-            <DeferredReportBand resetKey={bandResetKey} forceMount={forceMountBands || printing} minHeight={260}>
-              <Suspense fallback={<PanelSkeleton label="Loading recap totals" />}>
-                <RecapFieldTotalsSection
+            <PhoneFold title="All recap metrics" note="Every count from these recaps" id="report-totals" force={mountBands}>
+              <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
+                <Suspense fallback={<PanelSkeleton label="Loading recap totals" />}>
+                  <RecapFieldTotalsSection
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    states={territoryArgs.states}
+                    chains={territoryArgs.chains}
+                  />
+                </Suspense>
+              </DeferredReportBand>
+            </PhoneFold>
+          ) : null}
+
+          {tenantId ? (
+            <PhoneFold title="Highlight of the month" note="The month in a few lines" eager>
+              <Suspense fallback={<PanelSkeleton label="Loading month highlight" />}>
+                <MonthHighlight
                   tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  states={territoryArgs.states}
-                  chains={territoryArgs.chains}
+                  month={monthOfDate(endYmd)}
+                  className="spark-card p-5 sm:p-6 spark-print-keep"
                 />
               </Suspense>
-            </DeferredReportBand>
-            </div>
+            </PhoneFold>
           ) : null}
 
-          {tenantId ? (
-            <Suspense fallback={<PanelSkeleton label="Loading month highlight" />}>
-              <MonthHighlight
-                tenantId={tenantId}
-                month={monthOfDate(endYmd)}
-                className="spark-card p-5 sm:p-6 spark-print-keep"
+          <DeferredReportBand
+            resetKey={bandResetKey}
+            forceMount={mountBands}
+            minHeight={260}
+            anchorId="report-photos"
+          >
+            <Suspense fallback={<ReportPhotoGridSkeleton />}>
+              <FieldPhotos
+                view={photosView}
+                onViewChange={setPhotosView}
+                states={territoryArgs.states}
+                chains={territoryArgs.chains}
               />
             </Suspense>
-          ) : null}
+          </DeferredReportBand>
 
-                      <DeferredReportBand
-              resetKey={bandResetKey}
-              forceMount={forceMountBands || printing}
-              minHeight={260}
-              anchorId="report-photos"
-            >
-              <Suspense fallback={<ReportPhotoGridSkeleton />}>
-                <FieldPhotos
-                  view={photosView}
-                  onViewChange={setPhotosView}
-                  states={territoryArgs.states}
-                  chains={territoryArgs.chains}
-                />
-              </Suspense>
-            </DeferredReportBand>
-
-                      <div className="print:hidden">
-              <Suspense fallback={null}>
-                <CanEdit>
-                <RecapDecksCard
-                  tenantId={tenantId ? String(tenantId) : null}
-                  staffView={isStaffView}
-                />
-                </CanEdit>
-              </Suspense>
-            </div>
+          <CanEdit>
+          <PhoneFold title="Recap decks" note="Decks to open or download" eager className="print:hidden">
+            <Suspense fallback={null}>
+              <RecapDecksCard
+                tenantId={tenantId ? String(tenantId) : null}
+                staffView={isStaffView}
+              />
+            </Suspense>
+          </PhoneFold>
+          </CanEdit>
           </div>
         </div>
 
@@ -4201,7 +4181,9 @@ function ProgramReportBodyInner({
                   chains={territoryArgs.chains}
                   isClient={isClient}
                   fallbackDemosCount={
-                    loadedConsumers?.recaps ?? m.totalEvents ?? null
+                    loadedConsumers?.approvedRecaps ??
+                    channelSplit?.totalRecaps ??
+                    null
                   }
                   preloadedBreakdown={loadedConsumers}
                   canWidenTo90d={rangeKey !== "90"}

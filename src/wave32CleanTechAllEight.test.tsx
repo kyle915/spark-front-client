@@ -131,7 +131,7 @@ describe("Wave 32 — All 8 Clean-Tech UI, Workflow, Lazy SparkSheet & Prefetch 
 
   it("8. lazy-loads SparkSheet across charts, inventory, and finance routes and expands route + Relay prefetch coverage", () => {
     for (const rel of [
-      "src/components/charts/ConsumerCharts.tsx",
+      "src/components/charts/WeekSheet.tsx",
       "src/components/pages/inventory/SparkInventory.tsx",
       "src/components/pages/inventory/ClientSampleStockPage.tsx",
       "src/pilot/FinanceQueuePage.tsx",

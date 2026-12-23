@@ -2723,6 +2723,7 @@ function CheckedInFlow({
             coBrands={ctx.coBrands ?? null}
             photoBuckets={ctx.photoBuckets}
             storeIdentity={ctx.storeIdentity ?? null}
+            storeNumberAsk={ctx.storeNumberAsk ?? null}
             accent={accent}
             brandName={ctx.brand.name || ""}
             eventDate={ctx.event?.date}

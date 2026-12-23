@@ -1,22 +1,34 @@
 import React from "react";
-import { seriesColor, type HoverComparisonCardData } from "@/lib/sparkChart";
+import { seriesColor } from "@/lib/sparkChart";
 
 export interface ChartHoverCardOverlay {
   label: string;
   value: string;
-  deltaText?: string | null;
+  /** What the same measure was in the week or period compared with ("was 100"). */
+  priorText?: string | null;
   color?: string;
 }
 
+/** One week beside what it is compared with. Both raw values, no change figure. */
+export interface WeekCardData {
+  title: string;
+  isProvisional?: boolean;
+  currentFormatted: string;
+  priorColumnLabel?: string | null;
+  priorFormatted?: string | null;
+}
+
 export interface ChartHoverCardProps {
-  data: HoverComparisonCardData;
+  data: WeekCardData;
+  /** How the value was made: "412 sampled / 10 demos". */
+  detail?: string | null;
   /** Optional secondary dual-axis overlay readout rendered beneath a hairline divider. */
   overlay?: ChartHoverCardOverlay | null;
   /** Days the bar covers, for weeks only partly inside the range ("Nov 22 – Nov 23"). */
   coverage?: string | null;
   /** "Thanksgiving, Nov 26" for a week with a US holiday in it. */
   holiday?: string | null;
-  /** Shown in place of the figures when the week has nothing to report yet. */
+  /** Shown in place of the week's figure when nothing was recorded. */
   emptyNote?: string | null;
   /** Horizontal anchor within the chart container, 0–100 (%). */
   xPct?: number;
@@ -24,12 +36,13 @@ export interface ChartHoverCardProps {
 }
 
 /**
- * Rich external HTML hover card with aligned Current | Prior | Variance columns,
- * an optional "In progress" badge for provisional current-week points, an
- * optional dual-axis secondary overlay row, and mobile top-docking (`< sm`).
+ * The weekly chart's hover card: this week, what it is compared with, how the
+ * figure was made, and the holiday or note that falls in the week. On phones it
+ * sits above the plot, clear of the bars, and the plot keeps its size.
  */
 export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
   data,
+  detail = null,
   overlay = null,
   coverage = null,
   holiday = null,
@@ -41,26 +54,14 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
   const translateX =
     clampedX > 72 ? "-100%" : clampedX < 28 ? "0%" : "-50%";
 
-  const varianceColor =
-    data.direction === "up"
-      ? "var(--spark-ok-ink)"
-      : data.direction === "down"
-        ? "var(--spark-orange)"
-        : "var(--spark-text-secondary)";
-
   const overlayColor = overlay?.color || seriesColor(0);
-  const overlayDeltaColor = overlay?.deltaText?.startsWith("+")
-    ? "var(--spark-ok-ink)"
-    : overlay?.deltaText?.startsWith("-")
-      ? "var(--spark-orange)"
-      : "var(--spark-text-meta)";
 
   return (
     <div
       role="status"
       aria-live="polite"
       data-chart-hover-card="true"
-      className={`pointer-events-none rounded-[10px] px-3 py-2 tab-num max-sm:static max-sm:w-full max-sm:mb-2 max-sm:translate-x-0 max-sm:min-w-0 max-sm:max-w-none sm:absolute sm:top-1 sm:z-30 sm:min-w-[210px] sm:max-w-[300px] sm:left-[var(--spark-hover-left)] sm:[transform:translateX(var(--spark-hover-tx))] ${className}`.trim()}
+      className={`pointer-events-none rounded-[10px] px-3 py-2 tab-num absolute z-20 max-sm:bottom-full max-sm:inset-x-0 max-sm:mb-1 sm:top-1 sm:min-w-[210px] sm:max-w-[300px] sm:left-[var(--spark-hover-left)] sm:[transform:translateX(var(--spark-hover-tx))] ${className}`.trim()}
       style={
         {
           "--spark-hover-left": `${clampedX}%`,
@@ -109,68 +110,44 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
         </p>
       ) : null}
 
-      {emptyNote ? (
-        <p className="text-xs font-medium m-0" style={{ color: "var(--spark-text)" }}>
-          {emptyNote}
-        </p>
-      ) : (
-      <div className="grid grid-cols-3 gap-x-3 gap-y-0.5">
+      <div className={`grid gap-x-4 ${data.priorColumnLabel ? "grid-cols-2" : "grid-cols-1"}`}>
         <div className="min-w-0">
-          <div
-            className="text-xs font-medium"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
+          <div className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
             Current
           </div>
           <div
-            className="text-xs font-bold mt-0.5 whitespace-nowrap"
+            className={`text-xs font-bold mt-0.5 ${emptyNote ? "" : "whitespace-nowrap"}`.trim()}
             style={{ color: "var(--spark-text)" }}
           >
-            {data.currentFormatted}
+            {emptyNote || data.currentFormatted}
           </div>
         </div>
 
-        <div className="min-w-0">
-          <div
-            className="text-xs font-medium truncate"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            {data.priorColumnLabel}
-          </div>
-          <div
-            className="text-xs font-semibold mt-0.5 whitespace-nowrap"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            {data.priorFormatted}
-          </div>
-        </div>
-
-        <div className="min-w-0 text-right">
-          <div
-            className="text-xs font-medium"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Variance
-          </div>
-          <div
-            className="text-xs font-bold mt-0.5 whitespace-nowrap"
-            style={{ color: varianceColor }}
-          >
-            {data.varianceFormatted}
-          </div>
-          {data.varianceDeltaAbs && data.varianceFormatted !== "—" ? (
+        {data.priorColumnLabel ? (
+          <div className="min-w-0">
             <div
-              className="text-xs whitespace-nowrap"
+              className="text-xs font-medium truncate"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              {data.varianceDeltaAbs}
+              {data.priorColumnLabel}
             </div>
-          ) : null}
-        </div>
+            <div
+              className="text-xs font-semibold mt-0.5"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              {data.priorFormatted}
+            </div>
+          </div>
+        ) : null}
       </div>
-      )}
 
-      {overlay && !emptyNote ? (
+      {detail ? (
+        <p className="text-xs m-0 mt-1.5" style={{ color: "var(--spark-text-secondary)" }}>
+          {detail}
+        </p>
+      ) : null}
+
+      {overlay ? (
         <div
           data-chart-hover-overlay="true"
           className="mt-1.5 pt-1.5 flex items-center justify-between gap-2.5"
@@ -198,12 +175,9 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
             >
               {overlay.value}
             </span>
-            {overlay.deltaText ? (
-              <span
-                className="text-xs font-semibold"
-                style={{ color: overlayDeltaColor }}
-              >
-                {overlay.deltaText}
+            {overlay.priorText ? (
+              <span className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
+                {overlay.priorText}
               </span>
             ) : null}
           </span>

@@ -77,6 +77,7 @@ describe("Wave 4 All-Six Spark Upgrades", () => {
           consumers: 480,
           unitsSold: 144,
           conversion: 30,
+          conversionBase: 480,
         },
         benchmark: {
           chainName: "H-E-B",
@@ -105,7 +106,9 @@ describe("Wave 4 All-Six Spark Upgrades", () => {
 
     expect(brief).toContain("Meadowlark × H-E-B Mueller (Austin, TX)");
     expect(brief).toContain("6 approved visits");
-    expect(brief).toContain("144 units sold (30% conv)");
+    expect(brief).toContain(
+      "144 units sold (30% conversion, of 480 counted for conversion)",
+    );
     expect(brief).toContain("+4.5pp vs H-E-B avg");
     expect(brief).toContain("100% OSA");
     expect(brief).toContain("Demo week +72%");
@@ -172,23 +175,16 @@ describe("Wave 4 All-Six Spark Upgrades", () => {
     expect(buyerReportSrc).toContain("openStoreSheet");
   });
 
-  it("Upgrade #4: splits BrandViewSwitch off BrandCompare on both Home dashboards and lazy-loads overlays on Billing & Staffing", () => {
-    const adminHome = read("src/components/pages/dashboard-event/DashboardEvent.tsx");
-    const clientHome = read(
-      "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
-    );
+  it("Upgrade #4: splits BrandViewSwitch off BrandCompare on the shared Home dashboard and lazy-loads overlays on Billing & Staffing", () => {
+    const home = read("src/components/pages/dashboard-event/ProgramDashboard.tsx");
     const brandCompare = read("src/components/brandGroup/BrandCompare.tsx");
     const billing = read("src/components/pages/billing/SparkBilling.tsx");
     const billingModals = read("src/components/pages/billing/SparkBillingModals.tsx");
     const staffing = read("src/components/pages/staffing/SparkStaffingBoard.tsx");
 
-    expect(adminHome).toContain('from "@/components/brandGroup/BrandViewSwitch"');
-    expect(adminHome).toContain('import("@/components/brandGroup/BrandCompare")');
-    expect(adminHome).not.toContain('from "@/components/brandGroup/BrandCompare"');
-
-    expect(clientHome).toContain('from "@/components/brandGroup/BrandViewSwitch"');
-    expect(clientHome).toContain('import("@/components/brandGroup/BrandCompare")');
-    expect(clientHome).not.toContain('from "@/components/brandGroup/BrandCompare"');
+    expect(home).toContain('from "@/components/brandGroup/BrandViewSwitch"');
+    expect(home).toContain('import("@/components/brandGroup/BrandCompare")');
+    expect(home).not.toContain('from "@/components/brandGroup/BrandCompare"');
 
     expect(brandCompare).toContain('lazy(() => import("@/shared/SparkOverlay"))');
     expect(brandCompare).not.toContain('import SparkOverlay from "@/shared/SparkOverlay"');

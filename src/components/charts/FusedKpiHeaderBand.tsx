@@ -135,8 +135,8 @@ const KpiInfoPopover: React.FC<{
       }
     >
       <p
-        className="text-xs font-semibold uppercase tracking-wide m-0 mb-1"
-        style={{ color: "var(--spark-text-meta)" }}
+        className="text-xs font-semibold m-0 mb-1"
+        style={{ color: "var(--spark-text)" }}
       >
         {label}
       </p>
@@ -273,13 +273,16 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
                 className="w-full mt-2 flex items-center justify-between gap-2 min-h-[20px]"
                 aria-hidden={!item.delta ? true : undefined}
               >
-                <div className="min-w-0">
+                <div className="min-w-0" title={item.delta?.explanation}>
                   {item.delta ? (
                     <KpiDeltaBadge
                       direction={item.delta.direction}
                       label={item.delta.label}
                       sublabel={item.delta.sublabel}
                     />
+                  ) : null}
+                  {item.delta?.explanation ? (
+                    <span className="sr-only">{item.delta.explanation}</span>
                   ) : null}
                 </div>
               </div>
@@ -332,6 +335,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
               style={cellStyle}
             >
               <button
+                data-print-keep
                 type="button"
                 role="tab"
                 aria-selected={isActive}

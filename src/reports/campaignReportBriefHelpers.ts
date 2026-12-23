@@ -1,7 +1,10 @@
 import { escapeCsvCell } from "@/public/pitch/pitchCsvExport";
-import type { ProgramSharePayload } from "@/public/program/programShare";
+import {
+  programMarketCounts,
+  type ProgramSharePayload,
+} from "@/public/program/programShare";
 import type { CampaignReportData } from "./CampaignReportView";
-import { computeCampaignConversionPct } from "./campaignFunnel";
+import { campaignConversion } from "./campaignFunnel";
 
 /**
  * Pure executive brief and activations CSV helpers shared by
@@ -31,24 +34,21 @@ export function formatProgramShareBrief(
   const period =
     data.periodStart && data.periodEnd
       ? `${data.periodStart} to ${data.periodEnd}`
-      : "All-time approved activations";
+      : "All approved events";
   const t = data.totals;
-  const base = t.samplesDistributed > 0 ? t.samplesDistributed : t.consumersReached;
-  const convPct =
-    t.productsSold > 0 && base > 0 && (t.productsSold / base) * 100 <= 100
-      ? `${((t.productsSold / base) * 100).toFixed(1)}%`
-      : null;
+  const conversion = campaignConversion(t);
+  const { unit, markets } = programMarketCounts(data);
 
   const lines: string[] = [
     `${data.brand} — Field Program Summary (${period})`,
   ];
 
   const kpiParts: string[] = [];
-  if (t.activations > 0) kpiParts.push(`${nf(t.activations)} activations`);
+  if (t.events > 0) kpiParts.push(`${nf(t.events)} ${t.events === 1 ? "event" : "events"}`);
   if (t.consumersReached > 0) kpiParts.push(`${nf(t.consumersReached)} consumers reached`);
   if (t.samplesDistributed > 0) kpiParts.push(`${nf(t.samplesDistributed)} samples handed out`);
   if (t.productsSold > 0) kpiParts.push(`${nf(t.productsSold)} units sold`);
-  if (convPct) kpiParts.push(`${convPct} conversion`);
+  if (conversion) kpiParts.push(`sold ${conversion.pct} of ${conversion.base}`);
   if (t.states > 0) kpiParts.push(`${nf(t.states)} ${t.states === 1 ? "state" : "states"}`);
 
   if (kpiParts.length > 0) {
@@ -57,21 +57,21 @@ export function formatProgramShareBrief(
 
   const focusState = (opts?.stateFilter ?? "").trim();
   const focusMarket = focusState
-    ? data.markets.find(
+    ? markets.find(
         (m) => m.state.toLowerCase() === focusState.toLowerCase(),
       )
     : null;
 
   if (focusMarket) {
     lines.push(
-      `Market focus: ${focusMarket.state} (${nf(focusMarket.activations)} activations)`,
+      `Market focus: ${focusMarket.state} (${nf(focusMarket.count)} ${unit})`,
     );
-  } else if (data.markets.length > 0) {
-    const top = data.markets
+  } else if (markets.length > 0) {
+    const top = markets
       .slice(0, 5)
-      .map((m) => `${m.state} (${nf(m.activations)})`)
+      .map((m) => `${m.state} (${nf(m.count)})`)
       .join(", ");
-    lines.push(`Top markets: ${top}`);
+    lines.push(`Top markets by ${unit}: ${top}`);
   }
 
   if (opts?.shareUrl) {
@@ -86,7 +86,7 @@ export function formatCampaignExecutiveBrief(
   opts?: { shareUrl?: string },
 ): string {
   const { kpis } = report;
-  const convPct = computeCampaignConversionPct(kpis);
+  const conversion = campaignConversion(kpis);
   const windowLabel = report.dateRange ? ` (${report.dateRange})` : "";
 
   const lines: string[] = [
@@ -100,7 +100,7 @@ export function formatCampaignExecutiveBrief(
     `${nf(kpis.samplesDistributed)} samples handed out`,
     `${nf(kpis.productsSold)} units sold`,
   ];
-  if (convPct) kpiParts.push(`${convPct} conversion`);
+  if (conversion) kpiParts.push(`sold ${conversion.pct} of ${conversion.base}`);
   lines.push(kpiParts.join(" · "));
 
   if (report.rebates && report.rebates.submitted > 0) {

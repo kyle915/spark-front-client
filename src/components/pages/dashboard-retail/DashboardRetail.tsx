@@ -25,7 +25,6 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { GenerateInsightsMutation } from "@/api/mutations/GenerateInsightsMutation";
 import type { GenerateInsightsMutationType } from "@/api/mutations/GenerateInsightsMutation";
-import { computePeriodDelta } from "@/lib/periodDelta";
 
 /* =========================
    Helpers
@@ -59,43 +58,29 @@ export default function DashboardRetail() {
 
   const metrics = dashboard.metrics;
   const comparison = metrics.comparisonValues;
-  const comparisonLabel = metrics.comparisonPeriod
-    ? `vs ${metrics.comparisonPeriod}`
-    : "vs previous period";
 
+  // The API sends no recap counts with these figures, so the earlier value is
+  // shown and no change is worked out from it.
   const metricItems = [
     {
       key: "totalConsumersSampled",
       title: "Total Consumers Sampled",
       value: formatNumber(metrics.totalConsumersSampled),
-      current: metrics.totalConsumersSampled,
-      previous: comparison?.totalConsumersSampled ?? null,
-      delta: computePeriodDelta(
-        metrics.totalConsumersSampled,
-        comparison?.totalConsumersSampled ?? 0,
-      ),
+      previous: comparison
+        ? formatNumber(comparison.totalConsumersSampled)
+        : null,
     },
     {
       key: "totalPurchases",
       title: "Total Purchases",
       value: formatNumber(metrics.totalPurchases),
-      current: metrics.totalPurchases,
-      previous: comparison?.totalPurchases ?? null,
-      delta: computePeriodDelta(
-        metrics.totalPurchases,
-        comparison?.totalPurchases ?? 0,
-      ),
+      previous: comparison ? formatNumber(comparison.totalPurchases) : null,
     },
     {
       key: "overallConversionRate",
       title: "Overall Conversion Rate",
       value: formatPercent(metrics.conversionRate),
-      current: metrics.conversionRate,
-      previous: comparison?.conversionRate ?? null,
-      delta: computePeriodDelta(
-        metrics.conversionRate,
-        comparison?.conversionRate ?? 0,
-      ),
+      previous: comparison ? formatPercent(comparison.conversionRate) : null,
     },
   ];
 
@@ -313,10 +298,8 @@ export default function DashboardRetail() {
               metricKey={metric.key}
               title={metric.title}
               value={metric.value}
-              delta={metric.delta}
-              current={metric.current}
               previous={metric.previous}
-              comparisonLabel={comparisonLabel}
+              previousLabel={metrics.comparisonPeriod || undefined}
             />
           ))}
         </section>

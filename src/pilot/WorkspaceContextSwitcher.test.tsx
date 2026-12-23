@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
 import { commitLocalUpdate } from "relay-runtime";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,7 +36,6 @@ vi.mock("@/api/queries/TenantStoreInsightsQuery", () => ({
 }));
 
 import environment from "@/api/relay/environment";
-import { WhereToGoNextCard } from "@/components/ai/StoreInsightsCards";
 import { WorkspaceSwitcherView } from "@/layout/TenantPicker";
 import {
   captureWorkspaceSnapshot,
@@ -447,52 +445,12 @@ describe("Unified sidebar workspace switcher & single-brand client isolation", (
   });
 });
 
-describe("StoreInsightsCards Rebook button light/dark contrast", () => {
-  it("renders Rebook button with high-contrast theme tokens instead of pale #c5f546 text", () => {
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <WhereToGoNextCard
-          items={[
-            {
-              id: "rec-1",
-              code: "top_store",
-              kind: "store",
-              scopeKey: "sprouts-412",
-              subject: "Sprouts #412",
-              text: "Sprouts #412 moved 44 cans per shift across 3 visits — rebook next month.",
-              isDraft: false,
-              visitCount: 3,
-              periodStart: "2026-08-01",
-              periodEnd: "2026-11-01",
-              comparisonPeriod: "Last 90d",
-              supportedCost: "240.00",
-              adjustedPosUnits: 52,
-              currentActionUuid: null,
-              currentActionType: null,
-              currentActionStatus: null,
-              currentActionOwner: null,
-              currentActionProvider: null,
-              eligibleStores: [
-                { storeKey: "sprouts-412", storeLabel: "Sprouts #412" },
-              ],
-            },
-          ]}
-        />
-      </MemoryRouter>,
-    );
-
-    expect(html).toContain(">Rebook<");
-    expect(html).toContain(">Hold<");
-    expect(html).toContain(">Restock check<");
-    expect(html).toContain("background:var(--spark-lime)");
-    expect(html).toContain("color:var(--spark-on-accent)");
-    expect(html).not.toContain("#c5f546");
-  });
-
+describe("portal pages in light and dark", () => {
   it("eliminates hardcoded neon-lime #c5f546 / #fde047 / #7dd3fc text across light-mode portal pages, sheets, and unified switcher", () => {
     const portalFiles = [
       "../layout/TenantPicker.tsx",
-      "../components/ai/StoreInsightsCards.tsx",
+      "../components/pages/dashboard-event/WhatToDoNext.tsx",
+      "../components/pages/dashboard-event/StoreDecisionForm.tsx",
       "../components/pages/map/WaveScheduleSheet.tsx",
       "../components/pages/map/SparkAccountMap.tsx",
       "./BrandWorkspacePage.tsx",

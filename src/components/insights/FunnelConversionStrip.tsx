@@ -1,176 +1,90 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
-import { computeFunnelSteps } from "./pacingAndFunnelMath";
+import { conversionSteps } from "./pacingAndFunnelMath";
 
 export interface FunnelConversionStripProps {
-  engaged?: number | null;
-  sampled?: number | null;
+  /** People or samples counted for conversion. */
+  counted?: number | null;
   sold?: number | null;
-  explicitConvPct?: number | null;
+  /** The rate the server worked out from those two counts. */
+  pct?: number | null;
+  /** Consumers sampled at every demo, said in words because it is a different total. */
+  sampled?: number | null;
   rangeLabel?: string;
-  compact?: boolean;
-  /** When true and engaged <= sampled (no dry engagements), collapse to Sampled → Sold. */
-  collapseEqualEngaged?: boolean;
-  className?: string;
 }
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-/**
- * Step-to-step shopper conversion funnel (`Engaged → Sampled → Sold`) with
- * inline conversion rate pills so funnel drop-off reads without mental math.
- */
+/** The two counts the conversion rate is made from, and the rate between them. */
 export const FunnelConversionStrip: React.FC<FunnelConversionStripProps> = ({
-  engaged,
-  sampled,
+  counted,
   sold,
-  explicitConvPct,
+  pct,
+  sampled,
   rangeLabel,
-  compact = false,
-  collapseEqualEngaged = false,
-  className = "",
 }) => {
-  const funnel = computeFunnelSteps({
-    engaged,
-    sampled,
-    sold,
-    explicitConvPct,
-  });
+  const steps = conversionSteps({ counted, sold, pct });
+  if (!steps) return null;
 
-  if (!funnel.hasData) return null;
-
-  const [stepEngaged, stepSampled, stepSold] = funnel.steps;
-  const collapseToTwoSteps =
-    collapseEqualEngaged && (engaged ?? 0) <= (sampled ?? 0);
-
-  const renderBadge = (label: string | null, ariaDesc: string) => (
+  const step = (label: string, value: number) => (
     <div
-      className="flex items-center justify-center shrink-0"
-      aria-label={ariaDesc}
-    >
-      <span
-        data-funnel-badge="true"
-        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tab-num whitespace-nowrap"
-        style={{
-          background: label ? "var(--spark-ok-bg)" : "var(--spark-surface-2)",
-          color: label ? "var(--spark-ok-ink)" : "var(--spark-text-meta)",
-          border: `1px solid ${
-            label
-              ? "var(--spark-ok-border, var(--spark-border))"
-              : "var(--spark-border)"
-          }`,
-        }}
-      >
-        <ArrowRight size={11} strokeWidth={2.2} aria-hidden="true" />
-        <span>{label ?? "—"}</span>
-      </span>
-    </div>
-  );
-
-  const renderStep = (step: typeof stepEngaged, accentFill: string) => (
-    <div
-      key={step.key}
       className="flex-1 min-w-[100px] rounded-[10px] px-3 py-2.5"
       style={{
         background: "var(--spark-surface-2)",
         border: "1px solid var(--spark-hairline, var(--spark-border))",
       }}
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <span
-          className="text-xs font-medium"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          {step.label}
-        </span>
-        {step.note && !compact ? (
-          <span
-            className="text-xs truncate"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            {step.note}
-          </span>
-        ) : null}
-      </div>
+      <p className="text-xs font-medium m-0" style={{ color: "var(--spark-text-secondary)" }}>
+        {label}
+      </p>
       <p
         className="display tab-num text-lg sm:text-xl font-semibold m-0 mt-1 leading-none"
         style={{ color: "var(--spark-text)", letterSpacing: "-0.025em" }}
       >
-        {fmt(step.count)}
+        {fmt(value)}
       </p>
-      <div
-        className="mt-2 h-1.5 w-full rounded-full overflow-hidden"
-        style={{ background: "rgba(var(--spark-ink-rgb), 0.07)" }}
-        aria-hidden="true"
-      >
-        <div
-          className="h-full rounded-full transition-[width] duration-300"
-          style={{
-            width: `${step.barPct}%`,
-            background: accentFill,
-          }}
-        />
-      </div>
     </div>
   );
 
   return (
-    <div
+    <section
       data-funnel-conversion-strip="true"
-      className={`space-y-2 ${className}`.trim()}
-      aria-label="Shopper conversion funnel"
+      className="space-y-2 pt-5"
+      style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+      aria-label="How conversion is counted"
     >
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p
-          className="text-xs font-semibold m-0"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          {collapseToTwoSteps
-            ? "Sample-to-sale conversion · Sampled → Sold"
-            : "Shopper funnel · Engaged → Sampled → Sold"}
-        </p>
+      <div className="flex items-baseline justify-between gap-2 flex-wrap">
+        <h3 className="spark-section-subtitle">How conversion is counted</h3>
         {rangeLabel ? (
-          <span
-            className="text-xs tab-num"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
+          <span className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
             {rangeLabel}
           </span>
         ) : null}
       </div>
-
-      {collapseToTwoSteps ? (
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          {renderStep(
-            { ...stepSampled, label: "Consumers sampled", barPct: 100 },
-            "rgba(var(--spark-ink-rgb), 0.65)",
-          )}
-          {renderBadge(
-            funnel.sampledToSoldBadge
-              ? `${funnel.sampledToSoldBadge} converted`
-              : null,
-            `Sampled to sold conversion rate: ${funnel.sampledToSoldBadge ?? "unavailable"}`,
-          )}
-          {renderStep(
-            { ...stepSold, label: "Units sold" },
-            "var(--spark-ok-ink)",
-          )}
-        </div>
-      ) : (
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          {renderStep(stepEngaged, "rgba(var(--spark-ink-rgb), 0.35)")}
-          {renderBadge(
-            funnel.engagedToSampledBadge,
-            `Engaged to sampled rate: ${funnel.engagedToSampledBadge ?? "unavailable"}`,
-          )}
-          {renderStep(stepSampled, "rgba(var(--spark-ink-rgb), 0.65)")}
-          {renderBadge(
-            funnel.sampledToSoldBadge,
-            `Sampled to sold conversion rate: ${funnel.sampledToSoldBadge ?? "unavailable"}`,
-          )}
-          {renderStep(stepSold, "var(--spark-ok-ink)")}
-        </div>
-      )}
-    </div>
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        {step("Counted for conversion", steps.counted)}
+        <span
+          data-funnel-badge="true"
+          className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold tab-num whitespace-nowrap sm:px-2"
+          style={{ color: "var(--spark-text)" }}
+        >
+          <ArrowRight
+            size={13}
+            strokeWidth={1.9}
+            aria-hidden="true"
+            className="max-sm:rotate-90"
+            style={{ color: "var(--spark-text-meta)" }}
+          />
+          {steps.pct ?? "—"}
+        </span>
+        {step("Units sold", steps.sold)}
+      </div>
+      {sampled != null && sampled > 0 && sampled !== steps.counted ? (
+        <p className="text-xs m-0 tab-num" style={{ color: "var(--spark-text-meta)" }}>
+          All demos together sampled {fmt(sampled)}. Conversion counts only retail and on-premise
+          recaps, using the count each one recorded.
+        </p>
+      ) : null}
+    </section>
   );
 };

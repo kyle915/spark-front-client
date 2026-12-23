@@ -54,14 +54,17 @@ export function refreshSidebarCounts(
     .catch(() => undefined);
 }
 
-export function useSidebarCounts(): SidebarCounts {
+/** `attempt` above 0 asks the server again after a failure. */
+export function useSidebarCounts(attempt = 0): SidebarCounts {
   const { tenantId } = useAuthStore();
   const { isClient } = useSparkRole();
   const scope = useActiveTerritoryScope();
   const data = useLazyLoadQuery<SidebarCountsQueryType>(
     SidebarCountsQuery,
     sidebarCountsVariables(tenantId),
-    { fetchPolicy: "store-or-network" },
+    attempt > 0
+      ? { fetchPolicy: "network-only", fetchKey: attempt }
+      : { fetchPolicy: "store-or-network" },
   );
 
   const baseApprovals = data?.sidebarRequestCounts?.approvals ?? 0;

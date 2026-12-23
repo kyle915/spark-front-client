@@ -246,7 +246,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
           return (
             <li
               key={`${row.recapUuid}-${row.storeKey || row.storeName}`}
-              className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+              className="py-3 flex flex-col lg:flex-row lg:items-start justify-between gap-3"
               style={{
                 borderColor: "var(--spark-hairline, var(--spark-border))",
               }}
@@ -399,7 +399,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0 self-end sm:self-center">
+              <div className="flex items-center gap-1.5 flex-wrap lg:justify-end lg:shrink-0 lg:self-center">
                 {row.rmmEmail ? (
                   <a
                     href={`mailto:${encodeURIComponent(row.rmmEmail)}?subject=${encodeURIComponent(

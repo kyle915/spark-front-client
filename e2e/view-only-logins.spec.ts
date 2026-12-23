@@ -142,6 +142,43 @@ async function open(page: Page, path: string): Promise<void> {
   await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
+/** Names of every control met on a walk down the results page, on the chart's
+ *  lists and in the export menu. Sections load as they are reached. */
+async function walkResults(page: Page): Promise<string[]> {
+  await open(page, "/client-dashboard");
+  const main = page.locator("#main-content");
+  const seen = new Set<string>();
+  const look = async () => (await controls(page)).forEach((name) => seen.add(name));
+  const settle = () => page.waitForLoadState("networkidle").catch(() => undefined);
+
+  for (let step = 0; step < 24; step += 1) {
+    await page.mouse.wheel(0, 800);
+    await page.waitForTimeout(120);
+    for (const fold of await main
+      .locator('.phone-fold-bar button[aria-expanded="false"]')
+      .all()) {
+      if (await fold.isVisible()) await fold.click();
+    }
+    await look();
+  }
+  await settle();
+  await look();
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  for (const tile of [/^Units sold/, /^Conversion/, /^Consumers sampled/]) {
+    const button = main.getByRole("button", { name: tile }).first();
+    if ((await button.count()) === 0) continue;
+    await button.click();
+    await settle();
+    await look();
+  }
+
+  await page.getByRole("button", { name: "Export", exact: true }).first().click();
+  await expect(page.getByRole("menuitem", { name: "CSV" })).toBeVisible();
+  await look();
+  return [...seen];
+}
+
 test.describe("View-only distributor logins", () => {
   for (const path of OPEN_PAGES) {
     test(`${path} shows no way to change anything`, async ({ page }) => {
@@ -194,6 +231,22 @@ test.describe("View-only distributor logins", () => {
     expect(mutations.map((m) => m.operationName)).toEqual([]);
   });
 
+  for (const width of [1280, 390]) {
+    test(`the whole results page, chart lists and export menu at ${width}px offer no change`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const { mutations } = await signIn(page, [TENANT_A.id]);
+      const names = await walkResults(page);
+      const main = page.locator("#main-content");
+      await expect(main).not.toContainText("Needs your decision");
+      await expect(main).not.toContainText("Recap decks");
+      await expect(main).not.toContainText("Program brief");
+      expect(names.filter((name) => WRITE_CONTROL.test(name))).toEqual([]);
+      expect(mutations.map((m) => m.operationName)).toEqual([]);
+    });
+  }
+
   test("an old wave link opens the map without the wave builder", async ({ page }) => {
     await signIn(page, [TENANT_A.id]);
     await open(page, "/account-map?planWave=1&count=2");
@@ -226,9 +279,9 @@ test.describe("Full brand logins keep every button", () => {
       await open(page, "/requests/create");
       await expect(page.getByTestId("view-only-page")).toHaveCount(0);
 
-      await open(page, "/client-dashboard");
-      const names = await controls(page);
-      expect(names.filter((name) => WRITE_CONTROL.test(name)).length).toBeGreaterThan(0);
+      const names = await walkResults(page);
+      expect(names).toContain("Share executive snapshot");
+      expect(names.some((name) => /^Build .*Buyer Pack/.test(name))).toBe(true);
     });
   }
 });

@@ -22,31 +22,26 @@ interface AuthenticatedRouteCase {
 
 const AUTHENTICATED_ROUTES: readonly AuthenticatedRouteCase[] = [
   {
-    path: "/",
-    readyText: "Where to go next",
+    // Opens with the results and the staff-only section loaded.
+    path: "/#staff-only",
+    readyText: "What to do next",
     afterReady: async (page) => {
-      // Verify Rebook is upfront and Hold / Restock check open cleanly via the
-      // compact overflow menu, then open the Rebook action drawer so its form
-      // controls & toggle pills are audited for WCAG AA contrast and mobile fit.
-      const rebookBtn = page
-        .getByRole("button", { name: "Rebook", exact: true })
-        .first();
-      await expect(rebookBtn).toBeVisible();
-      const moreActions = page
-        .locator('summary[aria-label="More store actions"]')
-        .first();
-      await expect(moreActions).toBeVisible();
-      await moreActions.click();
+      // Rebook is up front and the other decisions open from the row's menu.
+      // Leave the form open so its fields are checked for contrast and fit.
+      const list = page.locator("#what-next");
+      // On a phone the list is one row until it is tapped.
+      const row = page
+        .locator(".phone-fold-bar button:visible")
+        .filter({ hasText: "What to do next" });
+      if (await row.count()) await row.click();
+      const rebook = list.getByRole("button", { name: /^Rebook,/ }).first();
+      await expect(rebook).toBeVisible();
+      await list.getByRole("button", { name: /^More for/ }).first().click();
+      await expect(page.getByRole("button", { name: /^Hold,/ })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await rebook.click();
       await expect(
-        page.getByRole("button", { name: "Hold", exact: true }).first(),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Restock check", exact: true }).first(),
-      ).toBeVisible();
-      await moreActions.click();
-      await rebookBtn.click();
-      await expect(
-        page.getByRole("button", { name: /Confirm Rebook visit/i }),
+        page.getByRole("button", { name: "Save: rebook visit" }),
       ).toBeVisible();
     },
   },
@@ -302,7 +297,7 @@ test.describe("Workspace switcher states (multi-brand & single-brand) contrast g
         height: 900,
         authenticated: true,
         persona: "admin-multi",
-        readyText: "Where to go next",
+        readyText: "Needs you",
       });
 
       const switcher = page.getByTestId("workspace-switcher-trigger");

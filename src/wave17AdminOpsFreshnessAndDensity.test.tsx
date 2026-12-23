@@ -306,26 +306,19 @@ describe("Wave 17 Track C — Admin Ops Live Freshness Bar & Above-the-Fold Dens
     expect(dashSrc).not.toContain("ops-jump-");
 
     // The page refreshes itself without a reload
-    expect(dashSrc).toContain("useQuietRefresh(showOpsOnlySwitch, refreshOps)");
-    expect(dashSrc).toContain("setOpsRefreshKey((k) => k + 1)");
+    expect(dashSrc).toContain("useQuietRefresh(true, refresh)");
+    expect(dashSrc).toContain("setRefreshKey((k) => k + 1)");
     expect(dashSrc).toContain("startTransition");
-    expect(dashSrc).toMatch(
-      /<AdminWorkQueue[\s\S]*refreshTick=\{opsRefreshKey\}/,
-    );
-    expect(dashSrc).toContain("<StaffingGlanceCard key={opsRefreshKey} />");
+    expect(dashSrc).toMatch(/<AdminWorkQueue[\s\S]*refreshTick=\{refreshKey\}/);
 
+    const todaySrc = read(
+      "src/components/pages/dashboard-event/StaffToday.tsx",
+    );
+    expect(todaySrc).toContain("<StaffingGlanceCard refreshKey={refreshKey}");
     // Panels with open sheets or a chosen tab refetch in place, never remount
-    expect(dashSrc).toMatch(/<StartsTodayPanel\s+refreshKey=\{opsRefreshKey\}/);
-    expect(dashSrc).toMatch(/<OnTheSheets\s+refreshKey=\{opsRefreshKey\}/);
-    expect(dashSrc).toContain("<ClockSummaryCard />");
-
-    // Tighter above-the-fold vertical stack gaps
-    expect(dashSrc).toMatch(
-      /id="ops-triage"[\s\S]{0,120}className="space-y-3 lg:space-y-3\.5"/,
-    );
-    expect(dashSrc).toMatch(
-      /id="live-clock"[\s\S]{0,120}className="spark-dash-rail space-y-4 lg:space-y-5"/,
-    );
+    expect(todaySrc).toMatch(/<StartsTodayPanel\s+refreshKey=\{refreshKey\}/);
+    expect(todaySrc).toMatch(/<OnTheSheets\s+refreshKey=\{refreshKey\}/);
+    expect(todaySrc).toContain("<ClockSummaryCard />");
 
     // Guardrails: zero Sparkles icon, zero legacy cockpit nav label
     expect(dashSrc).not.toMatch(/\bSparkles\b/);

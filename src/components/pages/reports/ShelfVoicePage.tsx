@@ -44,6 +44,7 @@ import {
   useReportingPeriodStore,
 } from "@/store/reportingPeriodStore";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
+import { givenChangeBadge } from "@/lib/periodDelta";
 import { useAppearance } from "@/theme/appearance";
 
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
@@ -495,6 +496,10 @@ const ShelfVoiceBody: React.FC<{
 
   if (!hub) return null;
 
+  // The API sends no change when either period has too few recaps.
+  const osaChange = givenChangeBadge(hub.osaDeltaPp, "points");
+  const priceTagChange = givenChangeBadge(hub.priceTagDeltaPp, "points");
+
   const openPhotoInLightbox = (fileId: string) => {
     const idx = visiblePhotos.findIndex((p) => p.fileId === fileId);
     if (idx >= 0) {
@@ -543,17 +548,8 @@ const ShelfVoiceBody: React.FC<{
               {hub.osaRatePct != null ? `${hub.osaRatePct}%` : "—"}
             </p>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {hub.osaDeltaPp != null ? (
-                <KpiDeltaBadge
-                  direction={
-                    hub.osaDeltaPp > 0.2
-                      ? "up"
-                      : hub.osaDeltaPp < -0.2
-                        ? "down"
-                        : "flat"
-                  }
-                  label={`${hub.osaDeltaPp > 0 ? "+" : ""}${hub.osaDeltaPp.toFixed(1)}pp vs prior`}
-                />
+              {osaChange ? (
+                <KpiDeltaBadge {...osaChange} />
               ) : hub.osaRatePct != null ? (
                 <KpiDeltaBadge
                   direction={hub.osaRatePct >= 85 ? "up" : "down"}
@@ -596,17 +592,8 @@ const ShelfVoiceBody: React.FC<{
               {hub.priceTagRatePct != null ? `${hub.priceTagRatePct}%` : "—"}
             </p>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {hub.priceTagDeltaPp != null ? (
-                <KpiDeltaBadge
-                  direction={
-                    hub.priceTagDeltaPp > 0.2
-                      ? "up"
-                      : hub.priceTagDeltaPp < -0.2
-                        ? "down"
-                        : "flat"
-                  }
-                  label={`${hub.priceTagDeltaPp > 0 ? "+" : ""}${hub.priceTagDeltaPp.toFixed(1)}pp vs prior`}
-                />
+              {priceTagChange ? (
+                <KpiDeltaBadge {...priceTagChange} />
               ) : hub.priceTagRatePct != null ? (
                 <KpiDeltaBadge
                   direction={hub.priceTagRatePct >= 80 ? "up" : "down"}

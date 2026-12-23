@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
+
+const login = vi.hoisted(() => ({ viewOnly: false }));
+vi.mock("@/hooks/useViewOnly", async (original) => ({
+  ...(await original<typeof import("@/hooks/useViewOnly")>()),
+  useViewOnly: () => login.viewOnly,
+}));
+
 import {
   buildReportsUrlParams,
   sectionForLens,
@@ -119,8 +126,8 @@ describe("ProgramInsightsPanels SSR rendering", () => {
             consumersSampled: 720,
             samplesPoured: 840,
             unitsSold: 252,
-            conversionPct: 35.0,
-            samplesPerConsumer: 1.17,
+            conversionBase: 600,
+            conversionPct: 42.0,
             brandSpend: 4200,
             costPerTrial: 5.83,
             costPerUnit: 16.67,
@@ -210,7 +217,8 @@ describe("ProgramInsightsPanels SSR rendering", () => {
                   recapId: "1",
                   visitDate: "2026-10-01",
                   facings: 2,
-                  inStock: true,
+                  inStock: false,
+                  emptySpot: true,
                   price: 3.49,
                   photoUrl: "https://cdn.example/before.jpg",
                 },
@@ -219,6 +227,7 @@ describe("ProgramInsightsPanels SSR rendering", () => {
                   visitDate: "2026-11-15",
                   facings: 5,
                   inStock: true,
+                  emptySpot: false,
                   price: 3.49,
                   photoUrl: "https://cdn.example/after.jpg",
                 },
@@ -236,6 +245,130 @@ describe("ProgramInsightsPanels SSR rendering", () => {
     expect(html).toContain("Buyer pack");
     expect(html).toContain("+3 facings");
     expect(html).toContain("Before and after shelf photo comparison slider");
+    // On the shelf with a gap in it is not the same as not on the shelf.
+    expect(html).toContain("Empty spot");
+    expect(html).not.toContain("Not on shelf");
+    expect(html).not.toContain("OOS");
+  });
+
+  const funnelPanel = (firstTimePct: number | null) =>
+    renderToStaticMarkup(
+      <MemoryRouter>
+        <FunnelAndSkuQuadrantPanel
+          periodLabel="Last 30 days"
+          funnel={{
+            visitsCount: 14,
+            consumersSampled: 853,
+            samplesPoured: 853,
+            unitsSold: 181,
+            conversionBase: 853,
+            conversionPct: 21.2,
+            brandSpend: null,
+            costPerTrial: null,
+            costPerUnit: null,
+            firstTimeConsumers: 516,
+            firstTimeBase: 853,
+            ntbSharePct: 60.5,
+            costPerNtbTrier: null,
+            topNtbRetailers: [
+              {
+                retailer: "Pantry Row",
+                visitsCount: 5,
+                firstTimeConsumers: 192,
+                sampledBase: 320,
+                ntbSharePct: 60,
+              },
+            ],
+          }}
+          skuQuadrant={{
+            medianSamples: 168,
+            medianConversionPct: 22.6,
+            items: [
+              {
+                productId: "1",
+                productName: "Peach Basil",
+                category: "Tea",
+                demosCount: 14,
+                samplesCount: 177,
+                unitsSold: 46,
+                conversionPct: 26,
+                firstTimePct,
+                quadrant: "workhorse_winner",
+              },
+            ],
+          }}
+        />
+      </MemoryRouter>,
+    ).replace(/<!-- -->/g, "");
+
+  it("leaves a product's share of new consumers out when it is not known", () => {
+    const html = funnelPanel(null);
+    expect(html).toContain("Peach Basil");
+    expect(html).not.toContain("% new to the brand");
+    expect(html).not.toContain("Top new-to-brand SKUs");
+    // The brand's own figure and the retailers' counts stay.
+    expect(html).toContain("60.5%");
+    expect(html).toContain("516 of 853 people sampled");
+    expect(html).toContain("Top new-to-brand retailers");
+    expect(funnelPanel(72)).toContain("Top new-to-brand SKUs");
+  });
+
+  it("explains only the product groups that are there", () => {
+    expect(funnelPanel(null)).toContain(
+      "Compared with the median SKU, top performers match or beat it on samples and conversion.",
+    );
+  });
+
+  it("names the stores an average is about for a login without the rebook bar", () => {
+    const store = (n: number, unitsSold: number) => ({
+      storeKey: `s${n}`,
+      storeName: `Pantry Row #${n}`,
+      chain: "Pantry Row",
+      state: "NC",
+      visitsCount: 2,
+      auditedVisits: 2,
+      consumersSampled: 120,
+      unitsSold,
+      conversionBase: 120,
+      conversionPct: 28,
+      inStockPct: 100,
+      avgFacings: 6,
+      oosCount: 0,
+      missingPriceTagCount: 0,
+      bucket: "scale_rebook",
+      reason: "High conversion and consistent shelf stock.",
+    });
+    const panel = () =>
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <StoreActionMatrixPanel
+            tenantId="1"
+            data={{
+              medianConversionPct: 22,
+              totalStores: 2,
+              scaleCount: 2,
+              restockCount: 0,
+              fixPlacementCount: 0,
+              deprioritizeCount: 0,
+              needsDataCount: 0,
+              rows: [store(7, 30), store(9, 34)],
+            }}
+          />
+        </MemoryRouter>,
+      )
+        .replace(/<!-- -->/g, "")
+        .replace(/<[^>]+>/g, "")
+        .replace(/\s+/g, " ");
+    login.viewOnly = true;
+    const seen = panel();
+    login.viewOnly = false;
+    expect(seen).toContain(
+      "Stores worth rebooking: Pantry Row #7, NC · Pantry Row #9, NC. These stores averaged 16.0 units sold per demo over 4 demos in this period.",
+    );
+    expect(seen).not.toContain("Re-book");
+    // Everyone else reads the names in the bar just above the line.
+    expect(panel()).not.toContain("Stores worth rebooking:");
+    expect(panel()).toContain("Re-book top stores");
   });
 
   it("renders ShelfPlacementAndPromoLiftPanel, PriceElasticityPanel, and PosHaloLiftPanel", () => {
@@ -358,7 +491,9 @@ describe("ProgramInsightsPanels SSR rendering", () => {
     expect(html).toContain("2.15x on cooler / endcap");
     expect(html).toContain("Chilled Cooler");
     expect(html).toContain("Celsius");
-    expect(html).toContain("2.50x promo volume multiplier");
+    // 5 and 4 visits are too few for a multiplier.
+    expect(html).not.toContain("volume multiplier");
+    expect(html).not.toContain("2.50x");
     expect(html).toContain("Post-demo halo: +45%");
     expect(html).toContain("Demo wk: +160%");
   });
@@ -549,7 +684,7 @@ describe("copyBrandedCard new visualization slide card kinds", () => {
         }}
       />,
     );
-    expect(html).toContain("Field photo vision intelligence");
+    expect(html).toContain("Setup placement, crowd energy");
     expect(html).toContain("86/100 avg photo quality");
     expect(html).toContain("91% SKU visual table match");
     expect(html).toContain("Endcap");

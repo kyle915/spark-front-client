@@ -9,7 +9,10 @@ import {
 
 export type ConsumerBreakdown = NonNullable<
   ConsumerBreakdownQueryType["response"]["tenantConsumerBreakdown"]
->;
+> & {
+  /** Every approved recap; `recaps` is only those with a sampled number. */
+  readonly approvedRecaps?: number;
+};
 
 /**
  * Consumers sampled by week, store and state for one client and window.

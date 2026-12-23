@@ -241,8 +241,8 @@ describe("Wave 5 — All 6 Upgrades (Field Plans, Billing AP, Public Reports, Mi
         states: 4,
       },
       markets: [
-        { state: "TX", activations: 24 },
-        { state: "CA", activations: 18 },
+        { state: "TX", activations: 24, events: 22 },
+        { state: "CA", activations: 18, events: 18 },
       ],
       photos: [],
     };
@@ -251,8 +251,8 @@ describe("Wave 5 — All 6 Upgrades (Field Plans, Billing AP, Public Reports, Mi
       stateFilter: "TX",
     });
     expect(programBrief).toContain("Meadowlark Botanicals — Field Program Summary");
-    expect(programBrief).toContain("25.0% conversion");
-    expect(programBrief).toContain("Market focus: TX (24 activations)");
+    expect(programBrief).toContain("sold 25.0% of samples handed out");
+    expect(programBrief).toContain("Market focus: TX (22 events)");
 
     const report: CampaignReportData = {
       requestId: "req-1",
@@ -303,7 +303,7 @@ describe("Wave 5 — All 6 Upgrades (Field Plans, Billing AP, Public Reports, Mi
       shareUrl: "https://client.igniteproductions.co/report/xyz",
     });
     expect(execBrief).toContain("Meadowlark Botanicals — Q4 Texas Retail Push");
-    expect(execBrief).toContain("30.0% conversion");
+    expect(execBrief).toContain("sold 30.0% of samples handed out");
     expect(execBrief).toContain("Verified rebates: 48 submitted");
     expect(execBrief).toContain("Shoppers loved the Yuzu Ginger over ice.");
 

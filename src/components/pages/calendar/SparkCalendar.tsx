@@ -2186,8 +2186,7 @@ export default function SparkCalendar() {
     const matchShift = (s: { store?: string | null; address?: string | null; eventName?: string | null }) =>
       matchesTerritoryScope(scope, {
         storeLabel: s.store ?? s.eventName ?? "",
-        market: s.address ?? "",
-        text: s.address ?? "",
+        address: s.address,
       });
     return {
       ...base,

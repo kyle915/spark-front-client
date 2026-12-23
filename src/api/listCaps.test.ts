@@ -68,9 +68,9 @@ describe("list fetch caps (no silent truncation)", () => {
     expect(hook).toContain("useAllConnectionPages");
   });
 
-  it("Client Today reads server TenantRequestsRollupQuery instead of walking request rows", () => {
+  it("Coming up reads server TenantRequestsRollupQuery instead of walking request rows", () => {
     const dash = src(
-      "../components/pages/client-dashboard/SparkClientDashboard.tsx",
+      "../components/pages/dashboard-event/WeekAheadPanel.tsx",
     );
     expect(dash).not.toContain("first: 2000");
     expect(dash).not.toContain("first: 1000");

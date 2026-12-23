@@ -678,7 +678,7 @@ describe("Wave 11 Perf, Quick-Peek Batching, Deferred Report Bands & Visibility 
     const reportsSrc = readSrc("src/components/pages/reports/SparkReports.tsx");
     expect(reportsSrc).toContain("DeferredReportBand");
     expect(reportsSrc).toContain("forceMountBands");
-    expect(reportsSrc).toContain('"beforeprint"');
+    expect(reportsSrc).toContain("usePrintEverything(reportRootRef, !embedded)");
     expect(reportsSrc).toContain('anchorId="report-photos"');
     for (const anchor of [
       'id="report-efficiency"',

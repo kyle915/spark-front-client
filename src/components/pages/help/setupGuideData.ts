@@ -188,7 +188,7 @@ export const SETUP_GUIDE_TRACKS: readonly SetupGuideTrack[] = [
     eyebrow: "Automation · Zapier, HubSpot, Klaviyo, Airtable",
     title: "Outbound Webhooks (HMAC-SHA256 Signed)",
     summary:
-      "Push real-time buyer-safe JSON events (recap.approved, request.created, shelf.oos_detected) straight into your CRM, Slack, Airtable, or Zapier workflows with cryptographic signature verification.",
+      "Push buyer-safe JSON events (recap.approved, request.created, shelf.oos_detected) straight into your CRM, Slack, Airtable, or Zapier workflows with cryptographic signature verification. Shelf alerts are sent when the recap is approved.",
     estimatedMinutes: 5,
     primaryTo: "/ai-connector#webhooks",
     primaryLabel: "Configure Webhooks",

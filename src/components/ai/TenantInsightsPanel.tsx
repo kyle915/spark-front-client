@@ -1,19 +1,16 @@
 import { useMemo } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { TenantInsightsQuery } from "@/api/queries/TenantInsightsQuery";
+import { EmptySection } from "@/shared/EmptySection";
 import type { TenantInsightsQuery as TenantInsightsQueryType } from "@api/queries/__generated__/TenantInsightsQuery.graphql";
 
 /**
  * Bucket scoreboard panel for the dashboards.
  *
  * Loads `tenantInsights` for ONE client (tenant) and renders a fixed set of
- * deterministic buckets as scoreboard tiles — each tile a small UPPERCASE mono
- * category label (`title`), a big headline number (`metric`), a one-line
- * takeaway (`detail`). No icon: the label says what the tile is. The visual deliberately
- * matches <TenantKpiCharts>'s StatTile so Insights and KPIs read as one
- * dashboard: a calm `spark-card` dark tile with a subtle top-border accent —
- * not a wall of colored alerts. A restrained amber accent is reserved ONLY for
- * `sentiment === "attention"`; everything else stays calm/neutral.
+ * deterministic buckets as tiles: a label (`title`), a headline number
+ * (`metric`) and a one-line takeaway (`detail`). Every tile looks the same; none
+ * of them is a task, so none is coloured.
  *
  * Mounted on both dashboards (admin DashboardEvent and the client
  * SparkClientDashboard) near the KPI charts / Ask-AI button, scoped to the
@@ -23,19 +20,9 @@ import type { TenantInsightsQuery as TenantInsightsQueryType } from "@api/querie
  * lazy-loaded dashboard cards) so it loads the data the app's usual way and
  * doesn't block first paint.
  *
- * A small "UPDATED …" caption shows when the buckets were last computed. When
- * the tenant has nothing worth surfacing yet (`items` empty) we show a quiet
- * empty state instead.
+ * A small "updated …" line shows when the buckets were last computed. When
+ * the tenant has nothing worth surfacing yet (`items` empty) one line says so.
  */
-
-// Restrained accent reserved for the "attention" sentiment. Every other
-// sentiment (positive / neutral / unknown) renders the same calm tile with a
-// muted top border, so the scoreboard stays scannable rather than alarm-heavy.
-const ATTENTION_ACCENT = "var(--spark-gold)";
-const CALM_ACCENT = "var(--spark-border)";
-
-const accentFor = (sentiment: string): string =>
-  sentiment.toLowerCase() === "attention" ? ATTENTION_ACCENT : CALM_ACCENT;
 
 /**
  * Format the `generatedAt` timestamp into a short, friendly caption: a relative
@@ -65,34 +52,17 @@ const formatUpdated = (raw: string | null | undefined): string | null => {
 
 /* ───────────────────────── scoreboard tile ───────────────────────── */
 
-// Calm scoreboard tile — same `spark-card` dark tile + top-border accent as the
-// KPI StatTile (see TenantKpiCharts), so the two panels feel like one surface.
-// Layout top→bottom: UPPERCASE mono category label, then a big
-// tab-num headline number (omitted gracefully when `metric` is empty), then the
-// muted `detail` one-liner.
+// Label, then the headline number (left out when `metric` is empty), then the
+// muted `detail` line.
 const InsightTile: React.FC<{
   title: string;
   detail: string;
-  sentiment: string;
   metric?: string | null;
-}> = ({ title, detail, sentiment, metric }) => {
-  const accent = accentFor(sentiment);
+}> = ({ title, detail, metric }) => {
   const hasMetric = !!metric && metric.trim().length > 0;
   return (
-    <div
-      className="spark-card rounded-2xl px-4 py-4"
-      style={{ borderTop: `2px solid ${accent}` }}
-    >
-      <p
-        className="mono text-xs"
-        style={{
-          letterSpacing: "0.18em",
-          color: "var(--spark-text-meta)",
-          textTransform: "uppercase",
-        }}
-      >
-        {title}
-      </p>
+    <div className="h-full rounded-[8px] border border-spark-hairline px-4 py-3.5">
+      <p className="text-xs font-medium m-0 text-spark-secondary">{title}</p>
       {hasMetric && (
         <p
           className="display tab-num font-bold mt-1.5"
@@ -135,63 +105,43 @@ const TenantInsightsPanel: React.FC<{
   const updated = formatUpdated(insights?.generatedAt);
 
   if (!insights) return null;
+  if (items.length === 0) {
+    return (
+      <EmptySection title="Insights">Nothing yet. This fills in as recaps are approved.</EmptySection>
+    );
+  }
 
   return (
-    <div className="spark-card p-6 lg:p-8" style={{ borderRadius: 22 }}>
-      <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
-        <h2
-          className="display text-lg lg:text-xl font-bold"
-          style={{ letterSpacing: "-0.02em" }}
-        >
-          Insights
-        </h2>
+    <div className="spark-card p-5 sm:p-6">
+      <div className="flex items-baseline justify-between mb-4 flex-wrap gap-2">
+        <h2 className="spark-section-title">Insights</h2>
         {updated && (
-          <p
-            className="mono text-xs"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
-          >
+          <p className="text-xs m-0 text-spark-meta">
             {insights.scopeLabel
-              ? `${insights.scopeLabel.toUpperCase()} · `
-              : ""}
-            UPDATED {updated.toUpperCase()}
+              ? `${insights.scopeLabel} · updated ${updated}`
+              : `Updated ${updated}`}
           </p>
         )}
       </div>
 
-      {items.length === 0 ? (
-        <p
-          className="text-sm py-10 text-center"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          No insights yet — they'll appear as activity builds.
-        </p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {items.map((item, i) => {
-            // 5 fixed buckets read cleanly as a 2-col grid with the last tile
-            // (momentum) spanning full width so an odd count never leaves an
-            // awkward orphan. Anchored on the momentum bucket, with a fallback
-            // to the trailing odd tile for legacy / shorter payloads.
-            const isLastOdd =
-              items.length % 2 === 1 && i === items.length - 1;
-            const spanFull =
-              item.key?.toLowerCase() === "momentum" || isLastOdd;
-            return (
-              <div
-                key={`${item.key ?? item.title}-${i}`}
-                className={spanFull ? "md:col-span-2" : undefined}
-              >
-                <InsightTile
-                  title={item.title}
-                  detail={item.detail}
-                  sentiment={item.sentiment}
-                  metric={item.metric}
-                />
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {items.map((item, i) => {
+          // 5 fixed buckets read cleanly as a 2-col grid with the last tile
+          // (momentum) spanning full width so an odd count never leaves an
+          // awkward orphan. Anchored on the momentum bucket, with a fallback
+          // to the trailing odd tile for legacy / shorter payloads.
+          const isLastOdd = items.length % 2 === 1 && i === items.length - 1;
+          const spanFull = item.key?.toLowerCase() === "momentum" || isLastOdd;
+          return (
+            <div
+              key={`${item.key ?? item.title}-${i}`}
+              className={spanFull ? "md:col-span-2" : undefined}
+            >
+              <InsightTile title={item.title} detail={item.detail} metric={item.metric} />
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };

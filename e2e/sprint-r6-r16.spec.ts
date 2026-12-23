@@ -263,7 +263,7 @@ test.describe("F19: R7 Client sidebar declutter, + New Request CTA & tab consoli
     await expect(page).toHaveURL(/\/my-approvals/);
 
     await page.goto("/client-dashboard", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Home").first()).toBeVisible({
+    await expect(page.getByText("Dashboard").first()).toBeVisible({
       timeout: 20_000,
     });
 
@@ -346,7 +346,7 @@ test.describe("F20: R8 Program commitment pacing bar removed from Client Home Ov
     for (const pacingMode of ["active", "no-plan"] as const) {
       await openR6Route(page, {
         path: "/client-dashboard",
-        readyText: "Home",
+        readyText: "Dashboard",
         persona: "client-single",
         mocks: { pacingMode },
       });
@@ -373,7 +373,7 @@ test.describe("F21: R9 Happening Today removed from Client Home Overview with st
     // 1. All 3 status buckets + canary BA PII in backend response
     await openR6Route(page, {
       path: "/client-dashboard",
-      readyText: "Home",
+      readyText: "Dashboard",
       persona: "client-single",
       mocks: { liveMode: "all-buckets" },
     });
@@ -389,7 +389,7 @@ test.describe("F21: R9 Happening Today removed from Client Home Overview with st
     // 2. Quiet day (totalToday === 0): also suppressed
     await openR6Route(page, {
       path: "/client-dashboard",
-      readyText: "Home",
+      readyText: "Dashboard",
       persona: "client-single",
       mocks: { liveMode: "quiet" },
     });
@@ -408,7 +408,7 @@ test.describe("F22: R10 Client My Territory pinning, persistence & cross-surface
     const guards = attachCrashGuards(page);
     await openR6Route(page, {
       path: "/client-dashboard",
-      readyText: "Home",
+      readyText: "Dashboard",
       persona: "client-single",
       mocks: { fieldProofMode: "populated", accountMapMode: "e42" },
     });
@@ -672,7 +672,7 @@ test.describe("F25: R13 Co-branded 2x canvas card copy, CORS fallback & PNG down
 
     await openR6Route(page, {
       path: "/client-dashboard",
-      readyText: "Home",
+      readyText: "Dashboard",
       persona: "client-single",
     });
 
@@ -952,7 +952,7 @@ test.describe("Cross-Feature Workflows & Mobile/Desktop Integrity (S9–S19)", (
       { width: 1440, height: 900 },
     ]) {
       for (const route of [
-        { path: "/client-dashboard", readyText: "Home" },
+        { path: "/client-dashboard", readyText: "Dashboard" },
         { path: "/brand-kit", readyText: "Live field talking points" },
         { path: "/reports/sku-scorecard", readyText: "Flavor & SKU Scorecard" },
         { path: "/account-map", readyText: "Coverage pins" },

@@ -34,7 +34,7 @@ import { useAlertStore } from "@/store/alertStore";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
 import useSparkRole from "@/hooks/useSparkRole";
-import { useViewOnly } from "@/hooks/useViewOnly";
+import { useViewOnly, useViewOnlyPending } from "@/hooks/useViewOnly";
 import { CanEdit } from "@/shared/ViewOnly";
 import { viewOnlyPageKind } from "./viewOnlyPages";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
@@ -1331,8 +1331,11 @@ export const SparkSidebar: React.FC = () => {
     };
   }, [isClient, token, tenantId, workspaceEpoch]);
 
+  // A view-only login has no agency links, and the server turns its question down.
+  const viewOnly = useViewOnly();
+  const viewOnlyPending = useViewOnlyPending();
   useEffect(() => {
-    if (!isClient || !token) {
+    if (!isClient || !token || viewOnly || viewOnlyPending) {
       setCapabilities(null);
       return;
     }
@@ -1357,7 +1360,7 @@ export const SparkSidebar: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isClient, token, tenantId, tenantUuid, workspaceEpoch]);
+  }, [isClient, token, tenantId, tenantUuid, workspaceEpoch, viewOnly, viewOnlyPending]);
 
   const showMultiAgencyLinks = shouldShowMultiAgencySidebarLinks({
     isClient,
@@ -1372,7 +1375,6 @@ export const SparkSidebar: React.FC = () => {
     tenantSlug,
     tenantMeta?.requestUrlName,
   );
-  const viewOnly = useViewOnly();
   const visibleSections: NavSection[] = SECTIONS.filter(
     (s) => (!s.adminOnly || !isClient) && (!s.clientOnly || isClient),
   ).map((s) => {

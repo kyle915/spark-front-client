@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import { withCountFields } from "./countFields";
 import {
   TENANT_A,
   TENANT_B,
@@ -408,7 +409,7 @@ export async function installSprintR2Mocks(
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ data }),
+        body: JSON.stringify({ data: withCountFields(data) }),
       });
     };
 
@@ -453,7 +454,7 @@ export async function installSprintR2Mocks(
                     recaps: 2,
                   },
                 ],
-                byState: [{ label: "TX", kind: "state", consumers: 145, recaps: 2 }],
+                byState: [{ label: "TX", kind: "named", consumers: 145, recaps: 2 }],
               }
             : {
                 total: totalMulti,
@@ -487,9 +488,9 @@ export async function installSprintR2Mocks(
                   },
                 ],
                 byState: [
-                  { label: "TX", kind: "state", consumers: 480, recaps: 7 },
-                  { label: "CO", kind: "state", consumers: 350, recaps: 6 },
-                  { label: "FL", kind: "state", consumers: 270, recaps: 5 },
+                  { label: "TX", kind: "named", consumers: 480, recaps: 7 },
+                  { label: "CO", kind: "named", consumers: 350, recaps: 6 },
+                  { label: "FL", kind: "named", consumers: 270, recaps: 5 },
                 ],
               };
 
@@ -752,220 +753,6 @@ export async function installSprintR2Mocks(
       return;
     }
 
-    if (operationName === "AdminInsightsOverviewQuery") {
-      const totalMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.consumers, 0);
-      const recapsMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.recaps, 0);
-      await fulfill({
-        currentBreakdown: {
-          total: state.chartMode === "empty" ? 0 : totalMulti,
-          recaps: state.chartMode === "empty" ? 0 : recapsMulti,
-          events: state.chartMode === "empty" ? 0 : recapsMulti,
-          storeCount: state.chartMode === "empty" ? 0 : 3,
-          stateCount: state.chartMode === "empty" ? 0 : 3,
-          byWeek:
-            state.chartMode === "empty"
-              ? []
-              : R2_WEEKLY_BUCKETS.map((b) => ({
-                  weekStart: mondayWeeksAgo(b.weeksAgo),
-                  consumers: b.consumers,
-                  recaps: b.recaps,
-                })),
-          byStore:
-            state.chartMode === "empty"
-              ? []
-              : [
-                  {
-                    label: "Whole Foods #104 — Austin, TX",
-                    kind: "named",
-                    consumers: 480,
-                    recaps: 7,
-                  },
-                  {
-                    label: "Sprouts #218 — Denver, CO",
-                    kind: "named",
-                    consumers: 350,
-                    recaps: 6,
-                  },
-                ],
-          byState:
-            state.chartMode === "empty"
-              ? []
-              : [
-                  { label: "TX", kind: "state", consumers: 480, recaps: 7 },
-                  { label: "CO", kind: "state", consumers: 350, recaps: 6 },
-                ],
-        },
-        priorBreakdown: {
-          total: state.chartMode === "empty" ? 0 : 960,
-          recaps: state.chartMode === "empty" ? 0 : 15,
-          events: state.chartMode === "empty" ? 0 : 15,
-          storeCount: state.chartMode === "empty" ? 0 : 3,
-          stateCount: state.chartMode === "empty" ? 0 : 3,
-          byWeek: [],
-          byStore: [],
-          byState: [],
-        },
-        tenantConversionKpis: {
-          sold: state.chartMode === "empty" ? 0 : 492,
-          engagements: state.chartMode === "empty" ? 0 : 1290,
-          pct: state.chartMode === "empty" ? null : 38.1,
-          previousSold: state.chartMode === "empty" ? 0 : 380,
-          previousEngagements: state.chartMode === "empty" ? 0 : 1090,
-          previousPct: state.chartMode === "empty" ? null : 34.9,
-          drySold: 0,
-          dryEngagements: 0,
-          dryRecaps: 0,
-          unpairedDryRecaps: 0,
-          recaps: state.chartMode === "empty" ? 0 : 18,
-          previousRecaps: state.chartMode === "empty" ? 0 : 14,
-          sparseNote: null,
-          currentLabel: "This period",
-          previousLabel: "prior window",
-        },
-        tenantChannelSplit: {
-          hasMultipleChannels: false,
-          retailRecaps: state.chartMode === "empty" ? 0 : 18,
-          onpremRecaps: 0,
-          fieldRecaps: 0,
-          totalRecaps: state.chartMode === "empty" ? 0 : 18,
-          storeEvents: state.chartMode === "empty" ? 0 : 18,
-          storeSampled: state.chartMode === "empty" ? 0 : totalMulti,
-          storeUnitsSold: state.chartMode === "empty" ? 0 : 492,
-          storeConversionBase: state.chartMode === "empty" ? 0 : 1290,
-          storeConversionPct: state.chartMode === "empty" ? null : 38.1,
-          storeDoorsHit: state.chartMode === "empty" ? 0 : 3,
-          retailEvents: state.chartMode === "empty" ? 0 : 18,
-          retailSampled: state.chartMode === "empty" ? 0 : totalMulti,
-          retailUnitsSold: state.chartMode === "empty" ? 0 : 492,
-          retailConversionPct: state.chartMode === "empty" ? null : 38.1,
-          retailDoorsHit: state.chartMode === "empty" ? 0 : 3,
-          onpremEvents: 0,
-          onpremSampled: 0,
-          onpremUnitsSold: 0,
-          onpremConversionPct: null,
-          onpremAccountSpend: 0,
-          onpremAccountsHit: 0,
-          fieldEvents: 0,
-          fieldSampled: 0,
-          fieldPeopleEngaged: 0,
-          fieldHours: 0,
-          fieldSamplesPerHour: null,
-          fieldAvgPerEvent: null,
-          fieldPurchaseIntentPct: null,
-          fieldVenuesHit: 0,
-        },
-        tenantActivationBreakdown: {
-          startDate: "2026-11-01",
-          endDate: "2026-11-30",
-          buckets: [
-            { key: "retail", label: "Retail", count: 18 },
-            { key: "onprem", label: "On-Premise", count: 4 },
-            { key: "event", label: "Event", count: 3 },
-          ],
-        },
-        tenantFieldCadence: {
-          scheduledNext7: 9,
-          approvedRecapsLast7: 14,
-          scheduleStart: "2026-12-01",
-          scheduleEnd: "2026-12-07",
-          approvedStart: "2026-11-24",
-          approvedEnd: "2026-11-30",
-        },
-        tenantKpiComparison: {
-          period: "month",
-          currentLabel: "This month",
-          previousLabel: "Last month",
-          sparseNote: null,
-          current: {
-            events: 18,
-            recaps: 18,
-            consumersReached: 1290,
-            samplesDistributed: 1420,
-            productsSold: 492,
-            cansSold: 492,
-            packsSold: 0,
-            totalEngagements: 1290,
-            firstTimeConsumers: 820,
-            brandAwareConsumers: 470,
-            willingToPurchase: 940,
-            program: {
-              recaps: 18,
-              demos: 18,
-              consumersSampled: 1290,
-              unitsSold: 492,
-              cansSold: 492,
-              packsSold: 0,
-              conversionPct: 38.1,
-              dryDemos: 0,
-              dryPeopleEngaged: 0,
-              firstTimeConsumers: 820,
-              firstTimeBase: 1290,
-              brandAwareConsumers: 470,
-              willingToPurchase: 940,
-            },
-          },
-          previous: {
-            events: 14,
-            recaps: 14,
-            consumersReached: 980,
-            samplesDistributed: 1080,
-            productsSold: 380,
-            cansSold: 380,
-            packsSold: 0,
-            totalEngagements: 980,
-            firstTimeConsumers: 610,
-            brandAwareConsumers: 370,
-            willingToPurchase: 710,
-            program: {
-              recaps: 14,
-              demos: 14,
-              consumersSampled: 980,
-              unitsSold: 380,
-              cansSold: 380,
-              packsSold: 0,
-              conversionPct: 34.9,
-              dryDemos: 0,
-              dryPeopleEngaged: 0,
-              firstTimeConsumers: 610,
-              firstTimeBase: 980,
-              brandAwareConsumers: 370,
-              willingToPurchase: 710,
-            },
-          },
-        },
-        tenantSkuPulse: {
-          mode: "samples",
-          totalSamples: 1420,
-          items: [
-            { product: "Citrus Spark 12oz", samples: 840 },
-            { product: "Berry Reserve 12oz", samples: 580 },
-          ],
-        },
-        tenantWhatChanged: {
-          text: "Consumers sampled rose 32% against the prior window.",
-          source: "deterministic",
-          previousStartDate: "2026-10-01",
-          previousEndDate: "2026-10-30",
-          conversionDeltaPts: 3.2,
-          drivers: [],
-        },
-        tenantCallouts: [],
-        monthHighlight: null,
-        tenantStoreInsights: {
-          recommendations: [],
-          alerts: [],
-        },
-        tenantWeeklySummary: {
-          weekStart: "2026-11-15",
-          weekEnd: "2026-11-21",
-          isDraft: false,
-          reviewedAt: "2026-11-22T10:00:00Z",
-          text: "18 retail demos ran across Austin and Denver last week with 38% conversion.",
-        },
-      });
-      return;
-    }
-
     if (operationName === "ProgramReportOverviewQuery") {
       const totalMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.consumers, 0);
       const recapsMulti = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.recaps, 0);
@@ -1002,6 +789,10 @@ export async function installSprintR2Mocks(
             brandAwarenessBase: isEmpty ? 0 : 900,
             purchaseIntentBase: isEmpty ? 0 : 900,
           },
+          performanceInsights: {
+            willingToPurchase: isEmpty ? 0 : 668,
+            knewAboutBrand: isEmpty ? 0 : 554,
+          },
         },
         ...(comparePrior
           ? {
@@ -1013,6 +804,10 @@ export async function installSprintR2Mocks(
                   purchaseIntent: isEmpty ? null : 69.5,
                   brandAwarenessBase: isEmpty ? 0 : 720,
                   purchaseIntentBase: isEmpty ? 0 : 720,
+                },
+                performanceInsights: {
+                  willingToPurchase: isEmpty ? 0 : 500,
+                  knewAboutBrand: isEmpty ? 0 : 418,
                 },
               },
             }
@@ -1060,10 +855,10 @@ export async function installSprintR2Mocks(
           byState: isEmpty
             ? []
             : isSingle
-              ? [{ label: "TX", kind: "state", consumers: 145, recaps: 2 }]
+              ? [{ label: "TX", kind: "named", consumers: 145, recaps: 2 }]
               : [
-                  { label: "TX", kind: "state", consumers: 480, recaps: 7 },
-                  { label: "CO", kind: "state", consumers: 350, recaps: 6 },
+                  { label: "TX", kind: "named", consumers: 480, recaps: 7 },
+                  { label: "CO", kind: "named", consumers: 350, recaps: 6 },
                 ],
         },
         ...(hasPrior
@@ -1580,10 +1375,9 @@ export async function installSprintR2Mocks(
       return;
     }
 
-    // ── R2-Charts: ConsumerBreakdownQuery & ConsumersPerEventQuery ──────────
+    // ── R2-Charts: ConsumerBreakdownQuery ──────────
     if (
       operationName === "ConsumerBreakdownQuery" ||
-      operationName === "ConsumersPerEventQuery" ||
       queryText.includes("tenantConsumerBreakdown")
     ) {
       if (state.chartMode === "empty") {
@@ -2209,6 +2003,9 @@ export async function installSprintR2Mocks(
             recaps: 18,
             sampled: 1290,
             sold: 492,
+            conversionSold: 492,
+            conversionBase: 1290,
+            conversionPct: 38.1,
             hours: 72,
             samplesPerHour: 17.9,
             unitsPerHour: 6.8,
@@ -3749,8 +3546,8 @@ export async function installSprintR2Mocks(
             mixed: 0,
             unlikely: 0,
             unknown: 0,
-            likelyPct: null,
           },
+          commentTone: null,
           topObjections: [],
           topCompetitors: [],
           topThemes: [],
@@ -3770,8 +3567,6 @@ export async function installSprintR2Mocks(
     ) {
       await fulfill({
         tenantSentiment: {
-          overallSentiment: "positive",
-          positivePct: 86,
           summary: "Shoppers highlighted the crisp citrus finish and zero-sugar profile.",
           sampleSize: 42,
           themes: [{ label: "Citrus flavor", tone: "positive" }],

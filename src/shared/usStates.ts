@@ -1,65 +1,7 @@
-export interface UsStateOption {
-  code: string;
-  name: string;
-}
+import { chainLabel, chainRowKey, inChains, storeNameOf, walkinPlace } from "./chainNames";
+import { US_STATE_CODES } from "./usStateList";
 
-export const US_STATES: readonly UsStateOption[] = [
-  { code: "AL", name: "Alabama" },
-  { code: "AK", name: "Alaska" },
-  { code: "AZ", name: "Arizona" },
-  { code: "AR", name: "Arkansas" },
-  { code: "CA", name: "California" },
-  { code: "CO", name: "Colorado" },
-  { code: "CT", name: "Connecticut" },
-  { code: "DE", name: "Delaware" },
-  { code: "DC", name: "District of Columbia" },
-  { code: "FL", name: "Florida" },
-  { code: "GA", name: "Georgia" },
-  { code: "HI", name: "Hawaii" },
-  { code: "ID", name: "Idaho" },
-  { code: "IL", name: "Illinois" },
-  { code: "IN", name: "Indiana" },
-  { code: "IA", name: "Iowa" },
-  { code: "KS", name: "Kansas" },
-  { code: "KY", name: "Kentucky" },
-  { code: "LA", name: "Louisiana" },
-  { code: "ME", name: "Maine" },
-  { code: "MD", name: "Maryland" },
-  { code: "MA", name: "Massachusetts" },
-  { code: "MI", name: "Michigan" },
-  { code: "MN", name: "Minnesota" },
-  { code: "MS", name: "Mississippi" },
-  { code: "MO", name: "Missouri" },
-  { code: "MT", name: "Montana" },
-  { code: "NE", name: "Nebraska" },
-  { code: "NV", name: "Nevada" },
-  { code: "NH", name: "New Hampshire" },
-  { code: "NJ", name: "New Jersey" },
-  { code: "NM", name: "New Mexico" },
-  { code: "NY", name: "New York" },
-  { code: "NC", name: "North Carolina" },
-  { code: "ND", name: "North Dakota" },
-  { code: "OH", name: "Ohio" },
-  { code: "OK", name: "Oklahoma" },
-  { code: "OR", name: "Oregon" },
-  { code: "PA", name: "Pennsylvania" },
-  { code: "RI", name: "Rhode Island" },
-  { code: "SC", name: "South Carolina" },
-  { code: "SD", name: "South Dakota" },
-  { code: "TN", name: "Tennessee" },
-  { code: "TX", name: "Texas" },
-  { code: "UT", name: "Utah" },
-  { code: "VT", name: "Vermont" },
-  { code: "VA", name: "Virginia" },
-  { code: "WA", name: "Washington" },
-  { code: "WV", name: "West Virginia" },
-  { code: "WI", name: "Wisconsin" },
-  { code: "WY", name: "Wyoming" },
-];
-
-export const US_STATE_CODES: ReadonlySet<string> = new Set(
-  US_STATES.map((s) => s.code),
-);
+export { US_STATE_CODES, US_STATES, type UsStateOption } from "./usStateList";
 
 /**
  * Normalize US state codes (uppercase 2-letter alpha, deduped in order).
@@ -82,7 +24,8 @@ export function normalizeTerritoryStates(
 }
 
 /**
- * Normalize retail chain names (collapsed whitespace, case-insensitively deduped).
+ * Retail chain names, each chain once ("HEB" and "H-E-B" are one), in the
+ * spelling it was first chosen in.
  * Mirrors `spark-api/utils/graphql/territory.py:normalize_chains`.
  */
 export function normalizeTerritoryChains(
@@ -93,7 +36,7 @@ export function normalizeTerritoryChains(
   for (const raw of chains) {
     const cleaned = (raw ?? "").replace(/\s+/g, " ").trim();
     if (!cleaned) continue;
-    const key = cleaned.toLowerCase();
+    const key = chainRowKey(cleaned) || cleaned.toLowerCase();
     if (!seen.has(key)) {
       seen.add(key);
       out.push(cleaned);
@@ -101,6 +44,10 @@ export function normalizeTerritoryChains(
   }
   return out;
 }
+
+/** The chains behind a list of store names, each once, by its report name. */
+export const chainsInStoreNames = (names: readonly (string | null | undefined)[]) =>
+  normalizeTerritoryChains(names.map((name) => chainLabel(storeNameOf([name]))));
 
 const ADDRESS_STATE_ZIP_RE = /,\s*([A-Za-z]{2})\s*(?:\d{5}(?:-\d{4})?)?(?:\s*,\s*USA?)?$/i;
 const ADDRESS_STATE_TOKEN_RE = /(?:,|\s)\s*([A-Za-z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*$/;
@@ -149,7 +96,8 @@ export interface TerritoryFilterScope {
  * Mirror backend territory filter semantics:
  * - Both `states` and `chains` empty -> matches everything.
  * - `states` non-empty -> stateCode (or extracted address state) must be in `states`.
- * - `chains` non-empty -> at least one retailerName must contain one of `chains` (case-insensitive).
+ * - `chains` non-empty -> the store is in one of the chains. The first real name in
+ *   `retailerNames` decides, and "Target" is not "Target Liquor".
  * - Both non-empty -> AND across states and chains.
  */
 export function matchesTerritory(
@@ -169,19 +117,7 @@ export function matchesTerritory(
     if (!resolved || !states.includes(resolved)) return false;
   }
 
-  if (chains.length > 0) {
-    const names = (item.retailerNames ?? [])
-      .map((n) => (n ?? "").trim().toLowerCase())
-      .filter(Boolean);
-    if (names.length === 0) return false;
-    const hit = chains.some((chain) => {
-      const needle = chain.toLowerCase();
-      return names.some((name) => name.includes(needle));
-    });
-    if (!hit) return false;
-  }
-
-  return true;
+  return inChains(storeNameOf(item.retailerNames ?? []), chains, item.address);
 }
 
 export interface TerritoryEventLike {
@@ -216,7 +152,7 @@ export function matchesTerritoryEvent(
         event.retailer?.name,
         event.request?.retailer?.name,
         event.request?.retailerName,
-        event.name,
+        walkinPlace(event.name),
       ],
     },
     scope,

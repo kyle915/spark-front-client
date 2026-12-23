@@ -188,6 +188,7 @@ export interface TrackerFilterContextInput {
   rmmLabel?: string | null;
   typeFilter: string;
   planName?: string | null;
+  chain?: string | null;
   search: string;
   isClient?: boolean;
 }
@@ -213,6 +214,10 @@ export function formatTrackerFilterContextLabel(
 
   if (opts.planName && opts.planName.trim()) {
     parts.push(`Plan: ${opts.planName.trim()}`);
+  }
+
+  if (opts.chain) {
+    parts.push(opts.chain);
   }
 
   if (opts.schedulingFilter && opts.schedulingFilter !== "all") {

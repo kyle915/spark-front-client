@@ -27,9 +27,12 @@ describe("Wave 19: Data Credibility, Sub-Report Cohesion, Zero-Waterfall Speed &
         tenantUuid: "u-1",
         tenantName: "Tiny Outlier",
         recapsApproved: 1,
+        eventsApproved: 1,
         consumersSampled: 10,
         unitsSold: 9,
         conversionPct: 90.0,
+        conversionSold: 9,
+        conversionBase: 10,
         spendAmount: 300,
         budgetTarget: 1000,
         pacingPct: 30,
@@ -42,9 +45,12 @@ describe("Wave 19: Data Credibility, Sub-Report Cohesion, Zero-Waterfall Speed &
         tenantUuid: "u-2",
         tenantName: "Mature Workhorse",
         recapsApproved: 12,
+        eventsApproved: 12,
         consumersSampled: 450,
         unitsSold: 180,
         conversionPct: 40.0,
+        conversionSold: 180,
+        conversionBase: 450,
         spendAmount: 4200,
         budgetTarget: 5000,
         pacingPct: 84,
@@ -90,8 +96,8 @@ describe("Wave 19: Data Credibility, Sub-Report Cohesion, Zero-Waterfall Speed &
     expect(buyerSrc).toContain("computeMicroBarPct");
 
     const portSrc = readSrc("src/components/pages/portfolio/SparkPortfolio.tsx");
-    expect(portSrc).toContain("consumersSampledDeltaPct");
-    expect(portSrc).toContain("unitsSoldDeltaPct");
+    expect(portSrc).toContain("priorTotalConsumersSampled");
+    expect(portSrc).toContain("priorTotalUnitsSold");
     expect(portSrc).toContain("conversionDeltaPp");
 
     const shelfSrc = readSrc("src/components/pages/reports/ShelfVoicePage.tsx");
@@ -99,19 +105,18 @@ describe("Wave 19: Data Credibility, Sub-Report Cohesion, Zero-Waterfall Speed &
   });
 
   it("Item 3: cleans embedded Program Report chrome, syncs horizon 2-way, removes duplicate Copy card and 22px card radii", () => {
+    expect(
+      readSrc("src/components/pages/dashboard-event/useProgramPeriod.ts"),
+    ).toContain("useReportingPeriodStore");
     const dashSrc = readSrc(
-      "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
+      "src/components/pages/dashboard-event/ProgramDashboard.tsx",
     );
-    expect(dashSrc).toContain("useReportingPeriodStore");
     expect(dashSrc).toContain("fixedWindow={reportWindow}");
 
     const snapSrc = readSrc(
       "src/components/pages/client-dashboard/ClientProgramSnapshot.tsx",
     );
     expect(snapSrc).toContain("if (hideDuplicateKpis && embeddedInCard)");
-
-    const storeInsightsSrc = readSrc("src/components/ai/StoreInsightsCards.tsx");
-    expect(storeInsightsSrc).not.toContain("borderRadius: 22");
 
     const execStripSrc = readSrc(
       "src/components/insights/ExecutiveInsightsStrip.tsx",

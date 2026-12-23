@@ -80,15 +80,19 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
     formatValue,
   });
 
+  // The tag tells venues from stores, so a list of only venues needs none.
+  const mixed = items.some((item) => !item.venue && !item.quiet);
+
   return (
     <ul
       role="list"
       aria-label={ariaLabel}
       data-ranked-bar-list="true"
-      className="m-0 p-0 list-none flex flex-col gap-1.5"
+      className="@container m-0 p-0 list-none flex flex-col gap-1.5"
     >
       {items.map((item, idx) => {
-        const clickable = Boolean(!item.quiet && (item.href || onRowSelect));
+        // An event venue has no store page or filter to open.
+        const clickable = Boolean(!item.quiet && !item.venue && (item.href || onRowSelect));
         const fillBg = item.quiet
           ? "rgba(var(--spark-ink-rgb), 0.045)"
           : item.isLeader
@@ -105,7 +109,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
                 background: fillBg,
               }}
             />
-            <span className="relative z-[1] flex items-center gap-2 min-w-0 flex-1 pr-3">
+            <span className={`relative z-[1] flex items-center gap-x-2 min-w-0 flex-1 pr-3 ${item.sublabel ? "flex-wrap" : ""}`}>
               <span
                 className={`text-sm leading-snug break-words ${
                   item.quiet
@@ -122,7 +126,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
               >
                 {item.label}
               </span>
-              {item.venue ? (
+              {item.venue && mixed ? (
                 <span
                   className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium shrink-0"
                   style={{
@@ -136,7 +140,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
               ) : null}
               {item.sublabel ? (
                 <span
-                  className="hidden sm:inline text-xs truncate"
+                  className="hidden sm:inline text-xs"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   · {item.sublabel}
@@ -186,7 +190,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
 
         if (clickable && item.href) {
           return (
-            <li key={item.key} className="group/row flex items-center gap-1.5">
+            <li key={item.key} className="group/row relative flex flex-wrap items-center gap-1.5">
               <Link
                 to={item.href}
                 onClick={(e) => {
@@ -200,15 +204,16 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
               >
                 {content}
               </Link>
-              {actionEl ? <RowRevealAction label={item.label}>{actionEl}</RowRevealAction> : null}
+              {actionEl ? <RowRevealAction label={item.label} overRow>{actionEl}</RowRevealAction> : null}
             </li>
           );
         }
 
         if (clickable && onRowSelect) {
           return (
-            <li key={item.key} className="group/row flex items-center gap-1.5">
+            <li key={item.key} className="group/row relative flex flex-wrap items-center gap-1.5">
               <button
+                data-print-keep
                 type="button"
                 onClick={() => onRowSelect(rows[idx], idx)}
                 className={`${rowClass} flex-1 min-w-0 border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]`}
@@ -217,17 +222,17 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
               >
                 {content}
               </button>
-              {actionEl ? <RowRevealAction label={item.label}>{actionEl}</RowRevealAction> : null}
+              {actionEl ? <RowRevealAction label={item.label} overRow>{actionEl}</RowRevealAction> : null}
             </li>
           );
         }
 
         return (
-          <li key={item.key} className="group/row flex items-center gap-1.5">
+          <li key={item.key} className="group/row relative flex flex-wrap items-center gap-1.5">
             <div className={`${rowClass} flex-1 min-w-0`} style={rowStyle} title={item.label}>
               {content}
             </div>
-            {actionEl ? <RowRevealAction label={item.label}>{actionEl}</RowRevealAction> : null}
+            {actionEl ? <RowRevealAction label={item.label} overRow>{actionEl}</RowRevealAction> : null}
           </li>
         );
       })}

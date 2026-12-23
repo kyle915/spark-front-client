@@ -267,7 +267,7 @@ describe("cohortAndRepeatHelpers", () => {
     const csv = buildRepeatCurveCsv(curve);
     expect(csv).toContain("Section,Bucket / Store,State,Retailer");
     expect(csv).toContain("Visit Ordinal,Visit #1");
-    expect(csv).toContain("Rebook Cadence Gap,4-6 weeks");
+    expect(csv).toContain("Weeks between demos,4-6 weeks");
     expect(csv).toContain("1-Visit Winner,'=HYPERLINK(http://bad),TX,H-E-B");
 
     const brief = formatCohortAndCadenceBrief({
@@ -296,9 +296,9 @@ describe("cohortAndRepeatHelpers", () => {
     expect(brief).toContain(
       "Cohort & Repeat-Visit Performance Brief (2026-11-10 to 2026-12-10)",
     );
-    expect(brief).toContain("Program Benchmark: 1 retailer banners");
+    expect(brief).toContain("Program Benchmark: 1 retailer ·");
     expect(brief).toContain("Sweet Spot: Visit #2 peaks at 44.5% conversion");
-    expect(brief).toContain("Visit #1 (36.5% conv, n=25) → Visit #2 (44.5% conv, n=20)");
+    expect(brief).toContain("Visit #1 (36.5% conv, 25 demos) → Visit #2 (44.5% conv, 20 demos)");
     expect(brief).toContain("Top 1-Visit Winners to Rebook (1 total)");
   });
 
@@ -308,7 +308,7 @@ describe("cohortAndRepeatHelpers", () => {
       "utf8",
     );
     expect(sparkReports).toContain("TerritoryScopeOverrideProvider");
-    expect(sparkReports).toContain("onCrossFilterState={toggleCrossState}");
+    expect(sparkReports).toContain("onCrossFilterState={crossFilterState}");
 
     const consumerCharts = readFileSync(
       resolve(__dirname, "../../charts/ConsumerCharts.tsx"),

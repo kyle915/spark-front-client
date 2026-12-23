@@ -847,6 +847,13 @@ describe("Wave 15 Item #6a — SparkComplianceQueue side-by-side preview triage,
       );
     });
     expect(dom.container.textContent).toContain("Select unscanned (1)");
+    // The type filter no longer offers IDs; the old row still shows under all types.
+    const typeOptions = dom
+      .findAll(dom.container, (n) => n.tagName === "OPTION")
+      .map((n) => n.textContent.trim());
+    expect(typeOptions).toContain("Food Handler Card");
+    expect(typeOptions).not.toContain("Government ID");
+    expect(typeOptions).not.toContain("Driver's License");
     // Two rows, one scan button: the certificate's.
     const scanButtons = () =>
       dom.findAll(

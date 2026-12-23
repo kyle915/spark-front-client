@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   aggregateSkuSalesBreakdown,
   DEFAULT_VISIBLE_BREAKDOWN_ROWS,
+  PURCHASE_INTENT_BASE_NOTE,
   sliceBreakdownRowsWithToggle,
   UNATTRIBUTED_SOLD_ROW_KEY,
   UNATTRIBUTED_SOLD_ROW_LABEL,
@@ -65,7 +66,6 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
         label: UNATTRIBUTED_SOLD_ROW_LABEL,
         value: 611,
         quiet: true,
-        sublabel: "combined-total recaps",
       },
     ]);
 
@@ -97,8 +97,7 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
       unattributedSold: agg.unattributedSold,
       productSoldTotal: agg.productSoldTotal,
     });
-    expect(note).toContain("611 of 616 units sold (99.2%)");
-    expect(note).toContain("5 were logged per SKU");
+    expect(note).toBe("611 of 616 units sold were recorded as one total, not by product.");
   });
 
   it("keeps an honest reconciliation row even when zero units were logged per SKU", () => {
@@ -128,7 +127,7 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
         unattributedSold: agg.unattributedSold,
         productSoldTotal: agg.productSoldTotal,
       }),
-    ).toContain("All 420 units sold came from multi-SKU demos");
+    ).toBe("All 420 units sold were recorded as one total, not by product.");
   });
 
   it("removes the silent 12-SKU cutoff and preserves accurate shares + reconciliation row across toggle", () => {
@@ -169,20 +168,16 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
     expect(topCollapsed.shareText).toBe(topExpanded.shareText);
   });
 
-  it("wires limit 200, unattributed reconciliation, Show all toggle, and sampled companion into ProgramPerformanceStage", () => {
-    const stageSrc = readFileSync(
-      resolve(__dirname, "ProgramPerformanceStage.tsx"),
-      "utf8",
-    );
-    expect(stageSrc).toContain("limit: 200");
-    expect(stageSrc).toContain("unattributedUnitsSold");
-    expect(stageSrc).toContain("sliceBreakdownRowsWithToggle");
-    expect(stageSrc).toContain("data-unattributed-sold-note");
-    expect(stageSrc).toContain("data-unattributed-conversion-note");
-    expect(stageSrc).toContain("data-sampled-skus-companion");
-    expect(stageSrc).toContain("View Samples by Product");
-    expect(stageSrc).toContain('to="/reports/sku-scorecard"');
-    expect(stageSrc).not.toContain('to="/reports/skus"');
+  it("wires limit 200, unattributed reconciliation, the missing-units notes and the sampled companion into the ranked lists", () => {
+    const src = readFileSync(resolve(__dirname, "StageRankedLists.tsx"), "utf8");
+    expect(src).toContain("limit: 200");
+    expect(src).toContain("unattributedUnitsSold");
+    expect(src).toContain("data-unattributed-sold-note");
+    expect(src).toContain("data-unattributed-conversion-note");
+    expect(src).toContain("data-sampled-skus-companion");
+    expect(src).toContain("View samples by product");
+    expect(src).toContain('to="/reports/sku-scorecard"');
+    expect(src).not.toContain('to="/reports/skus"');
   });
 
   it("pulls all active SKUs into conversionPct even on multi-SKU combined-total demos and guards >100% shelf-can fallbacks", () => {
@@ -281,14 +276,22 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
       unattributedSold: agg.unattributedSold,
       productSoldTotal: agg.productSoldTotal,
     });
-    expect(convNote).toContain("669 of 679 units sold (98.5%)");
-    expect(convNote).toContain("sample share");
+    expect(convNote).toContain("669 of 679 units sold were recorded as one total");
+    expect(convNote).toContain("based on its samples");
 
     const allCombinedNote = unattributedConversionNoteCopy({
       attributedSold: 0,
       unattributedSold: 420,
       productSoldTotal: 420,
     });
-    expect(allCombinedNote).toContain("Multi-SKU demos logged 420 units sold");
+    expect(allCombinedNote).toContain("All 420 units sold were recorded as one total");
+  });
+});
+
+describe("purchase intent note", () => {
+  it("describes the base the server uses: approved recaps only, for everyone", () => {
+    expect(PURCHASE_INTENT_BASE_NOTE).toBe(
+      "The percent is of people sampled on approved recaps where a purchase intent answer was recorded.",
+    );
   });
 });

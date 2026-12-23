@@ -1284,19 +1284,7 @@ a.spark-upcoming-row:focus-visible {
   margin-top: 6px;
 }
 
-/* Dashboard twin panels: what starts today beside what needs someone.
-   One line per item, the reason in words on the right. */
-.spark-twin {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-@media (min-width: 1024px) {
-  .spark-twin {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+/* Dashboard panels: one line per item, the reason in words on the right. */
 .spark-panel {
   padding: 0;
   overflow: hidden;
@@ -1307,6 +1295,46 @@ a.spark-upcoming-row:focus-visible {
   justify-content: space-between;
   gap: 1rem;
   padding: 1rem 1.25rem 0.75rem;
+}
+/* One heading rule for the dashboard, client Home and the full report: a
+   section's title and the line under it, then a heading inside a section. */
+.spark-section-title {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--spark-text);
+}
+@media (min-width: 640px) {
+  .spark-section-title {
+    font-size: 1.125rem;
+  }
+}
+.spark-section-note {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--spark-text-meta);
+}
+.spark-section-subtitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--spark-text);
+}
+/* What a section says when it has nothing to show. No card is drawn round it. */
+.spark-section-line {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--spark-text-meta);
+}
+.spark-card:has([data-section-empty]) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
 }
 .spark-panel-title {
   margin: 0;
@@ -1629,54 +1657,207 @@ a.spark-upcoming-row:focus-visible {
   box-shadow: 0 1px 2px rgba(20, 22, 15, 0.08), 0 0 0 1px rgba(20, 22, 15, 0.06);
 }
 
-/* Dashboard page frame. Full page width on every screen; from 1280px the
-   working detail (sheets, staffing, time clock) sits beside the top ops
-   triage row while Program Analytics (#performance) spans full width below. */
+/* Dashboard and client Home share one page frame: a single column at full
+   width. The control row stays on screen; so do the links into the report. */
 .spark-dash {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: 1.5rem;
+  --spark-dash-bar-h: 104px;
+  /* Holds screen-reader text inside the scroller. Loose, it made the app frame
+     scrollable and a section link pushed the top bar off screen. */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
   width: 100%;
-  max-width: none;
 }
 .spark-dash > * {
   min-width: 0;
 }
-.spark-dash-rail:empty,
-.spark-dash-rail:not(:has([data-rail-card])) {
+.spark-dash-anchor,
+.spark-dash [id^="report-"] {
+  scroll-margin-top: var(--spark-dash-bar-h);
+}
+.spark-dash-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+  margin: -1rem -1.5rem 0;
+  padding: 0.5rem 1.5rem;
+  border-bottom: 1px solid var(--spark-hairline, var(--spark-border));
+}
+.spark-dash-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* The Shelf link shows once the page has something about the shelf. */
+body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   display: none;
 }
-@media (min-width: 1280px) {
-  .spark-dash {
-    max-width: none;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "top"
-      "rest";
-    column-gap: 1.5rem;
-    align-items: start;
-  }
-  .spark-dash:has(.spark-dash-rail [data-rail-card]) {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-areas:
-      "top rail"
-      "rest rest";
-  }
-  .spark-dash-top {
-    grid-area: top;
-  }
-  .spark-dash-rest {
-    grid-area: rest;
-  }
-  .spark-dash-rail {
-    grid-area: rail;
-    /* Line the first card up with the first card on the left, under the title. */
-    padding-top: 4.75rem;
+.spark-dash-links {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  flex-basis: 100%;
+}
+@media (min-width: 1024px) {
+  .spark-dash-bar {
+    margin: -1.5rem -2.25rem 0;
+    padding-inline: 2.25rem;
   }
 }
-@media (min-width: 1600px) {
-  .spark-dash:has(.spark-dash-rail [data-rail-card]) {
-    grid-template-columns: minmax(0, 1fr) 380px;
+/* Wide enough for everything on one line. */
+@media (min-width: 1800px) {
+  .spark-dash {
+    --spark-dash-bar-h: 72px;
+  }
+  .spark-dash-links {
+    order: 1;
+    flex: 1 1 0;
+  }
+  .spark-dash-controls {
+    order: 2;
+  }
+}
+/* On a phone the page itself scrolls and the top bar stays, so this row does not. */
+@media (max-width: 767px) {
+  .spark-dash {
+    --spark-dash-bar-h: 72px;
+  }
+  .spark-dash-bar {
+    position: static;
+  }
+  .spark-dash-controls {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 639px) {
+  .spark-dash-bar {
+    margin: -0.75rem -1.25rem 0;
+    padding-inline: 1.25rem;
+  }
+}
+
+/* On a phone each section of the results page is one row: its title, one figure
+   and an arrow. Wider screens and paper get the section itself. */
+.phone-fold:not(:has(> .phone-fold-body > :is(:not(:empty), [aria-hidden="true"]))) {
+  display: none; /* a section with nothing in it leaves no row and no gap */
+}
+.phone-fold-bar {
+  margin: 0;
+}
+.phone-fold-bar > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 64px; /* room for the figure, so the row does not grow when it arrives */
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--spark-border);
+  border-radius: 14px;
+  background: var(--spark-surface);
+  color: var(--spark-text);
+  text-align: left;
+  cursor: pointer;
+}
+.phone-fold-bar svg {
+  flex: none;
+  color: var(--spark-text-meta);
+}
+.phone-fold-title {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.phone-fold-number {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--spark-text-secondary);
+}
+[data-phone-fold="open"] > .phone-fold-bar svg {
+  transform: rotate(180deg);
+}
+@media screen {
+  [data-phone-fold="open"] :is([data-fold-title], :has(> [data-fold-title]:only-child)) {
+    display: none; /* the row above already says it */
+  }
+  [data-phone-fold="open"] > .phone-fold-bar {
+    margin-bottom: 0.5rem;
+  }
+}
+@media print {
+  .phone-fold-bar {
+    display: none;
+  }
+  .phone-fold-body {
+    display: block !important;
+    content-visibility: visible;
+  }
+}
+
+/* Today, staff only: cards of one height, side by side from a laptop up. A card
+   that has nothing to say leaves no gap, because the others share its width. */
+.spark-dash-today {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+@media (min-width: 1200px) {
+  .spark-dash-today {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .spark-dash-today > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .spark-dash-today > .phone-fold,
+  .spark-dash-today .phone-fold-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .spark-dash-today .phone-fold-body,
+  .spark-dash-today .phone-fold-body > * {
+    flex: 1;
+  }
+  /* A card with one line in it stays that short beside a taller one. */
+  .spark-dash-today .phone-fold-body > .is-quiet {
+    flex: none;
+  }
+}
+
+/* Folded rows read as one list, 10px apart, and an open section keeps a card's
+   distance from the row after it. */
+@media screen and (max-width: 639.98px) {
+  .phone-fold-group {
+    gap: 0.625rem;
+  }
+  .phone-fold-group > [data-phone-fold="open"]:not(:last-child) {
+    margin-block-end: 0.625rem;
+  }
+  .spark-dash > .phone-fold-group {
+    margin-block-end: -0.625rem;
+  }
+  :is(.space-y-5, .space-y-6) > :is(.phone-fold, .phone-fold-group):not(:last-child) {
+    margin-block-end: 1.25rem;
+  }
+  :is(.space-y-5, .space-y-6) > :is(.phone-fold, .phone-fold-group) + :is(.phone-fold, .phone-fold-group) {
+    margin-block-start: -0.625rem;
+  }
+  :is(.space-y-5, .space-y-6) > :is([data-phone-fold="open"], :has(> [data-phone-fold="open"]:last-child)) + :is(.phone-fold, .phone-fold-group) {
+    margin-block-start: 0;
   }
 }
 
@@ -3580,6 +3761,17 @@ main:not(.recap-doc-body)::-webkit-scrollbar-thumb,
 }
 .spark-scroll-fade::-webkit-scrollbar {
   display: none;
+}
+
+/* A table wider than its card: the edge fades while there is more to the side. */
+.spark-wide-table {
+  overflow-x: auto;
+}
+@media screen {
+  .spark-wide-table[data-more] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
 }
 
 /* Readability floor: keep legacy 8–11.5px arbitrary sizes at 12px minimum. */

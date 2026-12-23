@@ -1,5 +1,6 @@
 import { formatClientSafeRecapTitle } from "./clientRecapTitle";
 import { toStateCode } from "./recapListHelpers";
+import { cityCase } from "@/lib/placeNames";
 
 /**
  * Reads the store and the place out of the retailer, title and address a
@@ -44,25 +45,6 @@ const BARE_CITY_STATE = /^([^,\d]+?)\s*,\s*([A-Za-z]{2})$/;
 const STREET_WORD =
   /\b(?:st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|hwy|highway|pkwy|parkway|way|ct|court|pl|place|cir|circle|ter|terrace|sq|square|trl|trail|pike|loop|fwy|freeway|expwy|expressway|route|rte)\b/i;
 const LEADING_NUMBER = /^\d+[A-Za-z]?(?:-\d+)?\s+\S/;
-
-const CITY_ACRONYMS = new Set(["LA", "NYC", "SF", "DC", "SLC"]);
-const SMALL_WORDS = new Set(["of", "the", "and", "on", "by", "de", "del"]);
-
-/** "POMONA" → "Pomona". A city already in mixed case is left alone. */
-function cityCase(city: string): string {
-  if (CITY_ACRONYMS.has(city)) return city;
-  if (city !== city.toUpperCase() && city !== city.toLowerCase()) return city;
-  return city
-    .toLowerCase()
-    .replace(/[a-z]+/g, (word, at: number, all: string) => {
-      if (at > 0 && all[at - 1] === "'" && word === "s") return word;
-      if (at > 0 && SMALL_WORDS.has(word)) return word;
-      const cap = word[0].toUpperCase() + word.slice(1);
-      return /^Mc[a-z]{3}/.test(cap)
-        ? `Mc${cap[2].toUpperCase()}${cap.slice(3)}`
-        : cap;
-    });
-}
 
 function clean(value: string | null | undefined): string {
   const text = (value ?? "").replace(/\s+/g, " ").trim();

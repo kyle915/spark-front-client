@@ -98,8 +98,8 @@ describe("Track C frontend intelligence & workflow upgrades", () => {
   it("maps and groups all 5 Track C weekly insight codes cleanly", () => {
     expect(insightLabel("msrp_price_drift")).toBe("Price drift");
     expect(insightLabel("market_stock_runway")).toBe("Stock runway");
-    expect(insightLabel("store_fatigue_rebook")).toBe("Rebook cadence");
-    expect(insightLabel("sku_retailer_mismatch")).toBe("SKU breakout");
+    expect(insightLabel("store_fatigue_rebook")).toBe("Repeat visits");
+    expect(insightLabel("sku_retailer_mismatch")).toBe("Strong product");
     expect(insightLabel("rebate_budget_cap")).toBe("Rebate cap");
 
     const { goBack, fix } = groupRecommendations([
@@ -135,7 +135,8 @@ describe("Track C frontend intelligence & workflow upgrades", () => {
     expect(reports).toContain("<VoiceIntelligencePanel");
 
     const weekly = readSrc("components/ai/WeeklySummaryCard.tsx");
-    expect(weekly).toContain("tenantWeeklyNarration");
+    // The staff-only narration never reaches a brand.
+    expect(weekly).not.toContain("tenantWeeklyNarration");
 
     const host = readSrc("components/ai/AskSparkHost.tsx");
     expect(host).toContain("Boolean(activeTenantId) || !isClient");

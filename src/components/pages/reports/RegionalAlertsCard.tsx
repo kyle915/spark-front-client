@@ -1,9 +1,10 @@
 /**
  * Regional Manager Alert Subscriptions Card.
  *
- * Lets brand regional managers create instant email and/or signed HTTPS
- * webhook alert rules scoped to their own states and/or retail chains
- * (e.g. "Texas H-E-B: alert on out-of-stock, >5% MSRP drift, or missing tag").
+ * Lets brand regional managers create email and/or signed HTTPS webhook alert
+ * rules scoped to their own states and/or retail chains (e.g. "Texas H-E-B:
+ * alert on out-of-stock, >5% MSRP drift, or missing tag"). The server holds
+ * each alert until the recap is approved.
  */
 
 import React, { useState } from "react";
@@ -332,9 +333,9 @@ export const RegionalAlertsCard: React.FC<{
             ) : null}
           </div>
           <p className="text-xs max-w-2xl" style={META}>
-            Get an instant email or signed HTTPS webhook whenever a shelf audit in
-            your states or retail chains logs an out-of-stock, MSRP price drift, or
-            missing price tag.
+            Get an email or signed HTTPS webhook when a shelf audit in your states or
+            retail chains logs an out-of-stock, MSRP price drift, or missing price tag.
+            Alerts are sent when the recap is approved.
           </p>
         </div>
 
@@ -525,10 +526,10 @@ export const RegionalAlertsCard: React.FC<{
                 label={
                   <span className="inline-flex items-center gap-1.5" style={TEXT}>
                     <Mail size={13} />
-                    <span>Instant email alert</span>
+                    <span>Email alert</span>
                   </span>
                 }
-                ariaLabel="Instant email alert"
+                ariaLabel="Email alert"
               />
               {notifyEmail ? (
                 <ChipInput
@@ -778,7 +779,7 @@ export const RegionalAlertsCard: React.FC<{
             {
               label: "OOS + Missing Tag Watch",
               description:
-                "Instant email whenever a shelf audit logs out-of-stock or a missing price tag.",
+                "Email when a shelf audit logs out-of-stock or a missing price tag, sent when the recap is approved.",
               onClick: () =>
                 openPreset({
                   name: "Shelf Availability & Tag Watch",

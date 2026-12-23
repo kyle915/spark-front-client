@@ -45,7 +45,14 @@ export function clientRecapKpis(input: {
     peopleEngaged: input.peopleEngaged,
   });
   if (conv.applies) {
-    out.push({ label: "Conv", value: `${conv.pct}%` });
+    // Name the base when it is not the Engagements figure shown beside it.
+    out.push({
+      label:
+        conv.base === input.engagements
+          ? "Conv"
+          : `Conv of ${conv.base.toLocaleString()} ${conv.baseNoun}`,
+      value: `${conv.pct}%`,
+    });
   } else if (typeof input.unitsSampled === "number" && input.unitsSampled > 0) {
     out.push({
       label: input.unitsSampledLabel || "Sampled",

@@ -1,5 +1,6 @@
 import type { PitchPayload } from "./pitchDeckTypes";
-import type { ProgramSharePayload } from "../program/programShare";
+import { programMarketCounts, type ProgramSharePayload } from "../program/programShare";
+import { countedForConversion } from "@/lib/resultLabels";
 import {
   downloadCsvFile,
   escapeCsvCell,
@@ -99,6 +100,7 @@ export function buildPitchStoreCsv(data: PitchPayload): string {
       "Units / Demo",
       "Conversion %",
       "Share %",
+      "Conversion base",
     ]);
     for (const sku of skus) {
       rows.push([
@@ -110,6 +112,7 @@ export function buildPitchStoreCsv(data: PitchPayload): string {
         sku.unitsPerDemo ?? "",
         sku.conversionPct ?? "",
         sku.sharePct ?? "",
+        sku.conversionBase ?? "",
       ]);
     }
   }
@@ -262,7 +265,10 @@ export function buildPitchExecutiveBrief(
   if (totalSamples > 0) kpiParts.push(`${totalSamples.toLocaleString()} samples`);
   if (repUnits > 0) kpiParts.push(`${repUnits.toLocaleString()} units sold`);
   if (unitsPerDemo != null) kpiParts.push(`${unitsPerDemo} units/demo`);
-  if (conversionPct != null) kpiParts.push(`${conversionPct}% conversion`);
+  if (conversionPct != null) {
+    const counted = countedForConversion(Number(kpis.conversionBase ?? 0));
+    kpiParts.push([`${conversionPct}% conversion`, counted].filter(Boolean).join(" "));
+  }
   if (kpis.adjustedRegisterUnits != null) {
     kpiParts.push(`${Number(kpis.adjustedRegisterUnits).toLocaleString()} register POS units`);
   }
@@ -342,7 +348,11 @@ export function buildPitchExecutiveBrief(
       const rateParts = [
         `${sku.unitsSold.toLocaleString()} units`,
         sku.unitsPerDemo != null ? `${sku.unitsPerDemo}/demo` : null,
-        sku.conversionPct != null ? `${sku.conversionPct}% conv` : null,
+        sku.conversionPct != null
+          ? [`${sku.conversionPct}% conversion`, countedForConversion(sku.conversionBase)]
+              .filter(Boolean)
+              .join(" ")
+          : null,
       ].filter(Boolean);
       lines.push(`- ${sku.skuName}: ${rateParts.join(" · ")}`);
     }
@@ -393,7 +403,7 @@ export function buildProgramSummaryCsv(data: ProgramSharePayload): string {
     [],
     ["Program Totals"],
     ["Metric", "Value"],
-    ["Activations", data.totals.activations],
+    ["Approved recaps", data.totals.activations],
     ["Events", data.totals.events],
     ["Consumers Reached", data.totals.consumersReached],
     ["Samples Handed Out", data.totals.samplesDistributed],
@@ -402,17 +412,22 @@ export function buildProgramSummaryCsv(data: ProgramSharePayload): string {
   ];
 
   if (data.markets.length > 0) {
-    const totalActs = Math.max(
-      1,
-      data.totals.activations ||
-        data.markets.reduce((sum, m) => sum + m.activations, 0),
-    );
+    const counted = programMarketCounts(data);
     rows.push([]);
-    rows.push(["Markets Activated"]);
-    rows.push(["State", "Activations", "Share %"]);
-    for (const m of data.markets) {
-      const sharePct = Math.round((m.activations / totalActs) * 1000) / 10;
-      rows.push([m.state, m.activations, sharePct]);
+    rows.push(["Markets"]);
+    rows.push([
+      "State",
+      counted.unit === "events" ? "Events" : "Approved recaps",
+      "Share %",
+      ...(counted.unit === "events" ? ["Approved recaps"] : []),
+    ]);
+    for (const m of counted.markets) {
+      rows.push([
+        m.state,
+        m.count,
+        Math.round((m.count / counted.total) * 1000) / 10,
+        ...(counted.unit === "events" ? [m.recaps] : []),
+      ]);
     }
   }
 

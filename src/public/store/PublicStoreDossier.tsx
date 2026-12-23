@@ -25,6 +25,7 @@ import {
   toCsvLines,
 } from "@/utils/csvDownload";
 import { formatUsd } from "@/utils/currencyFormat";
+import { countedForConversion } from "@/lib/resultLabels";
 import {
   buildRecapPhotosZipFilename,
   downloadRecapPhotosZip,
@@ -57,6 +58,8 @@ interface StoreDossierStoreData {
     consumers: number;
     unitsSold: number;
     conversion?: number | null;
+    /** People sampled at retail and on-premise demos; the percent's base. */
+    conversionBase?: number | null;
     averageConsumers?: number | null;
     averageUnitsSold?: number | null;
     firstVisit?: string | null;
@@ -112,6 +115,7 @@ interface StoreDossierStoreData {
     consumers?: number | null;
     unitsSold?: number | null;
     conversion?: number | null;
+    conversionBase?: number | null;
   }>;
   products: Array<{ label: string; samples: number; sold?: number | null }>;
   comments: Array<{ text: string; kind?: string }>;
@@ -184,6 +188,9 @@ function buildStoreDossierCsv(
       "Conversion %",
       store.totals.conversion != null ? `${store.totals.conversion}%` : "",
     ],
+    ...(store.totals.conversionBase
+      ? [["Conversion base", store.totals.conversionBase]]
+      : []),
   ];
 
   if (
@@ -295,7 +302,14 @@ function buildStoreDossierCsv(
   if (store.visits && store.visits.length > 0) {
     rows.push([]);
     rows.push(["Visit History"]);
-    rows.push(["Date", "Status", "Consumers Sampled", "Units Sold", "Conversion %"]);
+    rows.push([
+      "Date",
+      "Status",
+      "Consumers Sampled",
+      "Units Sold",
+      "Conversion %",
+      "Conversion base",
+    ]);
     for (const v of store.visits) {
       rows.push([
         v.date ?? "",
@@ -303,6 +317,7 @@ function buildStoreDossierCsv(
         v.consumers ?? "",
         v.unitsSold ?? "",
         v.conversion != null ? `${v.conversion}%` : "",
+        v.conversionBase ?? "",
       ]);
     }
   }
@@ -953,6 +968,13 @@ export const PublicStoreDossier: React.FC = () => {
                 },
               ]}
             />
+            {store.totals.conversion != null &&
+            countedForConversion(store.totals.conversionBase) ? (
+              <p className="text-xs mt-2 px-1 m-0 tab-num" style={{ color: muted }}>
+                Conversion is {store.totals.conversion}%{" "}
+                {countedForConversion(store.totals.conversionBase)}.
+              </p>
+            ) : null}
           </section>
 
           {store.benchmark &&
@@ -1624,7 +1646,7 @@ export const PublicStoreDossier: React.FC = () => {
                 [
                   `${activeIntent.subjectPrefix ?? "Buyer inquiry"}: ${brandName} @ ${store.name}`,
                   location ? `Location: ${location}` : null,
-                  `Store performance: ${store.totals.visits.toLocaleString("en-US")} visits · ${store.totals.consumers.toLocaleString("en-US")} sampled · ${store.totals.unitsSold.toLocaleString("en-US")} units sold${store.totals.conversion != null ? ` (${store.totals.conversion}% conversion)` : ""}`,
+                  `Store performance: ${store.totals.visits.toLocaleString("en-US")} visits · ${store.totals.consumers.toLocaleString("en-US")} sampled · ${store.totals.unitsSold.toLocaleString("en-US")} units sold${store.totals.conversion != null ? ` (${[`${store.totals.conversion}% conversion`, countedForConversion(store.totals.conversionBase)].filter(Boolean).join(", ")})` : ""}`,
                   note.trim() ? `Notes: ${note.trim()}` : activeIntent.placeholder,
                   shareUrl ? `Store dossier: ${shareUrl}` : null,
                 ]

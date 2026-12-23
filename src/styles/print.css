@@ -23,7 +23,8 @@
 
   /* Hide app navigation, non-document headers, interactive toolbars, and
      explicitly tagged no-print elements. Keep `.recap-doc-header` so brand
-     co-branding and Spark marks print cleanly. */
+     co-branding and Spark marks print cleanly, and keep the buttons that hold
+     a figure, a name or a photo rather than an action. */
   .spark-sidebar,
   nav.spark-sidebar,
   header:not(.recap-doc-header),
@@ -34,7 +35,7 @@
   .spark-leavebehind-toolbar,
   .recap-doc-header .spark-leavebehind-toolbar,
   .recap-doc-header .spark-leavebehind-toolbar button,
-  button:not(.recap-doc-header button),
+  button:not(.recap-doc-header button):not([data-print-keep]),
   .spark-map-print-hide,
   .spark-map-print-hide * {
     display: none !important;
@@ -44,6 +45,7 @@
   .recap-doc-header,
   .spark-app-shell,
   .spark-studio-frame,
+  .spark-main-scroll,
   [data-public-leavebehind] {
     position: static !important;
     overflow: visible !important;
@@ -52,10 +54,12 @@
   }
 
   .spark-app-shell,
-  .spark-studio-frame {
+  .spark-studio-frame,
+  .spark-main-scroll {
     margin: 0 !important;
     border: none !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
     background: #ffffff !important;
   }
 
@@ -139,6 +143,54 @@
     border: 1px solid #8a8e80 !important;
     color: #14160f !important;
     box-shadow: none !important;
+  }
+
+  /* A chart is drawn for the screen's width: shrink it to the page's. */
+  canvas {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  /* Paper does not scroll: a table shows every row and column, wrapped to the page. */
+  main :is(.overflow-x-auto, .overflow-y-auto, .spark-wide-table):has(table) {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  main table {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 11px;
+  }
+  main table :is(th, td) {
+    position: static !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding-inline: 4px !important;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+  }
+  main table th svg {
+    display: none !important;
+  }
+  main table tr {
+    position: static !important;
+  }
+
+  /* The picked filter is light text on ink on screen; paper turns the text to ink. */
+  button[data-print-keep][style*="background: var(--spark-text)"] {
+    background: transparent !important;
+  }
+
+  .spark-dash-bar {
+    position: static !important;
+  }
+  .spark-dash-links {
+    display: none !important;
+  }
+
+  /* Taller than a page, so keeping it whole only leaves the page before it empty. */
+  [data-program-performance-stage] {
+    break-inside: auto !important;
   }
 
   /* Let primary document containers fill printable page width */

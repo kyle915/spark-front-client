@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { geoAlbersUsa, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import statesTopoJson from "us-atlas/states-10m.json";
+import { EmptySection } from "@/shared/EmptySection";
 import { inkRgba } from "@/theme/chartInk";
 import { useAppearance } from "@/theme/appearance";
 import { chartSurface } from "@/lib/sparkChart";
@@ -17,11 +18,12 @@ import {
   type Box,
   type Mode,
 } from "@/lib/geoHeatmap";
+import { useFoldNumber } from "@/shared/foldOnPhone";
 
 /**
  * The Geographic performance card, drawn from rows already loaded (see
  * <TenantGeoHeatmap> for the query). A US map shaded by the chosen KPI in
- * one blue (more = stronger), each active state labelled with its value,
+ * green steps (more = stronger), each active state labelled with its value,
  * a ranked list beside it, and a hover tooltip per state. When all the
  * activity sits in one corner of the country the map frames those states
  * instead of showing a mostly empty US; a button switches to the full map.
@@ -330,6 +332,59 @@ const labelSpot = (shape: StateShape, w: number, h: number): [number, number] | 
   return null;
 };
 
+const overlaps = (a: Box, b: Box): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Whether a box lies on open water or margin: over no state at all. */
+const boxClear = (box: Box): boolean => {
+  if (!hitCtx) return false;
+  for (const shape of SHAPES) {
+    if (!overlaps(box, shape.bounds)) continue;
+    const path = outline(shape);
+    if (!path) return false;
+    for (let i = 0; i <= 4; i++) {
+      for (let j = 0; j <= 4; j++) {
+        if (hitCtx.isPointInPath(path, box.x + (box.w * i) / 4, box.y + (box.h * j) / 4)) return false;
+      }
+    }
+  }
+  return true;
+};
+
+/**
+ * Where a w×h label sits beside a state too narrow to hold it: the nearest
+ * open spot on the map that no other label uses. Null when there is none.
+ */
+const besideSpot = (
+  shape: StateShape,
+  w: number,
+  h: number,
+  view: Box,
+  taken: Box[],
+): [number, number] | null => {
+  const { cx, cy, bounds } = shape;
+  const left = bounds.x - w;
+  const top = bounds.y - h;
+  const N = 24;
+  const spots: [number, number][] = [];
+  for (let i = 0; i <= N; i++) {
+    for (let j = 0; j <= N; j++) {
+      spots.push([left + ((bounds.w + 2 * w) * i) / N, top + ((bounds.h + 2 * h) * j) / N]);
+    }
+  }
+  spots.sort((p, q) => Math.hypot(p[0] - cx, p[1] - cy) - Math.hypot(q[0] - cx, q[1] - cy));
+  for (const [x, y] of spots) {
+    const box = { x: x - w / 2, y: y - h / 2, w, h };
+    const inView =
+      box.x >= view.x &&
+      box.y >= view.y &&
+      box.x + w <= view.x + view.w &&
+      box.y + h <= view.y + view.h;
+    if (inView && !taken.some((t) => overlaps(box, t)) && boxClear(box)) return [x, y];
+  }
+  return null;
+};
+
 const unionBox = (boxes: Box[]): Box | null => {
   if (boxes.length === 0) return null;
   const x0 = Math.min(...boxes.map((b) => b.x));
@@ -354,6 +409,8 @@ function useWidth<T extends HTMLElement>() {
   }, []);
   return [ref, width] as const;
 }
+
+type MapLabel = { code: string; text: string; x: number; y: number; ink: string; halo: string };
 
 /* ─────────────────────── tooltip ─────────────────────── */
 
@@ -454,16 +511,12 @@ const Card: React.FC<{ children: React.ReactNode; meta?: React.ReactNode; contro
   meta,
   controls,
 }) => (
-  <div className="spark-card p-6 lg:p-8" style={{ borderRadius: 22 }}>
-    <div className="flex items-start justify-between mb-5 flex-wrap gap-3">
+  <div className="spark-card p-5 sm:p-6">
+    <div className="flex items-start justify-between mb-4 flex-wrap gap-3">
       <div>
-        <h2 className="display text-lg lg:text-xl font-bold m-0" style={{ letterSpacing: "-0.02em" }}>
-          Geographic performance
-        </h2>
+        <h2 className="spark-section-title" data-fold-title>Geographic performance</h2>
         {meta ? (
-          <p className="text-[13px] m-0 mt-1" style={META}>
-            {meta}
-          </p>
+          <p className="spark-section-note">{meta}</p>
         ) : null}
       </div>
       {controls}
@@ -599,10 +652,13 @@ export const GeoHeatmapView: React.FC<{
 
   const labels = useMemo(() => {
     if (!(unitsPerPx > 0)) return [];
-    return ranked.flatMap((r) => {
+    const taken: Box[] = [];
+    const inside: MapLabel[] = [];
+    const narrow: { shape: StateShape; text: string; w: number; h: number }[] = [];
+    for (const r of ranked) {
       const code = r.state.toUpperCase();
       const shape = SHAPE_BY_CODE[code];
-      if (!shape) return [];
+      if (!shape) continue;
       const text = formatGeoMetricValue(
         computeGeoMetricValue(r, effectiveMetricKey),
         effectiveMetricKey,
@@ -610,13 +666,33 @@ export const GeoHeatmapView: React.FC<{
       const needW = labelWidthPx(code, text) * unitsPerPx;
       const needH = 30 * unitsPerPx;
       const spot = labelSpot(shape, needW, needH);
-      if (!spot) return [];
+      if (!spot) {
+        narrow.push({ shape, text, w: needW, h: needH });
+        continue;
+      }
       const fill = fillFor(code);
-      return [{ code, text, x: spot[0], y: spot[1], ink: labelInk(fill), halo: fill }];
+      taken.push({ x: spot[0] - needW / 2, y: spot[1] - needH / 2, w: needW, h: needH });
+      inside.push({ code, text, x: spot[0], y: spot[1], ink: labelInk(fill), halo: fill });
+    }
+    const beside = narrow.flatMap(({ shape, text, w, h }): MapLabel[] => {
+      const spot = besideSpot(shape, w, h, view, taken);
+      if (!spot) return [];
+      taken.push({ x: spot[0] - w / 2, y: spot[1] - h / 2, w, h });
+      return [
+        {
+          code: shape.code,
+          text,
+          x: spot[0],
+          y: spot[1],
+          ink: "var(--spark-text)",
+          halo: "var(--spark-surface)",
+        },
+      ];
     });
+    return [...inside, ...beside];
     // fillFor reads byCode/max/mode, all covered by ranked + effectiveMetricKey + mode.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ranked, effectiveMetricKey, unitsPerPx, mode]);
+  }, [ranked, effectiveMetricKey, unitsPerPx, mode, view.x, view.y, view.w, view.h]);
 
   // When zoomed in, name the neighbouring states quietly so the frame is
   // easy to place. On the full map they would only add noise.
@@ -656,13 +732,16 @@ export const GeoHeatmapView: React.FC<{
 
   const scope = rangeLabel ? rangeLabel : "All time";
 
+  const stateCount = ranked.length
+    ? `${ranked.length} ${ranked.length === 1 ? "state" : "states"}`
+    : null;
+  useFoldNumber(rows.length > 0 ? stateCount : null);
+
   if (rows.length === 0) {
     return (
-      <Card meta={scope}>
-        <p className="text-sm py-10 text-center m-0" style={META}>
-          No activity with a US state yet. States fill in here as events are recapped.
-        </p>
-      </Card>
+      <EmptySection title="Geographic performance">
+        No activity with a US state in these dates. States fill in here as events are recapped.
+      </EmptySection>
     );
   }
 
@@ -693,7 +772,7 @@ export const GeoHeatmapView: React.FC<{
     </div>
   );
 
-  const meta = `${ranked.length} ${ranked.length === 1 ? "state" : "states"} · ${scope}`;
+  const meta = `${stateCount ?? "0 states"} · ${scope}`;
   const tipRow = tip ? byCode[tip.code] : undefined;
   const stroke = chartSurface();
   const hoverStroke = mode === "light" ? "#14160f" : "#f2f3ee";
@@ -938,15 +1017,21 @@ export const GeoHeatmapView: React.FC<{
                   <span className="tab-num" style={TEXT}>
                     {formatGeoMetricValue(min, effectiveMetricKey)}
                   </span>
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 112,
-                      height: 10,
-                      borderRadius: 3,
-                      background: `linear-gradient(90deg, ${rampColor(rampPosition(min, max), mode)}, ${rampColor(1, mode)})`,
-                    }}
-                  />
+                  <span aria-hidden="true" className="flex overflow-hidden rounded-[3px]">
+                    {[0, 0.25, 0.5, 0.75, 1].map((step) => (
+                      <span
+                        key={step}
+                        style={{
+                          width: 22,
+                          height: 10,
+                          background: rampColor(
+                            rampPosition(min + (max - min) * step, max),
+                            mode,
+                          ),
+                        }}
+                      />
+                    ))}
+                  </span>
                   <span className="tab-num" style={TEXT}>
                     {formatGeoMetricValue(max, effectiveMetricKey)}
                   </span>
@@ -1011,6 +1096,7 @@ export const GeoHeatmapView: React.FC<{
                   return (
                     <li key={code}>
                       <button
+                        data-print-keep
                         type="button"
                         onClick={() => select(code)}
                         onMouseEnter={() => setHover(code)}

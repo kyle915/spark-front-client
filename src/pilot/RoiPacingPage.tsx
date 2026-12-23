@@ -963,8 +963,8 @@ const PacingBody: React.FC<{
                 term={costsComplete ? "NTB % & Cost / NTB" : "NTB %"}
                 summary={
                   costsComplete
-                    ? "NTB (New-to-Brand) tracks first-time shoppers trying your brand. Cost / NTB divides demo spend by the count of first-time triers recruited in each retailer, market, or SKU."
-                    : "NTB (New-to-Brand) tracks first-time shoppers trying your brand."
+                    ? "NTB % is first-time shoppers out of everyone sampled, on recaps that asked. Cost / NTB divides demo spend by those first-time shoppers. Both are shown by retailer and market, not by SKU: a recap asks once per demo, not once per product."
+                    : "NTB % is first-time shoppers out of everyone sampled, on recaps that asked. It is shown by retailer and market, not by SKU: a recap asks once per demo, not once per product."
                 }
                 formula={
                   costsComplete ? "Cost / NTB = Demo $ ÷ New-to-Brand triers" : undefined

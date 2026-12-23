@@ -184,7 +184,7 @@ const BUYER_PACK_READINESS_CLIENT_QUERY = `
       chains: $chains
       states: $states
     ) {
-      recaps
+      approvedEvents
     }
   }
 `;
@@ -221,7 +221,7 @@ const BUYER_PACK_READINESS_STAFF_QUERY = `
       chains: $chains
       states: $states
     ) {
-      recaps
+      approvedEvents
     }
     tenantProgramHealth(
       tenantId: $tenantId
@@ -267,45 +267,6 @@ const CREATE_BUYER_PACK_MUTATION = `
       expiresInDays: $expiresInDays
       slideConfigJson: $slideConfigJson
       deckType: $deckType
-    ) {
-      ok
-      error
-      deck {
-        uuid
-        token
-        title
-        buyerName
-        periodStart
-        periodEnd
-        retailerFilter
-        marketFilter
-        hasPasscode
-        revokedAt
-        photoCount
-        viewCount
-        lastViewedAt
-        createdAt
-      }
-    }
-  }
-`;
-
-const CREATE_POST_WAVE_FOLLOWUP_MUTATION = `
-  mutation CreatePostWaveFollowupPack(
-    $tenantId: ID
-    $retailerFilter: String
-    $marketFilter: String
-    $buyerName: String
-    $introNote: String
-    $days: Int
-  ) {
-    createPostWaveFollowupDeck(
-      tenantId: $tenantId
-      retailerFilter: $retailerFilter
-      marketFilter: $marketFilter
-      buyerName: $buyerName
-      introNote: $introNote
-      days: $days
     ) {
       ok
       error
@@ -423,11 +384,6 @@ type CreateResponse = {
     error?: string | null;
     deck?: BuyerDeckSummaryItem | null;
   } | null;
-  createPostWaveFollowupDeck?: {
-    ok?: boolean | null;
-    error?: string | null;
-    deck?: BuyerDeckSummaryItem | null;
-  } | null;
 };
 
 type RevokeResponse = {
@@ -472,6 +428,11 @@ function defaultTitleFor(retailer: string, brand: string): string {
   return cleanRetailer
     ? `${cleanBrand} × ${cleanRetailer} · Buyer Proof Pack`
     : `${cleanBrand} · Retail Buyer Proof Pack`;
+}
+
+function followUpTitleFor(retailer: string, brand: string): string {
+  const scope = [brand.trim() || "Brand", retailer.trim()].filter(Boolean).join(" × ");
+  return `${scope} · Post-Wave Results & Rebook Proposal`;
 }
 
 const DEFAULT_SUBTITLE =
@@ -766,7 +727,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     setReadiness((prev) => ({ ...prev, loading: true }));
     executeAuthenticatedGraphQL<{
       photoWall?: { total?: number | null } | null;
-      tenantConsumerBreakdown?: { recaps?: number | null } | null;
+      tenantConsumerBreakdown?: { approvedEvents?: number | null } | null;
       tenantProgramHealth?: {
         filed?: number | null;
         approved?: number | null;
@@ -790,7 +751,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       .then((res) => {
         if (cancelled) return;
         const photoTotal = res.data?.photoWall?.total;
-        const demoTotal = res.data?.tenantConsumerBreakdown?.recaps;
+        const demoTotal = res.data?.tenantConsumerBreakdown?.approvedEvents;
         const health = !isClient ? res.data?.tenantProgramHealth : null;
         const unapproved =
           !isClient && health
@@ -1260,45 +1221,22 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     });
   };
 
+  // The same request as "Generate buyer readout", so the note and passcode typed above still count.
   const handleGeneratePostWave = async () => {
-    if (!tenantId || creatingFollowup) return;
+    if (creating) return;
     setCreatingFollowup(true);
-    try {
-      const res = await executeAuthenticatedGraphQL<CreateResponse>(
-        CREATE_POST_WAVE_FOLLOWUP_MUTATION,
-        {
-          tenantId,
-          retailerFilter: effectiveRetailer || null,
-          marketFilter: market.trim() || null,
-          buyerName: buyerName.trim() || null,
-          introNote: introNote.trim() || null,
-          days: 30,
-        },
-      );
-      const out = res.data?.createPostWaveFollowupDeck;
-      if (res.errors?.length || !out?.ok || !out.deck) {
-        showAlert(
-          out?.error || res.errors?.[0]?.message || "Could not generate post-wave follow-up deck.",
-          "error",
-        );
-        return;
-      }
-      setCreatedDeck(out.deck);
-      setDecks((prev) => [out.deck!, ...prev.filter((d) => d.uuid !== out.deck!.uuid)]);
-      const url = pitchPublicUrl(out.deck.token);
-      try {
-        await navigator.clipboard.writeText(url);
-        setCopiedToken(out.deck.token);
-        window.setTimeout(() => setCopiedToken(null), 2200);
-        showAlert("Post-Wave Follow-Up Deck ready — link copied.", "success");
-      } catch {
-        showAlert("Post-Wave Follow-Up Deck ready.", "success");
-      }
-    } catch {
-      showAlert("Could not generate post-wave follow-up deck.", "error");
-    } finally {
-      setCreatingFollowup(false);
-    }
+    await runCreateDeck({
+      deckTitle: followUpTitleFor(effectiveRetailer, brandName),
+      retailerName: effectiveRetailer,
+      marketName: market,
+      periodStart: isoDateDaysAgo(30),
+      periodEnd: isoDateDaysAgo(0),
+      buyer: buyerName,
+      note: introNote,
+      code: passcode,
+      mode: "post_wave_followup",
+    });
+    setCreatingFollowup(false);
   };
 
   const handleUpdateInquiryStatus = async (
@@ -2051,8 +1989,9 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                   {lowSample && readiness.demoCount !== null ? (
                     <li className="leading-snug tab-num">
                       <span>
-                        Small sample slice ({readiness.demoCount}{" "}
-                        {readiness.demoCount === 1 ? "demo" : "demos"}) — consider widening to 90d before sharing externally.
+                        Only {readiness.demoCount}{" "}
+                        {readiness.demoCount === 1 ? "event" : "events"} in this view. Try 90 days
+                        before sharing it.
                       </span>
                       <button
                         type="button"
@@ -2102,7 +2041,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button
               type="button"
-              disabled={creatingFollowup || !tenantId}
+              disabled={creating || !tenantId}
               onClick={() => void handleGeneratePostWave()}
               className="spark-btn-ghost !py-2 !px-3 !text-xs font-semibold cursor-pointer"
               title="Auto-assemble a 30-day post-wave follow-up deck for this retailer"
@@ -2115,7 +2054,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
               </SparkGhostButton>
               <SparkPrimaryButton type="submit" disabled={creating || !tenantId}>
                 <Link2 size={14} strokeWidth={1.75} />
-                {creating ? "Generating readout…" : "Generate buyer readout"}
+                {creating && !creatingFollowup ? "Generating readout…" : "Generate buyer readout"}
               </SparkPrimaryButton>
             </div>
           </div>

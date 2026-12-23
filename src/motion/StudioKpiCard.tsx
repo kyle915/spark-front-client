@@ -13,7 +13,9 @@ export const KpiDeltaBadge: React.FC<{
   label: React.ReactNode;
   sublabel?: React.ReactNode;
   invertGood?: boolean;
-}> = ({ direction, label, sublabel, invertGood = false }) => {
+  /** Full sentence for screen readers and the tooltip. */
+  explanation?: string;
+}> = ({ direction, label, sublabel, invertGood = false, explanation }) => {
   const isPositive =
     direction === "flat"
       ? null
@@ -54,6 +56,8 @@ export const KpiDeltaBadge: React.FC<{
       <span
         className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs tab-num whitespace-nowrap ${isPositive === true ? "font-semibold" : "font-medium"}`}
         style={style}
+        title={explanation}
+        aria-hidden={explanation ? true : undefined}
       >
         {direction === "up" ? (
           <TrendingUp size={11.5} strokeWidth={2.3} className="shrink-0" />
@@ -63,6 +67,7 @@ export const KpiDeltaBadge: React.FC<{
         ) : null}
         <span>{badgeContent}</span>
       </span>
+      {explanation ? <span className="sr-only">{explanation}</span> : null}
       {trailingContext ? (
         <span
           className="text-xs font-medium tab-num whitespace-nowrap"

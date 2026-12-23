@@ -27,6 +27,9 @@ describe("In-app Spark Setup Guide (/setup-guide)", () => {
     const webhooks = SETUP_GUIDE_TRACKS.find((t) => t.id === "webhooks");
     expect(webhooks?.snippets?.length).toBeGreaterThanOrEqual(2);
     expect(webhooks?.snippets?.[1]?.code).toContain("createHmac");
+    // The server holds shelf alerts until the recap is approved.
+    expect(webhooks?.summary).toContain("sent when the recap is approved");
+    expect(webhooks?.summary).not.toMatch(/real-time|instant/i);
 
     const savedViews = SETUP_GUIDE_TRACKS.find((t) => t.id === "saved-views");
     expect(savedViews?.adminOnlyNote?.code).toContain(

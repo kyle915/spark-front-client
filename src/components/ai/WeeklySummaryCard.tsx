@@ -7,7 +7,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { TenantWeeklySummaryQuery } from "@/api/queries/TenantWeeklySummaryQuery";
 import type { TenantWeeklySummaryQuery as TenantWeeklySummaryQueryType } from "@api/queries/__generated__/TenantWeeklySummaryQuery.graphql";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
-import ErrorBoundary from "@/components/ErrorBoundary";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
@@ -17,6 +16,8 @@ import {
   weekLabel,
 } from "@/lib/weeklySummary";
 import { cn } from "@/lib/utils";
+import { useFoldNumber } from "@/shared/foldOnPhone";
+import { RetryOnFailure } from "@/shared/RetryOnFailure";
 import { useAuthStore } from "@/store/authStore";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
@@ -112,26 +113,6 @@ const WEEKLY_SUMMARY_ARCHIVE_QUERY = `
   }
 `;
 
-const WEEKLY_NARRATION_FALLBACK_QUERY = `
-  query TenantWeeklyNarrationFallback($tenantId: ID!) {
-    tenantWeeklyNarration(tenantId: $tenantId) {
-      weekStart
-      weekEnd
-      body
-      filedRecaps
-      generatedAt
-    }
-  }
-`;
-
-type WeeklyNarrationFallback = {
-  weekStart: string;
-  weekEnd: string;
-  body: string;
-  filedRecaps: number;
-  generatedAt?: string | null;
-};
-
 /**
  * The brand's weekly summary on a dashboard: what ran, the numbers, and what
  * consumers said, with:
@@ -144,14 +125,15 @@ const Body: React.FC<{
   forClient: boolean;
   className?: string;
   embeddedInCard?: boolean;
-}> = ({ tenantId, forClient, className, embeddedInCard = false }) => {
+  attempt: number;
+}> = ({ tenantId, forClient, className, embeddedInCard = false, attempt }) => {
   const { tenantMeta, tenantSlug } = useAuthStore();
   const brandName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
 
   const data = useLazyLoadQuery<TenantWeeklySummaryQueryType>(
     TenantWeeklySummaryQuery,
     { tenantId },
-    { fetchPolicy: "store-or-network" },
+    { fetchPolicy: attempt > 0 ? "network-only" : "store-or-network", fetchKey: attempt },
   );
   const latest = data.tenantWeeklySummary ?? null;
 
@@ -160,8 +142,6 @@ const Body: React.FC<{
   >([]);
   const [archiveLoaded, setArchiveLoaded] = useState(false);
   const [archiveLoading, setArchiveLoading] = useState(false);
-  const [fallbackNarration, setFallbackNarration] =
-    useState<WeeklyNarrationFallback | null>(null);
   const [weekIndex, setWeekIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
 
@@ -180,7 +160,6 @@ const Body: React.FC<{
     setFetchedArchive([]);
     setArchiveLoaded(false);
     setArchiveLoading(false);
-    setFallbackNarration(null);
     archiveLoadedRef.current = false;
     archivePromiseRef.current = null;
     pendingStepOlderRef.current = false;
@@ -239,52 +218,15 @@ const Body: React.FC<{
     [latest, fetchedArchive, forClient],
   );
 
-  // When a brand has no manually reviewed weekly summary yet, gracefully
-  // surface the automated tenantWeeklyNarration compiled from approved recaps.
-  useEffect(() => {
-    if (latest !== null) return;
-    let cancelled = false;
-    executeAuthenticatedGraphQL<{
-      tenantWeeklyNarration?: WeeklyNarrationFallback | null;
-    }>(
-      WEEKLY_NARRATION_FALLBACK_QUERY,
-      { tenantId },
-      { operationKind: "query" },
-    )
-      .then((res) => {
-        if (cancelled) return;
-        const n = res.data?.tenantWeeklyNarration;
-        if (n && n.body && n.body.trim()) {
-          setFallbackNarration(n);
-        }
-      })
-      .catch(() => {
-        /* silent fallback — omit card when unavailable */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tenantId, latest]);
-
-  const isAutomatedFallback = archive.length === 0 && Boolean(fallbackNarration);
-  if (archive.length === 0 && !fallbackNarration) return null;
-
   const safeIndex = Math.min(weekIndex, Math.max(0, archive.length - 1));
-  const summary: WeeklySummaryArchiveItem | null = isAutomatedFallback && fallbackNarration
-    ? {
-        weekStart: fallbackNarration.weekStart,
-        weekEnd: fallbackNarration.weekEnd,
-        text: fallbackNarration.body,
-        isDraft: false,
-        reviewedAt: fallbackNarration.generatedAt ?? null,
-      }
-    : (archive[safeIndex] ?? null);
+  const summary = archive[safeIndex];
+  useFoldNumber(summary ? weekLabel(summary.weekStart, summary.weekEnd) : null);
   if (!summary) return null;
   if (forClient && summary.isDraft) return null;
 
   const isArchiveView =
     safeIndex > 0 || summaryIsStale(summary.weekEnd, new Date());
-  const showStepper = latest !== null && !isAutomatedFallback;
+  const showStepper = latest !== null;
   const canStepOlder = !archiveLoaded || safeIndex < archive.length - 1;
   const canStepNewer = safeIndex > 0;
 
@@ -333,7 +275,7 @@ const Body: React.FC<{
       className={cn(
         embeddedInCard
           ? "px-4 pb-4 pt-4 sm:px-5 sm:pb-5 border-t"
-          : "spark-card p-6 lg:p-8",
+          : "spark-card p-5 sm:p-6",
         className,
       )}
       style={
@@ -344,12 +286,7 @@ const Body: React.FC<{
     >
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap">
-          <h2
-            className="display text-lg lg:text-xl font-bold m-0"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            Weekly summary
-          </h2>
+          <h2 className="spark-section-title" data-fold-title>Weekly summary</h2>
           {isPreviewRecord(summary.text) ? <PreviewDataBadge /> : null}
           {isArchiveView ? (
             <span
@@ -509,10 +446,8 @@ const Body: React.FC<{
                 Review it
               </Link>
             </>
-          ) : isAutomatedFallback ? (
-            `Compiled automatically from ${fallbackNarration?.filedRecaps ?? 0} approved recaps`
           ) : (
-            "Compiled from approved recaps · Reviewed by Ignite"
+            "Compiled from approved recaps"
           )}
         </p>
       </div>
@@ -528,16 +463,23 @@ const WeeklySummaryCard: React.FC<{
 }> = ({ tenantId, forClient = false, className, embeddedInCard = false }) => {
   if (!tenantId) return null;
   return (
-    <ErrorBoundary key={tenantId} fallback={null}>
-      <Suspense fallback={null}>
-        <Body
-          tenantId={tenantId}
-          forClient={forClient}
-          className={className}
-          embeddedInCard={embeddedInCard}
-        />
-      </Suspense>
-    </ErrorBoundary>
+    <RetryOnFailure
+      key={tenantId}
+      what="Weekly summary"
+      className={embeddedInCard ? "px-5 py-4" : "spark-card px-5 py-4"}
+    >
+      {(attempt, waiting) => (
+        <Suspense fallback={waiting}>
+          <Body
+            tenantId={tenantId}
+            forClient={forClient}
+            className={className}
+            embeddedInCard={embeddedInCard}
+            attempt={attempt}
+          />
+        </Suspense>
+      )}
+    </RetryOnFailure>
   );
 };
 

@@ -4,6 +4,7 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { SetupChecklistQuery } from "@/api/queries/SetupChecklistQuery";
 import type { SetupChecklistQuery as QueryType } from "@api/queries/__generated__/SetupChecklistQuery.graphql";
+import { useFoldNumber, useInPhoneFold } from "@/shared/foldOnPhone";
 import { useAuthStore } from "@/store/authStore";
 import IssueCheckinLinkButton from "./IssueCheckinLinkButton";
 import {
@@ -36,8 +37,9 @@ const readDismissed = (tenantId: string): boolean => {
   }
 };
 
-const Body: React.FC<{ tenantId: string; onDismiss: () => void }> = ({
+const Body: React.FC<{ tenantId: string; attempt: number; onDismiss: () => void }> = ({
   tenantId,
+  attempt,
   onDismiss,
 }) => {
   // Bumped after a check-in link is issued so the step ticks off.
@@ -46,7 +48,10 @@ const Body: React.FC<{ tenantId: string; onDismiss: () => void }> = ({
   const rawData = useLazyLoadQuery<QueryType>(
     SetupChecklistQuery,
     { tenantId },
-    { fetchPolicy: "store-and-network", fetchKey: refetchKey },
+    {
+      fetchPolicy: attempt > 0 ? "network-only" : "store-and-network",
+      fetchKey: `${refetchKey}:${attempt}`,
+    },
   );
   const data = rawData as unknown as SetupChecklistResponseShape;
   const any = (c: { readonly edges: ReadonlyArray<unknown> } | null | undefined) =>
@@ -60,14 +65,16 @@ const Body: React.FC<{ tenantId: string; onDismiss: () => void }> = ({
     hasEvent: any(data.setupRequests),
     hasRecap: any(data.setupRecaps) || any(data.setupLegacyRecaps),
   };
-  if (!showSetupChecklist(facts)) return null;
   const steps = buildSetupSteps(facts);
   const progress = setupProgress(steps);
+  const inFold = useInPhoneFold();
+  useFoldNumber(`${progress.done} of ${progress.total} done`);
+  if (!showSetupChecklist(facts)) return null;
   const name = tenant?.name;
   const nextStep = steps.find((s) => !s.done) ?? null;
   const isActiveBrand = facts.hasEvent || facts.hasRecap;
 
-  if (isActiveBrand && !expanded) {
+  if (isActiveBrand && !expanded && !inFold) {
     return (
       <section
         aria-label="Workspace setup"
@@ -157,7 +164,7 @@ const Body: React.FC<{ tenantId: string; onDismiss: () => void }> = ({
           </p>
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
-          {isActiveBrand ? (
+          {isActiveBrand && !inFold ? (
             <button
               type="button"
               onClick={() => setExpanded(false)}
@@ -256,7 +263,7 @@ const Body: React.FC<{ tenantId: string; onDismiss: () => void }> = ({
  * Disappears on its own once every step is done; "Hide" tucks it away for
  * this browser.
  */
-const SetupChecklistCard: React.FC = () => {
+const SetupChecklistCard: React.FC<{ attempt?: number }> = ({ attempt = 0 }) => {
   const { tenantId } = useAuthStore();
   const id = tenantId ? String(tenantId) : "";
   const [dismissed, setDismissed] = useState(() =>
@@ -267,6 +274,7 @@ const SetupChecklistCard: React.FC = () => {
     <Body
       key={id}
       tenantId={id}
+      attempt={attempt}
       onDismiss={() => {
         try {
           localStorage.setItem(setupDismissKey(id), "1");

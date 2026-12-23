@@ -52,6 +52,8 @@ vi.mock("@/hooks/useSparkRole", () => ({
   }),
 }));
 
+import { ofSampled } from "@/lib/consumerBreakdown";
+import { percentChange } from "@/lib/periodDelta";
 import { ReportsKeyTakeaways } from "@/components/pages/reports/SparkReports";
 import {
   ExecutiveInsightsSkeleton,
@@ -569,13 +571,20 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
       "globalKpis",
       "byRmm",
       "monthlyTrends",
-      "performanceInsights",
       "goalsProgress",
       "recentEvents",
       "eventDashboardFilterOptions",
     ]) {
       expect(headerQuery, `should exclude ${heavy}`).not.toContain(heavy);
     }
+    // Only the counts behind the two rates, so neither is rounded twice.
+    const insightFields = [...headerQuery.matchAll(/performanceInsights \{([^}]*)\}/g)].map((m) =>
+      m[1].trim().split(/\s+/),
+    );
+    expect(insightFields).toEqual([
+      ["willingToPurchase", "knewAboutBrand"],
+      ["willingToPurchase", "knewAboutBrand"],
+    ]);
 
     const reportsSrc = readSrc("src/components/pages/reports/SparkReports.tsx");
     expect(reportsSrc).toContain("ProgramReportHeaderQuery");
@@ -613,16 +622,23 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
     ]) {
       expect(slideSlice).toContain(tileLabel);
     }
-    expect(slideSlice).toContain("delta: comparePrior");
-    expect(slideSlice).toContain("direction: comparePrior");
+    expect(slideSlice).toContain("countedForConversion(");
+    expect(slideSlice).toContain("intent?.basis");
 
     // Geo Heatmap wired to toggleCrossState + selectedState + onClearState
     const geoIdx = reportsSrc.indexOf("<TenantGeoHeatmap");
     expect(geoIdx).toBeGreaterThan(0);
     const geoEndIdx = reportsSrc.indexOf("/>", geoIdx);
     const geoSlice = reportsSrc.slice(geoIdx, geoEndIdx);
-    expect(geoSlice).toContain("onStateSelect={toggleCrossState}");
-    expect(geoSlice).toContain("selectedState={crossState || null}");
+    expect(geoSlice).toContain("onStateSelect={crossFilterState ?? (() => {})}");
+    expect(geoSlice).toContain("selectedState={embedded ? undefined : crossState || null}");
+    // Inside another page there is no chip to clear a filter with, so nothing sets one.
+    expect(reportsSrc).toContain(
+      "const crossFilterChain = embedded ? undefined : toggleCrossChain;",
+    );
+    expect(reportsSrc).toContain(
+      "const crossFilterState = embedded ? undefined : toggleCrossState;",
+    );
     expect(geoSlice).toContain("onClearState=");
 
     // SalesConversionVelocityPanel wired to toggleCrossChain
@@ -630,7 +646,7 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
     expect(salesIdx).toBeGreaterThan(0);
     const salesEndIdx = reportsSrc.indexOf("/>", salesIdx);
     const salesSlice = reportsSrc.slice(salesIdx, salesEndIdx);
-    expect(salesSlice).toContain("onCrossFilterChain={toggleCrossChain}");
+    expect(salesSlice).toContain("onCrossFilterChain={crossFilterChain}");
 
     // Plain-English KPI explainers: infoTip + explainSlot + KpiExplainTrigger
     expect(reportsSrc).toContain("infoTip?: string");
@@ -638,9 +654,10 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
     expect(reportsSrc).toContain('metric="consumers_reached"');
     expect(reportsSrc).toContain('metric="products_sold"');
     expect(reportsSrc).toContain('metric="total_engagements"');
-    expect(reportsSrc).toContain("Units sold ÷ samples handed out");
-    expect(reportsSrc).toContain("Formula: Shoppers planning to buy");
-    expect(reportsSrc).toContain("Formula: Shoppers already familiar with the brand");
+    expect(reportsSrc).toContain("infoTip={CONVERSION_TIP}");
+    expect(reportsSrc).toContain("infoTip={PURCHASE_INTENT_TIP}");
+    expect(reportsSrc).toContain("infoTip={BRAND_AWARENESS_TIP}");
+    expect(reportsSrc).not.toMatch(/\basked\b/);
 
     // Deterministic Key Takeaways fallback renders cleanly with zero extra queries
     const html = renderToStaticMarkup(
@@ -650,20 +667,36 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
         approvedRecaps={44}
         unitsSold={1410}
         conversionPct={29.3}
+        conversionBase={4812}
         eventsRun={46}
-        intentRate="74%"
-        awarenessRate="41%"
-        consumersDelta={{ text: "+18% vs prior 90d", direction: "up" }}
-        conversionDelta={{ text: "+2.4 pts vs prior 90d", direction: "up" }}
+        intent={ofSampled(74, 4100)}
+        awareness={ofSampled(41, 4100)}
+        consumersChange={percentChange({
+          current: 4820,
+          previous: 4085,
+          currentCount: 44,
+          previousCount: 40,
+          priorLabel: "the prior 90 days",
+        })}
+        soldChange={percentChange({
+          current: 1410,
+          previous: 300,
+          currentCount: 44,
+          previousCount: 4,
+          priorLabel: "the prior 90 days",
+        })}
       />,
     );
     expect(html).toContain('data-testid="reports-key-takeaways"');
     expect(html).toContain("4,820 consumers sampled");
-    expect(html).toContain("+18% vs prior 90d");
-    expect(html).toContain("1,410 retail and on-premise units sold at 29.3% conversion");
-    expect(html).toContain("+2.4 pts vs prior 90d");
-    expect(html).toContain("74% purchase intent");
-    expect(html).toContain("41% brand awareness");
+    expect(html).toContain("(up 18% from 4,085 in the prior 90 days)");
+    // Too few recaps last time, so the units line carries no change.
+    expect(html).toContain(
+      "1,410 retail and on-premise units sold, 29.3% of 4,812 counted for conversion.",
+    );
+    expect(html).toContain("Purchase intent: 74%");
+    expect(html).toContain("of 4,100 people sampled where an answer was recorded");
+    expect(html).toContain("Brand awareness: 41%");
 
     // Empty metrics produce no fabricated takeaways
     const emptyHtml = renderToStaticMarkup(
@@ -706,8 +739,8 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
     expect(stripMountIdx).toBeGreaterThan(0);
     const stripMountEndIdx = reportsSrc.indexOf("/>", stripMountIdx);
     const stripMountSlice = reportsSrc.slice(stripMountIdx, stripMountEndIdx);
-    expect(stripMountSlice).toContain("onCrossFilterChain={toggleCrossChain}");
-    expect(stripMountSlice).toContain("onCrossFilterState={toggleCrossState}");
+    expect(stripMountSlice).toContain("onCrossFilterChain={crossFilterChain}");
+    expect(stripMountSlice).toContain("onCrossFilterState={crossFilterState}");
 
     // Skeleton renders fixed-height hairline box
     const skelHtml = renderToStaticMarkup(<ExecutiveInsightsSkeleton />);
@@ -796,9 +829,8 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
         "Retailer Target -1.8 pts",
       ]);
 
-      // Positive vs negative semantic colors
-      expect(chips[0].style.color).toBe("var(--spark-ok-ink)");
-      expect(chips[3].style.color).toBe("var(--spark-orange)");
+      // Up and down read the same: a change is not an alert
+      expect(stripSrc).not.toContain("--spark-orange");
 
       // Chain chip cross-filters retailer
       await act(async () => {

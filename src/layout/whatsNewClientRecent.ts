@@ -14,6 +14,25 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-22s118",
+    date: "December 22, 2026",
+    title: "One clean results page",
+    items: [
+      "Admin and Client now share one results page. Results, stores, products, shopper feedback and photos sit in the same order in both, with the same numbers for the same dates and filters.",
+      "If one part of the dashboard does not load, the rest now stays up. The part that is missing says so, with a Try again link.",
+      "In \"Generate buyer readout\", the \"1-Click Post-Wave Follow-Up\" button now makes the 30-day deck, with the note and passcode you typed.",
+    ],
+  },
+  {
+    id: "2026-12-22s117",
+    date: "December 22, 2026",
+    title: "Shopper feedback in real counts",
+    items: [
+      "Shopper feedback now shows how many recaps mention something, out of how many had a shopper comment. It replaces the old \"% positive\" and \"% likely to buy\", which were estimates.",
+      "Shelf alerts, such as an empty spot or a missing price tag, are sent once the recap is approved, and only once per recap.",
+    ],
+  },
+  {
     id: "2026-12-22s116",
     date: "December 22, 2026",
     title: "Clearer ambassador names and view-only logins",

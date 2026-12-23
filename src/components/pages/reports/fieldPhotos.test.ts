@@ -22,13 +22,24 @@ describe("program report field photos", () => {
 
   it("keeps one photo per store and date and returns the rest", () => {
     const photos = [
-      { url: "a", store: "Kroger", eventDate: "2026-11-13" },
-      { url: "b", store: "Kroger", eventDate: "2026-11-13" },
-      { url: "c", store: "H-E-B", eventDate: "2026-11-13" },
-      { url: "d", store: "Kroger", eventDate: "2026-11-14" },
+      { url: "a", store: "Kroger", state: "GA", eventDate: "2026-11-13" },
+      { url: "b", store: "Kroger", state: "GA", eventDate: "2026-11-13" },
+      { url: "c", store: "H-E-B", state: "TX", eventDate: "2026-11-13" },
+      { url: "d", store: "Kroger", state: "GA", eventDate: "2026-11-14" },
     ];
     const split = onePhotoPerStop(photos);
     expect(split.best.map((p) => p.url)).toEqual(["a", "c", "d"]);
+    expect(split.rest.map((p) => p.url)).toEqual(["b"]);
+  });
+
+  it("reads two spellings as one stop and two states as two", () => {
+    const day = "2026-11-13";
+    const split = onePhotoPerStop([
+      { url: "a", store: "KROGER", state: "GA", eventDate: day },
+      { url: "b", store: "Kroger", state: "ga", eventDate: day },
+      { url: "c", store: "Kroger", state: "OH", eventDate: day },
+    ]);
+    expect(split.best.map((p) => p.url)).toEqual(["a", "c"]);
     expect(split.rest.map((p) => p.url)).toEqual(["b"]);
   });
 });

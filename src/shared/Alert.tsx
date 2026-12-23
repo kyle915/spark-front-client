@@ -24,7 +24,7 @@ const TONE: Record<Alert["type"], { border: string; accent: string }> = {
 export default function Alert() {
   const { alerts, removeAlert, undo } = useAlertStore();
   return (
-    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 right-4 z-[80] flex flex-col items-end gap-2 pointer-events-none">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 right-4 z-[80] flex flex-col items-end gap-2 pointer-events-none print:hidden">
       {alerts.map((alert: Alert) => {
         const tone = TONE[alert.type] ?? TONE.info;
         const durationS = `${(alert.durationMs ?? 6000) / 1000}s`;

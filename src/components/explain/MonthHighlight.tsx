@@ -5,7 +5,9 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { MonthHighlightQuery } from "@/api/queries/MonthHighlightQuery";
 import type { MonthHighlightQuery as MonthHighlightQueryType } from "@api/queries/__generated__/MonthHighlightQuery.graphql";
 import { monthKey, previousMonth, recapHref, storeHref } from "@/lib/storeProfile";
+import { countedForConversion } from "@/lib/resultLabels";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { useFoldNumber } from "@/shared/foldOnPhone";
 
 const count = (n: number): string => n.toLocaleString("en-US");
 
@@ -20,6 +22,7 @@ function highlightSentence(store: {
   consumers: number;
   unitsSold: number;
   conversion: number;
+  conversionBase: number;
   linkedConsumers: number;
   linkedUnitsSold: number;
 } | null | undefined, fallback: string): string {
@@ -30,7 +33,9 @@ function highlightSentence(store: {
   const recaps = `${count(store.recaps)} approved ${store.recaps === 1 ? "recap" : "recaps"}`;
   return (
     `${place} had ${recaps}, ${count(store.consumers)} sampled and ${count(store.unitsSold)} sold, ` +
-    `${rate(store.conversion)}% conversion. The recap this opens sampled ${count(store.linkedConsumers)} ` +
+    `${[`${rate(store.conversion)}% conversion`, countedForConversion(store.conversionBase)]
+      .filter(Boolean)
+      .join(" ")}. The recap this opens sampled ${count(store.linkedConsumers)} ` +
     `and sold ${count(store.linkedUnitsSold)}.`
   );
 }
@@ -43,20 +48,21 @@ type Props = {
   tenantId: string;
   /** "YYYY-MM". */
   month: string;
-  /** Heading for `month`. Defaults to the month's own name. */
-  heading?: string;
   /** Tried when `month` has too little to show. */
   fallbackMonth?: string;
   className?: string;
 };
 
-const Inner: React.FC<Props> = ({ tenantId, month, heading, fallbackMonth, className }) => {
+const Inner: React.FC<Props> = ({ tenantId, month, fallbackMonth, className }) => {
   const data = useLazyLoadQuery<MonthHighlightQueryType>(
     MonthHighlightQuery,
     { tenantId, month },
     { fetchPolicy: "store-or-network" },
   );
   const h = data.monthHighlight;
+  useFoldNumber(
+    h?.store?.name ? `${rate(h.store.conversion)}% conversion at ${h.store.name}` : null,
+  );
   if (!h) {
     // Too little in this month: the month before, or nothing at all.
     return fallbackMonth ? (
@@ -64,12 +70,10 @@ const Inner: React.FC<Props> = ({ tenantId, month, heading, fallbackMonth, class
     ) : null;
   }
   const store = h.store ? storeHref(h.store.storeKey) : null;
-  const title = heading ?? h.label;
   return (
     <section aria-label={`Highlight, ${h.label}`} className={className}>
-      <h3 className="text-[13px] font-medium mb-2" style={SECONDARY}>
-        {title}
-      </h3>
+      <h2 className="spark-section-title" data-fold-title>Highlight of the month</h2>
+      <p className="spark-section-note mb-3">{h.label}</p>
       <div className="flex flex-col sm:flex-row gap-4 items-start">
         {h.photo ? (
           <Link to={recapHref("custom", h.photo.recapUuid)} className="shrink-0 block">
@@ -145,10 +149,7 @@ const MonthHighlight: React.FC<Props> = (props) => {
   );
 };
 
-/**
- * The current month's highlight under the heading "This month"; early in a
- * month, when it has too little, last month's under its own name.
- */
+/** The current month's highlight; early in a month, when it has too little, last month's. */
 export const LatestMonthHighlight: React.FC<{ tenantId: string; className?: string }> = ({
   tenantId,
   className,
@@ -158,7 +159,6 @@ export const LatestMonthHighlight: React.FC<{ tenantId: string; className?: stri
     <MonthHighlight
       tenantId={tenantId}
       month={month}
-      heading="This month"
       fallbackMonth={previousMonth(month)}
       className={className}
     />

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Chart } from "chart.js";
 import { ChartHoverCard } from "@/components/charts/ChartHoverCard";
 import ChartBlock from "@/components/charts/ChartBlock";
-import { WeeklyPlot } from "@/components/charts/ConsumerCharts";
+import { WeeklyPlot } from "@/components/charts/WeeklyPlot";
 import { RankedBarList } from "@/components/charts/RankedBarList";
 import {
   buildHoverComparisonCardData,
@@ -36,7 +36,6 @@ import {
   computeDeckWinners,
   type SkuScorecardItemLike,
 } from "@/components/pages/reports/skuScorecardHelpers";
-import type { ConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
 
 const ROOT = resolve(__dirname, "..");
 const readSrc = (rel: string) => readFileSync(resolve(ROOT, rel), "utf8");
@@ -112,8 +111,8 @@ function createMockCanvasEnv() {
   return { createCanvas, canvases };
 }
 
-describe("Wave 14 #1A & #4A: Dual-axis ChartHoverCard overlay readout & mobile top-docking", () => {
-  it("renders optional secondary overlay row with colored dot, tabular value, and WoW delta + mobile docking classes", () => {
+describe("Wave 14 #1A & #4A: second-measure ChartHoverCard readout & mobile top-docking", () => {
+  it("renders optional secondary overlay row with colored dot, its value and the week before, and docks above the plot on phones", () => {
     const data = buildHoverComparisonCardData({
       label: "Nov 9",
       current: 640,
@@ -129,7 +128,7 @@ describe("Wave 14 #1A & #4A: Dual-axis ChartHoverCard overlay readout & mobile t
         overlay={{
           label: "Units sold",
           value: "184",
-          deltaText: "+22% WoW",
+          priorText: "was 151",
           color: seriesColor(0),
         }}
       />,
@@ -139,12 +138,11 @@ describe("Wave 14 #1A & #4A: Dual-axis ChartHoverCard overlay readout & mobile t
     expect(html).toContain('data-chart-hover-overlay="true"');
     expect(html).toContain("Units sold");
     expect(html).toContain("184");
-    expect(html).toContain("+22% WoW");
+    expect(html).toContain("was 151");
     expect(html).toContain(seriesColor(0));
-    expect(html).toContain("max-sm:static");
-    expect(html).toContain("max-sm:w-full");
-    expect(html).toContain("max-sm:mb-2");
-    expect(html).toContain("max-sm:translate-x-0");
+    // On phones it sits above the plot, so the bars stay visible and keep their size.
+    expect(html).toContain("max-sm:bottom-full");
+    expect(html).toContain("max-sm:inset-x-0");
     expect(html).toContain("--spark-hover-left:60%");
     expect(html).not.toMatch(/\bNaN\b|\bInfinity\b/);
 
@@ -153,20 +151,12 @@ describe("Wave 14 #1A & #4A: Dual-axis ChartHoverCard overlay readout & mobile t
     expect(noOverlayHtml).not.toContain('data-chart-hover-overlay="true"');
   });
 
-  it("renders WeeklyPlot dual-axis hover overlay for sold, conversion, and activations metrics", () => {
-    const breakdown: ConsumerBreakdown = {
-      total: 980,
-      recaps: 14,
-      storeCount: 6,
-      stateCount: 2,
+  it("draws a second measure as its own chart and names both weeks' values, never a percent", () => {
+    const breakdown = {
       byWeek: [
-        { weekStart: "2026-11-02", consumers: 420, recaps: 6 },
-        { weekStart: "2026-11-09", consumers: 560, recaps: 8 },
+        { weekStart: "2026-11-02", consumers: 420, recaps: 6, events: 5, approvedRecaps: 6, approvedEvents: 5 },
+        { weekStart: "2026-11-09", consumers: 560, recaps: 8, events: 7, approvedRecaps: 8, approvedEvents: 7 },
       ],
-      byStore: [],
-      byRetailer: [],
-      retailerCount: 0,
-      byState: [],
     };
     const weeklyUnitsSeries = [
       { weekStart: "2026-11-02", unitsSold: 100, conversionPct: 23.8 },
@@ -190,8 +180,10 @@ describe("Wave 14 #1A & #4A: Dual-axis ChartHoverCard overlay readout & mobile t
     expect(soldHtml).toContain('data-chart-hover-overlay="true"');
     expect(soldHtml).toContain("Units sold");
     expect(soldHtml).toContain("150");
-    expect(soldHtml).toContain("+50% WoW");
+    expect(soldHtml).toContain("was 100");
     expect(soldHtml).toContain("560");
+    expect(soldHtml).toContain('data-testid="weekly-companion-chart"');
+    expect(soldHtml).not.toMatch(/WoW|\+50%/);
 
     const convHtml = renderToStaticMarkup(
       <MemoryRouter>
@@ -209,7 +201,8 @@ describe("Wave 14 #1A & #4A: Dual-axis ChartHoverCard overlay readout & mobile t
     );
     expect(convHtml).toContain("Conversion %");
     expect(convHtml).toContain("26.8%");
-    expect(convHtml).toContain("+3.0pp WoW");
+    expect(convHtml).toContain("was 23.8%");
+    expect(convHtml).not.toMatch(/WoW|pp\b/);
   });
 });
 
@@ -252,24 +245,22 @@ describe("Wave 14 #1B & #2B: WeeklyPlot hover guard, sparse-series markers/label
     expect(fillText).toHaveBeenCalledTimes(2);
     expect(fillText.mock.calls.map((c) => c[0])).toEqual(["85", "140"]);
 
-    const src = readSrc("src/components/charts/ConsumerCharts.tsx");
-    expect(src).toContain("lastHoveredXPctRef");
-    expect(src).toContain("if (lastHoveredIndexRef.current === next)");
-    expect(src).toContain("Math.abs(xPct - lastHoveredXPctRef.current) >= 2");
+    const src = readSrc("src/components/charts/WeeklyPlot.tsx");
+    expect(src).toContain("if (lastHoveredIndexRef.current === next) return;");
     expect(src).toContain("nonZeroWeeks > 0 && nonZeroWeeks <= 3");
-    expect(src).toContain('type: "bar"');
-    expect(src).toContain("isPartWeek(i) ? provisionalFill : ink");
-    expect(src).toContain("isSparseSeries ? nonZeroValues : currentWeekEmpty ? lastNonZeroValue : lastValue");
+    expect(src).toContain('valueLabels("nonzero"');
+    expect(src).toContain('whenBarsAreApart(valueLabels("last"');
   });
 
-  it("wires click drill-down SparkSheet with pointer cursor and 1-click approved recaps link", () => {
-    const src = readSrc("src/components/charts/ConsumerCharts.tsx");
-    expect(src).toContain('data-testid="weekly-plot-drilldown-sheet"');
+  it("opens the week from a click, with a pointer cursor and a link to its approved recaps", () => {
+    const src = readSrc("src/components/charts/WeeklyPlot.tsx");
     expect(src).toContain("onClick");
-    expect(src).toContain('chart.canvas.style.cursor = elements.length > 0 ? "pointer" : "default"');
+    expect(src).toContain('chart.canvas.style.cursor = i === null ? "default" : "pointer"');
     expect(src).toContain("/recaps/list?from=");
     expect(src).toContain("&status=approved");
-    expect(src).toContain("SparkSheet");
+    const sheet = readSrc("src/components/charts/WeekSheet.tsx");
+    expect(sheet).toContain('data-testid="weekly-plot-drilldown-sheet"');
+    expect(sheet).toContain("SparkSheet");
   });
 });
 
@@ -551,11 +542,10 @@ describe("Wave 14 #4A: Sticky headers/columns & Key Takeaways on DemoCosts, Buye
         demosCount: 10,
         samplesCount: 1000,
         unitsSold: 300,
+        priorDemosCount: 12,
         priorUnitsSold: 250,
-        unitsDeltaPct: 20,
         unitsPerDemo: 30,
         conversionPct: 30.0,
-        conversionDeltaPp: 2.5,
         firstTimePct: 72.0,
         themesSource: "ai",
         topRetailers: [
@@ -578,11 +568,10 @@ describe("Wave 14 #4A: Sticky headers/columns & Key Takeaways on DemoCosts, Buye
         demosCount: 6,
         samplesCount: 500,
         unitsSold: 180,
+        priorDemosCount: 11,
         priorUnitsSold: 100,
-        unitsDeltaPct: 80,
         unitsPerDemo: 30,
         conversionPct: 36.0,
-        conversionDeltaPp: 4.5,
         firstTimePct: 68.0,
         themesSource: "ai",
         topRetailers: [],
@@ -623,7 +612,10 @@ describe("Wave 14 #4A: Sticky headers/columns & Key Takeaways on DemoCosts, Buye
     expect(tableHtml).toContain("Mango Chainsaw 12oz · 300 sold");
     expect(tableHtml).toContain("62.5% of SKU-attributed units sold");
     expect(tableHtml).toContain("Biggest Period Mover");
-    expect(tableHtml).toContain("Severed Lime 12oz (+80% units)");
+    // Severed Lime rose more, but on 6 recaps, which is too few to compare.
+    expect(tableHtml).toContain("Mango Chainsaw 12oz (+20% units)");
+    expect(tableHtml).toContain("300 sold, 250 in the prior period");
+    expect(tableHtml).not.toContain("+80%");
     expect(tableHtml).toContain("sticky left-0 z-[1]");
     expect(tableHtml).not.toMatch(/\bNaN\b|\bInfinity\b/);
   });
