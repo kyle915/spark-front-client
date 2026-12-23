@@ -5,9 +5,11 @@ import environment from "@/api/relay/environment";
 import { RetailersQuery } from "@/api/queries/RetailersQuery";
 import type { RetailersQuery as RetailersQueryType } from "@api/queries/__generated__/RetailersQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import { useRetailerRenames } from "@/store/retailerRenamesStore";
 import { chainRowKey } from "@/shared/chainNames";
 import {
   chainsInStoreNames,
+  currentChains,
   normalizeTerritoryChains,
   normalizeTerritoryStates,
   US_STATES,
@@ -39,7 +41,8 @@ export const TerritoryPickerBody: React.FC<{
   ]);
   const [stateFilter, setStateFilter] = useState("");
   const [chainInput, setChainInput] = useState("");
-  const [suggestedChains, setSuggestedChains] = useState<string[]>([]);
+  const [storeNames, setStoreNames] = useState<readonly (string | undefined)[]>([]);
+  const renames = useRetailerRenames(open);
 
   useEffect(() => {
     if (!open) return;
@@ -59,11 +62,10 @@ export const TerritoryPickerBody: React.FC<{
       .toPromise()
       .then((res) => {
         if (cancelled) return;
-        const names = (res?.retailers?.edges ?? []).map((e) => e?.node?.name);
-        setSuggestedChains(chainsInStoreNames(names).slice(0, 14));
+        setStoreNames((res?.retailers?.edges ?? []).map((e) => e?.node?.name));
       })
       .catch(() => {
-        if (!cancelled) setSuggestedChains([]);
+        if (!cancelled) setStoreNames([]);
       });
     return () => {
       cancelled = true;
@@ -80,8 +82,12 @@ export const TerritoryPickerBody: React.FC<{
   }, [stateFilter]);
 
   const allChainOptions = useMemo(
-    () => normalizeTerritoryChains([...draftChains, ...suggestedChains]),
-    [draftChains, suggestedChains],
+    () =>
+      normalizeTerritoryChains([
+        ...draftChains,
+        ...chainsInStoreNames(storeNames, renames).slice(0, 14),
+      ]),
+    [draftChains, storeNames, renames],
   );
 
   const toggleState = (code: string) => {
@@ -104,7 +110,7 @@ export const TerritoryPickerBody: React.FC<{
   const addCustomChain = () => {
     const cleaned = chainInput.replace(/\s+/g, " ").trim();
     if (!cleaned) return;
-    setDraftChains((prev) => normalizeTerritoryChains([...prev, cleaned]));
+    setDraftChains((prev) => currentChains([...prev, cleaned], renames));
     setChainInput("");
   };
 

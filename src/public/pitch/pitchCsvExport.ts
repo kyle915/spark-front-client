@@ -247,12 +247,8 @@ export function buildPitchExecutiveBrief(
       : totalVisits > 0
         ? Math.round((repUnits / totalVisits) * 10) / 10
         : null;
-  const conversionPct =
-    kpis.conversionPct != null
-      ? Number(kpis.conversionPct)
-      : totalSamples > 0 && repUnits > 0 && repUnits <= totalSamples
-        ? Math.round((repUnits / totalSamples) * 1000) / 10
-        : null;
+  // Blank when the server sends none: not units over samples.
+  const conversionPct = kpis.conversionPct != null ? Number(kpis.conversionPct) : null;
 
   const lines: string[] = [title];
   const metaParts = [brand, scope, period].filter(Boolean);

@@ -17,6 +17,7 @@ import {
   type StoreNameAccepted,
   type StoreNameGroup,
 } from "./storeNames";
+import { refreshReportNames } from "./afterNamesChange";
 import {
   checkStoreNames,
   decideStoreNameGroup,
@@ -39,6 +40,8 @@ import {
 const MergeRetailersSheet = lazy(
   () => import("@/catalogs/components/MergeRetailersSheet"),
 );
+
+const EditRetailerPanel = lazy(() => import("./EditRetailerPanel"));
 
 const meta = { color: "var(--spark-text-meta)" } as const;
 const secondary = { color: "var(--spark-text-secondary)" } as const;
@@ -210,6 +213,7 @@ export function SparkStoreNamesContent() {
   const { isAdmin } = useSparkRole();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [combineOpen, setCombineOpen] = useState(false);
   const [data, setData] = useState<StoreNameSuggestions | null>(null);
   const [status, setStatus] = useState<"off" | "loading" | "ready" | "error">("off");
   const [busy, setBusy] = useState(false);
@@ -291,6 +295,7 @@ export function SparkStoreNamesContent() {
           `${plural(result.affectedRecords, "record")} now shown as “${keepName || group.canonicalName}”.`,
           "success",
         );
+        void refreshReportNames();
       }
       await load(tenantId);
     } catch (e) {
@@ -305,7 +310,8 @@ export function SparkStoreNamesContent() {
     setBusy(true);
     try {
       const result = await undoStoreNameAlias(tenantId, row.uuid);
-      if (!result.ok) showAlert(result.message || "That could not be undone.", "warning");
+      if (result.ok) void refreshReportNames();
+      else showAlert(result.message || "That could not be undone.", "warning");
       await load(tenantId);
     } catch (e) {
       showAlert(`That could not be undone: ${(e as Error).message}`, "error");
@@ -344,6 +350,16 @@ export function SparkStoreNamesContent() {
         action={
           tenantId ? (
             <div className="flex items-center gap-2 flex-wrap">
+              {isAdmin ? (
+                <button
+                  type="button"
+                  className="spark-btn-ghost"
+                  onClick={() => setCombineOpen(true)}
+                  disabled={busy}
+                >
+                  Combine names
+                </button>
+              ) : null}
               {isAdmin ? (
                 <button
                   type="button"
@@ -507,6 +523,17 @@ export function SparkStoreNamesContent() {
           ) : null}
         </>
       )}
+
+      {isAdmin && combineOpen && tenantId ? (
+        <Suspense fallback={null}>
+          <EditRetailerPanel
+            tenantId={tenantId}
+            retailer={null}
+            onClose={() => setCombineOpen(false)}
+            onChanged={() => void load(tenantId)}
+          />
+        </Suspense>
+      ) : null}
 
       {isAdmin && mergeOpen ? (
         <Suspense fallback={null}>

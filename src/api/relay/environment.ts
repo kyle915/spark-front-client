@@ -14,6 +14,7 @@ import {
   scheduleCountsRefresh,
   startCountsHeartbeat,
 } from "./countsRefresh";
+import { trackLiveQueries } from "./liveQueries";
 import {
   clearGraphQLQueryCache,
   fetchWithQueryResponseCache,
@@ -544,6 +545,7 @@ const environment = new Environment({
 });
 
 startCountsHeartbeat(environment);
+trackLiveQueries(environment);
 
 let workspaceEpoch = 0;
 const workspaceListeners = new Set<() => void>();

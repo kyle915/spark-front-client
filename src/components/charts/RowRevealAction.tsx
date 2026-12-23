@@ -17,8 +17,18 @@ const MoreButton: React.FC<{ label: string; onClick: () => void; className: stri
   </button>
 );
 
+/** Where the buttons lie over the row: from this list width up, with a pointer. */
+const OVER_ROW = {
+  one: "@min-[26rem]:[@media(hover:hover)]:flex @min-[26rem]:[@media(hover:hover)]:absolute @min-[26rem]:[@media(hover:hover)]:right-[8.5rem] @min-[26rem]:[@media(hover:hover)]:z-[2] @min-[26rem]:[@media(hover:hover)]:opacity-0 @min-[26rem]:[@media(hover:hover)]:transition-opacity",
+  two: "@min-[30rem]:[@media(hover:hover)]:flex @min-[30rem]:[@media(hover:hover)]:absolute @min-[30rem]:[@media(hover:hover)]:right-[8.5rem] @min-[30rem]:[@media(hover:hover)]:z-[2] @min-[30rem]:[@media(hover:hover)]:opacity-0 @min-[30rem]:[@media(hover:hover)]:transition-opacity",
+};
+const OVER_ROW_MORE = {
+  one: "@min-[26rem]:[@media(hover:hover)]:hidden",
+  two: "@min-[30rem]:[@media(hover:hover)]:hidden",
+};
+
 /**
- * A row's secondary button. With a pointer it appears when the row (`group/row`)
+ * A row's secondary buttons. With a pointer it appears when the row (`group/row`)
  * is hovered or focused; on touch, and in a list too narrow to keep the row's
  * name clear, a More button reveals it on its own line.
  */
@@ -26,19 +36,21 @@ export const RowRevealAction: React.FC<{
   label: string;
   /** Lay it over the row, clear of its numbers, instead of keeping a gap beside every row. The list is the container. */
   overRow?: boolean;
+  /** Two buttons need a wider list to keep the row's name clear. */
+  buttons?: "one" | "two";
   children: ReactNode;
-}> = ({ label, overRow = false, children }) => {
+}> = ({ label, overRow = false, buttons = "one", children }) => {
   const [open, setOpen] = useState(false);
   if (overRow) {
     return (
       <>
         <div
-          className={`${open ? "flex" : "hidden"} basis-full justify-end print:hidden! @min-[26rem]:[@media(hover:hover)]:flex @min-[26rem]:[@media(hover:hover)]:absolute @min-[26rem]:[@media(hover:hover)]:right-[8.5rem] @min-[26rem]:[@media(hover:hover)]:z-[2] @min-[26rem]:[@media(hover:hover)]:opacity-0 @min-[26rem]:[@media(hover:hover)]:transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 motion-reduce:transition-none rounded-[8px]`}
+          className={`${open ? "flex" : "hidden"} basis-full justify-end gap-1.5 print:hidden! ${OVER_ROW[buttons]} group-hover/row:opacity-100 group-focus-within/row:opacity-100 motion-reduce:transition-none rounded-[8px]`}
           style={{ background: "var(--spark-surface)" }}
         >
           {children}
         </div>
-        {open ? null : <MoreButton label={label} onClick={() => setOpen(true)} className="@min-[26rem]:[@media(hover:hover)]:hidden" />}
+        {open ? null : <MoreButton label={label} onClick={() => setOpen(true)} className={OVER_ROW_MORE[buttons]} />}
       </>
     );
   }

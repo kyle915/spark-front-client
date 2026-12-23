@@ -1,5 +1,25 @@
 import { countedForConversion } from "@/lib/resultLabels";
 
+/**
+ * One rate for the visits shown: units over what each visit's own rate divides
+ * by. A visit with nothing to divide by keeps its units out.
+ */
+export function visitsConversionPct(
+  visits: ReadonlyArray<{
+    readonly unitsSold?: number | null;
+    readonly conversionBase?: number | null;
+  }>,
+): number | null {
+  let units = 0;
+  let base = 0;
+  for (const v of visits) {
+    if (!((v.conversionBase ?? 0) > 0)) continue;
+    units += v.unitsSold ?? 0;
+    base += v.conversionBase ?? 0;
+  }
+  return base > 0 ? Math.round((units / base) * 1000) / 10 : null;
+}
+
 export interface StoreDossierBriefStore {
   readonly name: string;
   readonly totals: {

@@ -14,6 +14,19 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-23s122",
+    date: "December 23, 2026",
+    title: "Product conversion rates follow your dashboard",
+    items: [
+      "A product's conversion rate now counts the same retail and on-premise demos as the main dashboard. Many product rates will change, and so may the product with the highest one. Units sold, samples and demo counts stay the same.",
+      "Field events still count in units, samples and demos, but no longer in product rates. New buyer packs use the same rule, and packs you already shared keep their numbers.",
+      "Small gaps can remain, for example where a demo did not say which products it featured. Plan rates still count every demo in the plan, field events included.",
+      "On the dashboard, the product scorecard and plans, a product, retailer or market with nothing to divide by gets no rate. It is a blank in tables, and left out of lists ranked by conversion.",
+      "Copy a summary of your plans and it says how many sales counted toward the rate, and how many people or samples they were divided by.",
+      "If themes from shopper comments are not ready within a few seconds, the product scorecard opens without them. They are saved when they are ready and show on your next visit.",
+    ],
+  },
+  {
     id: "2026-12-23s121",
     date: "December 23, 2026",
     title: "Your dashboard's dates on Reports and Photos, and time to undo",

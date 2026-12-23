@@ -15,8 +15,15 @@ import { SetMyPreferencesMutation } from "@/api/mutations/SetMyPreferencesMutati
 import type { SetMyPreferencesMutation as SetMyPreferencesMutationType } from "@api/mutations/__generated__/SetMyPreferencesMutation.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
-import { inChains, storeNameOf, textNamesChain } from "@/shared/chainNames";
+import { useRetailerRenames, useRetailerRenamesStore } from "@/store/retailerRenamesStore";
 import {
+  inChains,
+  storeNameOf,
+  textNamesChain,
+  type RetailerRenames,
+} from "@/shared/chainNames";
+import {
+  currentChains,
   formatTerritorySummary,
   normalizeTerritoryChains,
   normalizeTerritoryStates,
@@ -36,6 +43,8 @@ export interface ActiveTerritoryScope {
   chains: string[];
   mode: TerritoryMode;
   summaryLabel: string;
+  /** Names staff combined, for lists filtered in the browser. */
+  renames?: RetailerRenames;
 }
 
 export interface TerritoryScopeOverride {
@@ -396,12 +405,18 @@ export function useTerritory() {
     }
   }, [userId, tenantKey, token, epoch, syncContext, hydrateFromServer]);
 
-  const territory = useMemo(
+  const saved = useMemo(
     () =>
       activeContextKey === contextKey
         ? storedTerritory
         : (readLocalTerritory(contextKey) ?? EMPTY_TERRITORY),
     [activeContextKey, contextKey, storedTerritory],
+  );
+  // A retailer saved before staff combined it goes by the name reports use now.
+  const renames = useRetailerRenames(saved.chains.length > 0);
+  const territory = useMemo(
+    () => (renames ? { ...saved, chains: currentChains(saved.chains, renames) } : saved),
+    [saved, renames],
   );
 
   const hasSaved = territory.states.length > 0 || territory.chains.length > 0;
@@ -431,9 +446,11 @@ export function useActiveTerritoryScope(): ActiveTerritoryScope {
   const overrideStatesKey = override?.states
     ? normalizeTerritoryStates(override.states).join("\u001f")
     : "";
-  const overrideChainsKey = override?.chains
-    ? normalizeTerritoryChains(override.chains).join("\u001f")
-    : "";
+  const overrideChains = override?.chains ?? [];
+  const renames = useRetailerRenames(
+    overrideChains.length > 0 || (active && territory.chains.length > 0),
+  );
+  const overrideChainsKey = currentChains(overrideChains, renames).join("\u001f");
   const hasOverride =
     overrideStatesKey.length > 0 || overrideChainsKey.length > 0;
 
@@ -458,6 +475,7 @@ export function useActiveTerritoryScope(): ActiveTerritoryScope {
         chains,
         mode: "territory",
         summaryLabel: formatTerritorySummary(states, chains),
+        renames,
       };
     }
     if (!active) return INACTIVE_TERRITORY_SCOPE;
@@ -467,6 +485,7 @@ export function useActiveTerritoryScope(): ActiveTerritoryScope {
       chains: baseChainsKey ? baseChainsKey.split("\u001f") : [],
       mode: "territory",
       summaryLabel,
+      renames,
     };
   }, [
     hasOverride,
@@ -476,6 +495,7 @@ export function useActiveTerritoryScope(): ActiveTerritoryScope {
     baseStatesKey,
     baseChainsKey,
     summaryLabel,
+    renames,
   ]);
 }
 
@@ -524,7 +544,7 @@ export function matchesTerritoryScope(
   if (scope.chains.length > 0) {
     const store = storeNameOf([item.retailer, item.storeLabel]);
     const matchedChain = store
-      ? inChains(store, scope.chains, item.address)
+      ? inChains(store, scope.chains, item.address, scope.renames)
       : textNamesChain(item.text, scope.chains);
     if (!matchedChain) return false;
   }
@@ -551,8 +571,11 @@ export function readCurrentTerritoryFilterArgs(isClient: boolean): {
       : (readLocalTerritory(contextKey) ?? EMPTY_TERRITORY);
   const hasSaved = territory.states.length > 0 || territory.chains.length > 0;
   if (!hasSaved || territory.mode !== "territory") return {};
+  const held = useRetailerRenamesStore.getState();
+  const renames = held.tenantId === String(auth.tenantId) ? held.renames : undefined;
+  const chains = renames ? currentChains(territory.chains, renames) : territory.chains;
   return {
     ...(territory.states.length > 0 ? { states: territory.states } : {}),
-    ...(territory.chains.length > 0 ? { chains: territory.chains } : {}),
+    ...(chains.length > 0 ? { chains } : {}),
   };
 }

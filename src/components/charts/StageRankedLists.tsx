@@ -1,5 +1,6 @@
 import React, {
   Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -17,6 +18,7 @@ import { TenantSkuPulseQuery } from "@/api/queries/TenantSkuPulseQuery";
 import type { TenantSkuPulseQuery as TenantSkuPulseQueryType } from "@api/queries/__generated__/TenantSkuPulseQuery.graphql";
 import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
 import type { TenantSkuScorecardQuery as TenantSkuScorecardQueryType } from "@api/queries/__generated__/TenantSkuScorecardQuery.graphql";
+import useSparkRole from "@/hooks/useSparkRole";
 import { extractCleanSkuFocusName } from "@/components/pages/reports/cohortAndRepeatHelpers";
 import { productSplit } from "@/lib/consumerBreakdown";
 import { RetryOnFailure } from "@/shared/RetryOnFailure";
@@ -64,16 +66,19 @@ interface ListWindow {
   endDate: string;
 }
 
-const RowButton: React.FC<{ title: string; onClick: () => void; children: ReactNode }> = ({
-  title,
-  onClick,
-  children,
-}) => (
+const RowButton: React.FC<{
+  title: string;
+  /** For a word that does not say which row it is about. */
+  label?: string;
+  onClick: () => void;
+  children: ReactNode;
+}> = ({ title, label, onClick, children }) => (
   <button
     type="button"
     onClick={onClick}
     className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
     title={title}
+    aria-label={label}
   >
     {children}
   </button>
@@ -98,6 +103,7 @@ const RankedListCard: React.FC<{
   register: RegisterList;
   onRowSelect?: RankedBarListProps["onRowSelect"];
   renderRowAction?: RankedBarListProps["renderRowAction"];
+  rowButtons?: RankedBarListProps["rowButtons"];
   id?: string;
 }> = ({
   title,
@@ -116,6 +122,7 @@ const RankedListCard: React.FC<{
   register,
   onRowSelect,
   renderRowAction,
+  rowButtons,
   id,
 }) => {
   const [showAll, setShowAll] = useState(false);
@@ -162,6 +169,7 @@ const RankedListCard: React.FC<{
         formatValue={formatValue}
         onRowSelect={onRowSelect}
         renderRowAction={renderRowAction}
+        rowButtons={rowButtons}
       />
       {totalNamedCount > TOP_ROWS ? (
         <button
@@ -294,6 +302,10 @@ const BuyerPackButton: React.FC<ListWindow & { retailer: string }> = ({ retailer
   </CanEdit>
 );
 
+const EditRetailerPanel = lazy(() => import("@/catalogs/storeNames/EditRetailerPanel"));
+
+const RETAILERS_TITLE = "Top retailers";
+
 const RetailerList: React.FC<PlaceListsProps> = ({
   tenantId,
   startDate,
@@ -309,42 +321,92 @@ const RetailerList: React.FC<PlaceListsProps> = ({
     () => stagePlaceList(breakdown?.byRetailer, { metric, mode, noun }),
     [breakdown?.byRetailer, metric, mode, noun],
   );
+  // Ignite staff only, and not while they look at the client's view. The role
+  // reads as staff until the login is known, so that is asked for too.
+  const { isAdmin, canToggleRole } = useSparkRole();
+  const staff = isAdmin && canToggleRole;
+  const [editing, setEditing] = useState<string | null>(null);
+
+  // The edited row is gone once the list is read again, and focus with it:
+  // carry on from the row it is counted in now.
+  const moved = useRef<{ from: string; to: string } | null>(null);
+  useEffect(() => {
+    if (!moved.current || list.rows.some((row) => row.label === moved.current?.from)) return;
+    const { to } = moved.current;
+    moved.current = null;
+    if (document.activeElement !== document.body) return;
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>(
+        `section[aria-label="${RETAILERS_TITLE}"] [data-ranked-bar-list] > li > [title]`,
+      ),
+    ];
+    (rows.find((row) => row.title === to) ?? rows[0])?.focus({ preventScroll: true });
+  }, [list.rows]);
+
   return (
-    <RankedListCard
-      listKey="retailers"
-      order={1}
-      register={register}
-      title="Top retailers"
-      categoryHeader="Retailer"
-      valueHeader={metric === "events" ? "Events" : "Sampled"}
-      secondaryHeader={mode === "perDemo" ? `Per ${noun}` : undefined}
-      rows={list.rows}
-      plural="retailers"
-      total={list.total}
-      nonAdditive={metric === "events"}
-      empty="No retailer recorded on approved recaps in these dates."
-      note={placeListNote({
-        list,
-        metric,
-        places: "retailers",
-        missingText: "with no retailer on the event",
-        approvedEvents: breakdown?.approvedEvents ?? 0,
-      })}
-      onRowSelect={(row) => {
-        const href = buildSalesRowDrilldownHref("retailers", row.label, startDate, endDate);
-        if (href) navigate(href);
-      }}
-      renderRowAction={(row) =>
-        row.venue ? null : (
-          <BuyerPackButton
-            tenantId={tenantId}
-            startDate={startDate}
-            endDate={endDate}
-            retailer={row.label}
-          />
-        )
-      }
-    />
+    <>
+      <RankedListCard
+        listKey="retailers"
+        order={1}
+        register={register}
+        title={RETAILERS_TITLE}
+        categoryHeader="Retailer"
+        valueHeader={metric === "events" ? "Events" : "Sampled"}
+        secondaryHeader={mode === "perDemo" ? `Per ${noun}` : undefined}
+        rows={list.rows}
+        plural="retailers"
+        total={list.total}
+        nonAdditive={metric === "events"}
+        empty="No retailer recorded on approved recaps in these dates."
+        note={placeListNote({
+          list,
+          metric,
+          places: "retailers",
+          missingText: "with no retailer on the event",
+          approvedEvents: breakdown?.approvedEvents ?? 0,
+        })}
+        onRowSelect={(row) => {
+          const href = buildSalesRowDrilldownHref("retailers", row.label, startDate, endDate);
+          if (href) navigate(href);
+        }}
+        rowButtons={staff ? "two" : "one"}
+        renderRowAction={(row) =>
+          row.venue ? null : (
+            <>
+              {staff ? (
+                <RowButton
+                  title={`Change what ${row.label} is counted under`}
+                  label={`Edit ${row.label}`}
+                  onClick={() => setEditing(row.label)}
+                >
+                  Edit
+                </RowButton>
+              ) : null}
+              <BuyerPackButton
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+                retailer={row.label}
+              />
+            </>
+          )
+        }
+      />
+      {staff && editing ? (
+        <ErrorBoundary key={editing} fallback={null}>
+          <Suspense fallback={null}>
+            <EditRetailerPanel
+              tenantId={tenantId}
+              retailer={editing}
+              onClose={() => setEditing(null)}
+              onSaved={(to) => {
+                moved.current = { from: editing, to };
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
+    </>
   );
 };
 

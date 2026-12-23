@@ -171,8 +171,8 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
         conversionPct: 30,
         demosCount: 10,
         topRetailers: [
-          { retailerName: "H-E-B", unitsSold: 80, samplesCount: 200, demosCount: 5 },
-          { retailerName: "Whole Foods", unitsSold: 40, samplesCount: 200, demosCount: 5 },
+          { retailerName: "Shop A", unitsSold: 80, samplesCount: 200, demosCount: 5 },
+          { retailerName: "Shop B", unitsSold: 40, samplesCount: 200, demosCount: 5 },
         ],
       },
       {
@@ -183,24 +183,29 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
         conversionPct: 20,
         demosCount: 6,
         topRetailers: [
-          { retailerName: "H-E-B", unitsSold: 50, samplesCount: 250, demosCount: 6 },
+          { retailerName: "Shop A", unitsSold: 50, samplesCount: 250, demosCount: 6 },
         ],
       },
-    ]);
+    ], {
+      retailers: [
+        { retailerName: "Shop A", unitsSold: 130, samplesCount: 450, demosCount: 11, conversionPct: 28.9 },
+        { retailerName: "Shop B", unitsSold: 40, samplesCount: 200, demosCount: 5, conversionPct: 20 },
+      ],
+    });
     expect(agg.byProductSold.map((r) => [r.label, r.value])).toEqual([
       ["Mango 12oz", 120],
       ["Berry 12oz", 50],
     ]);
     expect(agg.byRetailerSold.map((r) => [r.label, r.value])).toEqual([
-      ["H-E-B", 130],
-      ["Whole Foods", 40],
+      ["Shop A", 130],
+      ["Shop B", 40],
     ]);
     expect(agg.byProductConversion[0]).toMatchObject({
       label: "Mango 12oz",
       value: 30,
     });
     expect(agg.byRetailerConversion[0]).toMatchObject({
-      label: "H-E-B",
+      label: "Shop A",
       value: 28.9,
     });
   });

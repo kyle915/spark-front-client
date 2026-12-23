@@ -131,9 +131,18 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
   });
 
   it("removes the silent 12-SKU cutoff and preserves accurate shares + reconciliation row across toggle", () => {
-    const items = Array.from({ length: 20 }, (_, i) => makeSku(i + 1));
+    const items = Array.from({ length: 20 }, (_, i) =>
+      makeSku(i + 1, { conversionPct: 40 - i }),
+    );
     const agg = aggregateSkuSalesBreakdown(items, {
       unattributedUnitsSold: 50,
+      retailers: items.map((item, i) => ({
+        retailerName: `Retailer ${i + 1}`,
+        demosCount: 3,
+        samplesCount: item.samplesCount,
+        unitsSold: item.unitsSold,
+        conversionPct: 40 - i,
+      })),
     });
 
     // All 20 named SKUs + 1 quiet reconciliation row are preserved.
@@ -178,6 +187,40 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
     expect(src).toContain("View samples by product");
     expect(src).toContain('to="/reports/sku-scorecard"');
     expect(src).not.toContain('to="/reports/skus"');
+  });
+
+  it("works out no rate of its own where the server sends a blank one", () => {
+    const agg = aggregateSkuSalesBreakdown(
+      [
+        makeSku(1, { productName: "Rated", unitsSold: 60, samplesCount: 200, conversionPct: 30 }),
+        // 200 over 600 looks like a rate, but no demo had both to divide.
+        makeSku(2, { productName: "Blank", unitsSold: 200, samplesCount: 600, conversionPct: null }),
+      ],
+      {
+        retailers: [
+          { retailerName: "Shop A", demosCount: 3, samplesCount: 200, unitsSold: 60, conversionPct: 30 },
+          { retailerName: "Shop B", demosCount: 3, samplesCount: 600, unitsSold: 200, conversionPct: null },
+        ],
+      },
+    );
+    expect(agg.byProductConversion.map((r) => [r.label, r.value])).toEqual([["Rated", 30]]);
+    expect(agg.byRetailerConversion.map((r) => [r.label, r.value])).toEqual([["Shop A", 30]]);
+    // Their units and samples are still listed.
+    expect(agg.byProductSold.map((r) => r.label)).toContain("Blank");
+    expect(agg.byRetailerSold.map((r) => r.label)).toContain("Shop B");
+  });
+
+  it("gives no retailer rate from rows that are each one product's", () => {
+    const agg = aggregateSkuSalesBreakdown([
+      makeSku(1, {
+        conversionPct: 30,
+        topRetailers: [
+          { retailerName: "Shop A", unitsSold: 60, samplesCount: 200, demosCount: 3 },
+        ],
+      }),
+    ]);
+    expect(agg.byRetailerSold.map((r) => r.label)).toEqual(["Shop A"]);
+    expect(agg.byRetailerConversion).toEqual([]);
   });
 
   it("pulls all active SKUs into conversionPct even on multi-SKU combined-total demos and guards >100% shelf-can fallbacks", () => {
@@ -277,7 +320,8 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
       productSoldTotal: agg.productSoldTotal,
     });
     expect(convNote).toContain("669 of 679 units sold were recorded as one total");
-    expect(convNote).toContain("based on its samples");
+    // Units from a recap with nobody to divide by are in the 669, not in a rate.
+    expect(convNote).toContain("a share of those that count toward conversion, based on its samples");
 
     const allCombinedNote = unattributedConversionNoteCopy({
       attributedSold: 0,

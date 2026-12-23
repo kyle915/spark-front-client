@@ -17,7 +17,7 @@ import { US_STATES } from "./usStateList";
  * - A name that is no known chain is its own chain, without its store number
  *   and bracketed location.
  *
- * Names staff joined by hand are known only to the server.
+ * Names staff joined by hand come from the server as `RetailerRenames`.
  */
 
 /** Chain -> its spellings, as `chainKey` gives them. */
@@ -333,15 +333,71 @@ export function chainLabel(
 export const chainRowKey = (name: string | null | undefined, address?: string | null) =>
   chainKey(chainLabel(name, address));
 
+/** The retailer row each name staff combined counts under, for one brand. */
+export interface RetailerRenames {
+  /** By the name in lower case. */
+  readonly byName: ReadonlyMap<string, string>;
+  /** By its words, so "Total-Vine" is "Total Vine" too. */
+  readonly byWords: ReadonlyMap<string, string>;
+  /** By known chain, when staff call the whole chain something else. */
+  readonly byChain: ReadonlyMap<string, string>;
+}
+
+const nameKey = (name: string) => squash(name).toLowerCase();
+
+/** The server's list as `RetailerRenames`; undefined when nothing is combined. */
+export function toRetailerRenames(
+  rows: readonly { name: string; retailer: string; wholeChain: boolean }[],
+): RetailerRenames | undefined {
+  if (rows.length === 0) return undefined;
+  const byName = new Map<string, string>();
+  const byWords = new Map<string, string>();
+  const byChain = new Map<string, string>();
+  for (const { name, retailer, wholeChain } of rows) {
+    if (wholeChain) {
+      byChain.set(name, retailer);
+      continue;
+    }
+    byName.set(nameKey(name), retailer);
+    const spelled = words(name);
+    if (spelled && !byWords.has(spelled)) byWords.set(spelled, retailer);
+  }
+  return { byName, byWords, byChain };
+}
+
+const renamed = (name: string, renames: RetailerRenames) =>
+  renames.byName.get(nameKey(name)) ?? renames.byWords.get(words(name));
+
+/** The row a chosen retailer has now: "Total Vine" once it counts under another. */
+export function currentRetailer(
+  name: string | null | undefined,
+  renames?: RetailerRenames,
+  address?: string | null,
+): string {
+  const label = chainLabel(name, address);
+  if (!renames || !label) return label;
+  if (knownChain(label)) return renames.byChain.get(label) ?? label;
+  return renamed(label, renames) ?? label;
+}
+
+/** The row a store name is counted in, with what staff combined. */
+export const retailerOfStore = (
+  name: string | null | undefined,
+  renames?: RetailerRenames,
+  address?: string | null,
+): string =>
+  (renames && renamed(name ?? "", renames)) ?? currentRetailer(name, renames, address);
+
 /** Is a store in one of the chosen chains? No chains chosen means every store. */
 export function inChains(
   name: string | null | undefined,
   chains: readonly string[],
   address?: string | null,
+  renames?: RetailerRenames,
 ): boolean {
   if (chains.length === 0) return true;
-  const row = chainRowKey(name, address);
-  return Boolean(row) && chains.some((chain) => chainRowKey(chain) === row);
+  const row = chainKey(retailerOfStore(name, renames, address));
+  return Boolean(row) && chains.some((c) => chainKey(currentRetailer(c, renames)) === row);
 }
 
 const WALKIN_DATE = /^\d{1,2}\/\d{1,2}\/\d{4}\s*-\s*/;

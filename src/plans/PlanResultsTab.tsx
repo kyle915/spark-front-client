@@ -88,10 +88,12 @@ function formatWeekDate(iso: string): string {
   return formatCalendarDate(iso.slice(0, 10), { month: "short", day: "numeric" }) || iso;
 }
 
-function marketConversionPct(samples: number, unitsSold: number): number | null {
-  if (samples <= 0 || unitsSold <= 0) return null;
-  return Math.round((unitsSold / samples) * 1000) / 10;
-}
+/** Units at a stop with no people or samples are sold, but not in the rate. So
+ * the rate is never shown as units over samples. */
+const CONVERSION_NOTE = "From stops that recorded people or samples";
+
+const conversionPart = (pct: number | null | undefined): string =>
+  pct != null ? `, ${pct}% conversion` : "";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function buildPlanResultsBriefText(opts: {
@@ -111,8 +113,12 @@ export function buildPlanResultsBriefText(opts: {
     "",
     `Pacing: ${fmtInt(kpis.verifiedCount)} / ${fmtInt(targetTotal)} ${pureDrop ? "delivered drops" : "verified stops"}${pacingPct != null ? ` (${pacingPct}%)` : ""} · ${fmtInt(kpis.plannedCount)} scheduled · ${fmtInt(kpis.executedCount)} recapped`,
     `Consumers sampled: ${fmtInt(kpis.consumersSampled)}${targets.targetSamples ? ` (${pctOf(kpis.consumersSampled, targets.targetSamples)}% of ${fmtInt(targets.targetSamples)} goal)` : ""}`,
-    `Units sold: ${fmtInt(kpis.unitsSold)}${kpis.conversionPct != null ? ` (${kpis.conversionPct}% of ${fmtInt(kpis.consumersSampled)} sampled)` : ""}`,
+    `Units sold: ${fmtInt(kpis.unitsSold)}`,
   ];
+
+  if (kpis.conversionPct != null) {
+    lines.push(`Conversion: ${kpis.conversionPct}% (${CONVERSION_NOTE.toLowerCase()})`);
+  }
 
   if (kpis.casesCommitted > 0 || targets.targetCases) {
     lines.push(
@@ -130,9 +136,8 @@ export function buildPlanResultsBriefText(opts: {
   if (byMarket.length > 0) {
     lines.push("", "Top markets:");
     for (const m of byMarket.slice(0, 5)) {
-      const conv = marketConversionPct(m.samples, m.unitsSold);
       lines.push(
-        `• ${m.market}: ${m.verified}/${m.planned} ${pureDrop ? "drops" : "stops"}, ${fmtInt(m.samples)} sampled, ${fmtInt(m.unitsSold)} units sold${conv != null ? ` (${conv}%)` : ""}`,
+        `• ${m.market}: ${m.verified}/${m.planned} ${pureDrop ? "drops" : "stops"}, ${fmtInt(m.samples)} sampled, ${fmtInt(m.unitsSold)} units sold${conversionPart(m.conversionPct)}`,
       );
     }
   }
@@ -142,7 +147,7 @@ export function buildPlanResultsBriefText(opts: {
     for (const v of topVenues.slice(0, 5)) {
       const loc = [v.city, v.state].filter(Boolean).join(", ");
       lines.push(
-        `• ${v.venue}${loc ? ` (${loc})` : ""}: ${v.visits} visit${v.visits === 1 ? "" : "s"}, ${fmtInt(v.consumersSampled)} sampled, ${fmtInt(v.unitsSold)} units sold${v.conversionPct != null ? ` (${v.conversionPct}%)` : ""}`,
+        `• ${v.venue}${loc ? ` (${loc})` : ""}: ${v.visits} visit${v.visits === 1 ? "" : "s"}, ${fmtInt(v.consumersSampled)} sampled, ${fmtInt(v.unitsSold)} units sold${conversionPart(v.conversionPct)}`,
       );
     }
   }
@@ -177,7 +182,6 @@ export function buildPlanResultsCsv(results: PlanResultsData): string {
   const rows: (string | number | null | undefined)[][] = [];
 
   for (const m of results.byMarket) {
-    const conv = marketConversionPct(m.samples, m.unitsSold);
     rows.push([
       "Market",
       m.market,
@@ -188,7 +192,7 @@ export function buildPlanResultsCsv(results: PlanResultsData): string {
       m.verified,
       m.samples,
       m.unitsSold,
-      conv != null ? `${conv}%` : "",
+      m.conversionPct != null ? `${m.conversionPct}%` : "",
       "",
     ]);
   }
@@ -425,9 +429,9 @@ export const PlanResultsTab: React.FC<{
     if (kpis.conversionPct != null) {
       items.push({
         key: "conversion",
-        label: "Sold per 100 sampled",
-        figure: String(kpis.conversionPct),
-        note: `${fmtInt(kpis.unitsSold)} sold, ${fmtInt(kpis.consumersSampled)} sampled`,
+        label: "Conversion",
+        figure: `${kpis.conversionPct}%`,
+        note: CONVERSION_NOTE,
       });
     }
     if (kpis.firstTimeConsumers > 0) {
@@ -454,12 +458,8 @@ export const PlanResultsTab: React.FC<{
 
   const sortedMarkets = useMemo(() => {
     const raw = results?.byMarket ?? [];
-    const enriched = raw.map((m) => ({
-      ...m,
-      conversionPct: marketConversionPct(m.samples, m.unitsSold),
-    }));
     const dir = marketSort.dir === "asc" ? 1 : -1;
-    return [...enriched].sort((a, b) => {
+    return [...raw].sort((a, b) => {
       switch (marketSort.key) {
         case "market":
           return a.market.localeCompare(b.market) * dir;
@@ -513,10 +513,7 @@ export const PlanResultsTab: React.FC<{
     return {
       samples: Math.max(0, ...list.map((m) => m.samples)),
       unitsSold: Math.max(0, ...list.map((m) => m.unitsSold)),
-      conversionPct: Math.max(
-        0,
-        ...list.map((m) => marketConversionPct(m.samples, m.unitsSold) ?? 0),
-      ),
+      conversionPct: Math.max(0, ...list.map((m) => m.conversionPct ?? 0)),
     };
   }, [results?.byMarket]);
 

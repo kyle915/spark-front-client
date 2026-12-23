@@ -1533,7 +1533,8 @@ const RepeatVisitBody: React.FC<{
   const chartValues = ordinals.map((b) => {
     if (activeMetric === "firstTimePct") return b.firstTimePct ?? 0;
     if (activeMetric === "avgUnitsSold") return b.avgUnitsSold ?? 0;
-    return b.conversionPct ?? 0;
+    // A visit number with no rate is a gap, not 0%.
+    return b.conversionPct ?? null;
   });
   const chartTitle =
     activeMetric === "firstTimePct"
@@ -1943,14 +1944,10 @@ const RepeatVisitBody: React.FC<{
           }
           categoryHeader="Visit"
           valueHeader={chartValueHeader}
-          tableRows={ordinals.map((b) => ({
+          tableRows={ordinals.map((b, i) => ({
             label: b.label,
-            value:
-              activeMetric === "firstTimePct"
-                ? (b.firstTimePct ?? 0)
-                : activeMetric === "avgUnitsSold"
-                  ? (b.avgUnitsSold ?? 0)
-                  : (b.conversionPct ?? 0),
+            value: chartValues[i] ?? "",
+            emptyNote: "No rate",
             secondary: `${b.visits} demos`,
           }))}
           secondaryHeader="Demos"

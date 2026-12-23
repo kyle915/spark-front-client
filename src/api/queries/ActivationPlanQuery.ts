@@ -37,6 +37,8 @@ export const ActivationPlanQuery = graphql`
         unitsSold
         casesCommitted
         conversionPct
+        conversionUnits
+        conversionBase
         actualSpend
         pendingApprovalCount
         channelCounts {

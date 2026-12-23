@@ -419,11 +419,11 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === staffId)?.staffOnly).toBe(true);
     }
 
-    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-23s121");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-23s121");
-    expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-23s121");
-    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-23s121");
-    expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-23s121");
+    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-23s122");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-23s123o");
+    expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-23s122");
+    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-23s123o");
+    expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-23s122");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-06p1")).toBeLessThan(
@@ -1004,8 +1004,8 @@ describe("whatsNewFor", () => {
     expect(staffIds.has("2026-12-21s106")).toBe(true);
     expect(clientIds.has("2026-12-21s108")).toBe(true);
     expect(staffIds.has("2026-12-21s108")).toBe(true);
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-23s121");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-23s121");
+    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-23s122");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-23s123o");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
       expect(text).not.toMatch(/Listen \(60s\)|Weekly Audio Brief/i);
@@ -1013,8 +1013,12 @@ describe("whatsNewFor", () => {
   });
 
   it("splits the December 23 daily-work notes between clients and staff", () => {
-    const top = recentWhatsNewFor(false).slice(0, 6).map((e) => [e.id, Boolean(e.staffOnly)]);
+    const top = recentWhatsNewFor(false).slice(0, 10).map((e) => [e.id, Boolean(e.staffOnly)]);
     expect(top).toEqual([
+      ["2026-12-23s123o", true],
+      ["2026-12-23s122", false],
+      ["2026-12-23s122e", true],
+      ["2026-12-23s122o", true],
       ["2026-12-23s121", false],
       ["2026-12-23s121o", true],
       ["2026-12-23s120", false],
@@ -1023,12 +1027,13 @@ describe("whatsNewFor", () => {
       ["2026-12-23s119", false],
     ]);
     // The note on photos follows, then the December 22 one on ambassador sign-in, for staff only.
-    expect(recentWhatsNewFor(false)[6]?.id).toBe("2026-12-23s118");
+    expect(recentWhatsNewFor(false)[10]?.id).toBe("2026-12-23s118");
     expect(whatsNewFor(true).some((e) => e.id === "2026-12-23s118")).toBe(true);
-    expect(recentWhatsNewFor(false)[7]?.id).toBe("2026-12-22s119o");
+    expect(recentWhatsNewFor(false)[11]?.id).toBe("2026-12-22s119o");
     expect(whatsNewFor(true).some((e) => e.id === "2026-12-22s119o")).toBe(false);
-    const forClients = recentWhatsNewFor(true).slice(0, 3);
+    const forClients = recentWhatsNewFor(true).slice(0, 4);
     expect(forClients.map((e) => e.id)).toEqual([
+      "2026-12-23s122",
       "2026-12-23s121",
       "2026-12-23s120",
       "2026-12-23s119",
@@ -1039,9 +1044,40 @@ describe("whatsNewFor", () => {
         /ambassador|check-?in|check-?out|staff|approve clean|needs you|missing recap|chase|nudge/i,
       );
     }
-    // Product rates belong to another release.
-    for (const { title, items } of recentWhatsNewFor(false).slice(0, 5)) {
+    // Conversion rates have two notes of their own, above these.
+    for (const { title, items } of recentWhatsNewFor(false).slice(3, 9)) {
       expect([title, ...items].join("\n")).not.toMatch(/conversion|—/i);
+    }
+  });
+
+  it("tells clients about conversion rates and keeps the sheet keys for staff", () => {
+    const rates = whatsNewFor(true).find((e) => e.id === "2026-12-23s122");
+    const words = rates?.items.join("\n") ?? "";
+    expect(rates?.date).toBe("December 23, 2026");
+    expect(words).toContain("a blank in tables");
+    expect(words).toContain("themes from shopper comments");
+    // Product rates leave out field events, plan rates do not, and small gaps are named.
+    expect(words).toContain("no longer in product rates");
+    expect(words).toContain("Plan rates still count every demo in the plan, field events included");
+    expect(words).toContain("Small gaps can remain");
+    expect(words).not.toMatch(/match(es)? the (main )?dashboard|always|every (product|rate)|sheet|key\b/i);
+
+    // The retailer editor is for staff, and says that it can be undone.
+    const names = WHATS_NEW.find((e) => e.id === "2026-12-23s123o");
+    expect(names?.staffOnly).toBe(true);
+    expect(names?.items.join("\n")).toContain("undo it");
+    expect(whatsNewFor(true).some((e) => e.id === "2026-12-23s123o")).toBe(false);
+
+    const keys = WHATS_NEW.find((e) => e.id === "2026-12-23s122o");
+    expect(keys?.staffOnly).toBe(true);
+    expect(keys?.date).toBe("December 23, 2026");
+    expect(whatsNewFor(true).some((e) => e.id === "2026-12-23s122o")).toBe(false);
+    const email = WHATS_NEW.find((e) => e.id === "2026-12-23s122e");
+    expect(email?.staffOnly).toBe(true);
+    expect(email?.items[0]).toContain("weekly summary email");
+    expect(whatsNewFor(true).some((e) => e.id === "2026-12-23s122e")).toBe(false);
+    for (const item of [...(rates?.items ?? []), ...(email?.items ?? []), ...(keys?.items ?? [])]) {
+      expect(item.length).toBeLessThanOrEqual(280);
     }
   });
 
