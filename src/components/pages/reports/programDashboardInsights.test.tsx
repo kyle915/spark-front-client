@@ -8,6 +8,7 @@ vi.mock("@/hooks/useViewOnly", async (original) => ({
   useViewOnly: () => login.viewOnly,
 }));
 
+import { toRetailerRenames } from "@/shared/chainNames";
 import {
   buildReportsUrlParams,
   sectionForLens,
@@ -542,6 +543,14 @@ describe("ProgramInsightsPanels SSR rendering", () => {
     expect(filterFieldSignalLeads([lead], "reorder")).toHaveLength(1);
     expect(filterFieldSignalLeads([lead], "stockout")).toHaveLength(1);
     expect(filterFieldSignalLeads([lead], "competitor")).toHaveLength(1);
+    // A filter on the retailer staff moved this one under still finds the lead.
+    const wine = { ...lead, chain: "", storeName: "Total Vine #12" };
+    const territory = { states: [], chains: ["Total Wine & More"] };
+    const renames = toRetailerRenames([
+      { name: "total vine", retailer: "Total Wine & More", wholeChain: false },
+    ]);
+    expect(filterFieldSignalLeads([wine, lead], "all", territory)).toEqual([]);
+    expect(filterFieldSignalLeads([wine, lead], "all", { ...territory, renames })).toEqual([wine]);
     const note = formatBrokerReorderLeadNote(lead, "Feel Free");
     expect(note).toContain("Feel Free — Field Store Action Note");
     expect(note).toContain("H-E-B #12 (Austin, TX)");

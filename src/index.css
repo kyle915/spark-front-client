@@ -3276,6 +3276,15 @@ body { background: var(--spark-bg); }
   --spark-focus-ring: rgba(242, 243, 238, 0.78);
 }
 
+/* The next retailer is often opened while the last save still offers Undo. On a
+   small screen that message would lie over this panel's Save. */
+@media (max-width: 1023px) {
+  body:has([data-retailer-panel]) .spark-alerts {
+    top: calc(0.75rem + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+}
+
 /* Keyboard focus stays lime on dark ops. Paper recolors the ring below
    so a lime stroke does not disappear on RecapDocument. */
 :focus-visible {

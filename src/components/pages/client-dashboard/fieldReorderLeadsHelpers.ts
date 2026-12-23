@@ -1,4 +1,5 @@
 import { inChains, storeNameOf } from "@/shared/chainNames";
+import type { TerritoryFilterScope } from "@/shared/usStates";
 import { formatEventDate } from "@/utils/eventLabel";
 
 export type FieldLeadFilterKey = "all" | "reorder" | "stockout" | "competitor";
@@ -26,7 +27,7 @@ export interface FieldSignalLeadRow {
 export function filterFieldSignalLeads(
   rows: ReadonlyArray<FieldSignalLeadRow>,
   filter: FieldLeadFilterKey,
-  territory?: { states: ReadonlyArray<string>; chains: ReadonlyArray<string> },
+  territory?: TerritoryFilterScope,
 ): FieldSignalLeadRow[] {
   const statesSet = new Set(
     (territory?.states ?? []).map((s) => s.trim().toUpperCase()).filter(Boolean),
@@ -37,7 +38,8 @@ export function filterFieldSignalLeads(
     if (statesSet.size > 0 && row.stateCode) {
       if (!statesSet.has(row.stateCode.trim().toUpperCase())) return false;
     }
-    if (!inChains(storeNameOf([row.chain, row.storeName]), chains)) return false;
+    const store = storeNameOf([row.chain, row.storeName]);
+    if (!inChains(store, chains, undefined, territory?.renames)) return false;
 
     const hasReorder = Boolean(
       row.reorderOpportunity.trim() ||

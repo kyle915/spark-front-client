@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { withCountFields } from "./countFields";
+import { RETAILER_NAMES_QUERIES } from "./retailerNames";
 import { REPORT_PANELS } from "./reportPanels";
 
 export type MockPersona = "admin-multi" | "client-single";
@@ -333,6 +334,8 @@ function buildGraphqlData(
       },
     };
   }
+
+  if (RETAILER_NAMES_QUERIES[op]) return RETAILER_NAMES_QUERIES[op](variables);
 
   if (op === "MeQuery" || /\bme\s*\{/.test(queryText)) {
     const isClient = persona === "client-single";

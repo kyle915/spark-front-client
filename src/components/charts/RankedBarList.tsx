@@ -57,6 +57,8 @@ export interface RankedBarListProps {
   formatValue?: (n: number) => string;
   /** Optional trailing action, shown on row hover or focus (e.g. Build Buyer Pack). */
   renderRowAction?: (row: RankedBarListInputRow, index: number) => React.ReactNode;
+  /** How many buttons that is, so they never cover the row's name. */
+  rowButtons?: "one" | "two";
 }
 
 /**
@@ -72,6 +74,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
   onRowSelect,
   formatValue,
   renderRowAction,
+  rowButtons,
 }) => {
   const items = computeRankedBarItems(rows, {
     total,
@@ -204,7 +207,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
               >
                 {content}
               </Link>
-              {actionEl ? <RowRevealAction label={item.label} overRow>{actionEl}</RowRevealAction> : null}
+              {actionEl ? <RowRevealAction label={item.label} overRow buttons={rowButtons}>{actionEl}</RowRevealAction> : null}
             </li>
           );
         }
@@ -222,7 +225,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
               >
                 {content}
               </button>
-              {actionEl ? <RowRevealAction label={item.label} overRow>{actionEl}</RowRevealAction> : null}
+              {actionEl ? <RowRevealAction label={item.label} overRow buttons={rowButtons}>{actionEl}</RowRevealAction> : null}
             </li>
           );
         }
@@ -232,7 +235,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
             <div className={`${rowClass} flex-1 min-w-0`} style={rowStyle} title={item.label}>
               {content}
             </div>
-            {actionEl ? <RowRevealAction label={item.label} overRow>{actionEl}</RowRevealAction> : null}
+            {actionEl ? <RowRevealAction label={item.label} overRow buttons={rowButtons}>{actionEl}</RowRevealAction> : null}
           </li>
         );
       })}

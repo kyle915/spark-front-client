@@ -52,6 +52,7 @@ vi.mock("@/hooks/usePublicFormLink", () => ({
 import {
   US_STATES,
   chainsInStoreNames,
+  currentChains,
   extractStateCodeFromAddress,
   formatTerritorySummary,
   matchesTerritory,
@@ -59,8 +60,12 @@ import {
   normalizeTerritoryChains,
   normalizeTerritoryStates,
 } from "@/shared/usStates";
+import { toRetailerRenames } from "@/shared/chainNames";
+import { useRetailerRenamesStore } from "@/store/retailerRenamesStore";
 import {
   buildTerritoryStorageKey,
+  matchesTerritoryScope,
+  readCurrentTerritoryFilterArgs,
   resolveTenantTerritoryKey,
   selectTerritoryHydrationReady,
   useTerritoryStore,
@@ -234,6 +239,92 @@ describe("R10 usStates & territory matching helpers", () => {
     expect(formatTerritorySummary(["FL"], ["Whole Foods", "Publix"])).toBe(
       "FL · 2 chains",
     );
+  });
+});
+
+describe("a filter and the names staff combined", () => {
+  const rows = [{ name: "total vine", retailer: "Total Wine & More", wholeChain: false }];
+  const renames = toRetailerRenames(rows);
+  const answer = (value: unknown) => ({ toPromise: async () => value });
+  const load = (tenant: string, force = false) =>
+    useRetailerRenamesStore.getState().load(tenant, { force });
+
+  beforeEach(() => {
+    useRetailerRenamesStore.getState().resetForTests();
+    hoisted.fetchQueryMock.mockReset().mockReturnValue(answer({ retailerRenames: rows }));
+  });
+  afterEach(() => useRetailerRenamesStore.getState().resetForTests());
+
+  it("offers the row's name once, and keeps names nobody combined as written", () => {
+    expect(chainsInStoreNames(["Total Vine", "Total Wine #903", "HEB"], renames)).toEqual([
+      "Total Wine & More",
+      "H-E-B",
+    ]);
+    expect(currentChains(["HEB", "Total Vine", "Total Wine"], renames)).toEqual([
+      "HEB",
+      "Total Wine & More",
+    ]);
+    expect(currentChains(["HEB", "Total Vine"], undefined)).toEqual(["HEB", "Total Vine"]);
+  });
+
+  it("keeps a list's rows that carry the name as typed", () => {
+    const scope = { states: [], chains: ["Total Wine & More"], renames };
+    const event = { name: "Demo", retailer: null, request: { retailerName: "Total Vine" } };
+    expect(matchesTerritoryEvent(event, scope)).toBe(true);
+    expect(matchesTerritoryEvent(event, { ...scope, renames: undefined })).toBe(false);
+    const active = { ...scope, active: true, mode: "territory" as const, summaryLabel: "" };
+    expect(matchesTerritoryScope(active, { retailer: "Total Vine #12" })).toBe(true);
+    expect(matchesTerritoryScope(active, { retailer: "Spec's" })).toBe(false);
+  });
+
+  it("asks once a minute, again after a change, and never mixes two brands", async () => {
+    await load("1");
+    const held = useRetailerRenamesStore.getState().renames;
+    expect(held?.byName.get("total vine")).toBe("Total Wine & More");
+    await load("1");
+    expect(hoisted.fetchQueryMock).toHaveBeenCalledTimes(1);
+    // The same answer again redraws nothing.
+    await load("1", true);
+    expect(hoisted.fetchQueryMock).toHaveBeenCalledTimes(2);
+    expect(useRetailerRenamesStore.getState().renames).toBe(held);
+
+    let late: (rows: unknown) => void = () => {};
+    hoisted.fetchQueryMock.mockReturnValue({
+      toPromise: () => new Promise((done) => (late = done)),
+    });
+    const first = load("1", true);
+    hoisted.fetchQueryMock.mockReturnValue(answer({ retailerRenames: [] }));
+    await load("2");
+    late({ retailerRenames: rows });
+    await first;
+    expect(useRetailerRenamesStore.getState()).toMatchObject({
+      tenantId: "2",
+      renames: undefined,
+    });
+  });
+
+  it("filters by the names as typed when the server cannot answer", async () => {
+    hoisted.fetchQueryMock.mockReturnValue({
+      toPromise: async () => {
+        throw new Error("Cannot query field 'retailerRenames'");
+      },
+    });
+    await expect(load("1")).resolves.toBeUndefined();
+    expect(useRetailerRenamesStore.getState().renames).toBeUndefined();
+  });
+
+  it("sends the current name of a retailer saved before it was combined", async () => {
+    localStorage.clear();
+    useTerritoryStore.getState().resetForTests();
+    useAuthStore.setState({ token: "jwt-1", tenantUuid: "tenant-uuid-1", tenantId: "1" });
+    useTerritoryStore.getState().setTerritory({ states: [], chains: ["Total Vine"] });
+    expect(readCurrentTerritoryFilterArgs(true)).toEqual({ chains: ["Total Vine"] });
+    await load("1");
+    expect(readCurrentTerritoryFilterArgs(true)).toEqual({ chains: ["Total Wine & More"] });
+    // What was saved stays, so putting the names back puts the filter back.
+    expect(useTerritoryStore.getState().territory.chains).toEqual(["Total Vine"]);
+    await load("2");
+    expect(readCurrentTerritoryFilterArgs(true)).toEqual({ chains: ["Total Vine"] });
   });
 });
 

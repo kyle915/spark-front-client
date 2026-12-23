@@ -9,6 +9,13 @@ import { UndoStoreNameAliasMutation } from "@/api/mutations/UndoStoreNameAliasMu
 import type { UndoStoreNameAliasMutation as UndoStoreNameAliasMutationType } from "@api/mutations/__generated__/UndoStoreNameAliasMutation.graphql";
 import { CheckStoreNamesMutation } from "@/api/mutations/CheckStoreNamesMutation";
 import type { CheckStoreNamesMutation as CheckStoreNamesMutationType } from "@api/mutations/__generated__/CheckStoreNamesMutation.graphql";
+import { RetailerNamesQuery } from "@/api/queries/RetailerNamesQuery";
+import type { RetailerNamesQuery as RetailerNamesQueryType } from "@api/queries/__generated__/RetailerNamesQuery.graphql";
+import { CombineRetailerNamesMutation } from "@/api/mutations/CombineRetailerNamesMutation";
+import type { CombineRetailerNamesMutation as CombineRetailerNamesMutationType } from "@api/mutations/__generated__/CombineRetailerNamesMutation.graphql";
+import { UndoRetailerNamesMutation } from "@/api/mutations/UndoRetailerNamesMutation";
+import type { UndoRetailerNamesMutation as UndoRetailerNamesMutationType } from "@api/mutations/__generated__/UndoRetailerNamesMutation.graphql";
+import type { RetailerNames } from "./retailerNames";
 import type { StoreNameAccepted, StoreNameGroup } from "./storeNames";
 
 function mutate<T extends MutationParameters>(
@@ -125,4 +132,55 @@ export async function checkStoreNames(tenantId: string): Promise<CheckResult> {
     namesChecked: out.namesChecked,
     groupsFound: out.groupsFound,
   };
+}
+
+/** The names behind one retailer row, or only the brand's retailers without one. */
+export async function fetchRetailerNames(
+  tenantId: string,
+  retailer: string | null,
+): Promise<RetailerNames> {
+  const data = await fetchQuery<RetailerNamesQueryType>(
+    environment,
+    RetailerNamesQuery,
+    { tenantId, retailer },
+    { fetchPolicy: "network-only" },
+  ).toPromise();
+  if (!data?.retailerNames) throw new Error("No answer.");
+  return data.retailerNames;
+}
+
+export type RetailerNamesSaved = {
+  ok: boolean;
+  message: string;
+  /** Nothing was saved: ask `message`, then send the same again with `confirm`. */
+  needsConfirm: boolean;
+  /** The name reports show now. */
+  retailer: string;
+  undoId: string;
+};
+
+export async function combineRetailerNames(input: {
+  tenantId: string;
+  retailer: string;
+  canonicalName: string;
+  /** The typed names that move; null for the whole retailer. */
+  names: string[] | null;
+  confirm: boolean;
+}): Promise<RetailerNamesSaved> {
+  const res = await mutate<CombineRetailerNamesMutationType>(
+    CombineRetailerNamesMutation,
+    input,
+  );
+  return res.combineRetailerNames;
+}
+
+export async function undoRetailerNames(
+  tenantId: string,
+  undoId: string,
+): Promise<{ ok: boolean; message: string }> {
+  const res = await mutate<UndoRetailerNamesMutationType>(UndoRetailerNamesMutation, {
+    tenantId,
+    undoId,
+  });
+  return res.undoRetailerNames;
 }

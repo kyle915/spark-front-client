@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { withCountFields } from "./countFields";
+import { RETAILER_NAMES_QUERIES } from "./retailerNames";
 import {
   TENANT_A,
   TENANT_B,
@@ -412,6 +413,11 @@ export async function installSprintR2Mocks(
         body: JSON.stringify({ data: withCountFields(data) }),
       });
     };
+
+    if (RETAILER_NAMES_QUERIES[operationName]) {
+      await fulfill(RETAILER_NAMES_QUERIES[operationName](variables));
+      return;
+    }
 
     // ── Wave 26 composite dashboard queries (must precede substring fallbacks) ──
     if (operationName === "ClientHomeOverviewQuery") {

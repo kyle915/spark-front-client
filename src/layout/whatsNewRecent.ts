@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-23s124o",
+    date: "December 23, 2026",
+    title: "Fix a retailer's name from the dashboard",
+    staffOnly: true,
+    items: [
+      "Choose Edit on a row in Top retailers to count it under another retailer, or to give it a new name. Lists, filters, charts and new check-ins follow the name you chose, for staff and for the client.",
+      "You can undo it right after saving, or later on the Store names page. The names people typed are kept.",
+      "Buyer packs you already saved keep the old name.",
+    ],
+  },
+  {
     id: "2026-12-23s123o",
     date: "December 23, 2026",
     title: "Terms of Service: check-in times and pay",
@@ -414,6 +425,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-23s124o",
   "2026-12-23s123o",
   "2026-12-23s122",
   "2026-12-23s122e",

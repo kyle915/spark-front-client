@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { chainLabel, inChains, storeNameOf, textNamesChain, walkinPlace } from "./chainNames";
+import {
+  chainLabel,
+  currentRetailer,
+  inChains,
+  retailerOfStore,
+  storeNameOf,
+  textNamesChain,
+  toRetailerRenames,
+  walkinPlace,
+} from "./chainNames";
 
 const IN_AUSTIN = "1 Main St, Austin, TX";
 
@@ -167,5 +176,51 @@ describe("the store a row names", () => {
   it("falls back to whole words in text, for rows with no store", () => {
     expect(textNamesChain("Spring push at H-E-B stores", ["H-E-B"])).toBe(true);
     expect(textNamesChain("Bigger targets for spring", ["Target"])).toBe(false);
+  });
+});
+
+describe("names staff combined", () => {
+  const rename = (name: string, retailer: string, wholeChain = false) => ({
+    name,
+    retailer,
+    wholeChain,
+  });
+  const wine = toRetailerRenames([rename("total vine", "Total Wine & More")]);
+
+  it("counts a combined name, and its numbered stores, in the row reports use", () => {
+    for (const store of ["Total Vine", "TOTAL  VINE", "Total-Vine", "Total Vine #12", "Total Vine (Tampa)"]) {
+      expect(inChains(store, ["Total Wine & More"], IN_AUSTIN, wine), store).toBe(true);
+      expect(inChains(store, ["Total Wine & More"], IN_AUSTIN), store).toBe(false);
+      // A filter saved with the old name means the same row.
+      expect(inChains(store, ["Total Vine"], IN_AUSTIN, wine), store).toBe(true);
+    }
+    expect(inChains("Total Wine #903", ["Total Vine"], IN_AUSTIN, wine)).toBe(true);
+    expect(inChains("Total Vineyard", ["Total Wine & More"], IN_AUSTIN, wine)).toBe(false);
+    expect(inChains("H-E-B #614", ["HEB"], IN_AUSTIN, wine)).toBe(true);
+  });
+
+  it("follows a new name for one chain, for one of its stores, and for a store kept apart", () => {
+    const renames = toRetailerRenames([
+      rename("Total Wine & More", "Wine Barn", true),
+      rename("total wine #903", "Market Nine"),
+      rename("bev max", "Spec's"),
+      rename("bev-max", "BEV-MAX"),
+    ]);
+    expect(currentRetailer("Total Wine", renames)).toBe("Wine Barn");
+    expect(retailerOfStore("Total Wine #12", renames)).toBe("Wine Barn");
+    expect(retailerOfStore("Total Wine #903", renames)).toBe("Market Nine");
+    expect(retailerOfStore("Bev Max #4", renames)).toBe("Spec's");
+    expect(retailerOfStore("BEV-MAX", renames)).toBe("BEV-MAX");
+    // One spelling of another chain moved: the chain keeps its own row.
+    const heb = toRetailerRenames([rename("heb", "Central Market")]);
+    expect(retailerOfStore("HEB", heb)).toBe("Central Market");
+    expect(retailerOfStore("HEB #614", heb)).toBe("H-E-B");
+    expect(currentRetailer("HEB", heb)).toBe("H-E-B");
+  });
+
+  it("changes nothing when nothing is combined", () => {
+    expect(toRetailerRenames([])).toBeUndefined();
+    expect(retailerOfStore("Total Vine #12")).toBe("Total Vine");
+    expect(retailerOfStore("", wine)).toBe("");
   });
 });

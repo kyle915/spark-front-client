@@ -27,7 +27,7 @@ export default function Alert() {
     // aria-live also keeps these readable while a side panel hides the page behind it.
     <div
       aria-live="polite"
-      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 right-4 z-[80] flex flex-col items-end gap-2 pointer-events-none print:hidden"
+      className="spark-alerts fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 right-4 z-[80] flex flex-col items-end gap-2 pointer-events-none print:hidden"
     >
       {alerts.map((alert: Alert) => {
         const tone = TONE[alert.type] ?? TONE.info;
@@ -38,7 +38,7 @@ export default function Alert() {
             data-spark-alert
             role={alert.undoable ? "status" : undefined}
             onClick={alert.undoable ? undefined : () => removeAlert(alert.id)}
-            className="spark-alert-enter pointer-events-auto text-left max-w-sm text-sm font-semibold overflow-hidden"
+            className="spark-alert-enter pointer-events-auto text-left max-w-[min(24rem,calc(100vw-2rem))] text-sm font-semibold overflow-hidden"
             style={{
               borderRadius: 14,
               background: "var(--spark-toast-bg, rgba(var(--spark-bg-rgb),0.92))",

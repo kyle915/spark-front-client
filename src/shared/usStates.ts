@@ -1,4 +1,12 @@
-import { chainLabel, chainRowKey, inChains, storeNameOf, walkinPlace } from "./chainNames";
+import {
+  chainRowKey,
+  currentRetailer,
+  inChains,
+  retailerOfStore,
+  storeNameOf,
+  walkinPlace,
+  type RetailerRenames,
+} from "./chainNames";
 import { US_STATE_CODES } from "./usStateList";
 
 export { US_STATE_CODES, US_STATES, type UsStateOption } from "./usStateList";
@@ -46,8 +54,23 @@ export function normalizeTerritoryChains(
 }
 
 /** The chains behind a list of store names, each once, by its report name. */
-export const chainsInStoreNames = (names: readonly (string | null | undefined)[]) =>
-  normalizeTerritoryChains(names.map((name) => chainLabel(storeNameOf([name]))));
+export const chainsInStoreNames = (
+  names: readonly (string | null | undefined)[],
+  renames?: RetailerRenames,
+) => normalizeTerritoryChains(names.map((name) => retailerOfStore(storeNameOf([name]), renames)));
+
+/** Chosen chains by the names reports use now. Unchanged ones stay as written. */
+export function currentChains(
+  chains: readonly string[],
+  renames: RetailerRenames | undefined,
+): string[] {
+  return normalizeTerritoryChains(
+    chains.map((chain) => {
+      const now = currentRetailer(chain, renames);
+      return chainRowKey(now) === chainRowKey(chain) ? chain : now;
+    }),
+  );
+}
 
 const ADDRESS_STATE_ZIP_RE = /,\s*([A-Za-z]{2})\s*(?:\d{5}(?:-\d{4})?)?(?:\s*,\s*USA?)?$/i;
 const ADDRESS_STATE_TOKEN_RE = /(?:,|\s)\s*([A-Za-z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*$/;
@@ -90,6 +113,8 @@ export interface TerritoryMatchCandidate {
 export interface TerritoryFilterScope {
   states: readonly string[];
   chains: readonly string[];
+  /** Names staff combined, for rows that still carry the name as typed. */
+  renames?: RetailerRenames;
 }
 
 /**
@@ -117,7 +142,7 @@ export function matchesTerritory(
     if (!resolved || !states.includes(resolved)) return false;
   }
 
-  return inChains(storeNameOf(item.retailerNames ?? []), chains, item.address);
+  return inChains(storeNameOf(item.retailerNames ?? []), chains, item.address, scope.renames);
 }
 
 export interface TerritoryEventLike {
