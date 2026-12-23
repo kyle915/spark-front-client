@@ -278,6 +278,37 @@ describe("sales recorded for several products together", () => {
     expect(formatSkuLineReviewBrief(items, meta)).toContain("Top banner: Store Two (3 demos)");
   });
 
+  it("never calls people engaged at a dry demo sampled", () => {
+    // Nobody tasted: the rate divides by 100 people engaged, and samples are 0.
+    const items = [
+      { ...scorecardItem("Lime", { samplesCount: 0, unitsSold: 20, conversionPct: 20 }), conversionSampledBase: 100 },
+    ];
+    const winners = computeDeckWinners(items);
+    const html = text(
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <SkuComparisonMatrix items={items} winners={winners} showRateColors />
+          <SkuScorecardTable
+            items={items}
+            totalCount={1}
+            activeComparisonIds={[]}
+            winners={winners}
+            sortKey="unitsSold"
+            sortDir="desc"
+            onSort={vi.fn()}
+            onToggleSku={vi.fn()}
+            showRateColors
+            onToggleRateColors={vi.fn()}
+            skuSearch=""
+            onSkuSearchChange={vi.fn()}
+          />
+        </MemoryRouter>,
+      ),
+    );
+    expect(html).not.toContain("of 100 sampled");
+    expect(html.match(/20\.0% of 100 counted/g)).toHaveLength(2);
+  });
+
   it("names no leader on units while one count is not known", () => {
     const known = [scorecardItem("Lime", own), scorecardItem("Mint", { ...own, unitsSold: 20 })];
     expect(computeDeckWinners(known).unitsSoldMaxId).toBe("Lime");

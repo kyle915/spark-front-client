@@ -405,6 +405,8 @@ export function buildCustomRecapCollageKpis(args: {
   sampled: number | null | undefined;
   sold: number | null | undefined;
   peopleEngaged?: number | null | undefined;
+  /** A dry demo pours nothing, so its rate divides by people engaged. */
+  isDryDemo?: boolean | null | undefined;
   recapType?: string | null | undefined;
   templateName?: string | null | undefined;
 }): PhotoCollageCardKpi[] {
@@ -421,19 +423,23 @@ export function buildCustomRecapCollageKpis(args: {
     typeof args.peopleEngaged === "number" && Number.isFinite(args.peopleEngaged)
       ? args.peopleEngaged
       : null;
-  if (sampled != null) {
+  const dry = args.isDryDemo === true;
+  if (dry && engaged != null) {
+    kpis.push({ label: "Engaged", value: engaged.toLocaleString() });
+  } else if (sampled != null) {
     kpis.push({ label: "Sampled", value: sampled.toLocaleString() });
   }
   if (sold != null) {
     kpis.push({ label: "Sold", value: sold.toLocaleString() });
   }
   const bucket = recapTypeForRow(args.recapType ?? null, args.templateName ?? null);
-  if (sampled != null && sampled > 0 && sold != null && bucket !== "event") {
+  const base = dry ? engaged : sampled;
+  if (base != null && base > 0 && sold != null && bucket !== "event") {
     kpis.push({
       label: "Conversion",
-      value: `${((sold / sampled) * 100).toFixed(1)}%`,
+      value: `${((sold / base) * 100).toFixed(1)}%`,
     });
-  } else if (kpis.length < 3 && engaged != null && engaged !== sampled) {
+  } else if (!dry && kpis.length < 3 && engaged != null && engaged !== sampled) {
     kpis.push({ label: "Engaged", value: engaged.toLocaleString() });
   }
   return kpis;
@@ -3835,6 +3841,7 @@ const RecapCustomViewInner = ({
                 sampled: recap.consumersSampled ?? recap.totalEngagements,
                 sold: recap.soldUnits,
                 peopleEngaged: recap.peopleEngaged,
+                isDryDemo: recap.isDryDemo,
                 recapType: recap.recapType,
                 templateName: recap.customRecapTemplate?.name ?? null,
               });

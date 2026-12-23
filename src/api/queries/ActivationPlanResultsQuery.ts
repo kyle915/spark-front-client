@@ -56,6 +56,7 @@ export const ActivationPlanResultsQuery = graphql`
         verified
         samples
         unitsSold
+        conversionPct
       }
       skus {
         name

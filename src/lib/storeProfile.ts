@@ -90,6 +90,28 @@ export function visitSeries(visits: ReadonlyArray<VisitLike>): {
   };
 }
 
+/** Finished visits for the trend chart, oldest first. A visit with no rate keeps
+ * a null, which the chart leaves as a gap. */
+export function visitChartPoints(
+  visits: ReadonlyArray<
+    VisitLike & {
+      readonly status: string;
+      readonly unitsSold?: number | null;
+      readonly conversion?: number | null;
+    }
+  >,
+): Array<{ label: string; sampled: number; sold: number; conversion: number | null }> {
+  return visits
+    .filter((v) => v.status !== "upcoming" && (v.consumers != null || v.unitsSold != null))
+    .reverse()
+    .map((v) => ({
+      label: dayLabel(v.date) || "Visit",
+      sampled: v.consumers ?? 0,
+      sold: v.unitsSold ?? 0,
+      conversion: v.conversion ?? null,
+    }));
+}
+
 type NamedLink = { readonly name: string; readonly storeKey: string };
 
 /**

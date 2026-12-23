@@ -71,6 +71,7 @@ export function LazyEventsPerWeekBar({
       datasets: [
         {
           ...baseSeries,
+          data: values,
           backgroundColor:
             activeIndex === null
               ? ink

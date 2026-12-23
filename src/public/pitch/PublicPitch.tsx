@@ -60,6 +60,7 @@ import {
   fmtPitchPct,
   allSoldBySku,
   pitchSkus,
+  pitchSkuTotalPct,
   resolveDeckAccentHex,
   type PitchPayload,
   type PitchPhoto,
@@ -1373,8 +1374,7 @@ const PublicPitch: React.FC = () => {
   const skuTotalUnits = skuUnitsComplete || skuTotals.units > 0 ? skuTotals.units : null;
   const skuWeightedUnitsPerDemo =
     skuUnitsComplete && skuTotals.demos > 0 ? Math.round((skuTotals.units / skuTotals.demos) * 10) / 10 : null;
-  const skuWeightedConv =
-    skuUnitsComplete && skuTotals.samples > 0 ? Math.round((skuTotals.units / skuTotals.samples) * 1000) / 10 : null;
+  const skuWeightedConv = pitchSkuTotalPct(data, winningSkus);
 
   const doorQuery = doorSearch.trim().toLowerCase();
   const filteredSortedDoors = [...(data.topStoreWins || [])]
@@ -1426,12 +1426,8 @@ const PublicPitch: React.FC = () => {
       : totalVisitsNum > 0
         ? Math.round((repUnitsNum / totalVisitsNum) * 10) / 10
         : null;
-  const conversionPctVal =
-    kpis.conversionPct != null
-      ? Number(kpis.conversionPct)
-      : totalSamplesNum > 0 && repUnitsNum > 0 && repUnitsNum <= totalSamplesNum
-        ? Math.round((repUnitsNum / totalSamplesNum) * 1000) / 10
-        : null;
+  // Blank when the server sends none: not units over samples.
+  const conversionPctVal = kpis.conversionPct != null ? Number(kpis.conversionPct) : null;
 
   // Retail and on-premise recaps only, so it can differ from samples handed out.
   const conversionBase = Number(kpis.conversionBase ?? 0);
