@@ -14,6 +14,7 @@ import { LayoutGrid, Table2 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import { AMBASSADOR_SIGN_IN_ENABLED } from "@/shared/ambassadorAppTools";
 import { PEOPLE_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
@@ -144,6 +145,8 @@ const TalentInner: React.FC = () => {
   const [brandCertifiedOnly, setBrandCertifiedOnly] = useState(false);
   const [credentialFilter, setCredentialFilter] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
+  // Bumped after someone is added, so they show up without a reload.
+  const [rosterVersion, setRosterVersion] = useState(0);
   const [activeTab, setActiveTab] = useState<"roster" | "pools">("roster");
   const [segment, setSegment] = useState<TalentSegment>("all");
   const [view, setView] = useState<TalentDirectoryView>(() =>
@@ -204,7 +207,7 @@ const TalentInner: React.FC = () => {
   const data = useLazyLoadQuery<TalentRosterQueryType>(
     TalentRosterQuery,
     { first: PAGE_SIZE, after: null, filters },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-and-network", fetchKey: rosterVersion },
   );
   const firstPage = data?.ambassadors;
 
@@ -535,13 +538,16 @@ const TalentInner: React.FC = () => {
         support="Filter Brand Ambassadors by readiness, city, college, or rating, select rows for bulk actions, or open any profile for gig history and direct messaging."
         action={
           <SparkPrimaryButton onClick={() => setInviteOpen(true)}>
-            + Invite BA
+            {AMBASSADOR_SIGN_IN_ENABLED ? "+ Invite BA" : "+ Add ambassador"}
           </SparkPrimaryButton>
         }
       />
       {inviteOpen && (
         <Suspense fallback={null}>
-          <InviteNewBAModal onClose={() => setInviteOpen(false)} />
+          <InviteNewBAModal
+            onClose={() => setInviteOpen(false)}
+            onInvited={() => setRosterVersion((v) => v + 1)}
+          />
         </Suspense>
       )}
       {openBA && (

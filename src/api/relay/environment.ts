@@ -78,6 +78,30 @@ const REFRESH_TOKEN_MUTATION = `
   }
 `;
 
+const SESSION_EXPIRED = "Session expired. Please login again.";
+
+/**
+ * What to tell someone whose session just ended. When the server explains
+ * itself after the usual "Authentication required.", its words are used:
+ * "login again" is no help to someone whose sign-in is switched off.
+ */
+export function sessionEndMessage(errors: unknown): string {
+  if (!Array.isArray(errors)) return SESSION_EXPIRED;
+  for (const error of errors) {
+    const said = String((error as { message?: unknown } | null)?.message ?? "");
+    const reason = /^Authentication required\.\s+(\S.*)$/s.exec(said)?.[1];
+    if (reason) return reason.trim();
+  }
+  return SESSION_EXPIRED;
+}
+
+/** Several requests can end the same session at once; say it once. */
+function announceSessionEnd(message: string): void {
+  const { alerts, showAlert } = useAlertStore.getState();
+  if (alerts?.some((a) => a.message === message)) return;
+  showAlert(message, "error");
+}
+
 let refreshInFlight: Promise<string | null> | null = null;
 
 /**
@@ -90,16 +114,16 @@ let refreshInFlight: Promise<string | null> | null = null;
  * Only definitive auth rejections (HTTP 401/403, missing refresh token, or an
  * explicit HTTP 200 GraphQL refusal) clear credentials and log out.
  */
-export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+export async function refreshAccessTokenSingleFlight(
+  endedMessage: string = SESSION_EXPIRED,
+): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
 
   const { refreshToken, logout } = useAuthStore.getState();
   const storedRefresh = refreshToken ?? readLocalStorage("@refreshToken");
   if (!storedRefresh) {
     logout();
-    useAlertStore
-      .getState()
-      .showAlert("Session expired. Please login again.", "error");
+    announceSessionEnd(endedMessage);
     return null;
   }
 
@@ -120,9 +144,7 @@ export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
       // Definitive auth rejection — revoke local session.
       if (refreshResponse.status === 401 || refreshResponse.status === 403) {
         logout();
-        useAlertStore
-          .getState()
-          .showAlert("Session expired. Please login again.", "error");
+        announceSessionEnd(endedMessage);
         return null;
       }
 
@@ -160,9 +182,7 @@ export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
       // Server answered cleanly (HTTP 2xx) and explicitly refused the refresh token.
       if (refreshResponse.ok) {
         logout();
-        useAlertStore
-          .getState()
-          .showAlert("Session expired. Please login again.", "error");
+        announceSessionEnd(endedMessage);
       }
       return null;
     } catch {
@@ -207,14 +227,10 @@ export function isAuthErrors(errors: unknown): boolean {
   );
 }
 
-function clearStaleSession(hadToken: boolean): void {
+function clearStaleSession(hadToken: boolean, errors: unknown): void {
   clearGraphQLQueryCache();
   useAuthStore.getState().logout();
-  if (hadToken) {
-    useAlertStore
-      .getState()
-      .showAlert("Session expired. Please login again.", "error");
-  }
+  if (hadToken) announceSessionEnd(sessionEndMessage(errors));
 }
 
 async function postGraphQLOnce(
@@ -343,11 +359,13 @@ async function fetchGraphQLRaw(
       sanitizeToken(useAuthStore.getState().refreshToken) ??
       sanitizeToken(readLocalStorage("@refreshToken"));
     if (!refreshToken) {
-      clearStaleSession(Boolean(token));
+      clearStaleSession(Boolean(token), body.errors);
       return result;
     }
 
-    const newToken = await refreshAccessTokenSingleFlight();
+    const newToken = await refreshAccessTokenSingleFlight(
+      sessionEndMessage(body.errors),
+    );
     if (!newToken) {
       clearGraphQLQueryCache();
       return result;
@@ -360,7 +378,7 @@ async function fetchGraphQLRaw(
     noteLegalGate(retried);
     const retriedBody = retried as { errors?: unknown };
     if (isAuthErrors(retriedBody.errors)) {
-      clearStaleSession(true);
+      clearStaleSession(true, retriedBody.errors);
     }
     return retried;
   }

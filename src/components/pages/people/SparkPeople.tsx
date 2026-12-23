@@ -57,7 +57,11 @@ import useSparkRole from "@/hooks/useSparkRole";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import BaActivationPanel from "./BaActivationPanel";
-import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
+import {
+  AMBASSADOR_APP_TOOLS_ENABLED,
+  canOfferSignIn,
+} from "@/shared/ambassadorAppTools";
+import { useAmbassadorsWhoSignIn } from "@/shared/ambassadorsWhoSignIn";
 import { DefaultRmmSelector } from "./peopleRoutingControls";
 import PersonRowMenu from "./PersonRowMenu";
 
@@ -533,7 +537,9 @@ const BaReliabilityScorecardPanel: React.FC<{ tenantId: string | null }> = ({
 const Inner: React.FC<{
   activeTab: PeopleViewTab;
   isStaff: boolean;
-}> = ({ activeTab, isStaff }) => {
+  /** Ambassadors who still sign in, by uuid. */
+  stillSignIn: ReadonlySet<string>;
+}> = ({ activeTab, isStaff, stillSignIn }) => {
   const { tenantId } = useAuthStore();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -1306,15 +1312,17 @@ const Inner: React.FC<{
                               <Copy size={12} aria-hidden="true" />
                               <span>Copy email</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleResendMagicLink(p.email)}
-                              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
-                              title="Re-send a magic-link sign-in email to this user"
-                            >
-                              <Send size={12} aria-hidden="true" />
-                              <span>Resend link</span>
-                            </button>
+                            {canOfferSignIn(p.roleSlug, stillSignIn.has(p.uuid)) ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleResendMagicLink(p.email)}
+                                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
+                                title="Re-send a magic-link sign-in email to this user"
+                              >
+                                <Send size={12} aria-hidden="true" />
+                                <span>Resend link</span>
+                              </button>
+                            ) : null}
                           </>
                         )}
                       </div>
@@ -1515,15 +1523,17 @@ const Inner: React.FC<{
                                 <Copy size={12} aria-hidden="true" />
                                 <span>Copy email</span>
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleResendMagicLink(p.email)}
-                                className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1"
-                                title="Re-send a magic-link sign-in email to this user"
-                              >
-                                <Send size={12} aria-hidden="true" />
-                                <span>Resend link</span>
-                              </button>
+                              {canOfferSignIn(p.roleSlug, stillSignIn.has(p.uuid)) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleResendMagicLink(p.email)}
+                                  className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium inline-flex items-center gap-1"
+                                  title="Re-send a magic-link sign-in email to this user"
+                                >
+                                  <Send size={12} aria-hidden="true" />
+                                  <span>Resend link</span>
+                                </button>
+                              ) : null}
                             </>
                           )}
                           <PersonRowMenu name={p.name} onRemove={() => setRemoving(p)} />
@@ -1956,6 +1966,7 @@ export default function SparkPeople() {
   const { search } = useLocation();
   const activeTab = resolvePeopleViewTab(searchParams, isStaff);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [stillSignIn, reloadStillSignIn] = useAmbassadorsWhoSignIn();
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number | null>(
     null,
   );
@@ -2034,7 +2045,11 @@ export default function SparkPeople() {
           <Suspense
             fallback={<PanelSkeleton label="Loading roster" />}
           >
-            <Inner activeTab={activeTab} isStaff={isStaff} />
+            <Inner
+              activeTab={activeTab}
+              isStaff={isStaff}
+              stillSignIn={stillSignIn}
+            />
           </Suspense>
         </ErrorBoundary>
       </div>
@@ -2044,6 +2059,7 @@ export default function SparkPeople() {
             role="client"
             allowRoleSwitch
             allowedRoles={["admin", "client", "ambassador"]}
+            onInvited={reloadStillSignIn}
             onClose={() => setInviteOpen(false)}
           />
         </Suspense>

@@ -28,11 +28,15 @@ import type { GraphQLTaggedNode } from "react-relay";
 import environment from "@api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
 import { Funnel, FunnelXIcon, KeyIcon, Pencil } from "lucide-react";
+import { canOfferSignIn } from "@/shared/ambassadorAppTools";
+import { useAmbassadorsWhoSignIn } from "@/shared/ambassadorsWhoSignIn";
 import FormInputPassword from "@/shared/FormInputPassword";
 
 const PAGE_SIZE = 10;
 
 type UsersTableContentProps = {
+  /** Ambassadors who still sign in, by uuid. */
+  stillSignIn: ReadonlySet<string>;
   queryReference: PreloadedQuery<UsersQueryType>;
   currentPage: number;
   pageSize: number;
@@ -46,6 +50,7 @@ type UsersTableContentProps = {
 };
 
 const UsersTableContent = ({
+  stillSignIn,
   queryReference,
   currentPage,
   pageSize,
@@ -93,15 +98,17 @@ const UsersTableContent = ({
               <Pencil className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
 
-            <button
-              type="button"
-              className="spark-btn-ghost !p-1.5"
-              onClick={() => onChangePassword(row)}
-              aria-label="Change password"
-              title="Change password"
-            >
-              <KeyIcon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            </button>
+            {canOfferSignIn(row.role?.name, stillSignIn.has(row.uuid ?? "")) ? (
+              <button
+                type="button"
+                className="spark-btn-ghost !p-1.5"
+                onClick={() => onChangePassword(row)}
+                aria-label="Change password"
+                title="Change password"
+              >
+                <KeyIcon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
         ),
       }}
@@ -110,6 +117,7 @@ const UsersTableContent = ({
 };
 
 type UsersListInnerProps = {
+  stillSignIn: ReadonlySet<string>;
   filters?: UsersQueryType["variables"]["filters"];
   onEditUser: (user: UserRow) => void;
   onChangePassword: (user: UserRow) => void;
@@ -117,6 +125,7 @@ type UsersListInnerProps = {
 };
 
 const UsersListInner = ({
+  stillSignIn,
   filters,
   onEditUser,
   onReady,
@@ -147,6 +156,7 @@ const UsersListInner = ({
     <Suspense fallback={<PanelSkeleton label="Loading users" />}>
       {queryRef ? (
         <UsersTableContent
+          stillSignIn={stillSignIn}
           queryReference={queryRef}
           currentPage={displayPage}
           pageSize={PAGE_SIZE}
@@ -200,6 +210,7 @@ type ChangePasswordFormValues = {
 const UsersList = () => {
   const { tenantId } = useAuthStore();
   const location = useLocation();
+  const [stillSignIn] = useAmbassadorsWhoSignIn();
 
   // Refresh list if navigated with refresh state
   useEffect(() => {
@@ -573,6 +584,7 @@ const UsersList = () => {
 
           <UsersListInner
             key={listKey}
+            stillSignIn={stillSignIn}
             filters={filters}
             onEditUser={handleEditUser}
             onChangePassword={handleChangePassword}
