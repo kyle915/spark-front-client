@@ -108,6 +108,21 @@ describe("readUnsentWork", () => {
     expect(readUnsentWork("TW-2", storage)).toEqual(NONE);
   });
 
+  it("tells photos of a sent recap from a recap that waits, on every row", () => {
+    const storage = new MemoryStorage();
+    writePendingRecap(recapRow({ filed: true, late: ["p1"] }), storage);
+    expect(readUnsentWork("TW-1", storage)).toEqual({ ...NONE, recapPhotos: true });
+    expect(unsentWorkMessage(readUnsentWork("TW-1", storage))).toContain("a recap photo that has not been sent");
+    writePendingRecap(recapRow({ id: "r2" }), storage);
+    writePendingRecap(recapRow({ id: "r3", rejected: { status: 400, message: "no", at: 1 } }), storage);
+    expect(readUnsentWork("TW-1", storage)).toEqual({
+      ...NONE,
+      recap: true,
+      recapPhotos: true,
+      rejectedRecap: true,
+    });
+  });
+
   it("separates a refused recap from one still sending", () => {
     const storage = new MemoryStorage();
     writePendingRecap(recapRow({ rejected: { status: 400, message: "no", at: 1 } }), storage);

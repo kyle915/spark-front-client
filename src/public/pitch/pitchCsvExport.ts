@@ -1,4 +1,4 @@
-import type { PitchPayload } from "./pitchDeckTypes";
+import { pitchSkus, type PitchPayload } from "./pitchDeckTypes";
 import { programMarketCounts, type ProgramSharePayload } from "../program/programShare";
 import { countedForConversion } from "@/lib/resultLabels";
 import {
@@ -23,7 +23,7 @@ export function buildPitchStoreCsv(data: PitchPayload): string {
       : "";
   const includeCosts = Boolean(data.includeCosts);
 
-  rows.push(["Buyer Pitch Deck Export", data.title || brand]);
+  rows.push(["Buyer pack export", data.title || brand]);
   rows.push(["Brand", brand]);
   if (period) rows.push(["Period", period]);
   if (data.retailerFilter) rows.push(["Retailer filter", data.retailerFilter]);
@@ -87,7 +87,7 @@ export function buildPitchStoreCsv(data: PitchPayload): string {
     }
   }
 
-  const skus = data.winningSkus ?? [];
+  const skus = pitchSkus(data);
   if (skus.length > 0) {
     rows.push([]);
     rows.push(["Winning SKUs"]);
@@ -108,7 +108,7 @@ export function buildPitchStoreCsv(data: PitchPayload): string {
         sku.category ?? "",
         sku.demosCount,
         sku.samplesCount,
-        sku.unitsSold,
+        sku.unitsSold ?? "Not recorded by product",
         sku.unitsPerDemo ?? "",
         sku.conversionPct ?? "",
         sku.sharePct ?? "",
@@ -230,7 +230,7 @@ export function buildPitchExecutiveBrief(
   shareUrl?: string,
 ): string {
   const brand = (data.brand?.name || data.brandName || "Brand").trim();
-  const title = (data.title || `${brand} — Retail Buyer Proof`).trim();
+  const title = (data.title || `${brand} · Buyer pack`).trim();
   const scope = [data.retailerFilter, data.marketFilter].filter(Boolean).join(" · ");
   const period =
     data.periodStart && data.periodEnd
@@ -340,13 +340,13 @@ export function buildPitchExecutiveBrief(
     }
   }
 
-  const skus = data.winningSkus ?? [];
+  const skus = pitchSkus(data);
   if (skus.length > 0) {
     lines.push("");
     lines.push("Winning SKUs:");
     for (const sku of skus.slice(0, 4)) {
       const rateParts = [
-        `${sku.unitsSold.toLocaleString()} units`,
+        sku.unitsSold != null ? `${sku.unitsSold.toLocaleString()} units` : null,
         sku.unitsPerDemo != null ? `${sku.unitsPerDemo}/demo` : null,
         sku.conversionPct != null
           ? [`${sku.conversionPct}% conversion`, countedForConversion(sku.conversionBase)]
@@ -387,7 +387,7 @@ export function buildPitchExecutiveBrief(
 
   if (shareUrl) {
     lines.push("");
-    lines.push(`Live Deck: ${shareUrl}`);
+    lines.push(`Live buyer pack: ${shareUrl}`);
   }
 
   return lines.join("\n").trim();

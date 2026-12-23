@@ -20,7 +20,7 @@ import {
   livePhotoStore,
   liveStorage,
   notifyStorageQuotaExceeded,
-  readPendingRecap,
+  readPendingRecaps,
   type PhotoBlobStore,
 } from "./offlineRecap";
 import {
@@ -71,6 +71,8 @@ export function findOtherSessionDraft(
   if (!code) return null;
   const mine = token ? draftTokenTail(token) : "";
   const prefix = `${DRAFT_PREFIX}${code}/`;
+  // A recap that waits or was refused has its own card, with its own Edit.
+  const inLine = new Set(readPendingRecaps(code, storage).map((row) => row.id));
   let best: OtherSessionDraft | null = null;
   for (const key of storageKeys(storage)) {
     if (!key.startsWith(prefix)) continue;
@@ -84,6 +86,7 @@ export function findOtherSessionDraft(
       draft = null;
     }
     if (!draft || !draftHasAnswers(draft)) continue;
+    if (draft.submitKey && inLine.has(draft.submitKey)) continue;
     if (draft.savedAt && nowMs - draft.savedAt > OTHER_SESSION_DRAFT_MAX_AGE_MS) continue;
     if (!best || draft.savedAt > best.draft.savedAt) {
       best = { tail, draft, photoCount: readDraftPhotos(code, tail, storage).length };
@@ -113,6 +116,10 @@ export async function adoptOtherSessionDraft(
   }
   const draft = raw ? asRecapDraft(JSON.parse(raw) as unknown) : null;
   if (!draft) return false;
+  // The new session files its own recap. The old key could belong to one
+  // that is still waiting to send, and would take its place.
+  delete draft.submitKey;
+  delete draft.filed;
   const photos = readDraftPhotos(code, fromTail, storage);
   for (const photo of photos) {
     try {
@@ -158,7 +165,7 @@ export function readSavedOnPhone(
   code: string,
   storage: StorageWithKeys = liveStorage() as StorageWithKeys,
 ): SavedOnPhone {
-  const pending = code ? readPendingRecap(code, storage) : null;
+  const pending = readPendingRecaps(code, storage);
   let draft = false;
   if (code) {
     const prefix = `${DRAFT_PREFIX}${code}/`;
@@ -181,8 +188,8 @@ export function readSavedOnPhone(
     }
   }
   return {
-    queuedRecap: Boolean(pending && !pending.rejected),
-    refusedRecap: Boolean(pending?.rejected),
+    queuedRecap: pending.some((r) => !r.rejected && !r.late),
+    refusedRecap: pending.some((r) => r.rejected),
     draft,
   };
 }

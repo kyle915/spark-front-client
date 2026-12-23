@@ -1,3 +1,5 @@
+import { FROM_SHARED_TOTALS, soldNotByProduct } from "@/lib/resultLabels";
+
 export type SkuScorecardRangeKey = "30" | "90" | "180" | "ytd" | "custom";
 
 export interface SkuScorecardRange {
@@ -12,6 +14,7 @@ export interface SkuRetailerPerformanceLike {
   readonly samplesCount: number;
   readonly unitsSold: number;
   readonly unitsPerDemo?: number | null | undefined;
+  readonly conversionPct?: number | null | undefined;
 }
 
 export interface SkuFeedbackThemeLike {
@@ -193,11 +196,13 @@ export function computeDeckWinners(
     (s) => (s.demosCount ?? 0) >= 3 || (s.samplesCount ?? 0) >= 30,
   );
   const pool = qualified.length >= 2 ? qualified : selectedItems;
+  // Nobody leads on units while one of the counts is not known.
+  const unitsKnown = !pool.some(soldNotByProduct);
   return {
-    unitsPerDemoMaxId: uniqueWinnerId(pool, (i) => i.unitsPerDemo),
+    unitsPerDemoMaxId: unitsKnown ? uniqueWinnerId(pool, (i) => i.unitsPerDemo) : null,
     conversionMaxId: uniqueWinnerId(pool, (i) => i.conversionPct),
     firstTimeMaxId: uniqueWinnerId(pool, (i) => i.firstTimePct),
-    unitsSoldMaxId: uniqueWinnerId(pool, (i) => i.unitsSold),
+    unitsSoldMaxId: unitsKnown ? uniqueWinnerId(pool, (i) => i.unitsSold) : null,
   };
 }
 
@@ -318,7 +323,11 @@ export function buildSkuScorecardCsv(
   for (const item of items) {
     const retailers = item.topRetailers
       .slice(0, 5)
-      .map((r) => `${r.retailerName} (${r.unitsSold}u / ${r.demosCount}d)`)
+      .map((r) =>
+        soldNotByProduct(item) || soldNotByProduct(r)
+          ? `${r.retailerName} (${r.demosCount}d)`
+          : `${r.retailerName} (${r.unitsSold}u / ${r.demosCount}d)`,
+      )
       .join("; ");
     const themes = item.feedbackThemes
       .slice(0, 4)
@@ -329,8 +338,10 @@ export function buildSkuScorecardCsv(
       item.category,
       item.demosCount,
       item.samplesCount,
-      item.unitsSold,
-      item.unitsPerDemo != null ? item.unitsPerDemo.toFixed(1) : "",
+      soldNotByProduct(item) ? "Not recorded by product" : item.unitsSold,
+      item.unitsPerDemo != null && !soldNotByProduct(item)
+        ? item.unitsPerDemo.toFixed(1)
+        : "",
       item.conversionPct != null ? `${item.conversionPct.toFixed(1)}%` : "",
       ...(withFirstTime
         ? [item.firstTimePct != null ? `${item.firstTimePct.toFixed(1)}%` : ""]
@@ -360,9 +371,14 @@ export function formatSkuLineReviewBrief(
   const totalSamples = items.reduce((sum, i) => sum + i.samplesCount, 0);
   const totalUnits = items.reduce((sum, i) => sum + i.unitsSold, 0);
 
+  const unitsMissing = items.some(soldNotByProduct);
   const lines: string[] = [
     `${brand} — SKU Line-Review Brief (${meta.rangeLabel}: ${meta.startDate} to ${meta.endDate}${scopePart})`,
-    `Selected SKUs (${items.length}): ${totalUnits.toLocaleString("en-US")} units sold across ${totalDemos.toLocaleString("en-US")} demos (${totalSamples.toLocaleString("en-US")} samples).`,
+    `Selected SKUs (${items.length}): ${
+      totalUnits === 0 && unitsMissing
+        ? ""
+        : `${totalUnits.toLocaleString("en-US")} units ${unitsMissing ? "recorded by SKU" : "sold"} across `
+    }${totalDemos.toLocaleString("en-US")} demos (${totalSamples.toLocaleString("en-US")} samples).`,
     "",
   ];
 
@@ -380,13 +396,16 @@ export function formatSkuLineReviewBrief(
         ? ` · ${item.firstTimePct.toFixed(0)}% first-time`
         : "";
     const catPart = item.category ? ` (${item.category})` : "";
+    const ownSales = !soldNotByProduct(item);
     lines.push(
-      `• ${item.productName}${catPart}: ${upd} · ${conv}${firstTime} · ${item.unitsSold.toLocaleString("en-US")} units / ${item.demosCount.toLocaleString("en-US")} demos`,
+      ownSales
+        ? `• ${item.productName}${catPart}: ${upd} · ${conv}${firstTime} · ${item.unitsSold.toLocaleString("en-US")} units / ${item.demosCount.toLocaleString("en-US")} demos`
+        : `• ${item.productName}${catPart}: ${conv} ${FROM_SHARED_TOTALS}${firstTime} · ${item.demosCount.toLocaleString("en-US")} demos, units sold not recorded by product`,
     );
     const topDoor = item.topRetailers[0];
     if (topDoor) {
       lines.push(
-        `  Top banner: ${topDoor.retailerName} (${topDoor.unitsSold.toLocaleString("en-US")} units across ${topDoor.demosCount} demos)`,
+        `  Top banner: ${topDoor.retailerName} (${ownSales && !soldNotByProduct(topDoor) ? `${topDoor.unitsSold.toLocaleString("en-US")} units across ` : ""}${topDoor.demosCount} demos)`,
       );
     }
     const topTheme =

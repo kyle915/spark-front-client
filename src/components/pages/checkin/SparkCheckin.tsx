@@ -69,16 +69,18 @@ import {
 } from "./photoDraft";
 import {
   clearDraft,
+  clearScopedDraft,
   draftHasAnswers,
   hasRecapDraft,
+  readDraft,
   writeDraft,
+  type RecapDraft,
 } from "./recapDraft";
 import {
   buildShiftReceiptMetrics,
   clearShiftReceiptSnapshot,
   computeRecapSamplesCount,
   deriveCheckinSyncPill,
-  readShiftReceiptSnapshot,
 } from "./checkinReceiptAndSync";
 import {
   CheckinSyncPill,
@@ -112,14 +114,17 @@ import {
   clearPendingRecap,
   clearRecapRejection,
   discardPendingRecap,
+  forgetFiledRecap,
+  forgetOldFiledRecaps,
   livePhotoStore,
-  offlineRecapBanner,
   partialPhotoWarningBanner,
+  pendingRecapBanner,
   pendingRecapToDraftFields,
+  readFiledRecap,
   readPartialPhotoWarning,
   readPendingRecap,
+  readPendingRecaps,
   queueRetryDelayMs,
-  rejectedRecapBanner,
   STORAGE_QUOTA_EVENT,
   type PartialPhotoWarning,
   type PendingRecap,
@@ -297,7 +302,10 @@ export default function SparkCheckin() {
   const storeKey = `spark.checkin.${code}`;
 
   const [ctx, setCtx] = useState<Context | null>(null);
-  const [loadErr, setLoadErr] = useState<string | null>(null);
+  /** `gone`: the server says there is no such link. Otherwise the page just
+   *  could not be loaded, which says nothing about the link or the shift. */
+  const [loadErr, setLoadErr] = useState<{ gone: boolean; message: string } | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [token, setToken] = useState<string | null>(() => {
     try {
       return window.localStorage.getItem(storeKey);
@@ -305,6 +313,7 @@ export default function SparkCheckin() {
       return null;
     }
   });
+  useEffect(() => forgetOldFiledRecaps(), []);
   // One silent resume per page life; Start over suppresses it so the BA who
   // just asked for a fresh form isn't bounced straight back.
   const resumeAttempted = useRef(false);
@@ -312,6 +321,14 @@ export default function SparkCheckin() {
   // ── Load / refresh context (with the session token if we have one) ─────────
   const refresh = useCallback(async () => {
     if (!code) return;
+    // Weak signal or a server hiccup: the shift on screen stays, or the last
+    // good copy, so a BA who already opened this link can still clock in and
+    // draft a recap.
+    const keepShift = () => {
+      const cached = readCachedContext<Context>(code);
+      setCtx((prev) => prev ?? cached);
+      setLoadErr({ gone: false, message: "" });
+    };
     try {
       // Session token rides a header, never the URL — keeps the bearer out of
       // access logs / browser history / Referer.
@@ -326,10 +343,18 @@ export default function SparkCheckin() {
             storeKey,
             hasUnsentWork: hasUnsentWork(readUnsentWork(code)),
           });
-          if (clearedToken) setToken(null);
+          if (clearedToken) {
+            if (token) forgetFiledRecap(code, token);
+            setToken(null);
+          }
+          setLoadErr({
+            gone: true,
+            message: json.message || "This check-in link isn't active.",
+          });
+          setCtx(null);
+        } else {
+          keepShift();
         }
-        setLoadErr(json.message || "This check-in link isn't active.");
-        setCtx(null);
       } else {
         // Session (clocked-in) payloads historically omitted locationMode.
         // Keep the standing-link market mode so Feel Free still shows
@@ -391,21 +416,37 @@ export default function SparkCheckin() {
         }
       }
     } catch {
-      const cached = readCachedContext<Context>(code);
-      if (cached) {
-        // Last good shell — a BA who already opened this link can still
-        // clock in / draft a recap when the reload itself has no bars.
-        setCtx(cached);
-        setLoadErr(null);
-      } else {
-        setLoadErr("Couldn't load this check-in. Check your connection and reload.");
-      }
+      keepShift();
     }
   }, [code, token, storeKey]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const loadFailed = Boolean(loadErr && !loadErr.gone);
+  useEffect(() => {
+    if (!loadFailed) return;
+    const again = () => void refresh();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [loadFailed, refresh]);
+
+  // The answer to a punch carries the new clock. Show it even when the
+  // refresh after it fails.
+  const applyClock = useCallback(
+    (clock: Clock) => {
+      setCtx((prev) => {
+        // Still loading: the copy on the phone is what a failed load shows.
+        const shift = prev ?? readCachedContext<Context>(code);
+        if (!shift?.session) return prev;
+        const next = { ...shift, session: { ...shift.session, clock } };
+        writeCachedContext(code, next);
+        return prev && next;
+      });
+    },
+    [code],
+  );
 
   // Fresh visits with no stored session token fetch IdentifyStep in parallel
   // with the initial context request so Step 1 paints immediately with zero
@@ -424,6 +465,11 @@ export default function SparkCheckin() {
     if (!ctx) return;
     const warm = () => {
       void loadRecapFormChunk().catch(() => {});
+      // Parts of that form. With no signal it can't open without them.
+      void import("./CoBrandRecapCards").catch(() => {});
+      void import("./VoiceRecapCard").catch(() => {});
+      void import("@/recap/SignaturePad").catch(() => {});
+      void import("@/recap/DropOffLocationsField").catch(() => {});
       void loadPayableMileageStep().catch(() => {});
       void loadLiveShiftCounterCard().catch(() => {});
       void loadShiftStatusActionCard().catch(() => {});
@@ -514,16 +560,18 @@ export default function SparkCheckin() {
   // (they started over) or the recap form is closed. Idempotent.
   useEffect(() => {
     if (!code) return;
+    const postClock = async (body: Record<string, unknown>) => {
+      const res = await postCheckinClock(code, body);
+      if (res.clock && body.session === token) applyClock(res.clock);
+      return res;
+    };
     const flush = () => {
-      void flushPendingClock({
-        code,
-        postClock: (body) => postCheckinClock(code, body),
-      })
-        .then(() =>
-          flushPendingClockOut({
-            code,
-            postClock: (body) => postCheckinClock(code, body),
-          }),
+      void flushPendingClock({ code, postClock })
+        .then((checkIn) =>
+          // A check-out sent before its check-in would count for nothing.
+          checkIn === "retry"
+            ? checkIn
+            : flushPendingClockOut({ code, postClock }),
         )
         .then(() =>
           flushPendingMileage({
@@ -569,7 +617,7 @@ export default function SparkCheckin() {
       document.removeEventListener("visibilitychange", onVis);
       navigator.serviceWorker?.removeEventListener?.("message", onSwMessage);
     };
-  }, [code, refresh]);
+  }, [code, token, applyClock, refresh]);
 
   // Same crew works these stores week after week, so the link has to be
   // reusable. Dropping the session token returns them to the store + date
@@ -604,6 +652,7 @@ export default function SparkCheckin() {
           clearShiftReceiptSnapshot(code, token);
         }
       }
+      if (token) forgetFiledRecap(code, token);
     } catch {
       /* private mode — clearing state below is enough for this session */
     }
@@ -617,7 +666,10 @@ export default function SparkCheckin() {
   const clockState = ctx?.session?.clock.state ?? "not_started";
   const identified = Boolean(token && ctx?.session);
   // Filed content only — the API's has_recap() ignores empty clock-out stubs.
-  const hasRecap = Boolean(ctx?.session?.hasRecap);
+  // After a failed refresh the page still knows a recap this phone just sent.
+  const hasRecap = Boolean(
+    ctx?.session?.hasRecap || (loadFailed && token && readFiledRecap(code, token)),
+  );
   const priorDaySession =
     identified &&
     ctx?.mode === "tenant" &&
@@ -754,7 +806,37 @@ export default function SparkCheckin() {
     };
   }, [storeFixInitialOpen, identified]);
 
-  if (loadErr) {
+  // Signed in, but the shift itself never arrived: the start form would ask
+  // them to sign in again.
+  if (loadFailed && (!ctx || (token && !ctx.session))) {
+    return (
+      <Shell framed brand={ctx?.brand} accent={accent}>
+        <h1
+          className="text-2xl font-bold mb-3"
+          style={{ fontFamily: "Georgia, serif" }}
+        >
+          Couldn't load this check-in
+        </h1>
+        <p className="text-sm text-stone-600 mb-4">
+          Check your signal, then tap Try again. Anything saved on this phone
+          is still here.
+        </p>
+        <button
+          type="button"
+          className={CHECKIN_CLASSES.primaryBtn}
+          style={{ width: "100%", flex: "none", minHeight: 48 }}
+          disabled={reloading}
+          onClick={() => {
+            setReloading(true);
+            void refresh().finally(() => setReloading(false));
+          }}
+        >
+          {reloading ? "Loading…" : "Try again"}
+        </button>
+      </Shell>
+    );
+  }
+  if (loadErr?.gone) {
     return (
       <Shell framed brand={ctx?.brand} accent={accent}>
         <p
@@ -768,7 +850,7 @@ export default function SparkCheckin() {
         >
           This check-in link isn't active.
         </h1>
-        <p className="text-sm text-stone-600 mb-4">{loadErr}</p>
+        <p className="text-sm text-stone-600 mb-4">{loadErr.message}</p>
         <p className="text-sm text-stone-600">
           If you were sent here for a shift, ask your Ignite contact for a
           new link. This page is for brand ambassadors — it will not sign
@@ -1074,6 +1156,7 @@ export default function SparkCheckin() {
               clockState={clockState}
               hasRecap={hasRecap}
               onRefresh={refresh}
+              onClock={applyClock}
               onStartAnother={startAnother}
               onPriorRecapOpen={setPriorRecapOpen}
               onOpenStoreFixInPlace={
@@ -1492,6 +1575,19 @@ export function ShiftElapsedBadge({
   );
 }
 
+/** What the page shows of the saved recaps: changes when one is sent, refused,
+ *  edited, or gets a photo further. */
+const recapRowsKey = (rows: PendingRecap[]): string =>
+  JSON.stringify(
+    rows.map((r) => [
+      r.id,
+      r.editedAt,
+      Boolean(r.rejected),
+      r.late?.length ?? 0,
+      r.files.filter((f) => f.blobName).length,
+    ]),
+  );
+
 // ── Steps 2-4: clock in/out + recap ─────────────────────────────────────────
 function CheckedInFlow({
   code,
@@ -1501,6 +1597,7 @@ function CheckedInFlow({
   clockState,
   hasRecap,
   onRefresh,
+  onClock,
   onStartAnother,
   onPriorRecapOpen,
   onOpenStoreFixInPlace,
@@ -1516,6 +1613,8 @@ function CheckedInFlow({
   onStartAnother: () => boolean;
   hasRecap: boolean;
   onRefresh: () => Promise<void>;
+  /** The clock as the server's answer to a punch gave it. */
+  onClock: (clock: Clock) => void;
   onPriorRecapOpen: (open: boolean) => void;
   /** Opens <StoreFix> in place from the geofence prompt when storeChange is allowed. */
   onOpenStoreFixInPlace?: (coords?: { latitude?: number; longitude?: number }) => void;
@@ -1591,6 +1690,9 @@ function CheckedInFlow({
     },
   );
   const [recapAsNew, setRecapAsNew] = useState(false);
+  // A saved recap from an earlier shift on this link, open to be fixed. It is
+  // sent for that shift, not for this one.
+  const [otherShift, setOtherShift] = useState<PendingRecap | null>(null);
   const computeDraftWaiting = useCallback(
     () =>
       hasRecapDraft(code, token) ||
@@ -1636,6 +1738,7 @@ function CheckedInFlow({
       setShowRecap(true);
     };
     setRecapAsNew(asNew);
+    setOtherShift(null);
     if (asNew) {
       setConfirmedPayableMiles(null);
       clearPendingMileage(code);
@@ -1648,6 +1751,16 @@ function CheckedInFlow({
       return;
     }
     finishOpen();
+  };
+  // "Edit recap" on a phone that has no copy of what was sent.
+  const [askReplace, setAskReplace] = useState(false);
+  const editFiledRecap = () => {
+    const here =
+      readFiledRecap(code, token) ||
+      hasRecapDraft(code, token) ||
+      readPendingRecaps(code).some((r) => r.token === token && !r.late && !r.forceNew);
+    if (here) openRecap(false);
+    else setAskReplace(true);
   };
   const [msg, setMsg] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -1662,9 +1775,12 @@ function CheckedInFlow({
   const [queuedClockOut, setQueuedClockOut] = useState<PendingClockOut | null>(
     () => readPendingClockOut(code),
   );
-  const [queuedRecap, setQueuedRecap] = useState<PendingRecap | null>(() =>
-    readPendingRecap(code),
+  const [queuedRecaps, setQueuedRecaps] = useState<PendingRecap[]>(() =>
+    readPendingRecaps(code),
   );
+  // The next one to send. A refused one waits for the BA next to it.
+  const queuedRecap = queuedRecaps.find((r) => !r.rejected) ?? null;
+  const refusedRecaps = queuedRecaps.filter((r) => r.rejected);
   const [partialPhotoWarning, setPartialPhotoWarning] =
     useState<PartialPhotoWarning | null>(() => readPartialPhotoWarning(code));
   const [queuedMileage, setQueuedMileage] = useState<PendingMileage | null>(() =>
@@ -1707,24 +1823,33 @@ function CheckedInFlow({
     // A date picked this visit is not that case — its recap should reopen.
     if (leftover || ts) return;
     const open = readOpenRecap(code, token);
-    if (open === "existing" || (open === "new" && ctx.recapOnly)) openRecap(false);
+    if (open === "existing" && hasRecap && !ctx.recapOnly && !photosOnly) editFiledRecap();
+    else if (open === "existing" || (open === "new" && ctx.recapOnly)) openRecap(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     onPriorRecapOpen(showRecap || showMileageStep);
   }, [onPriorRecapOpen, showMileageStep, showRecap]);
   useEffect(() => {
-    writeOpenRecap(code, token, showRecap ? (recapAsNew ? "new" : "existing") : null);
-  }, [code, token, showRecap, recapAsNew]);
+    writeOpenRecap(
+      code,
+      token,
+      showRecap && !otherShift ? (recapAsNew ? "new" : "existing") : null,
+    );
+  }, [code, token, showRecap, recapAsNew, otherShift]);
   // A queued clock-in is the shift they already started. Treat it as on the
   // clock so they can fill the recap offline instead of staring at Clock in.
+  // The same goes for a check-out, on its own or behind that check-in.
   const effectiveClock: Clock["state"] =
-    queuedClock && clockState === "not_started"
-      ? "clocked_in"
-      : queuedClockOut && clockState === "clocked_in"
-        ? "clocked_out"
+    queuedClockOut && (queuedClock || clockState === "clocked_in")
+      ? "clocked_out"
+      : queuedClock
+        ? "clocked_in"
         : clockState;
   const clockInAt = queuedClock?.clockedInAt ?? ctx.session?.clock.clockInAt ?? null;
+  const clockOutAt =
+    queuedClockOut?.clockedOutAt ??
+    (queuedClock ? null : (ctx.session?.clock.clockOutAt ?? null));
 
   const shiftActionsRef = useRef<HTMLDivElement | null>(null);
   const [shiftActionsAway, setShiftActionsAway] = useState(false);
@@ -1755,7 +1880,8 @@ function CheckedInFlow({
 
   // A refused recap from an earlier check-in on this link can still be on
   // the phone (see startAnother). It is not this shift's recap to edit.
-  const ownQueuedRecap = queuedRecap && queuedRecap.token === token ? queuedRecap : null;
+  const ownQueuedRecap =
+    queuedRecaps.find((r) => r.token === token && !r.late && !r.forceNew) ?? null;
   // Set when a switch was refused because something is still unsent. The
   // notice is derived from the live queue state, so it clears itself the
   // moment the last item sends.
@@ -1766,8 +1892,9 @@ function CheckedInFlow({
           clockIn: Boolean(queuedClock),
           clockOut: Boolean(queuedClockOut),
           mileage: Boolean(queuedMileage),
-          recap: Boolean(queuedRecap && !queuedRecap.rejected),
-          rejectedRecap: Boolean(queuedRecap?.rejected),
+          recap: queuedRecaps.some((r) => !r.rejected && !r.late),
+          recapPhotos: queuedRecaps.some((r) => !r.rejected && r.late),
+          rejectedRecap: refusedRecaps.length > 0,
         },
         switchAsked,
       )
@@ -1789,7 +1916,7 @@ function CheckedInFlow({
     setQueuedClock(readPendingClock(code));
     setQueuedClockOut(readPendingClockOut(code));
     setQueuedMileage(readPendingMileage(code));
-    setQueuedRecap(readPendingRecap(code));
+    setQueuedRecaps(readPendingRecaps(code));
     setSwitchAsked(then);
     return true;
   };
@@ -1843,7 +1970,6 @@ function CheckedInFlow({
     });
     setQueuedClock(row);
     requestCheckinBackgroundSync();
-    setMsg(offlineClockBanner(row.clockedInAt));
   };
 
   const queueOfflineOut = (
@@ -1858,7 +1984,6 @@ function CheckedInFlow({
     });
     setQueuedClockOut(row);
     requestCheckinBackgroundSync();
-    setMsg(offlineClockOutBanner(row.clockedOutAt));
   };
 
   const tryFlushPending = useCallback(async () => {
@@ -1870,6 +1995,7 @@ function CheckedInFlow({
         try {
           const json = (await res.clone().json()) as { alreadyIn?: boolean; clock?: Clock };
           alreadyIn = Boolean(json.alreadyIn || json.clock?.state === "clocked_in");
+          if (json.clock) onClock(json.clock);
         } catch {
           /* body may be empty on a gateway error */
         }
@@ -1884,12 +2010,12 @@ function CheckedInFlow({
         detail: "queued clock-in refused",
         session: token,
       });
+    }
+    // "none": the page-wide sender got to it first.
+    if (result !== "retry") {
+      setInPhase("idle");
       setQueuedClock(readPendingClock(code));
       setLostPunch(readLostPunch(code));
-      await onRefresh();
-    }
-    if (result === "flushed" || result === "already") {
-      setQueuedClock(readPendingClock(code));
       await onRefresh();
     }
     return result;
@@ -1909,6 +2035,7 @@ function CheckedInFlow({
             clock?: Clock;
           };
           alreadyOut = Boolean(json.alreadyOut);
+          if (json.clock) onClock(json.clock);
         } catch {
           /* body may be empty on a gateway error */
         }
@@ -1923,16 +2050,26 @@ function CheckedInFlow({
         detail: "queued clock-out refused",
         session: token,
       });
+    }
+    if (result !== "retry") {
       setQueuedClockOut(readPendingClockOut(code));
       setLostPunch(readLostPunch(code));
-    }
-    if (result === "flushed" || result === "already") {
-      setQueuedClockOut(readPendingClockOut(code));
       await onRefresh();
     }
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, token, onRefresh]);
+
+  /** Saved punches go in the order they were made. */
+  const tryFlushPunches = useCallback(async (): Promise<"sent" | "retry"> => {
+    if (readPendingClock(code) || queuedClock) {
+      if ((await tryFlushPending()) === "retry") return "retry";
+    }
+    if (readPendingClockOut(code) || queuedClockOut) {
+      if ((await tryFlushClockOut()) === "retry") return "retry";
+    }
+    return "sent";
+  }, [code, queuedClock, queuedClockOut, tryFlushPending, tryFlushClockOut]);
 
   const tryFlushMileage = useCallback(async () => {
     const result = await flushPendingMileage({
@@ -1971,6 +2108,7 @@ function CheckedInFlow({
     });
     setQueuedRoaming(readPendingRoaming(code));
     if (result === "flushed" || result === "partial") {
+      setMsg(null);
       await onRefresh();
     }
     return result;
@@ -1979,8 +2117,11 @@ function CheckedInFlow({
 
   const tryFlushRecap = useCallback(async () => {
     const result = await flushQueuedRecap(code);
+    const rows = readPendingRecaps(code);
     if (result === "rejected") {
-      const refused = readPendingRecap(code);
+      const refused = rows
+        .filter((r) => r.rejected)
+        .sort((a, b) => (b.rejected?.at ?? 0) - (a.rejected?.at ?? 0))[0];
       reportFieldIssue({
         origin: apiOrigin(),
         code,
@@ -1991,10 +2132,10 @@ function CheckedInFlow({
         ),
         session: token,
       });
-      setQueuedRecap(refused);
     }
-    if (result === "flushed" || result === "already") {
-      setQueuedRecap(readPendingRecap(code));
+    // Same rows, same list: a new one starts the sender below again at once.
+    setQueuedRecaps((prev) => (recapRowsKey(prev) === recapRowsKey(rows) ? prev : rows));
+    if (result !== "retry" && result !== "rejected") {
       setPartialPhotoWarning(readPartialPhotoWarning(code));
       await onRefresh();
     }
@@ -2014,13 +2155,12 @@ function CheckedInFlow({
     requestCheckinBackgroundSync();
     const run = () => {
       void (async () => {
-        if (queuedClock) await tryFlushPending();
-        if (queuedClockOut) await tryFlushClockOut();
+        await tryFlushPunches();
         if (queuedMileage) await tryFlushMileage();
         if (queuedRoaming.length > 0) await tryFlushRoaming();
         // A refused recap waits for the BA's Try again; flushing it here
         // would only re-read the same refusal on every tick.
-        if (queuedRecap && !queuedRecap.rejected) await tryFlushRecap();
+        if (queuedRecap) await tryFlushRecap();
       })();
     };
     const onOnline = () => run();
@@ -2052,7 +2192,7 @@ function CheckedInFlow({
       queuedClockOut ||
       queuedMileage ||
       queuedRoaming.length > 0 ||
-      (queuedRecap && !queuedRecap.rejected)
+      queuedRecap
     ) {
       schedule();
     }
@@ -2068,8 +2208,7 @@ function CheckedInFlow({
     queuedRecap,
     queuedMileage,
     queuedRoaming.length,
-    tryFlushPending,
-    tryFlushClockOut,
+    tryFlushPunches,
     tryFlushMileage,
     tryFlushRoaming,
     tryFlushRecap,
@@ -2168,24 +2307,26 @@ function CheckedInFlow({
     // Second shift (or any new punch after a filed recap): never reuse a
     // leftover offline queue — that idempotency key can no-op the clock-in
     // and leave the BA stuck on "You're all set".
-    const startingFreshShift = kind === "in" && hasRecap;
-    if (startingFreshShift && queuedClock) {
-      clearPendingClock(code);
-      setQueuedClock(null);
-    }
-    if (kind === "in" && queuedClockOut) {
-      clearPendingClockOut(code);
-      setQueuedClockOut(null);
-    }
+    const startingFreshShift =
+      kind === "in" && (hasRecap || Boolean(readPendingClockOut(code)));
     // Best-effort geolocation — clocking works even if it's denied/unavailable.
     const withCoords = async (coords: { latitude?: number; longitude?: number }) => {
       try {
         if (kind === "out" && queuedClock) {
           const flushed = await tryFlushPending();
-          if (flushed === "retry") {
-            setMsg(offlineClockBanner(queuedClock.clockedInAt));
+          if (flushed === "retry" || flushed === "rejected") {
+            // The check-out goes behind it, with the time of this tap.
+            queueOfflineOut(coords, tappedAt);
             return;
           }
+        }
+        // Punches of the shift before go first: this one would take their place.
+        if (startingFreshShift && (await tryFlushPunches()) === "retry") {
+          setInPhase("idle");
+          setMsg(
+            "Your last check-in or check-out is still on this phone. Keep this page open until it sends, then check in again.",
+          );
+          return;
         }
         const useQueued = kind === "in" && !startingFreshShift && queuedClock;
         const useQueuedOut = kind === "out" && queuedClockOut;
@@ -2236,13 +2377,15 @@ function CheckedInFlow({
               return;
             }
           }
-          if (kind === "in" && isOfflineClockFailure({ status: res.status })) {
+          // Any server fault counts here: the tap and its time are kept.
+          const notTaken = isOfflineClockFailure({ status: res.status }) || res.status >= 500;
+          if (kind === "in" && notTaken) {
             setInPhase("success");
             await holdActionSuccess();
             queueOfflineIn(coords, tappedAt, confirmFar);
             return;
           }
-          if (kind === "out" && isOfflineClockFailure({ status: res.status })) {
+          if (kind === "out" && notTaken) {
             queueOfflineOut(coords, tappedAt);
             return;
           }
@@ -2250,6 +2393,7 @@ function CheckedInFlow({
           setMsg(json.message || "Couldn't record that.");
           return;
         }
+        if (json.clock) onClock(json.clock);
         if (kind === "in") {
           // Online success must drop any pending row so a later second-shift
           // clock-in cannot replay the first shift's idempotency key.
@@ -2286,10 +2430,36 @@ function CheckedInFlow({
       dispatched = true;
       void withCoords(opts.overrideCoords);
     } else if (navigator.geolocation) {
+      // An iPhone may first ask to share the location, and waits for the
+      // answer. A phone put away or a page closed meanwhile keeps the tap.
+      const located = () => {
+        document.removeEventListener("visibilitychange", putAway);
+        window.removeEventListener("pagehide", putAway);
+      };
+      let kept = false;
+      const putAway = (event: Event) => {
+        if (event.type !== "pagehide" && document.visibilityState !== "hidden") return;
+        // One of the shift before is still on the phone: its place is taken.
+        if (startingFreshShift && (readPendingClock(code) || readPendingClockOut(code))) return;
+        located();
+        kept = true;
+        if (kind === "in") queueOfflineIn({}, tappedAt, confirmFar);
+        else queueOfflineOut({}, tappedAt);
+        clockingRef.current = false;
+        setInPhase("idle");
+        setBusy("");
+      };
+      document.addEventListener("visibilitychange", putAway);
+      window.addEventListener("pagehide", putAway);
       try {
         navigator.geolocation.getCurrentPosition(
-          (pos) => void withCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+          (pos) => {
+            located();
+            if (kept) return;
+            void withCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+          },
           (geoErr) => {
+            located();
             if (geoErr?.code === 1) {
               setGpsDenied(true);
               setShowLocationGuide(true);
@@ -2301,12 +2471,13 @@ function CheckedInFlow({
               detail: `clock ${kind}`,
               session: token,
             });
-            void withCoords({});
+            if (!kept) void withCoords({});
           },
           { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
         );
         dispatched = true;
       } catch {
+        located();
         dispatched = true;
         void withCoords({});
       }
@@ -2347,9 +2518,9 @@ function CheckedInFlow({
       queuedClockOut ||
       queuedMileage ||
       queuedRoaming.length > 0 ||
-      (queuedRecap && !queuedRecap.rejected),
+      queuedRecap,
   );
-  const hasRejectedWork = Boolean(lostPunch || queuedRecap?.rejected);
+  const hasRejectedWork = Boolean(lostPunch || refusedRecaps.length > 0);
   const syncPill = deriveCheckinSyncPill({
     identified: true,
     isOnline,
@@ -2360,6 +2531,12 @@ function CheckedInFlow({
     clockState: effectiveClock,
     hasRecap,
   });
+
+  /** Late photos have nothing to edit, and an earlier shift's recap opens only
+   *  on the same form. */
+  const canEditRow = (row: PendingRecap) =>
+    !row.late &&
+    (row.token === token || Boolean(row.templateId && row.templateId === ctx.template?.id));
 
   const queueInspectorItems: OfflineQueueInspectorItem[] = [];
   if (queuedClock) {
@@ -2401,14 +2578,18 @@ function CheckedInFlow({
       detail: `Saved at ${formatSavedClockTime(new Date(item.queuedAt).toISOString())}`,
     });
   });
-  if (queuedRecap) {
+  for (const row of queuedRecaps) {
     queueInspectorItems.push({
-      id: `recap-${queuedRecap.id}`,
+      id: `recap-${row.id}`,
       kind: "recap",
-      title: photosOnly ? "Photos" : "Event recap",
-      detail: `${queuedRecap.files.length} photo${queuedRecap.files.length === 1 ? "" : "s"} · saved ${formatSavedClockTime(queuedRecap.submittedAt)}`,
-      error: queuedRecap.rejected?.message ?? null,
-      rejected: Boolean(queuedRecap.rejected),
+      title: row.late ? "Recap photos" : photosOnly ? "Photos" : "Event recap",
+      detail: row.late
+        ? `${row.late.length} photo${row.late.length === 1 ? "" : "s"} · recap sent ${formatSavedClockTime(row.submittedAt)}`
+        : `${row.files.length} photo${row.files.length === 1 ? "" : "s"} · saved ${formatSavedClockTime(row.submittedAt)}`,
+      error: row.rejected ? (row.late ? pendingRecapBanner(row) : row.rejected.message) : null,
+      rejected: Boolean(row.rejected),
+      late: Boolean(row.late),
+      canEdit: canEditRow(row),
     });
   }
 
@@ -2417,14 +2598,11 @@ function CheckedInFlow({
     setRetryingQueue(true);
     void (async () => {
       try {
-        if (queuedClock) await tryFlushPending();
-        if (queuedClockOut) await tryFlushClockOut();
+        await tryFlushPunches();
         if (queuedMileage) await tryFlushMileage();
         if (queuedRoaming.length > 0) await tryFlushRoaming();
-        if (queuedRecap) {
-          if (queuedRecap.rejected) {
-            setQueuedRecap(clearRecapRejection(code));
-          }
+        if (queuedRecaps.length > 0) {
+          for (const row of refusedRecaps) clearRecapRejection(code, undefined, row.id);
           await tryFlushRecap();
         }
       } finally {
@@ -2436,9 +2614,8 @@ function CheckedInFlow({
   const handleRetryQueueItem = (item: OfflineQueueInspectorItem) => {
     if (item.kind === "recap") {
       if (retryingQueue || sendingQueuedRecap) return;
-      if (queuedRecap?.rejected) {
-        setQueuedRecap(clearRecapRejection(code));
-      }
+      const id = item.id.slice("recap-".length);
+      if (item.rejected) clearRecapRejection(code, undefined, id);
       setSendingQueuedRecap(true);
       void tryFlushRecap().finally(() => setSendingQueuedRecap(false));
       return;
@@ -2446,15 +2623,43 @@ function CheckedInFlow({
     handleRetryQueue();
   };
 
-  const handleEditQueuedRecap = () => {
-    const pending = readPendingRecap(code);
+  const handleEditQueuedRecap = (id: string) => {
+    const pending = readPendingRecap(code, undefined, id);
     setQueueDrawerOpen(false);
     if (!pending) {
       openRecap(false);
       return;
     }
-    const scope = pending.forceNew ? "additional" : "shift";
-    const draftFields = pendingRecapToDraftFields(pending);
+    const other = pending.token === token ? null : pending;
+    const owner = pending.token;
+    const asNew =
+      Boolean(pending.forceNew || (!other && ctx.recapOnly && hasRecap)) && ctx.mode === "tenant";
+    const scope = asNew ? "additional" : "shift";
+    const show = () => {
+      setDraftWaiting(computeDraftWaiting());
+      setRecapAsNew(Boolean(pending.forceNew));
+      setOtherShift(other);
+      setShowMileageStep(false);
+      setRecapFormKey((k) => k + 1);
+      setShowRecap(true);
+    };
+    const saved = readDraft(code, owner, scope);
+    if (
+      saved &&
+      draftHasAnswers(saved) &&
+      (!saved.submitKey || saved.submitKey === pending.id) &&
+      saved.savedAt > (pending.editedAt ?? pending.queuedAt)
+    ) {
+      // They went on with it after it was refused. Open that.
+      writeDraft(code, owner, { ...saved, submitKey: pending.id }, scope);
+      show();
+      return;
+    }
+    if (saved?.submitKey && saved.submitKey !== pending.id && draftHasAnswers(saved)) {
+      setShowRecap(false);
+      setMsg("You have another recap started. Send that one first, then edit this one.");
+      return;
+    }
     const draftPhotos = pending.files.map((f) => ({
       id: f.id,
       blobName: f.blobName,
@@ -2463,42 +2668,38 @@ function CheckedInFlow({
       type: f.contentType,
       ...(f.sha256 ? { sha256: f.sha256 } : {}),
     }));
-    writeDraft(
-      code,
-      token,
-      {
-        ...draftFields,
-        photos: draftPhotos,
-      },
-      scope,
-    );
-    writeDraftPhotos(code, token, draftPhotos);
+    const draft: RecapDraft = {
+      ...(pending.draft ?? pendingRecapToDraftFields(pending)),
+      v: 1,
+      savedAt: Date.now(),
+      photos: draftPhotos,
+      submitKey: pending.id,
+      ...(pending.filed ? { filed: true } : {}),
+    };
+    writeDraft(code, owner, draft, scope);
+    writeDraftPhotos(code, owner, draftPhotos, undefined, scope);
     void (async () => {
       const store = livePhotoStore();
       for (const f of pending.files) {
         if (f.blobName) continue;
         try {
           const blob = await store.get(f.id);
-          if (blob) await saveDraftPhotoFile(code, token, f.id, blob);
+          if (blob) await saveDraftPhotoFile(code, owner, f.id, blob);
         } catch {
           /* best-effort photo blob recovery */
         }
       }
-      setDraftWaiting(computeDraftWaiting());
-      setRecapAsNew(Boolean(pending.forceNew));
-      setShowMileageStep(false);
-      setRecapFormKey((k) => k + 1);
-      setShowRecap(true);
+      show();
     })();
   };
 
-  const handleDiscardQueuedRecap = () => {
-    const pending = readPendingRecap(code);
-    void discardPendingRecap(code).finally(() => {
-      if (pending && pending.token === token) {
-        clearDraft(code, token);
+  const handleDiscardQueuedRecap = (id: string) => {
+    const pending = readPendingRecap(code, undefined, id);
+    void discardPendingRecap(code, undefined, undefined, id).finally(() => {
+      if (pending && !pending.late) {
+        clearScopedDraft(code, pending.token, pending.forceNew ? "additional" : "shift");
       }
-      setQueuedRecap(null);
+      setQueuedRecaps(readPendingRecaps(code));
       setDraftWaiting(computeDraftWaiting());
       setSwitchAsked("");
     });
@@ -2514,8 +2715,8 @@ function CheckedInFlow({
         onClose={() => setQueueDrawerOpen(false)}
         onRetryAll={handleRetryQueue}
         onRetryItem={handleRetryQueueItem}
-        onEditRecap={handleEditQueuedRecap}
-        onDiscardRecap={handleDiscardQueuedRecap}
+        onEditRecap={(item) => handleEditQueuedRecap(item.id.slice("recap-".length))}
+        onDiscardRecap={(item) => handleDiscardQueuedRecap(item.id.slice("recap-".length))}
       />
     </Suspense>
   ) : null;
@@ -2586,6 +2787,202 @@ function CheckedInFlow({
     </button>
   ) : null;
 
+  /** Everything saved on this phone that has not (all) been sent. */
+  const savedWork = (
+    <>
+      {lostPunch ? (
+        <div
+          role="alert"
+          style={{
+            marginTop: 12,
+            padding: "10px 12px",
+            borderRadius: 10,
+            border: "1px solid #b91c1c",
+            background: "#fef2f2",
+            color: "#7f1d1d",
+            fontSize: 14,
+            lineHeight: 1.4,
+          }}
+        >
+          <strong>
+            Your{" "}
+            {lostPunch.inAt
+              ? `${formatSavedClockTime(lostPunch.inAt) || "saved"} clock-in and `
+              : ""}
+            {formatSavedClockTime(lostPunch.at) || "saved"} clock-
+            {lostPunch.kind === "in" ? "in" : "out"} didn't save.
+          </strong>{" "}
+          It was held while you had no service and couldn't be recorded
+          afterwards. Tell your lead the time so your hours can be fixed.
+          <div style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              className={CHECKIN_CLASSES.pillBtn}
+              onClick={() => {
+                clearLostPunch(code);
+                setLostPunch(null);
+              }}
+              style={{
+                borderColor: "#b91c1c",
+                color: "#7f1d1d",
+              }}
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {queuedClock ? (
+        <p className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }}>
+          {offlineClockBanner(queuedClock.clockedInAt)}
+        </p>
+      ) : null}
+      {queuedClockOut ? (
+        <p className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }}>
+          {offlineClockOutBanner(queuedClockOut.clockedOutAt)}
+        </p>
+      ) : null}
+      {queuedMileage ? (
+        <p className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }}>
+          {offlineMileageBanner()}
+        </p>
+      ) : null}
+      {queuedRecaps.filter((r) => !r.rejected).map((row) => (
+        <div
+          key={row.id}
+          className={CHECKIN_CLASSES.err}
+          style={{ color: "#92400e" }}
+          role="status"
+          data-testid="checkin-waiting-recap"
+        >
+          {pendingRecapBanner(row)}
+          {row.late ? null : (
+            <Suspense fallback={null}>
+              <ShiftReceiptCard
+                metrics={buildShiftReceiptMetrics({
+                  workedHoursValue: workedHours(clockInAt, clockOutAt),
+                  clockInAt,
+                  clockOutAt,
+                  recapOnly: Boolean(ctx.recapOnly),
+                  photosOnly,
+                  // Its own numbers, not those of the recap filed before it.
+                  snapshot: null,
+                  pendingRecapFilesCount: row.files.length,
+                  pendingRecapSamplesCount: computeRecapSamplesCount({
+                    productSamples: row.productSamples,
+                    totalEngagements: row.totalEngagements,
+                  }),
+                  isQueuedOffline: true,
+                })}
+              />
+            </Suspense>
+          )}
+          <div style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              className={CHECKIN_CLASSES.pillBtn}
+              disabled={sendingQueuedRecap}
+              onClick={() => {
+                setSendingQueuedRecap(true);
+                void tryFlushRecap().finally(() => setSendingQueuedRecap(false));
+              }}
+              style={{
+                borderColor: "#92400e",
+                color: "#92400e",
+              }}
+            >
+              {sendingQueuedRecap ? "Sending…" : "Send now"}
+            </button>
+          </div>
+        </div>
+      ))}
+      {partialPhotoWarning ? (
+        <div
+          role="alert"
+          style={{
+            marginTop: 12,
+            padding: "10px 12px",
+            borderRadius: 10,
+            border: "1px solid #b45309",
+            background: "#fffbeb",
+            color: "#78350f",
+            fontSize: 14,
+            lineHeight: 1.4,
+          }}
+        >
+          <strong>Some photos didn&apos;t upload.</strong>{" "}
+          {partialPhotoWarningBanner(partialPhotoWarning)}
+          <div style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              className={CHECKIN_CLASSES.pillBtn}
+              onClick={() => {
+                clearPartialPhotoWarning(code);
+                setPartialPhotoWarning(null);
+              }}
+              style={{
+                borderColor: "#b45309",
+                color: "#78350f",
+              }}
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {refusedRecaps.map((row) => (
+        <div
+          key={row.id}
+          role="alert"
+          data-testid="checkin-refused-recap"
+          style={{
+            marginTop: 12,
+            padding: "10px 12px",
+            borderRadius: 10,
+            border: "1px solid #b91c1c",
+            background: "#fef2f2",
+            color: "#7f1d1d",
+            fontSize: 14,
+            lineHeight: 1.4,
+          }}
+        >
+          {pendingRecapBanner(row)}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+            {canEditRow(row) ? (
+              <button
+                type="button"
+                className={CHECKIN_CLASSES.pillBtn}
+                onClick={() => handleEditQueuedRecap(row.id)}
+                style={{
+                  borderColor: "#1c1917",
+                  background: "#1c1917",
+                  color: "#ffffff",
+                }}
+              >
+                Edit &amp; fix
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={CHECKIN_CLASSES.pillBtn}
+              onClick={() => {
+                // Lifts the hold; the fresh row re-runs the flush effect.
+                clearRecapRejection(code, undefined, row.id);
+                setQueuedRecaps(readPendingRecaps(code));
+              }}
+              style={{
+                borderColor: "#b91c1c",
+                color: "#7f1d1d",
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+
   if (showMileageStep && activePayable) {
     return (
       <>
@@ -2634,7 +3031,6 @@ function CheckedInFlow({
             );
             setConfirmedPayableMiles(claim.payableMiles);
             setQueuedMileage(pending);
-            setMsg(offlineMileageBanner());
             return { claim };
           };
           try {
@@ -2718,36 +3114,63 @@ function CheckedInFlow({
             onDraftAdopted={() => setRecapFormKey((k) => k + 1)}
             syncIndicator={dockedSyncIndicator}
             code={code}
-            token={token}
+            token={otherShift?.token ?? token}
             template={ctx.template ?? null}
             coBrands={ctx.coBrands ?? null}
             photoBuckets={ctx.photoBuckets}
-            storeIdentity={ctx.storeIdentity ?? null}
-            storeNumberAsk={ctx.storeNumberAsk ?? null}
+            storeIdentity={
+              otherShift
+                ? otherShift.storeName != null
+                  ? { name: otherShift.storeName, number: otherShift.storeNumber ?? "" }
+                  : null
+                : (ctx.storeIdentity ?? null)
+            }
+            storeNumberAsk={
+              otherShift
+                ? otherShift.storeNumberShown != null
+                  ? { number: otherShift.storeNumberShown }
+                  : null
+                : (ctx.storeNumberAsk ?? null)
+            }
             accent={accent}
             brandName={ctx.brand.name || ""}
-            eventDate={ctx.event?.date}
-            eventAddress={ctx.event?.address ?? null}
-            eventName={ctx.event?.name ?? null}
+            // This shift's date and store are not those of an earlier one.
+            eventDate={otherShift ? null : ctx.event?.date}
+            eventAddress={otherShift ? null : (ctx.event?.address ?? null)}
+            eventName={otherShift ? null : (ctx.event?.name ?? null)}
             programName={ctx.event?.eventType?.name ?? null}
             photosOnly={photosOnly}
-            forceNew={(recapAsNew || Boolean(ctx.recapOnly && hasRecap)) && ctx.mode === "tenant"}
+            forceNew={
+              (recapAsNew || Boolean(!otherShift && ctx.recapOnly && hasRecap)) &&
+              ctx.mode === "tenant"
+            }
+            recapOnly={Boolean(ctx.recapOnly)}
             shiftLabel={
-              recapAsNew && !secondShiftOk && !pastDay && ctx.mode === "tenant"
-                ? "auto"
-                : undefined
+              otherShift
+                ? otherShift.shiftLabel
+                : recapAsNew && !secondShiftOk && !pastDay && ctx.mode === "tenant"
+                  ? "auto"
+                  : undefined
             }
             serverDraft={
-              (recapAsNew || Boolean(ctx.recapOnly && hasRecap)) && ctx.mode === "tenant"
-                ? (ctx.session?.additionalRecapDraft ?? null)
-                : (ctx.session?.recapDraft ?? null)
+              otherShift
+                ? null
+                : (recapAsNew || Boolean(ctx.recapOnly && hasRecap)) && ctx.mode === "tenant"
+                  ? (ctx.session?.additionalRecapDraft ?? null)
+                  : (ctx.session?.recapDraft ?? null)
             }
             payableMiles={
-              confirmedPayableMiles ??
-              (recapAsNew ? null : activePayable?.claim?.payableMiles) ??
-              null
+              otherShift
+                ? null
+                : (confirmedPayableMiles ??
+                  (recapAsNew ? null : activePayable?.claim?.payableMiles) ??
+                  null)
             }
             onCancel={() => {
+              if (otherShift) {
+                setShowRecap(false);
+                return;
+              }
               if (leftover) {
                 setShowMileageStep(false);
                 setShowRecap(false);
@@ -2759,17 +3182,55 @@ function CheckedInFlow({
               } else setShowRecap(false);
             }}
             onSubmitted={async () => {
-              if (!recapAsNew) clearLiveShiftCounter(code, token);
+              if (!recapAsNew) clearLiveShiftCounter(code, otherShift?.token ?? token);
               setShowRecap(false);
-              setQueuedRecap(null);
+              // Photos that did not go along are still in the line.
+              setQueuedRecaps(readPendingRecaps(code));
               await onRefresh();
             }}
             onQueued={() => {
               setShowRecap(false);
-              setQueuedRecap(readPendingRecap(code));
+              setQueuedRecaps(readPendingRecaps(code));
             }}
           />
         </Suspense>
+      </>
+    );
+  }
+
+  if (askReplace && hasRecap) {
+    return (
+      <>
+        {syncPillNode}
+        <div className={CHECKIN_CLASSES.card} data-testid="checkin-replace-recap">
+          <h2 style={{ fontSize: 18, fontWeight: 700, margin: "0 0 6px" }}>
+            This replaces the recap you already sent
+          </h2>
+          <p className={CHECKIN_CLASSES.helper} style={{ margin: 0 }}>
+            This phone has no copy of that recap, so the form opens blank. If
+            you send it, fill in every answer again: the new answers take the
+            place of the old ones. Photos you already sent stay.
+          </p>
+          <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+            <button
+              type="button"
+              className={CHECKIN_CLASSES.primaryBtn}
+              onClick={() => {
+                setAskReplace(false);
+                openRecap(false);
+              }}
+            >
+              Open a blank recap
+            </button>
+            <button
+              type="button"
+              className={CHECKIN_CLASSES.secondaryBtn}
+              onClick={() => setAskReplace(false)}
+            >
+              Keep the recap I sent
+            </button>
+          </div>
+        </div>
       </>
     );
   }
@@ -2779,7 +3240,7 @@ function CheckedInFlow({
       hasRecap,
       clockState: effectiveClock,
       recapOnly: ctx.recapOnly,
-      hasUnsubmittedWork: draftWaiting || Boolean(queuedRecap),
+      hasUnsubmittedWork: draftWaiting || queuedRecaps.length > 0,
     });
     const finishLabel = finishPriorRecapLabel(ctx.event?.date);
     return (
@@ -2887,7 +3348,12 @@ function CheckedInFlow({
     );
   }
 
-  if (hasRecap && clockState !== "clocked_in" && !leftover) {
+  if (
+    hasRecap &&
+    clockState !== "clocked_in" &&
+    effectiveClock !== "clocked_in" &&
+    !leftover
+  ) {
     return (
       <>
         {syncPillNode}
@@ -2900,6 +3366,7 @@ function CheckedInFlow({
             clockInAt={clockInAt}
             queuedClockOut={queuedClockOut}
             ownQueuedRecap={ownQueuedRecap}
+            savedWork={savedWork}
             hasQueuedWork={hasQueuedWork}
             photosOnly={photosOnly}
             pastDay={pastDay}
@@ -2909,7 +3376,6 @@ function CheckedInFlow({
             msg={msg}
             switchNotice={switchNotice}
             onClockIn={() => void clock("in")}
-            onClearQueuedClock={() => setQueuedClock(null)}
             onOpenRecap={openRecap}
             onRequestStartAnother={requestStartAnother}
             onBlockIfUnsent={blockIfUnsent}
@@ -3222,7 +3688,7 @@ function CheckedInFlow({
                 type="button"
                 className={CHECKIN_CLASSES.secondaryBtn}
                 style={compactStyle}
-                onClick={() => openRecap(false)}
+                onClick={editFiledRecap}
               >
                 Edit recap
               </button>
@@ -3468,9 +3934,9 @@ function CheckedInFlow({
             {clockInAt && effectiveClock !== "clocked_in" ? (
               <div style={{ color: "#44403c", fontSize: 12, opacity: 1, marginTop: 2 }}>
                 In {fmtTime(clockInAt)}
-                {ctx.session?.clock.clockOutAt ? ` · Out ${fmtTime(ctx.session.clock.clockOutAt)}` : ""}
+                {clockOutAt && !queuedClockOut ? ` · Out ${fmtTime(clockOutAt)}` : ""}
                 {queuedClock ? " · saved on this device" : ""}
-                {queuedClockOut && !ctx.session?.clock.clockOutAt
+                {queuedClockOut
                   ? ` · Out ${fmtTime(queuedClockOut.clockedOutAt)} saved on this device`
                   : ""}
               </div>
@@ -3541,7 +4007,11 @@ function CheckedInFlow({
             still fresh, and makes the clock reflect the real end of work.
             Nobody can get stranded on the clock: the auto-clock-out cron
             closes anything left open. */}
-        <div ref={shiftActionsRef} style={{ display: "flex", gap: 10, marginTop: 14 }}>
+        {/* Wraps, so a slide control has a row to itself next to other buttons. */}
+        <div
+          ref={shiftActionsRef}
+          style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 14 }}
+        >
           {renderShiftActions(false)}
         </div>
         {effectiveClock === "not_started" &&
@@ -3645,185 +4115,8 @@ function CheckedInFlow({
             </button>
           </div>
         ) : null}
-        {lostPunch ? (
-          <div
-            role="alert"
-            style={{
-              marginTop: 12,
-              padding: "10px 12px",
-              borderRadius: 10,
-              border: "1px solid #b91c1c",
-              background: "#fef2f2",
-              color: "#7f1d1d",
-              fontSize: 14,
-              lineHeight: 1.4,
-            }}
-          >
-            <strong>
-              Your {formatSavedClockTime(lostPunch.at) || "saved"} clock-
-              {lostPunch.kind === "in" ? "in" : "out"} didn't save.
-            </strong>{" "}
-            It was held while you had no service and couldn't be recorded
-            afterwards. Tell your lead the time so your hours can be fixed.
-            <div style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className={CHECKIN_CLASSES.pillBtn}
-                onClick={() => {
-                  clearLostPunch(code);
-                  setLostPunch(null);
-                }}
-                style={{
-                  borderColor: "#b91c1c",
-                  color: "#7f1d1d",
-                }}
-              >
-                Got it
-              </button>
-            </div>
-          </div>
-        ) : null}
-        {queuedClock ? (
-          <p className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }}>
-            {offlineClockBanner(queuedClock.clockedInAt)}
-          </p>
-        ) : null}
-        {queuedClockOut ? (
-          <p className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }}>
-            {offlineClockOutBanner(queuedClockOut.clockedOutAt)}
-          </p>
-        ) : null}
-        {queuedMileage ? (
-          <p className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }}>
-            {offlineMileageBanner()}
-          </p>
-        ) : null}
-        {queuedRecap && !queuedRecap.rejected ? (
-          <div className={CHECKIN_CLASSES.err} style={{ color: "#92400e" }} role="status">
-            {offlineRecapBanner(queuedRecap.submittedAt)}
-            <Suspense fallback={null}>
-              <ShiftReceiptCard
-                metrics={buildShiftReceiptMetrics({
-                  workedHoursValue: workedHours(
-                    clockInAt,
-                    ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null,
-                  ),
-                  clockInAt,
-                  clockOutAt:
-                    ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null,
-                  recapOnly: Boolean(ctx.recapOnly),
-                  photosOnly,
-                  snapshot: readShiftReceiptSnapshot(code, token),
-                  pendingRecapFilesCount: queuedRecap.files.length,
-                  pendingRecapSamplesCount: computeRecapSamplesCount({
-                    productSamples: queuedRecap.productSamples,
-                    totalEngagements: queuedRecap.totalEngagements,
-                  }),
-                  isQueuedOffline: true,
-                })}
-              />
-            </Suspense>
-            <div style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className={CHECKIN_CLASSES.pillBtn}
-                disabled={sendingQueuedRecap}
-                onClick={() => {
-                  setSendingQueuedRecap(true);
-                  void tryFlushRecap().finally(() => setSendingQueuedRecap(false));
-                }}
-                style={{
-                  borderColor: "#92400e",
-                  color: "#92400e",
-                }}
-              >
-                {sendingQueuedRecap ? "Sending…" : "Send now"}
-              </button>
-            </div>
-          </div>
-        ) : null}
-        {partialPhotoWarning ? (
-          <div
-            role="alert"
-            style={{
-              marginTop: 12,
-              padding: "10px 12px",
-              borderRadius: 10,
-              border: "1px solid #b45309",
-              background: "#fffbeb",
-              color: "#78350f",
-              fontSize: 14,
-              lineHeight: 1.4,
-            }}
-          >
-            <strong>Some photos didn&apos;t upload.</strong>{" "}
-            {partialPhotoWarningBanner(partialPhotoWarning)}
-            <div style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className={CHECKIN_CLASSES.pillBtn}
-                onClick={() => {
-                  clearPartialPhotoWarning(code);
-                  setPartialPhotoWarning(null);
-                }}
-                style={{
-                  borderColor: "#b45309",
-                  color: "#78350f",
-                }}
-              >
-                Got it
-              </button>
-            </div>
-          </div>
-        ) : null}
-        {queuedRecap?.rejected ? (
-          <div
-            role="alert"
-            style={{
-              marginTop: 12,
-              padding: "10px 12px",
-              borderRadius: 10,
-              border: "1px solid #b91c1c",
-              background: "#fef2f2",
-              color: "#7f1d1d",
-              fontSize: 14,
-              lineHeight: 1.4,
-            }}
-          >
-            {rejectedRecapBanner(queuedRecap.rejected)}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-              <button
-                type="button"
-                className={CHECKIN_CLASSES.pillBtn}
-                onClick={handleEditQueuedRecap}
-                style={{
-                  borderColor: "#1c1917",
-                  background: "#1c1917",
-                  color: "#ffffff",
-                }}
-              >
-                Edit &amp; fix
-              </button>
-              <button
-                type="button"
-                className={CHECKIN_CLASSES.pillBtn}
-                onClick={() => {
-                  // Lifts the hold; the fresh row re-runs the flush effect.
-                  setQueuedRecap(clearRecapRejection(code));
-                }}
-                style={{
-                  borderColor: "#b91c1c",
-                  color: "#7f1d1d",
-                }}
-              >
-                Try again
-              </button>
-            </div>
-          </div>
-        ) : null}
-        {msg && !queuedClock && !queuedClockOut && !queuedMileage && !queuedRecap ? (
-          <p className={CHECKIN_CLASSES.err}>{msg}</p>
-        ) : null}
+        {savedWork}
+        {msg ? <p className={CHECKIN_CLASSES.err}>{msg}</p> : null}
       </div>
 
       {/* Running late / Need backup action card wired into Ignite ops rescue cascade */}

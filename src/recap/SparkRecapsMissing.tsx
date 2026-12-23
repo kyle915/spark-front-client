@@ -23,8 +23,6 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { MissingRecapEventsQuery } from "@/api/queries/MissingRecapEventsQuery";
 import type { MissingRecapEventsQuery as MissingRecapEventsQueryType } from "@api/queries/__generated__/MissingRecapEventsQuery.graphql";
-import { NudgeAmbassadorForRecapMutation } from "@/api/mutations/NudgeAmbassadorForRecapMutation";
-import type { NudgeAmbassadorForRecapMutation as NudgeAmbassadorForRecapMutationType } from "@api/mutations/__generated__/NudgeAmbassadorForRecapMutation.graphql";
 import { DismissMissingRecapsMutation } from "@/api/mutations/DismissMissingRecapsMutation";
 import type { DismissMissingRecapsMutation as DismissMissingRecapsMutationType } from "@api/mutations/__generated__/DismissMissingRecapsMutation.graphql";
 import { RestoreMissingRecapsMutation } from "@/api/mutations/RestoreMissingRecapsMutation";
@@ -43,6 +41,9 @@ import {
 
 const LazyImportConnecteamButton = lazy(() => import("./ImportConnecteamButton"));
 const LazyDismissedRecapsList = lazy(() => import("./DismissedRecapsList"));
+const BAProfileModal = lazy(
+  () => import("@/components/pages/talent/BAProfileModal"),
+);
 import {
   dismissTargetCount,
   dismissTargetsForEvents,
@@ -50,10 +51,7 @@ import {
   type DismissReason,
   type DismissTargets,
 } from "./missingRecapDismiss";
-import {
-  formatLastNudgedAt,
-  overdueNudgeTargets,
-} from "./nudgeAllOverdue";
+import { formatLastNudgedAt } from "./nudgeAllOverdue";
 
 /**
  * /recaps/missing — admin drill-down for events that already wrapped
@@ -61,8 +59,8 @@ import {
  *
  * Reads from `missingRecapEvents`. Per row:
  *   - Event identity (name / venue / state / overdue chip)
- *   - List of assigned BAs with a "Nudge" button per BA (fires the
- *     push notification)
+ *   - List of assigned BAs: the name opens their profile (phone and
+ *     email), and "Copy chase note" copies a message to send them
  *   - "File for them" link → /recap/create?event=<uuid>&ambassador=<uuid>
  *   - Deep-link to the parent request if there is one
  *   - When a filed walk-up uniquely matches the row's Tracker request,
@@ -196,6 +194,10 @@ const Inner: React.FC<{
   const [walkupOnly, setWalkupOnly] = useState(false);
   const [copiedChaseId, setCopiedChaseId] = useState<string | null>(null);
   const [copiedAllChase, setCopiedAllChase] = useState(false);
+  const [profileOf, setProfileOf] = useState<{
+    uuid: string;
+    name: string;
+  } | null>(null);
 
   const slaCounts = useMemo(() => {
     let critical_72h = 0;
@@ -243,15 +245,6 @@ const Inner: React.FC<{
   }, [rows, searchQuery, slaTier, walkupOnly]);
   const hasFilter =
     Boolean(searchQuery.trim()) || slaTier !== "all" || walkupOnly;
-
-  const [commitNudge, isNudging] =
-    useMutation<NudgeAmbassadorForRecapMutationType>(
-      NudgeAmbassadorForRecapMutation,
-    );
-
-  // Tracks the row currently being nudged so a row's button can show
-  // "Sending…" without freezing the others.
-  const [nudgingId, setNudgingId] = useState<string | null>(null);
 
   const [commitDismiss] = useMutation<DismissMissingRecapsMutationType>(
     DismissMissingRecapsMutation,
@@ -343,10 +336,8 @@ const Inner: React.FC<{
     });
   };
 
-  // Event-level selection for bulk nudge (nudging an event nudges every
-  // assigned BA on it via the same per-BA mutation).
+  // Event-level selection for the bulk Dismiss.
   const [selectedEvents, setSelectedEvents] = useState<Set<string>>(new Set());
-  const [isBulkNudging, setIsBulkNudging] = useState(false);
   const toggleEvent = (eventUuid: string) =>
     setSelectedEvents((prev) => {
       const next = new Set(prev);
@@ -375,133 +366,12 @@ const Inner: React.FC<{
       allSelected ? new Set() : new Set(visibleRows.map((r) => r.eventUuid)),
     );
 
-  type NudgeResult = {
-    success: boolean;
-    message?: string | null;
-    devicesNotified?: number | null;
-  };
-  const nudgeOne = (ambassadorEventUuid: string): Promise<NudgeResult> =>
-    new Promise((resolve) => {
-      commitNudge({
-        variables: { input: { ambassadorEventUuid } },
-        onCompleted: (res) =>
-          resolve(
-            res.nudgeAmbassadorForRecap ?? { success: false, message: null },
-          ),
-        onError: (err) => resolve({ success: false, message: err.message }),
-      });
-    });
-
-  const nudge = (
-    ambassadorEventUuid: string,
-    venueLabel: string,
-    name: string,
-  ) => {
-    if (isNudging) return;
-    setNudgingId(ambassadorEventUuid);
-    void nudgeOne(ambassadorEventUuid).then((r) => {
-      setNudgingId(null);
-      if (r.success) {
-        refresh();
-        showAlert(
-          `${name} nudged for ${venueLabel}${
-            r.devicesNotified != null
-              ? ` (${r.devicesNotified} device${r.devicesNotified === 1 ? "" : "s"})`
-              : ""
-          }.`,
-          "success",
-        );
-      } else {
-        showAlert(r.message ?? "Nudge failed.", "warning");
-      }
-    });
-  };
-
-  const nudgeSelected = async () => {
-    if (isBulkNudging || isNudging || selectedBaCount === 0) return;
-    setIsBulkNudging(true);
-    let okCount = 0;
-    const failures: string[] = [];
-    // Sequential — same mutation as the per-row button, one BA at a time.
-    for (const row of selectedRows) {
-      for (const ba of row.assignedAmbassadors) {
-        setNudgingId(ba.ambassadorEventUuid);
-        const r = await nudgeOne(ba.ambassadorEventUuid);
-        if (r.success) okCount += 1;
-        else failures.push(`${ba.name}: ${r.message ?? "nudge failed"}`);
-      }
-    }
-    setNudgingId(null);
-    setIsBulkNudging(false);
-    setSelectedEvents(new Set());
-    refresh();
-    if (failures.length === 0) {
-      showAlert(
-        `Nudged ${okCount} BA${okCount === 1 ? "" : "s"} across ${selectedRows.length} event${selectedRows.length === 1 ? "" : "s"}.`,
-        "success",
-      );
-    } else if (okCount > 0) {
-      showAlert(
-        `Nudged ${okCount}, failed ${failures.length}: ${failures[0]}`,
-        "warning",
-      );
-    } else {
-      showAlert(`Nudge failed: ${failures[0] ?? "unknown error"}`, "error");
-    }
-  };
-
-  // Tick so a page left open past the 12h cooldown re-includes BAs
-  // without waiting for a query refetch. 60s is plenty for the chip
-  // labels and bulk count; cooldown is hours-scale.
+  // Tick so "Last nudged 3h ago" stays right on a page left open.
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
     return () => window.clearInterval(id);
   }, []);
-
-  // One-click weekend clear-out: every BA on shifts overdue ≥24h,
-  // skipping anyone nudged in the last 12 hours. Same mutation as
-  // the per-row Nudge button.
-  const overdueTargets = useMemo(
-    () => overdueNudgeTargets(rows, nowMs),
-    [rows, nowMs],
-  );
-  const nudgeAllOverdue = async () => {
-    if (isBulkNudging || isNudging || overdueTargets.length === 0) return;
-    setIsBulkNudging(true);
-    let okCount = 0;
-    const failures: string[] = [];
-    const eventIds = new Set<string>();
-    for (const t of overdueTargets) {
-      setNudgingId(t.ambassadorEventUuid);
-      const r = await nudgeOne(t.ambassadorEventUuid);
-      if (r.success) {
-        okCount += 1;
-        eventIds.add(t.eventUuid);
-      } else {
-        failures.push(`${t.name}: ${r.message ?? "nudge failed"}`);
-      }
-    }
-    setNudgingId(null);
-    setIsBulkNudging(false);
-    refresh();
-    if (failures.length === 0) {
-      showAlert(
-        `Nudged ${okCount} overdue BA${okCount === 1 ? "" : "s"} across ${eventIds.size} event${eventIds.size === 1 ? "" : "s"}.`,
-        "success",
-      );
-    } else if (okCount > 0) {
-      showAlert(
-        `Nudged ${okCount} overdue, skipped/failed ${failures.length}: ${failures[0]}`,
-        "warning",
-      );
-    } else {
-      showAlert(
-        `Nudge all overdue failed: ${failures[0] ?? "unknown error"}`,
-        "error",
-      );
-    }
-  };
 
   const safeAttachRows = useMemo(
     () => rows.filter((r) => r.suggestedWalkupAttach != null),
@@ -814,7 +684,7 @@ const Inner: React.FC<{
               className="text-xs mt-1 mb-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              Ready for push nudge
+              Text or call them
             </p>
           </button>
 
@@ -934,7 +804,7 @@ const Inner: React.FC<{
             data-testid="missing-recaps-copy-all-chase-btn"
             onClick={() => void copyAllChaseList()}
             disabled={visibleRows.length === 0}
-            className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold disabled:opacity-50"
+            className="spark-btn-primary !px-3 !py-1.5 !text-xs"
             title="Copy a multi-row overdue follow-up list for all visible shifts"
           >
             {copiedAllChase ? (
@@ -954,23 +824,6 @@ const Inner: React.FC<{
           >
             <Download size={13} strokeWidth={1.75} />
             <span>Export CSV</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void nudgeAllOverdue()}
-            disabled={
-              isBulkNudging || isNudging || overdueTargets.length === 0
-            }
-            className="spark-btn-primary !px-3 !py-1.5 !text-xs"
-            title={
-              overdueTargets.length === 0
-                ? "No shifts overdue 24h+ (or everyone was nudged in the last 12 hours)"
-                : `Push 'Don't forget your recap' to ${overdueTargets.length} BA${overdueTargets.length === 1 ? "" : "s"} on shifts overdue 24h+ (skips nudged in last 12h)`
-            }
-          >
-            {isBulkNudging
-              ? "Nudging…"
-              : `Nudge all overdue${overdueTargets.length > 0 ? ` (${overdueTargets.length})` : ""}`}
           </button>
         </div>
       </div>
@@ -1016,24 +869,11 @@ const Inner: React.FC<{
             {selectedEvents.size} selected · {selectedBaCount} ambassador
             {selectedBaCount === 1 ? "" : "s"}
           </span>
-          <button
-            type="button"
-            onClick={() => void nudgeSelected()}
-            disabled={isBulkNudging || isNudging || selectedBaCount === 0}
-            className="spark-btn-primary !px-3 !py-1.5 !text-xs"
-            title={
-              selectedBaCount === 0
-                ? "Selected events have no assigned BA to nudge"
-                : "Push 'Don't forget your recap' to every assigned BA on the selected events"
-            }
-          >
-            {isBulkNudging ? "Nudging…" : "Nudge selected"}
-          </button>
           {canDismiss && (
             <DismissRecapMenu
               label="Dismiss selected"
               busy={dismissingKey === "bulk"}
-              disabled={isBulkNudging || dismissingKey !== null}
+              disabled={dismissingKey !== null}
               title="No recap is owed for any row of the selected events. Choose a reason."
               onDismiss={(reason, note) =>
                 dismiss(selectedTargets, reason, note, "bulk")
@@ -1043,7 +883,6 @@ const Inner: React.FC<{
           <button
             type="button"
             onClick={() => setSelectedEvents(new Set())}
-            disabled={isBulkNudging}
             className="spark-btn-ghost !px-2.5 !py-1 !text-xs disabled:opacity-50"
           >
             Clear
@@ -1264,7 +1103,6 @@ const Inner: React.FC<{
                 }}
               >
                 {row.assignedAmbassadors.map((ba) => {
-                  const busy = nudgingId === ba.ambassadorEventUuid;
                   return (
                     <div
                       key={ba.ambassadorEventUuid}
@@ -1275,7 +1113,24 @@ const Inner: React.FC<{
                     >
                       <div className="flex-1 min-w-0" style={{ minWidth: "9rem" }}>
                         <p className="text-sm truncate">
-                          {ba.name}
+                          {canDismiss ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setProfileOf({
+                                  uuid: ba.ambassadorUuid,
+                                  name: ba.name,
+                                })
+                              }
+                              title="Open their profile for phone and email"
+                              className="bg-transparent border-0 p-0 text-sm font-medium underline underline-offset-2 cursor-pointer"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {ba.name}
+                            </button>
+                          ) : (
+                            ba.name
+                          )}
                           {!ba.isApproved && (
                             <span
                               className="mono text-xs ml-2"
@@ -1312,24 +1167,10 @@ const Inner: React.FC<{
                           >
                             Last nudged{" "}
                             {formatLastNudgedAt(ba.lastNudgedAt, nowMs)}
-                            {ba.lastNudgeChannel
-                              ? ` · ${ba.lastNudgeChannel}`
-                              : ""}
                           </p>
                         )}
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            nudge(ba.ambassadorEventUuid, venueLabel, ba.name)
-                          }
-                          disabled={busy || isNudging || isBulkNudging}
-                          className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold disabled:opacity-50"
-                          title="Push 'Don't forget your recap' to this BA"
-                        >
-                          {busy ? "Sending…" : "Nudge"}
-                        </button>
                         <button
                           type="button"
                           data-testid="missing-recap-copy-chase-btn"
@@ -1388,6 +1229,15 @@ const Inner: React.FC<{
           </div>
         );
       })}
+      {profileOf ? (
+        <Suspense fallback={null}>
+          <BAProfileModal
+            ambassadorUuid={profileOf.uuid}
+            fallbackName={profileOf.name}
+            onClose={() => setProfileOf(null)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };
@@ -1413,7 +1263,7 @@ export default function SparkRecapsMissing() {
         <SparkPageHeader
           eyebrow="Recaps · Missing"
           title="Shifts still owing a recap"
-          support={`Finished events missing a recap.${isAdmin ? " Nudge, file, or dismiss." : " Nudge or file one."}`}
+          support={`Finished events missing a recap.${isAdmin ? " Text or call the ambassador, file it for them, or dismiss it." : " Text or call the ambassador, or file it for them."}`}
           action={
             <div className="flex items-center gap-2 flex-wrap">
               <Suspense fallback={null}>

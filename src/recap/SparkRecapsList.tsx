@@ -42,13 +42,9 @@ import { coActivationLabel } from "@/recap/coActivationLabel";
 import { ThirdPartyRecapBadge } from "@/recap/ThirdPartyRecapBadge";
 import { recapApprovalMeta } from "@/recap/recapApprovalMeta";
 import { BulkApproveRecapsMutation } from "@/api/mutations/BulkApproveRecapsMutation";
-import {
-  BulkApproveCleanRecapsMutation,
-  DeclineCustomRecapMutation,
-} from "@/api/mutations/RecapOpsQaMutations";
+import { DeclineCustomRecapMutation } from "@/api/mutations/RecapOpsQaMutations";
 import { bulkApproveMessage, idsByKind, selectedRows } from "@/recap/recapSelection";
 import type { BulkApproveRecapsMutation as BulkApproveRecapsMutationType } from "@api/mutations/__generated__/BulkApproveRecapsMutation.graphql";
-import type { RecapOpsQaMutationsBulkApproveCleanMutation as BulkApproveCleanMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsBulkApproveCleanMutation.graphql";
 import type { RecapOpsQaMutationsDeclineCustomMutation as DeclineCustomMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsDeclineCustomMutation.graphql";
 import { MarkRecapsSharedMutation } from "@/api/mutations/MarkRecapsSharedMutation";
 import type { MarkRecapsSharedMutation as MarkRecapsSharedMutationType } from "@api/mutations/__generated__/MarkRecapsSharedMutation.graphql";
@@ -365,7 +361,8 @@ export const RecapCard: React.FC<{
   brandName?: string | null;
   eventAddress?: string | null;
   activePipeline?: StatusKey;
-}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy, merchandisingSignals, brandName, eventAddress, activePipeline }) => {
+  linkRef?: React.Ref<HTMLAnchorElement>;
+}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy, merchandisingSignals, brandName, eventAddress, activePipeline, linkRef }) => {
   const baLabel = useBaLabel();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -498,6 +495,7 @@ export const RecapCard: React.FC<{
         The checkbox and request button sit at a higher z-index (below) so
         they still receive their own clicks instead of the overlay. */}
     <Link
+      ref={linkRef}
       to={href}
       onClick={(e) => onOpenRecap?.(recap, e)}
       aria-label={`Open recap ${displayTitle}`}
@@ -522,8 +520,11 @@ export const RecapCard: React.FC<{
     >
       <input
         type="checkbox"
+        data-recap-uuid={recap.uuid}
         checked={selected}
         onChange={onToggleSelect}
+        // Safari does not focus a clicked checkbox; J and K start from it.
+        onClick={(e) => e.currentTarget.focus()}
         aria-label={`Select ${displayTitle}`}
         className="cursor-pointer"
         style={{
@@ -1038,6 +1039,10 @@ export default function SparkRecapsList() {
   const [dateFrom, setDateFrom] = useState<string>(initialUrlFilters.from);
   const [dateTo, setDateTo] = useState<string>(initialUrlFilters.to);
   const lastSyncedSearchRef = useRef(searchParams.toString());
+  // Set while a new address is being copied into the filters below. The
+  // filters still hold the old values in that pass, so writing them back to
+  // the address would undo it and the two would keep swapping.
+  const readingAddressRef = useRef(false);
   const filterSignature = [
     statusFilter,
     activationFilter,
@@ -1061,6 +1066,7 @@ export default function SparkRecapsList() {
     const incoming = searchParams.toString();
     if (incoming === lastSyncedSearchRef.current) return;
     lastSyncedSearchRef.current = incoming;
+    readingAddressRef.current = true;
     const parsed = readRecapListUrlFilters(searchParams, {
       isClient,
       defaultFrom: DAYS_30_ISO,
@@ -1096,6 +1102,10 @@ export default function SparkRecapsList() {
   }, [location.pathname, searchParams, isClient, baFromNav, baName]);
   useEffect(() => {
     if (location.pathname !== "/recaps/list") return;
+    if (readingAddressRef.current) {
+      readingAddressRef.current = false;
+      return;
+    }
     const nextParams = buildRecapListSearchParams({
       isClient,
       status: statusFilter,
@@ -1236,6 +1246,10 @@ export default function SparkRecapsList() {
         : next,
     );
   }, []);
+  // False while the rows on screen are being replaced: a filter was changed
+  // or the list is being asked for again. Approve Clean waits for it.
+  const [listShown, setListShown] = useState(false);
+  const listSettled = listShown && !isFilterPending;
   const updateTriageBaseRecaps = useCallback((next: Recap[]) => {
     setTriageBaseRecaps((prev) =>
       prev.length === next.length && prev.every((item, idx) => item === next[idx])
@@ -1814,9 +1828,38 @@ export default function SparkRecapsList() {
 
   const modalOpenRef = useRef(false);
 
+  // J, K and the arrows move keyboard focus to the highlighted row's link, so
+  // the Enter that follows is never taken by a button clicked earlier.
+  const highlightedLinkRef = useRef<HTMLAnchorElement | null>(null);
+  const focusHighlightedLinkRef = useRef(false);
+  const holdHighlightedLink = useCallback((el: HTMLAnchorElement | null) => {
+    highlightedLinkRef.current = el;
+    if (el && focusHighlightedLinkRef.current) {
+      focusHighlightedLinkRef.current = false;
+      el.focus();
+    }
+  }, []);
+
   useEffect(() => {
+    const highlightRow = (idx: number) => {
+      if (idx === clampedFocusedIdx) {
+        highlightedLinkRef.current?.focus();
+        return;
+      }
+      focusHighlightedLinkRef.current = true;
+      setFocusedIdx(idx);
+    };
+    // Enter and Space belong to the control in focus, except on the
+    // highlighted row's own link, where they open that recap.
+    const isOtherControl = (el: EventTarget | null) =>
+      el instanceof HTMLElement &&
+      el !== highlightedLinkRef.current &&
+      el.closest(
+        "button, a, summary, input, [role='button'], [role='tab'], [role='option'], [role='checkbox'], [role='switch'], [role^='menuitem']",
+      ) !== null;
     const isTypingTarget = (el: EventTarget | null) => {
       if (!(el instanceof HTMLElement)) return false;
+      if (el instanceof HTMLInputElement && el.type === "checkbox") return false;
       const tag = el.tagName.toLowerCase();
       return (
         tag === "input" ||
@@ -1856,21 +1899,30 @@ export default function SparkRecapsList() {
         return;
       }
       if (visibleRecaps.length === 0) return;
+      // An open menu keeps its own keys.
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest("[role='menu'], [aria-haspopup='menu'][aria-expanded='true']")
+      ) {
+        return;
+      }
       const focused =
         clampedFocusedIdx >= 0 ? visibleRecaps[clampedFocusedIdx] : null;
+      // From a recap's checkbox the list moves on from that recap.
+      const tickedUuid =
+        e.target instanceof HTMLInputElement ? e.target.dataset.recapUuid : undefined;
+      const tickedIdx = tickedUuid
+        ? visibleRecaps.findIndex((r) => r.uuid === tickedUuid)
+        : -1;
+      const fromIdx = tickedIdx >= 0 ? tickedIdx : clampedFocusedIdx;
       if (e.key === "j" || e.key === "ArrowDown") {
         e.preventDefault();
-        setFocusedIdx(
-          Math.min(
-            visibleRecaps.length - 1,
-            clampedFocusedIdx + 1 < 0 ? 0 : clampedFocusedIdx + 1,
-          ),
-        );
+        highlightRow(Math.min(visibleRecaps.length - 1, fromIdx + 1));
       } else if (e.key === "k" || e.key === "ArrowUp") {
         e.preventDefault();
-        setFocusedIdx(
-          Math.max(0, (clampedFocusedIdx < 0 ? 0 : clampedFocusedIdx) - 1),
-        );
+        highlightRow(Math.max(0, fromIdx - 1));
+      } else if ((e.key === " " || e.key === "Enter") && isOtherControl(e.target)) {
+        return;
       } else if (e.key === " " && focused) {
         e.preventDefault();
         handleOpenRecap(focused);
@@ -1963,7 +2015,7 @@ export default function SparkRecapsList() {
   const [commitBulkApprove, isBulkApproving] =
     useMutation<BulkApproveRecapsMutationType>(BulkApproveRecapsMutation);
   const [commitBulkApproveClean, isBulkApprovingClean] =
-    useMutation<BulkApproveCleanMutationType>(BulkApproveCleanRecapsMutation);
+    useMutation<BulkApproveRecapsMutationType>(BulkApproveRecapsMutation);
   const [commitDeclineQuickPeek, isDecliningQuickPeek] =
     useMutation<DeclineCustomMutationType>(DeclineCustomRecapMutation);
   const [confirmApproveCleanTargets, setConfirmApproveCleanTargets] = useState<
@@ -1987,11 +2039,20 @@ export default function SparkRecapsList() {
   }, [location.key, location.state]);
   useEffect(
     () =>
-      subscribeRecapApprovalChanged(() => setRefreshKey((k) => k + 1), {
-        ignoreSource: "recaps-list",
-      }),
+      subscribeRecapApprovalChanged(
+        () => startFilterTransition(() => setRefreshKey((k) => k + 1)),
+        { ignoreSource: "recaps-list" },
+      ),
     [],
   );
+  // The rows on screen stay until the new ones arrive, so the page keeps its
+  // place after an approval.
+  const reloadAfterApproval = useCallback(() => {
+    startFilterTransition(() => {
+      setJustApprovedIds(new Set());
+      setRefreshKey((k) => k + 1);
+    });
+  }, []);
   // Type chip counts read every other list filter, never the type itself.
   const typeCountVariables = useMemo(
     () =>
@@ -2102,8 +2163,7 @@ export default function SparkRecapsList() {
           void holdActionSuccess().then(() => {
             clearSelection();
             setApprovePhase("idle");
-            setJustApprovedIds(new Set());
-            setRefreshKey((k) => k + 1);
+            reloadAfterApproval();
           });
         } else {
           // Some or none approved: say the true count and why, keep the
@@ -2118,7 +2178,7 @@ export default function SparkRecapsList() {
               source: "recaps-list",
             });
             void refreshSidebarCounts(environment, tenantId);
-            setRefreshKey((k) => k + 1);
+            reloadAfterApproval();
           }
         }
       },
@@ -2139,63 +2199,111 @@ export default function SparkRecapsList() {
     commitApproveTargets(selectedRecaps);
   };
 
+  // The clean recaps in the list on screen: the button's number, the
+  // question and the request all read this one set.
+  const cleanShown = useMemo(
+    () =>
+      visibleRecaps.filter(
+        (r) =>
+          !r.approved &&
+          !justApprovedIds.has(r.id) &&
+          !recapIsEmptyShell(r) &&
+          isRecapExplicitlyClean(triageById, r.id),
+      ),
+    [visibleRecaps, justApprovedIds, triageById],
+  );
+
   const executeApproveAllClean = (cleanTargets: Recap[]) => {
-    if (cleanTargets.length === 0 || isBulkApprovingClean || approvePhase !== "idle") {
-      return;
-    }
-    if (!tenantId) {
-      setConfirmApproveCleanTargets(null);
-      commitApproveTargets(cleanTargets);
+    if (
+      cleanTargets.length === 0 ||
+      !listSettled ||
+      isBulkApprovingClean ||
+      approvePhase !== "idle"
+    ) {
       return;
     }
     setApprovePhase("pending");
+    const requested = cleanTargets.length;
     const byKind = idsByKind(cleanTargets);
     const allTargetIds = [...byKind.recapIds, ...byKind.customRecapIds];
     const allTargetUuids = cleanTargets.map((r) => r.uuid).filter(Boolean);
     commitBulkApproveClean({
       variables: {
         input: {
-          tenantId,
-          limit: Math.max(cleanTargets.length, 50),
+          recapIds: byKind.recapIds,
+          customRecapIds: byKind.customRecapIds,
+          approved: true,
+          onlyClean: true,
         },
       },
+      updater: (store, res) => {
+        if ((res?.bulkApproveRecaps?.updatedCount ?? 0) === requested) {
+          applyRecapApprovalToStore(store, allTargetIds, true);
+        }
+      },
       onCompleted: (res) => {
-        const payload = res.bulkApproveCleanRecaps;
+        const payload = res.bulkApproveRecaps;
         const approvedCount = payload?.updatedCount ?? 0;
         const skippedCount = payload?.skippedCount ?? 0;
+        const allApproved = approvedCount === requested;
         setConfirmApproveCleanTargets(null);
-        if (approvedCount > 0) {
+        if (approvedCount === 0) {
+          setApprovePhase("idle");
+          if (payload?.success) {
+            // Flagged, approved or archived since the list was read.
+            showAlert(
+              "Nothing was approved. These recaps changed, so the list was loaded again.",
+              "info",
+            );
+            triage.retry(allTargetIds);
+            void refreshSidebarCounts(environment, tenantId);
+            reloadAfterApproval();
+          } else {
+            showAlert(
+              payload?.message || "Nothing was approved. Try again.",
+              "error",
+            );
+          }
+          return;
+        }
+        if (allApproved) {
           for (const uuid of allTargetUuids) {
             markRecapReviewedInQueue(uuid, { approved: true });
           }
-          notifyRecapApprovalChanged({
-            ids: allTargetIds,
-            uuids: allTargetUuids,
-            approved: true,
-            source: "recaps-list",
-          });
-          void refreshSidebarCounts(environment, tenantId);
-          setJustApprovedIds(new Set(allTargetIds));
-          setApprovePhase("success");
-          showAlert(
-            skippedCount > 0
-              ? `Approved ${approvedCount} clean recap${approvedCount === 1 ? "" : "s"} (${skippedCount} held for review).`
-              : `Approved ${approvedCount} clean recap${approvedCount === 1 ? "" : "s"}.`,
-            "success",
-          );
-          void holdActionSuccess().then(() => {
-            clearSelection();
-            setApprovePhase("idle");
-            setJustApprovedIds(new Set());
-            setRefreshKey((k) => k + 1);
-          });
-        } else {
-          setApprovePhase("idle");
-          showAlert(
-            payload?.message || "No clean recaps qualified for server-gated auto-approval.",
-            "info",
-          );
         }
+        // The answer is a count, so when some were held back only the reload
+        // can say which ones moved.
+        notifyRecapApprovalChanged({
+          ids: allApproved ? allTargetIds : [],
+          uuids: allApproved ? allTargetUuids : [],
+          approved: true,
+          source: "recaps-list",
+        });
+        void refreshSidebarCounts(environment, tenantId);
+        showAlert(
+          [
+            `Approved ${approvedCount} clean recap${approvedCount === 1 ? "" : "s"}${
+              skippedCount > 0 ? ` (${skippedCount} not approved)` : ""
+            }.`,
+            payload?.success ? null : payload?.message,
+          ]
+            .filter(Boolean)
+            .join(" "),
+          payload?.success ? "success" : "warning",
+        );
+        if (!allApproved) {
+          setApprovePhase("idle");
+          triage.retry(allTargetIds);
+          reloadAfterApproval();
+          return;
+        }
+        setJustApprovedIds(new Set(allTargetIds));
+        setApprovePhase("success");
+        void holdActionSuccess().then(() => {
+          clearSelection();
+          setApprovePhase("idle");
+          reloadAfterApproval();
+        });
       },
       onError: (err) => {
         setConfirmApproveCleanTargets(null);
@@ -2206,24 +2314,18 @@ export default function SparkRecapsList() {
   };
 
   /**
-   * Admin-only: approve every explicitly Clean row on the loaded Needs-review
-   * set via the server-side confidence-gated bulkApproveCleanRecaps mutation.
+   * Admin-only: approve the clean recaps in the list on screen. The server
+   * checks each one again and leaves any that now has a flag.
    */
-  const approveAllClean = () => {
-    if (isClient || !flagsEnabled || !triageReady) return;
-    const cleanTargets = triageBaseRecaps.filter(
-      (r) =>
-        !r.approved &&
-        !justApprovedIds.has(r.id) &&
-        !recapIsEmptyShell(r) &&
-        isRecapExplicitlyClean(triageById, r.id),
-    );
-    if (cleanTargets.length === 0) {
-      showAlert("No clean recaps to approve on this page.", "info");
-      return;
-    }
-    setConfirmApproveCleanTargets(cleanTargets);
+  const approveCleanShown = () => {
+    if (isClient || !flagsEnabled || !triageReady || !listSettled || cleanShown.length === 0) return;
+    setConfirmApproveCleanTargets(cleanShown);
   };
+  // The question is about the list on screen, so it closes if that list is
+  // replaced behind it.
+  useEffect(() => {
+    if (!listSettled && approvePhase === "idle") setConfirmApproveCleanTargets(null);
+  }, [listSettled, approvePhase]);
 
   // Copy-links path inside the bulk modal: handing someone the public
   // links IS sharing, so stamp Shared exactly like the old clipboard
@@ -2705,7 +2807,7 @@ export default function SparkRecapsList() {
             (triageCounts.clean > 0 || triageCounts.needsEyes > 0) && (
               <div
                 className={
-                  triageCounts.clean > 0
+                  cleanShown.length > 0
                     ? "inline-flex items-center gap-1.5 shrink-0"
                     : "hidden sm:inline-flex items-center gap-1.5 shrink-0"
                 }
@@ -2759,17 +2861,18 @@ export default function SparkRecapsList() {
                     Needs Eyes ({triageCounts.needsEyes})
                   </button>
                 ) : null}
-                {triageCounts.clean > 0 ? (
+                {cleanShown.length > 0 ? (
                   <button
                     type="button"
                     data-testid="recaps-approve-clean-btn"
                     disabled={
+                      !listSettled ||
                       isBulkApproving ||
                       isBulkApprovingClean ||
                       approvePhase !== "idle"
                     }
-                    onClick={() => approveAllClean()}
-                    title="Approve only Clean recaps with zero flags — Needs Eyes rows remain for manual review"
+                    onClick={approveCleanShown}
+                    title="Approve the Clean recaps in this list. Needs Eyes recaps stay in review."
                     className="inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 whitespace-nowrap cursor-pointer transition hover:bg-[var(--spark-surface-2)] disabled:opacity-50 tab-num"
                     style={{
                       ...ghostBtn,
@@ -2779,7 +2882,7 @@ export default function SparkRecapsList() {
                   >
                     {isBulkApprovingClean
                       ? "Approving Clean…"
-                      : `Approve Clean (${triageCounts.clean})`}
+                      : `Approve Clean (${cleanShown.length})`}
                   </button>
                 ) : null}
               </div>
@@ -2791,7 +2894,7 @@ export default function SparkRecapsList() {
             triage.settled && (
               <button
                 type="button"
-                onClick={triage.retry}
+                onClick={() => triage.retry()}
                 className="hidden sm:inline-flex rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer"
                 style={ghostBtn}
               >
@@ -3734,18 +3837,20 @@ export default function SparkRecapsList() {
                   baName={baName}
                   statusFilter={statusFilter}
                   activationFilter={activationFilter}
-                  queueEmpty={isQueueDefault}
+                  queueEmpty={isQueueDefault && removableChips.length === 0}
                   dateFrom={dateFrom}
                   dateTo={dateTo}
                   sortKey={sortKey}
                   onMeta={onMeta}
                   onVisibleRecapsChange={updateVisibleRecaps}
+                  onShownChange={setListShown}
                   onTriageBaseRecapsChange={updateTriageBaseRecaps}
                   selectedIds={selectedIds}
                   onToggleSelected={toggleSelected}
                   selectMode={selectMode}
                   filterChips={removableChips}
                   onClearFilters={clearAllFilters}
+                  onShowAllDates={() => applyDatePreset("all")}
                   justApprovedIds={justApprovedIds}
                   refreshKey={refreshKey}
                   density={density}
@@ -3765,6 +3870,7 @@ export default function SparkRecapsList() {
                       ? visibleRecaps[clampedFocusedIdx]?.uuid ?? null
                       : null
                   }
+                  focusedLinkRef={holdHighlightedLink}
                   mapLegacyNode={mapLegacyRecap}
                   mapCustomNode={mapCustomRecap}
                   RecapCardComponent={RecapCard}
@@ -3810,7 +3916,7 @@ export default function SparkRecapsList() {
                   onRecapUpdated={() => {
                     setRefreshKey((k) => k + 1);
                     setFlagsRefreshKey((k) => k + 1);
-                    triage.retry();
+                    if (dockedRecap) triage.retry([dockedRecap.id]);
                   }}
                   forceApproved={
                     dockedRecap ? justApprovedIds.has(dockedRecap.id) : false
@@ -4074,6 +4180,7 @@ export default function SparkRecapsList() {
               onRecapUpdated={() => {
                     setRefreshKey((k) => k + 1);
                     setFlagsRefreshKey((k) => k + 1);
+                    if (peekRecap) triage.retry([peekRecap.id]);
                   }}
               forceApproved={
                 peekRecap ? justApprovedIds.has(peekRecap.id) : false
@@ -4236,9 +4343,9 @@ export default function SparkRecapsList() {
       {confirmApproveCleanTargets ? (
         <Suspense fallback={null}>
           <SparkConfirm
-            kicker="Confidence-gated approval"
+            kicker="Approve clean recaps"
             title={`Approve ${confirmApproveCleanTargets.length} clean recap${confirmApproveCleanTargets.length === 1 ? "" : "s"}?`}
-            body="The server re-verifies that every recap passes Clean QA with zero open flags before approving and emailing the brand. Any flagged recaps are automatically held back for review."
+            body="Only the clean recaps in this list are approved, and the brand is emailed. Each one is checked again first, and any with a flag stays in review."
             confirmLabel={`Approve ${confirmApproveCleanTargets.length} clean`}
             busy={isBulkApprovingClean}
             onConfirm={() => executeApproveAllClean(confirmApproveCleanTargets)}

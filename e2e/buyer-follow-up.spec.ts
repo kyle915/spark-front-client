@@ -45,7 +45,7 @@ test("the follow-up button makes a 30-day deck with the note and passcode", asyn
   });
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Build SKU Buyer Pack" }).first().click();
+  await page.getByRole("button", { name: "Build SKU buyer pack" }).first().click();
   const sheet = page.getByRole("dialog");
   await sheet.locator("#bpp-note").fill("Thanks for the holiday end cap.");
   await sheet.locator("#bpp-passcode").fill("shelf24");

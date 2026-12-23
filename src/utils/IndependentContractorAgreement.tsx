@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ArrowLeft, Printer } from "lucide-react";
 import { CONTRACTOR_AGREEMENT_LINK, LEGAL_DOCUMENTS } from "@/legal";
@@ -340,7 +340,7 @@ export default function IndependentContractorAgreementPage() {
   const manualScrollRef = useRef(false);
   const manualTimerRef = useRef<number | null>(null);
 
-  useEffect(() => holdAppearance(), []);
+  useLayoutEffect(() => holdAppearance(), []);
 
   useEffect(() => {
     if (!hash) return;

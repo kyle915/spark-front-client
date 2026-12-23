@@ -848,7 +848,7 @@ textarea::placeholder {
 .spark-filter-bar .chip,
 .spark-filter-bar .pill-btn {
   padding: 0.22rem 0.48rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   border-radius: 6px;
   min-height: 28px;
 }
@@ -921,14 +921,14 @@ textarea::placeholder {
 .spark-tracker-filters .spark-filter-bar select {
   min-height: 26px;
   padding: 0.2rem 0.5rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   border-radius: 6px;
 }
 .spark-tracker-filters .spark-filter-bar .chip,
 .spark-tracker-filters .spark-filter-bar .pill-btn {
   min-height: 24px;
   padding: 0.16rem 0.42rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 .spark-tracker-filters .pill-group {
   padding: 0.12rem;
@@ -977,7 +977,7 @@ textarea::placeholder {
 }
 .spark-tracker-group {
   letter-spacing: 0.12em;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--spark-lime, #f2f3ee);
   background: rgba(var(--spark-accent-rgb), 0.035);
   border-top: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08));
@@ -2245,7 +2245,7 @@ body { background: var(--spark-bg); }
   padding: 0.22rem 0.55rem;
   border-radius: 6px;
   font-family: "Space Grotesk", system-ui, sans-serif;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   letter-spacing: 0.02em;
   font-weight: 600;
   border: 1px solid currentColor;

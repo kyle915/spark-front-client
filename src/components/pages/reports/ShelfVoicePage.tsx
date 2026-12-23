@@ -1075,13 +1075,13 @@ const ShelfVoiceBody: React.FC<{
                     }}
                     className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
                     style={TEXT}
-                    title="Package shelf compliance and pricing proof into a Retail Buyer Deck"
+                    title="Package shelf compliance and pricing proof into a buyer pack"
                   >
                     <FileText size={13} strokeWidth={1.85} style={META} aria-hidden="true" />
                     <span className="truncate">
                       {primaryShelfRetailer
-                        ? `Build Buyer Deck · ${primaryShelfRetailer}`
-                        : "Build Buyer Deck"}
+                        ? `Build buyer pack · ${primaryShelfRetailer}`
+                        : "Build buyer pack"}
                     </span>
                   </button>
                   </CanEdit>
@@ -2458,7 +2458,7 @@ export const ShelfVoicePage: React.FC = () => {
                       .getState()
                       .showAlert(
                         res.pinned
-                          ? "Insight pinned to Buyer Proof Pack (saved on this device)."
+                          ? "Insight pinned to buyer pack (saved on this device)."
                           : "Removed insight pin.",
                         "success",
                       );
@@ -2470,7 +2470,7 @@ export const ShelfVoicePage: React.FC = () => {
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  Pin insight to Buyer Proof Pack
+                  Pin insight to buyer pack
                 </button>
                 </CanEdit>
                 <CanEdit>

@@ -60,6 +60,11 @@ export function SparkSheet({
         <Drawer.Content
           className={contentClass}
           onEscapeKeyDown={(e) => e.preventDefault()}
+          onPointerDownOutside={(e) => {
+            // A message, and its Undo, sits above the panel. Pressing it is not leaving.
+            // The message may be gone from the page by now, so ask it, not where it was.
+            if ((e.target as Element | null)?.closest?.("[data-spark-alert]")) e.preventDefault();
+          }}
           onCloseAutoFocus={(e) => {
             if (
               typeof document !== "undefined" &&

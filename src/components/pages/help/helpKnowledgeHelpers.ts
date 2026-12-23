@@ -36,7 +36,7 @@ export const HELP_CATEGORY_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { value: "getting_started", label: "Getting Started" },
-  { value: "reports", label: "Reports & Buyer Decks" },
+  { value: "reports", label: "Reports & buyer packs" },
   { value: "shelf_voice", label: "Shelf & Voice" },
   { value: "recaps", label: "Recaps & Photos" },
   { value: "requests", label: "Requests & Scheduling" },
@@ -54,7 +54,7 @@ export const SPARK_ROUTE_PRESETS: ReadonlyArray<{
   { path: "/setup-guide", label: "Open Setup Guide" },
   { path: "/shelf-voice", label: "Open Shelf & Voice" },
   { path: "/buyer-report", label: "Open Buyer Report" },
-  { path: "/buyer-report?deck=1", label: "Open Buyer Deck Builder" },
+  { path: "/buyer-report?deck=1", label: "Open buyer packs" },
   { path: "/demo-costs", label: "Open Demo Costs" },
   { path: "/roi-pacing", label: "Open Budget Pacing" },
   { path: "/retailer-pos", label: "Open Retailer POS" },

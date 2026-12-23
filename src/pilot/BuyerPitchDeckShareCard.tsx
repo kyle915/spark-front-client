@@ -23,6 +23,7 @@ import { thumbUrl } from "@/utils/thumb";
 import { fetchPublicPitchPayload } from "@/public/pitch/pitchDeckTypes";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { formatFriendlyDateRange } from "@/components/charts/programPerformanceHelpers";
+import { packLinkUntil } from "@/components/pages/reports/programReportHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const FIELD_STYLE = {
@@ -41,7 +42,7 @@ const DECK_PRESETS = [
     key: "qbr",
     label: "QBR / Line Review",
     titleFor: (banner: string, brand: string) =>
-      banner ? `${banner} Quarterly Business Review` : `${brand} Retail Buyer QBR`,
+      banner ? `${banner} Quarterly Business Review` : `${brand} Buyer pack`,
     subtitle: "In-store sampling velocity, 2–4 week POS halo & shelf compliance",
   },
   {
@@ -123,7 +124,7 @@ const DecksList: React.FC<
   const [title, setTitle] = useState(
     retailerFilter
       ? `${retailerFilter} Quarterly Business Review`
-      : "Retail Buyer QBR & Line-Review Deck",
+      : "Buyer pack",
   );
   const [subtitle, setSubtitle] = useState<string>(DECK_PRESETS[0].subtitle);
   const [buyerName, setBuyerName] = useState("");
@@ -184,7 +185,7 @@ const DecksList: React.FC<
 
     commitCreate({
       variables: {
-        title: title.trim() || "Buyer Pitch Deck",
+        title: title.trim() || "Buyer pack",
         subtitle: subtitle.trim() || null,
         buyerName: buyerName.trim() || null,
         introNote: introNote.trim() || null,
@@ -201,7 +202,7 @@ const DecksList: React.FC<
       onCompleted: (res) => {
         const out = res.createBuyerPitchDeck;
         if (!out?.ok || !out.deck) {
-          setBanner(out?.error || "Could not create pitch deck.");
+          setBanner(out?.error || "Could not build the buyer pack.");
           return;
         }
         const url = pitchPublicUrl(out.deck.token);
@@ -211,11 +212,11 @@ const DecksList: React.FC<
           hasPasscode: Boolean(out.deck.hasPasscode),
         });
         setBanner(
-          "QBR deck ready. Open live slides, copy the link, or export .pptx.",
+          "Buyer pack ready. Open it, copy the link, or export .pptx.",
         );
         bump();
       },
-      onError: () => setBanner("Could not create pitch deck."),
+      onError: () => setBanner("Could not build the buyer pack."),
     });
   };
 
@@ -227,7 +228,7 @@ const DecksList: React.FC<
           setBanner(res.revokeBuyerPitchDeck?.error || "Could not revoke.");
           return;
         }
-        setBanner("Pitch deck link revoked.");
+        setBanner("Buyer pack link revoked.");
         bump();
       },
       onError: () => setBanner("Could not revoke."),
@@ -249,7 +250,7 @@ const DecksList: React.FC<
   const handleExportPptx = async (token: string, hasCode: boolean) => {
     if (hasCode) {
       setBanner(
-        "Deck is passcode-protected. Open the live link, unlock, and download .pptx.",
+        "This buyer pack has a passcode. Open the live link, unlock it, and download .pptx.",
       );
       return;
     }
@@ -259,7 +260,7 @@ const DecksList: React.FC<
       const { status, payload } = await fetchPublicPitchPayload(token);
       if (status < 200 || status >= 300 || !payload || payload.locked) {
         setBanner(
-          "Could not export .pptx directly. Open the live deck link instead.",
+          "Could not export .pptx directly. Open the live link instead.",
         );
         return;
       }
@@ -269,7 +270,7 @@ const DecksList: React.FC<
       const slideCount = await downloadBuyerDeckPptx(payload);
       setBanner(`Downloaded ${slideCount}-slide PowerPoint (.pptx).`);
     } catch {
-      setBanner("Could not build PowerPoint right now. Open the live deck to export.");
+      setBanner("Could not build PowerPoint right now. Open the live link to export.");
     } finally {
       setDownloadingToken(null);
     }
@@ -293,7 +294,7 @@ const DecksList: React.FC<
           <div className="inline-flex items-center gap-1.5">
             <Presentation size={15} strokeWidth={1.9} />
             <h2 className="display text-base font-bold">
-              Build Buyer QBR / Line-Review Deck
+              Build buyer pack
             </h2>
           </div>
           <p className="text-xs max-w-2xl" style={META}>
@@ -309,7 +310,7 @@ const DecksList: React.FC<
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Deck template preset">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Buyer pack type">
           {DECK_PRESETS.map((preset) => {
             const active = presetKey === preset.key;
             return (
@@ -344,7 +345,7 @@ const DecksList: React.FC<
             <select
               value={retailerBanners.includes(retailerFilter) ? retailerFilter : ""}
               onChange={(e) => handleBannerSelect(e.target.value)}
-              aria-label="Retailer banner for buyer deck"
+              aria-label="Retailer banner for buyer pack"
               className="w-full px-3 py-2 rounded-lg"
               style={FIELD_STYLE}
             >
@@ -368,12 +369,12 @@ const DecksList: React.FC<
 
         <label className="space-y-1">
           <span className="font-medium" style={META}>
-            Deck title
+            Title
           </span>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Deck title"
+            placeholder="Title"
             className="w-full px-3 py-2 rounded-lg"
             style={FIELD_STYLE}
           />
@@ -394,14 +395,14 @@ const DecksList: React.FC<
 
         <label className="space-y-1">
           <span className="font-medium" style={META}>
-            Deck date range
+            Dates
           </span>
           <div className="grid grid-cols-2 gap-1.5">
             <input
               type="date"
               value={customStart || periodStart || ""}
               onChange={(e) => setCustomStart(e.target.value)}
-              aria-label="Deck period start"
+              aria-label="Buyer pack start date"
               className="w-full px-2 py-2 rounded-lg tab-num"
               style={FIELD_STYLE}
             />
@@ -409,7 +410,7 @@ const DecksList: React.FC<
               type="date"
               value={customEnd || periodEnd || ""}
               onChange={(e) => setCustomEnd(e.target.value)}
-              aria-label="Deck period end"
+              aria-label="Buyer pack end date"
               className="w-full px-2 py-2 rounded-lg tab-num"
               style={FIELD_STYLE}
             />
@@ -538,7 +539,7 @@ const DecksList: React.FC<
           style={PRIMARY_BTN_STYLE}
         >
           <Presentation size={14} strokeWidth={1.9} />
-          {creating ? "Building QBR Deck…" : "Build Buyer Deck"}
+          {creating ? "Building buyer pack…" : "Build buyer pack"}
         </button>
       </div>
 
@@ -561,7 +562,7 @@ const DecksList: React.FC<
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold no-underline"
                 style={PRIMARY_BTN_STYLE}
               >
-                Open Live Deck
+                Open buyer pack
                 <ExternalLink size={12} />
               </a>
               <button
@@ -591,11 +592,11 @@ const DecksList: React.FC<
         style={{ borderColor: "var(--spark-border)" }}
       >
         <p className="text-xs font-semibold" style={META}>
-          Recent buyer decks
+          Recent buyer packs
         </p>
         {(data.buyerPitchDecks ?? []).length === 0 && (
           <p className="text-xs" style={META}>
-            No decks yet for this brand.
+            No buyer packs yet for this brand.
           </p>
         )}
         {(data.buyerPitchDecks ?? []).map((deck) => (
@@ -619,6 +620,9 @@ const DecksList: React.FC<
                     : ""}
                 {" · "}
                 {deck.photoCount} photos · {deck.viewCount} views
+                {!deck.revokedAt && packLinkUntil(deck.expiresAt)
+                  ? ` · ${packLinkUntil(deck.expiresAt)}`
+                  : ""}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -684,7 +688,7 @@ export const BuyerPitchDeckShareCard: React.FC<Props> = (props) => {
     <Suspense
       fallback={
         <p className="text-xs" style={META}>
-          Loading QBR deck studio…
+          Loading buyer packs…
         </p>
       }
     >

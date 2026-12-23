@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ArrowLeft, FileDown, Printer } from "lucide-react";
 import type { LegalBlock, LegalDocument } from "./types";
@@ -157,7 +157,7 @@ export default function LegalDocumentView({ doc }: { doc: LegalDocument }) {
 
   // Long-form reading: use the person's light/dark choice (light by default),
   // like the signed-in app, instead of the public pages' dark styling.
-  useEffect(() => holdAppearance(), []);
+  useLayoutEffect(() => holdAppearance(), []);
 
   // The page is lazy-loaded, so the browser's own jump to #anchor happens
   // before the section exists. Scroll once it has rendered.

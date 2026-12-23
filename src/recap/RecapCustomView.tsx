@@ -1686,7 +1686,7 @@ const RecapCustomViewInner = ({
               return next;
             });
             showAlert(
-              out?.error || "Could not update Buyer Deck pin for this photo.",
+              out?.error || "Could not update buyer pack pin for this photo.",
               "warning",
             );
             return;
@@ -1699,8 +1699,8 @@ const RecapCustomViewInner = ({
           });
           showAlert(
             out.isPinned
-              ? "Pinned for Buyer Pitch Decks."
-              : "Removed from pitch-deck pins.",
+              ? "Pinned for buyer packs."
+              : "No longer pinned for buyer packs.",
             "success",
           );
         },
@@ -1716,7 +1716,7 @@ const RecapCustomViewInner = ({
             else next.add(photoWallId);
             return next;
           });
-          showAlert("Could not update deck pin.", "error");
+          showAlert("Could not update the buyer pack pin.", "error");
         },
       });
     },
@@ -4590,13 +4590,13 @@ const RecapCustomViewInner = ({
                                               aria-pressed={isPinned}
                                               aria-label={
                                                 isPinned
-                                                  ? `Unpin ${fileLabel} from Buyer Pitch Deck`
-                                                  : `Pin ${fileLabel} for Buyer Pitch Deck`
+                                                  ? `Unpin ${fileLabel} from buyer pack`
+                                                  : `Pin ${fileLabel} for buyer pack`
                                               }
                                               title={
                                                 isPinned
-                                                  ? "Pinned for Buyer Deck (click to unpin)"
-                                                  : "Pin for Buyer Deck"
+                                                  ? "Pinned for buyer pack (click to unpin)"
+                                                  : "Pin for buyer pack"
                                               }
                                               onClick={(event) => {
                                                 event.preventDefault();

@@ -1120,6 +1120,7 @@ const ProgramPerformanceStageInner: React.FC<
     const brief = formatStageExecutiveBrief({
       sectionTitle,
       ...headline,
+      changes,
       topBreakdownRows: visibleLists()[0]?.rows.slice(0, 5) ?? [],
     });
     try {

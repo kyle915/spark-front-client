@@ -91,7 +91,7 @@ export const REPORTS_HUB_TABS: readonly HubTabItem[] = [
 export const PHOTOS_HUB_TABS: readonly HubTabItem[] = [
   { label: "All Photos", to: "/photos" },
   { label: "Curated Wall", to: "/photo-wall" },
-  { label: "Deck Pins", to: "/photo-wall?pinned=1" },
+  { label: "Buyer pack pins", to: "/photo-wall?pinned=1" },
 ];
 
 export const BILLING_HUB_TABS: readonly HubTabItem[] = [

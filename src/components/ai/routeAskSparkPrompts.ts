@@ -196,7 +196,7 @@ export function routeSparkHelpPrompts(
   }
   if (clean === "/buyer-report" || clean === "/retailer-pos") {
     return [
-      "How do I export a 16:9 Buyer QBR PowerPoint (.pptx) deck?",
+      "How do I export a buyer pack as PowerPoint (.pptx)?",
       "How does Retailer POS CSV velocity lift matching work?",
       "How do I schedule automated Friday broker digest emails?",
     ];
@@ -212,13 +212,13 @@ export function routeSparkHelpPrompts(
     return [
       "How do AI draft replies and Teach Spark work in Chat?",
       "How do I filter exceptions and MSRP drift in Shelf & Voice?",
-      "How do I export a Buyer QBR PowerPoint (.pptx) deck?",
+      "How do I export a buyer pack as PowerPoint (.pptx)?",
     ];
   }
   return isClient
     ? [
         "How does this page work?",
-        "How do I export a Buyer QBR PowerPoint (.pptx) deck?",
+        "How do I export a buyer pack as PowerPoint (.pptx)?",
         "How do I set up Friday broker digests or Zapier webhooks?",
       ]
     : [

@@ -26,6 +26,7 @@ import {
 } from "@/layout/routeViewTransition";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
 import useSparkRole from "@/hooks/useSparkRole";
+import { endFirstPaintAppearance } from "@/theme/appearance";
 
 // Lazy-load the signed-in chrome + auth gates so public field Check-In,
 // shared Buyer Proof Packs, shared Recaps, and /login never download the
@@ -217,29 +218,44 @@ const AppRouter = () => {
             path="/login"
             element={
               <AuthRoute>
-                <Login />
+                <PublicPage>
+                  <Login />
+                </PublicPage>
               </AuthRoute>
             }
           />
           <Route
             path="/auth/google-calendar/callback"
+            // Only a loading mark on the way back to Settings, so it keeps the
+            // look the page opened in.
             element={<LazyGoogleCalendarCallback />}
           />
-          <Route path="/verify-account" element={<LazyVerifyAccount />} />
+          <Route
+            path="/verify-account"
+            element={
+              <PublicPage>
+                <LazyVerifyAccount />
+              </PublicPage>
+            }
+          />
           {publicRoutes.map((props, key) => (
             <Route
               key={`public-${key}`}
               path={props.path}
-              element={props.component}
+              element={<PublicPage>{props.component}</PublicPage>}
             />
           ))}
           <Route
             element={
               <PrivateRoute
                 component={
-                  <LazyLegalGate>
-                    <LazyTenantRoute component={<AuthenticatedShell />} />
-                  </LazyLegalGate>
+                  // Its own boundary, so PrivateRoute is on screen, holding the
+                  // appearance, while the first parts of the app download.
+                  <Suspense fallback={<RouteFallback />}>
+                    <LazyLegalGate>
+                      <LazyTenantRoute component={<AuthenticatedShell />} />
+                    </LazyLegalGate>
+                  </Suspense>
                 }
               />
             }
@@ -257,6 +273,12 @@ const AppRouter = () => {
       </Suspense>
     </BrowserRouter>
   );
+};
+
+/** A page outside the signed-in app keeps its own look once it arrives. */
+const PublicPage = ({ children }: { children: ReactNode }) => {
+  useLayoutEffect(endFirstPaintAppearance, []);
+  return children;
 };
 
 const AuthRoute = ({ children }: { children: ReactNode }) => {

@@ -347,7 +347,7 @@ export function deriveAskSparkActionChips(
     addChip({
       key: "buyer_pack",
       kind: "buyer_pack",
-      label: "Build Buyer Pack",
+      label: "Build buyer pack",
       href: buyerPackHref,
       entityLabel: retailerBanner || undefined,
     });

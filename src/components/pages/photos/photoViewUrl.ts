@@ -1,3 +1,5 @@
+import { computeSnapshotHorizon } from "@/components/pages/client-dashboard/clientSnapshotHelpers";
+import type { SharedReportingPeriod } from "@/store/reportingPeriodStore";
 import type { DateRangeKey, GalleryView } from "./photoGallery";
 import {
   EMPTY_LIBRARY_FILTERS,
@@ -153,6 +155,25 @@ export function parsePhotoViewSearchParams(
     includePending: params.get("pending") === "1",
     library: isSearching(library) ? library : undefined,
   };
+}
+
+/**
+ * A plain address opens on what was picked on the dashboard: the exact dates,
+ * or the period when that says it all. An address that names any filter keeps
+ * what it names.
+ */
+export function withCarriedDates(
+  snap: PhotoViewSnapshot,
+  params: URLSearchParams,
+  dates: { startDate: string; endDate: string } | null,
+  period: SharedReportingPeriod | null = null,
+): PhotoViewSnapshot {
+  if (MANAGED_PHOTO_PARAMS.some((key) => params.has(key))) return snap;
+  if (!dates && period === "30d") return { ...snap, range: "30" };
+  const exact = dates ?? (period === "ytd" ? computeSnapshotHorizon("ytd") : null);
+  if (!exact) return snap;
+  const { startDate, endDate } = exact;
+  return { ...snap, library: { ...EMPTY_LIBRARY_FILTERS, startDate, endDate } };
 }
 
 export function writePhotoViewSearchParams(

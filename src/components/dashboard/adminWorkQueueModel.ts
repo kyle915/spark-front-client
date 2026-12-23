@@ -872,7 +872,7 @@ export function buildAdminWorkQueue(
         ageLabel: age.ageLabel,
         actionKind: isCurrent ? "navigate" : "ops_switch",
         actionLabel: "Review",
-        to: "/recaps/list?status=needs_review",
+        to: "/recaps/list?status=needs_review&range=all",
         discardable: false,
         brandTarget: brand,
       });

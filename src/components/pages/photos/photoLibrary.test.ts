@@ -4,6 +4,8 @@ import {
   filterChips,
   fromInterpretation,
   isSearching,
+  isSearchingBeyondDates,
+  libraryDatesLabel,
   MAX_DECK_PHOTOS,
   mergeDeckPhotoIds,
   qualityWord,
@@ -118,5 +120,23 @@ describe("library photos", () => {
     });
     const full = Array.from({ length: MAX_DECK_PHOTOS }, (_, i) => String(i));
     expect(mergeDeckPhotoIds(full, ["x"])).toEqual({ ids: full, added: 0, dropped: 1 });
+  });
+});
+
+describe("exact dates on Photos", () => {
+  const dates = { startDate: "2026-07-01", endDate: "2026-09-30" };
+
+  it("are written out for the range menu", () => {
+    expect(libraryDatesLabel(dates)).toBe("Jul 1, 2026 to Sep 30, 2026");
+    expect(libraryDatesLabel({ ...dates, endDate: null })).toBe("From Jul 1, 2026");
+    expect(libraryDatesLabel({ ...dates, startDate: null })).toBe("Until Sep 30, 2026");
+    expect(libraryDatesLabel(EMPTY_LIBRARY_FILTERS)).toBe("");
+  });
+
+  it("keep the gallery, and only a search opens search results", () => {
+    const picked = { ...EMPTY_LIBRARY_FILTERS, ...dates };
+    expect(isSearching(picked)).toBe(true);
+    expect(isSearchingBeyondDates(picked)).toBe(false);
+    expect(isSearchingBeyondDates({ ...picked, text: "end cap" })).toBe(true);
   });
 });

@@ -25,7 +25,7 @@ import {
   optionsFromPage,
   type LibraryOptions as Options,
   fromInterpretation,
-  isSearching,
+  isSearchingBeyondDates,
   mergeDeckPhotoIds,
   qualityWord,
   QUICK_SHOWS,
@@ -83,7 +83,7 @@ export const LibrarySearchBar: React.FC<{
   onClearExtraFilters,
   statusNote,
 }) => {
-  const libraryActive = isSearching(filters);
+  const libraryActive = isSearchingBeyondDates(filters);
   const [draft, setDraft] = useState(
     libraryActive ? filters.text : (storeDraft ?? filters.text),
   );
@@ -149,7 +149,15 @@ export const LibrarySearchBar: React.FC<{
         setNote(result?.reason || "Searched your words as typed.");
         return;
       }
-      onFilters({ ...fromInterpretation(result.filters), semantic: true });
+      const read = fromInterpretation(result.filters);
+      // Words that name no dates are searched within the dates already picked.
+      const named = read.startDate || read.endDate ? read : filters;
+      onFilters({
+        ...read,
+        startDate: named.startDate,
+        endDate: named.endDate,
+        semantic: true,
+      });
     } catch {
       onFilters({ ...filters, text: cleaned, semantic: false });
       setNote("Searched your words as typed.");

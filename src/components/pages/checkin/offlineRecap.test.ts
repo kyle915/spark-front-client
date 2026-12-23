@@ -645,7 +645,8 @@ describe("putCheckinPhoto", () => {
   });
 
   it("scales the PUT deadline with file size", () => {
-    expect(photoPutTimeoutMs(500_000)).toBe(45_000);
+    // Slowest speed it waits for: about 6,000 bytes a second.
+    expect(photoPutTimeoutMs(500_000)).toBe(83_334);
     expect(photoPutTimeoutMs(32_000_000)).toBe(1_000_000);
   });
 

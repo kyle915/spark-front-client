@@ -151,7 +151,7 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
     expect(pptxBtnSlice).not.toContain("w-6 h-6 rounded-full");
 
     // Readout article sits directly in clean single-border rounded-xl sheet (no double-bezel wrapper)
-    const readoutArticleIdx = src.indexOf('aria-label="Retail Buyer Proof Readout"');
+    const readoutArticleIdx = src.indexOf('aria-label="Buyer pack"');
     expect(readoutArticleIdx).toBeGreaterThan(0);
     const readoutSlice = src.slice(readoutArticleIdx - 220, readoutArticleIdx + 300);
     expect(readoutSlice).toContain('viewMode === "readout"');

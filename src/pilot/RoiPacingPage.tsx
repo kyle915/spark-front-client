@@ -1326,7 +1326,7 @@ const PacingBody: React.FC<{
                             className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                           >
                             <Presentation size={12} strokeWidth={1.75} aria-hidden="true" />
-                            <span>Build Buyer Deck</span>
+                            <span>Build buyer pack</span>
                           </button>
                         ) : null}
                       </div>
@@ -1550,10 +1550,10 @@ const PacingBody: React.FC<{
                                   }
                                 }}
                                 className="spark-btn-ghost !py-0.5 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                                title={`Build Buyer Deck for ${displayGroup}`}
+                                title={`Build buyer pack for ${displayGroup}`}
                               >
                                 <Presentation size={12} strokeWidth={1.75} aria-hidden="true" />
-                                <span>Build Buyer Deck</span>
+                                <span>Build buyer pack</span>
                               </button>
                             ) : null}
                           </div>

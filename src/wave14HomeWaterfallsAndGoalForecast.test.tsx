@@ -338,7 +338,7 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
       expect(fullHtml).toContain("<dl");
       expect(fullHtml).toContain("Units sold");
       expect(fullHtml).toContain("480");
-      expect(fullHtml).toContain("24%");
+      expect(fullHtml).toContain("24.0%");
     });
   });
 

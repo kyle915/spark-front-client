@@ -12,6 +12,9 @@
  */
 
 import type { RecapCheckAnswers } from "./recapCheck";
+import type { RecapDraft } from "./recapDraft";
+import { draftPhotoBlobId } from "./photoDraft";
+import { bufferResponse } from "./timedFetch";
 import {
   isOfflineClockFailure,
   newIdempotencyKey,
@@ -19,7 +22,7 @@ import {
   type StorageLike,
 } from "./offlineClock";
 import { browserPlayableContentType } from "@/utils/recapFileUrl";
-import { snapshotFileToMemory } from "@/utils/compressImageForUpload";
+import { SNAPSHOT_MAX_BYTES, snapshotFileToMemory } from "@/utils/compressImageForUpload";
 
 export const RECAP_FETCH_TIMEOUT_MS = 20_000;
 export const PHOTO_PUT_ATTEMPTS = 3;
@@ -28,6 +31,10 @@ export const PHOTO_RELAY_MAX_BYTES = 12 * 1024 * 1024;
 const PHOTO_PUT_MIN_TIMEOUT_MS = 45_000;
 // Slowest link we'll wait out: one bar of LTE inside a big-box store.
 const PHOTO_PUT_MIN_BYTES_PER_SEC = 32_000;
+// A shrunk photo gets longer than that. At 32 KB a second a 470 KB photo was
+// cut off after 45 s and started again from zero, on links that needed 60 s.
+const PHOTO_PUT_SLOW_BYTES_PER_SEC = 6_000;
+const PHOTO_PUT_SLOW_MAX_MS = 180_000;
 
 export const NO_SIGNAL_PHOTO_MESSAGE =
   "No signal — photos are still on this screen. Tap Retry once you have bars.";
@@ -148,14 +155,24 @@ export class PhotoUploadTimeoutError extends Error {
   }
 }
 
-function attachUploadDiagnostic(error: unknown, diagnostic: string): Error {
+function attachUploadDiagnostic(error: unknown, diagnostic: string, status?: number): Error {
   const err = error instanceof Error ? error : new Error(String(error || "upload failed"));
   try {
-    (err as Error & { uploadDiagnostic?: string }).uploadDiagnostic = diagnostic;
+    const tagged = err as Error & { uploadDiagnostic?: string; status?: number };
+    tagged.uploadDiagnostic = diagnostic;
+    if (status !== undefined) tagged.status = status;
   } catch {
     /* frozen error object */
   }
   return err;
+}
+
+/** The photo service was busy or down (429, 5xx). That says nothing about the
+ *  photo, so it never counts toward giving up on it. */
+function isPhotoServiceBusy(error: unknown): boolean {
+  const status =
+    error && typeof error === "object" ? (error as { status?: unknown }).status : undefined;
+  return typeof status === "number" && (status === 429 || status >= 500);
 }
 
 /** Concise diagnostic string for `reportFieldIssue("photo_upload_failed")`. */
@@ -176,6 +193,10 @@ export function getPhotoUploadDiagnostic(error: unknown, fallback: string): stri
 export function photoPutTimeoutMs(bytes: number): number {
   return Math.max(
     PHOTO_PUT_MIN_TIMEOUT_MS,
+    Math.min(
+      PHOTO_PUT_SLOW_MAX_MS,
+      Math.ceil((bytes / PHOTO_PUT_SLOW_BYTES_PER_SEC) * 1000),
+    ),
     Math.ceil((bytes / PHOTO_PUT_MIN_BYTES_PER_SEC) * 1000),
   );
 }
@@ -195,7 +216,7 @@ async function fetchWithDeadline(
       ctrl.abort();
       reject(new PhotoUploadTimeoutError());
     }, timeoutMs);
-    fetchImpl(url, { ...init, signal: ctrl.signal }).then(
+    fetchImpl(url, { ...init, signal: ctrl.signal }).then(bufferResponse).then(
       (response) => {
         clearTimeout(timer);
         resolve(response);
@@ -216,12 +237,15 @@ export type PendingRecapFile = {
   filename: string;
   contentType: string;
   sha256?: string;
-  /** Failed upload attempts that were NOT connectivity (rate limit, 5xx). */
+  /** Times this photo itself was turned down. No signal, a rate limit or a
+   *  server fault does not count. */
   attempts?: number;
+  /** A late photo of the filed recap that rides along with an edit of it. */
+  notOnForm?: true;
 };
 
-/** After this many non-connectivity failures a photo is given up on, so one
- *  permanently bad file cannot hold the whole recap hostage. */
+/** After this many refusals a photo is given up on, so one permanently bad
+ *  file cannot hold the whole recap hostage. */
 export const PHOTO_FLUSH_MAX_ATTEMPTS = 3;
 
 export type PendingRecap = {
@@ -261,6 +285,25 @@ export type PendingRecap = {
   rejected?: RecapRejection;
   /** What the ambassador did with the answer check (recapCheck.ts). */
   submitCheck?: RecapCheckAnswers;
+  /** The form as it stood at Submit: opens "Edit & fix", and becomes the copy
+   *  that "Edit recap" opens once the recap is filed. */
+  draft?: RecapDraft;
+  /** Moves on every Submit, so a send can tell that the row it read has been
+   *  edited since. */
+  editedAt?: number;
+  /** A send started and its answer is not known. */
+  tried?: boolean;
+  /** Edited, or a photo of it uploaded, after such a send. */
+  resent?: boolean;
+  /** The recap with this key is on the server; this row changes it. */
+  filed?: boolean;
+  /** Photos the recap went out without. Its answers are already filed. */
+  late?: string[];
+  /** The link files a new recap every time ("recap only"). */
+  recapOnly?: boolean;
+  /** No other recap ever had this row's id. A page saved before this could
+   *  give two recaps the same one. */
+  ownKey?: boolean;
 };
 
 export type RecapRejection = { status: number; message: string; at: number };
@@ -334,12 +377,38 @@ export function rejectedRecapBanner(rejection: RecapRejection): string {
   );
 }
 
+const photoNoun = (n: number): string => (n === 1 ? "1 photo" : `${n} photos`);
+
 /** The right line for a queued recap: still waiting to send, or refused. */
 export function pendingRecapBanner(pending: PendingRecap): string {
+  if (pending.late) {
+    const photos = photoNoun(pending.late.length);
+    const are = pending.late.length === 1 ? "is" : "are";
+    if (!pending.rejected) {
+      return (
+        `Recap sent. ${photos} still sending. ` +
+        `${pending.late.length === 1 ? "It is" : "They are"} saved on this phone and will go when you have signal.`
+      );
+    }
+    const reason = pending.rejected.message.trim().replace(/[.!\s]+$/, "");
+    return (
+      `Your recap was sent, but ${photos} could not be added to it${reason ? `: ${reason}` : ""}. ` +
+      `${pending.late.length === 1 ? "It" : "They"} ${are} still on this phone. ` +
+      "Tap to try again or contact Ignite."
+    );
+  }
   return pending.rejected
     ? rejectedRecapBanner(pending.rejected)
     : offlineRecapBanner(pending.submittedAt);
 }
+
+/** The server answered that it already has this recap and did not say that it
+ *  took the change, so the page must not say so either. */
+export const CHANGE_NOT_CONFIRMED_MESSAGE =
+  "Ignite has this recap, but we could not confirm that it took this change";
+const LATE_PHOTO_NOT_CONFIRMED_MESSAGE = "we could not confirm that it arrived";
+const NEWER_RECAP_FILED_MESSAGE =
+  "You filed another recap after this one, so Ignite has to make this change";
 
 export type PhotoBlobStore = {
   put(id: string, file: File): Promise<void>;
@@ -368,6 +437,9 @@ export function liveStorage(): StorageLike {
 }
 
 export const pendingRecapKey = (code: string) => `@spark.checkin.pendingRecap/${code}`;
+/** Recaps waiting behind the first one. The first stays under the key above,
+ *  where a page saved before this looks for it. */
+export const morePendingRecapsKey = (code: string) => `${pendingRecapKey(code)}/more`;
 
 export function memoryPhotoStore(): PhotoBlobStore {
   const blobs = new Map<string, File>();
@@ -403,9 +475,36 @@ function openRecapPhotoDb(): Promise<IDBDatabase> {
   });
 }
 
+async function readRecapPhoto(id: string): Promise<File | null> {
+  const db = await openRecapPhotoDb();
+  try {
+    type Row = { blob: Blob | ArrayBuffer; name: string; type: string };
+    const row = await new Promise<Row | File | null>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(id);
+      req.onsuccess = () => resolve((req.result as Row | File | null) ?? null);
+      req.onerror = () => reject(req.error ?? new Error("idb get failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("idb get aborted"));
+    });
+    if (!row) return null;
+    if (row instanceof File) return row;
+    return new File([row.blob], row.name || "photo.jpg", {
+      type: row.type || "image/jpeg",
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export function idbPhotoStore(): PhotoBlobStore {
   return {
     async put(id, file) {
+      // As bytes, not as a file. Safari turns a stored file down in private
+      // browsing, and writes it next to the database, where a page closed in
+      // the middle of it leaves an entry without a photo. Only a long video
+      // stays a file: it would not fit in memory.
+      const blob =
+        file.size > SNAPSHOT_MAX_BYTES ? file : await file.arrayBuffer().catch(() => file);
       const db = await openRecapPhotoDb();
       try {
         await new Promise<void>((resolve, reject) => {
@@ -416,7 +515,7 @@ export function idbPhotoStore(): PhotoBlobStore {
           // an error event — without this the put never settles.
           tx.onabort = () => reject(tx.error ?? new Error("idb put aborted"));
           tx.objectStore(IDB_STORE).put(
-            { blob: file, name: file.name, type: file.type },
+            { blob, name: file.name, type: file.type },
             id,
           );
         });
@@ -425,24 +524,15 @@ export function idbPhotoStore(): PhotoBlobStore {
       }
     },
     async get(id) {
-      const db = await openRecapPhotoDb();
-      try {
-        const row = await new Promise<{ blob: Blob; name: string; type: string } | File | null>(
-          (resolve, reject) => {
-            const tx = db.transaction(IDB_STORE, "readonly");
-            const req = tx.objectStore(IDB_STORE).get(id);
-            req.onsuccess = () => resolve((req.result as { blob: Blob; name: string; type: string } | File | null) ?? null);
-            req.onerror = () => reject(req.error ?? new Error("idb get failed"));
-          },
-        );
-        if (!row) return null;
-        if (row instanceof File) return row;
-        return new File([row.blob], row.name || "photo.jpg", {
-          type: row.type || "image/jpeg",
-        });
-      } finally {
-        db.close();
+      // The first read after the phone was locked can fail in Safari.
+      for (const wait of [200, 1000]) {
+        try {
+          return await readRecapPhoto(id);
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, wait));
+        }
       }
+      return readRecapPhoto(id);
     },
     async delete(ids) {
       if (!ids.length) return;
@@ -536,42 +626,82 @@ export function offlineRecapBanner(iso: string): string {
     : "Saved on your phone — we'll send your recap when you have signal. You don't need to fill it in again.";
 }
 
+function isPendingRecap(row: unknown, code: string): row is PendingRecap {
+  const r = row as PendingRecap | null;
+  return Boolean(
+    r && r.v === 1 && r.code === code && r.id && r.token && Array.isArray(r.files),
+  );
+}
+
+/** Every recap waiting on this phone for `code`, in the order they were filed. */
+export function readPendingRecaps(
+  code: string,
+  storage: StorageLike = liveStorage(),
+): PendingRecap[] {
+  if (!code) return [];
+  const read = (key: string): unknown => {
+    try {
+      return JSON.parse(storage.getItem(key) || "null") as unknown;
+    } catch {
+      return null;
+    }
+  };
+  const more = read(morePendingRecapsKey(code));
+  const rows: PendingRecap[] = [];
+  for (const row of [read(pendingRecapKey(code)), ...(Array.isArray(more) ? more : [])]) {
+    // Moving a row up writes it to the first slot before it leaves the list.
+    if (isPendingRecap(row, code) && !rows.some((r) => r.id === row.id)) rows.push(row);
+  }
+  return rows;
+}
+
+/** One waiting recap: the one with `id`, or the first. */
 export function readPendingRecap(
   code: string,
   storage: StorageLike = liveStorage(),
+  id?: string,
 ): PendingRecap | null {
-  if (!code) return null;
+  const rows = readPendingRecaps(code, storage);
+  return (id ? rows.find((r) => r.id === id) : rows[0]) ?? null;
+}
+
+function savePendingRecaps(code: string, rows: PendingRecap[], storage: StorageLike): boolean {
+  const [first, ...more] = rows;
   try {
-    const raw = storage.getItem(pendingRecapKey(code));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PendingRecap;
-    if (!parsed || parsed.v !== 1 || parsed.code !== code) return null;
-    if (!parsed.id || !parsed.token || !Array.isArray(parsed.files)) return null;
-    return parsed;
-  } catch {
-    return null;
+    if (first) storage.setItem(pendingRecapKey(code), JSON.stringify(first));
+    if (more.length > 0) storage.setItem(morePendingRecapsKey(code), JSON.stringify(more));
+    else storage.removeItem(morePendingRecapsKey(code));
+    if (!first) storage.removeItem(pendingRecapKey(code));
+    return true;
+  } catch (error) {
+    notifyStorageQuotaExceeded("offlineRecap.writePendingRecap", error, pendingRecapKey(code));
+    return false;
   }
 }
 
+/** Save one row: over the row with its id, or behind the others. */
 export function writePendingRecap(
   pending: PendingRecap,
   storage: StorageLike = liveStorage(),
 ): PendingRecap | null {
-  try {
-    storage.setItem(pendingRecapKey(pending.code), JSON.stringify(pending));
-    return pending;
-  } catch (error) {
-    notifyStorageQuotaExceeded("offlineRecap.writePendingRecap", error, pendingRecapKey(pending.code));
-    return null;
-  }
+  const rows = readPendingRecaps(pending.code, storage);
+  const at = rows.findIndex((r) => r.id === pending.id);
+  if (at < 0) rows.push(pending);
+  else rows[at] = pending;
+  return savePendingRecaps(pending.code, rows, storage) ? pending : null;
 }
 
-export function clearPendingRecap(code: string, storage: StorageLike = liveStorage()): void {
-  try {
-    storage.removeItem(pendingRecapKey(code));
-  } catch {
-    /* disposable */
-  }
+/** Remove the row with `id`, or every row for the link. */
+export function clearPendingRecap(
+  code: string,
+  storage: StorageLike = liveStorage(),
+  id?: string,
+): void {
+  savePendingRecaps(
+    code,
+    id ? readPendingRecaps(code, storage).filter((r) => r.id !== id) : [],
+    storage,
+  );
 }
 
 /** Permanently discard a queued or rejected recap along with its IndexedDB photo blobs. */
@@ -579,8 +709,9 @@ export async function discardPendingRecap(
   code: string,
   storage: StorageLike = liveStorage(),
   photos: PhotoBlobStore = livePhotoStore(),
+  id?: string,
 ): Promise<void> {
-  const pending = readPendingRecap(code, storage);
+  const pending = readPendingRecap(code, storage, id);
   if (pending && pending.files.length > 0) {
     try {
       await photos.delete(pending.files.map((f) => f.id));
@@ -588,7 +719,130 @@ export async function discardPendingRecap(
       /* leftover blobs must not block discarding a stuck recap */
     }
   }
-  clearPendingRecap(code, storage);
+  if (pending) clearPendingRecap(code, storage, pending.id);
+}
+
+/** The last recap this session filed, kept on this phone so "Edit recap" can
+ *  open filled in. Same scope as the draft it was: link plus session. */
+export type FiledRecap = { v: 1; key: string; at: number; draft: RecapDraft };
+
+const FILED_PREFIX = "@spark.checkin.filed/";
+export const FILED_MAX_AGE_MS = 36 * 60 * 60 * 1000;
+
+export const filedRecapKey = (code: string, token: string) =>
+  `${FILED_PREFIX}${code}/${token.slice(-24)}`;
+
+function readFiledRow(
+  code: string,
+  token: string,
+  storage: StorageLike,
+): (Omit<FiledRecap, "draft"> & { draft?: RecapDraft }) | null {
+  if (!code || !token) return null;
+  try {
+    const row = JSON.parse(storage.getItem(filedRecapKey(code, token)) || "null") as FiledRecap | null;
+    return row && row.v === 1 && row.key ? row : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readFiledRecap(
+  code: string,
+  token: string,
+  storage: StorageLike = liveStorage(),
+): FiledRecap | null {
+  const row = readFiledRow(code, token, storage);
+  return row?.draft?.values ? (row as FiledRecap) : null;
+}
+
+export function clearFiledRecap(
+  code: string,
+  token: string,
+  storage: StorageLike = liveStorage(),
+): void {
+  try {
+    storage.removeItem(filedRecapKey(code, token));
+  } catch {
+    /* disposable */
+  }
+}
+
+/** Drop the copy of this session's filed recap. Only its key stays, and only
+ *  while a recap of the session still waits: it says which one is the newest. */
+export function forgetFiledRecap(
+  code: string,
+  tokenOrTail: string,
+  storage: StorageLike = liveStorage(),
+): void {
+  const tail = tokenOrTail.slice(-24);
+  const row = readFiledRow(code, tail, storage);
+  clearFiledRecap(code, tail, storage);
+  if (!row || !readPendingRecaps(code, storage).some((r) => r.token.slice(-24) === tail)) return;
+  try {
+    storage.setItem(filedRecapKey(code, tail), JSON.stringify({ v: 1, key: row.key, at: row.at }));
+  } catch {
+    /* it was smaller than what it replaces */
+  }
+}
+
+/** Drop the copies that earlier shifts left behind, on every link. */
+export function forgetOldFiledRecaps(storage: StorageLike = liveStorage(), now = Date.now()): void {
+  try {
+    const all = storage as StorageLike & { length?: number; key?(i: number): string | null };
+    for (let i = (all.length ?? 0) - 1; i >= 0; i--) {
+      const key = all.key?.(i);
+      if (!key?.startsWith(FILED_PREFIX)) continue;
+      const [code, ...rest] = key.slice(FILED_PREFIX.length).split("/");
+      const tail = rest.join("/");
+      if (now - (readFiledRow(code, tail, storage)?.at ?? 0) > FILED_MAX_AGE_MS) {
+        forgetFiledRecap(code, tail, storage);
+      }
+    }
+  } catch {
+    /* unreadable leftovers are harmless */
+  }
+}
+
+/** Remember `row` as filed, and drop copies earlier shifts left behind. */
+function keepFiledRecap(row: PendingRecap, storage: StorageLike): void {
+  const now = Date.now();
+  const mine = filedRecapKey(row.code, row.token);
+  // Its photo came through after a newer recap was filed: that one stays.
+  const kept = readFiledRow(row.code, row.token, storage);
+  if (row.late && kept && kept.key !== row.id) return;
+  const filed: FiledRecap = {
+    v: 1,
+    key: row.id,
+    at: now,
+    draft: {
+      ...(row.draft ?? { v: 1, ...pendingRecapToDraftFields(row) }),
+      savedAt: now,
+      photos: row.files
+        .filter((f) => f.blobName)
+        .map((f) => ({
+          id: f.id,
+          blobName: f.blobName,
+          category: f.category,
+          name: f.filename,
+          type: f.contentType,
+          ...(f.sha256 ? { sha256: f.sha256 } : {}),
+        })),
+    },
+  };
+  forgetOldFiledRecaps(storage, now);
+  try {
+    storage.setItem(mine, JSON.stringify(filed));
+  } catch (error) {
+    // An older copy would open "Edit recap" with answers that were replaced.
+    // Which recap is the newest still has to be known (postPendingRecap).
+    clearFiledRecap(row.code, row.token, storage);
+    try {
+      storage.setItem(mine, JSON.stringify({ v: 1, key: row.id, at: now }));
+    } catch {
+      /* no room even for that */
+    }
+    notifyStorageQuotaExceeded("offlineRecap.keepFiledRecap", error, mine);
+  }
 }
 
 /** Convert a queued/rejected PendingRecap back into form-draft fields for "Edit & fix". */
@@ -649,85 +903,103 @@ export function pendingRecapToDraftFields(pending: PendingRecap): {
   };
 }
 
+/**
+ * Keep a submitted recap on this phone until the server has it.
+ *
+ * A form that already has a row (same `id`, or without one the same session
+ * and kind of recap) writes over it. Anything else gets a row of its own, so
+ * no recap can take the place of another.
+ */
 export async function enqueueRecap(
-  args: {
-    code: string;
-    token: string;
-    fieldValues: PendingRecap["fieldValues"];
-    files: PendingRecapFile[];
-    productSamples: PendingRecap["productSamples"];
-    totalEngagements: number | null;
-    templateId?: string;
-    forceNew?: boolean;
-    shiftLabel?: string;
-    secondShift?: boolean;
-    usedCorpoCard?: boolean | null;
-    storeName?: string;
-    storeNumber?: string;
-    storeNumberShown?: string;
-    coBrands?: PendingRecap["coBrands"];
-    submitCheck?: RecapCheckAnswers;
+  args: Omit<
+    PendingRecap,
+    "v" | "id" | "submittedAt" | "queuedAt" | "rejected" | "editedAt" | "resent" | "late" | "ownKey"
+  > & {
+    /** The key the live send uses, so a queued retry of a send whose answer
+     *  was lost is recognised by the server instead of filed again. */
+    id?: string;
     submittedAt?: string;
     nowMs?: number;
     photoFiles?: Record<string, File>;
-    /** The key the live send already used, so a queued retry of a send whose
-     *  answer was lost is recognised by the server instead of filed again. */
-    id?: string;
   },
   storage: StorageLike = liveStorage(),
   photos: PhotoBlobStore = livePhotoStore(),
-): Promise<PendingRecap> {
-  const existing = readPendingRecap(args.code, storage);
-  const nowMs = args.nowMs ?? Date.now();
-  const submittedAt = args.submittedAt ?? new Date(nowMs).toISOString();
+): Promise<PendingRecap & { unsaved?: true }> {
+  // Spread, not listed: units sold were once left out of a list here.
+  const { id, submittedAt, nowMs = Date.now(), photoFiles, ...recap } = args;
+  const existing = readPendingRecaps(args.code, storage).find((r) =>
+    id ? r.id === id : r.token === args.token && Boolean(r.forceNew) === Boolean(args.forceNew),
+  );
+  // The form and the queue may each have sent the same photo. The name the
+  // queue has is the one the recap may already be filed with, so it stays.
+  const filedCopy = readFiledRow(args.code, args.token, storage);
+  const known = [
+    ...(existing?.files ?? []),
+    ...(filedCopy && filedCopy.key === id ? (filedCopy.draft?.photos ?? []) : []),
+  ];
+  const renamed = new Map<string, string>();
+  const files = recap.files.map((f) => {
+    const blobName = known.find((k) => k.id === f.id && k.blobName)?.blobName ?? f.blobName;
+    if (f.blobName && blobName) renamed.set(f.blobName, blobName);
+    return { ...f, blobName };
+  });
+  const coBrands = recap.coBrands?.map((entry) =>
+    entry.files
+      ? {
+          ...entry,
+          files: entry.files.map((f) => ({ ...f, blobName: renamed.get(f.blobName) ?? f.blobName })),
+        }
+      : entry,
+  );
+  // Late photos of the filed recap are not on the form that edits it, also not
+  // one that is uploaded but not confirmed. One the form did have was removed.
+  const onForm = new Set(files.map((f) => f.id));
+  const formHad = (f: PendingRecapFile) =>
+    Boolean(f.blobName) &&
+    filedCopy?.key === existing?.id &&
+    Boolean(filedCopy?.draft?.photos?.some((p) => p.id === f.id));
+  const stillSending = (existing?.files ?? [])
+    .filter((f) => !onForm.has(f.id))
+    .filter((f) => f.notOnForm || (existing?.late?.includes(f.id) && !formHad(f)))
+    .map((f): PendingRecapFile => ({ ...f, notOnForm: true }));
   const pending: PendingRecap = {
+    ...recap,
+    ...(coBrands ? { coBrands } : {}),
     v: 1,
-    id:
-      existing && existing.token === args.token
-        ? existing.id
-        : args.id || newIdempotencyKey(),
-    code: args.code,
-    token: args.token,
-    submittedAt: existing && existing.token === args.token ? existing.submittedAt : submittedAt,
-    queuedAt: existing && existing.token === args.token ? existing.queuedAt : nowMs,
-    fieldValues: args.fieldValues,
-    files: args.files,
-    productSamples: args.productSamples,
-    totalEngagements: args.totalEngagements,
-    ...(args.templateId ? { templateId: args.templateId } : {}),
-    forceNew: args.forceNew,
-    shiftLabel: args.shiftLabel,
-    secondShift: args.secondShift,
-    usedCorpoCard: args.usedCorpoCard,
-    storeName: args.storeName,
-    storeNumber: args.storeNumber,
-    storeNumberShown: args.storeNumberShown,
-    coBrands: args.coBrands,
-    ...(args.submitCheck ? { submitCheck: args.submitCheck } : {}),
+    id: existing?.id ?? id ?? newIdempotencyKey(),
+    submittedAt: existing?.submittedAt ?? submittedAt ?? new Date(nowMs).toISOString(),
+    queuedAt: existing?.queuedAt ?? nowMs,
+    editedAt: Math.max(nowMs, (existing?.editedAt ?? 0) + 1),
+    files: [...files, ...stillSending],
+    ...(existing?.filed ? { filed: true } : {}),
+    ...(existing?.tried ? { tried: true } : {}),
+    ...(existing?.tried || existing?.resent ? { resent: true } : {}),
+    ...(!existing || existing.ownKey ? { ownKey: true } : {}),
   };
-  writePendingRecap(pending, storage);
-  if (args.photoFiles) {
-    for (const [id, file] of Object.entries(args.photoFiles)) {
-      try {
-        await photos.put(id, file);
-      } catch (error) {
-        notifyStorageQuotaExceeded("offlineRecap.enqueueRecap", error, id);
-      }
+  let saved = writePendingRecap(pending, storage) !== null;
+  for (const [photoId, file] of Object.entries(photoFiles ?? {})) {
+    try {
+      await photos.put(photoId, file);
+    } catch (error) {
+      saved = false;
+      notifyStorageQuotaExceeded("offlineRecap.enqueueRecap", error, photoId);
     }
   }
-  return pending;
+  return saved ? pending : { ...pending, unsaved: true };
 }
 
 export type RecapFlushResult = "none" | "flushed" | "retry" | "already" | "rejected";
 
-function markRecapRejected(
+export function markRecapRejected(
   pending: PendingRecap,
   rejection: { status: number; message?: string },
-  storage: StorageLike,
+  storage: StorageLike = liveStorage(),
 ): void {
+  const rest: PendingRecap = { ...pending };
+  delete rest.tried;
   writePendingRecap(
     {
-      ...pending,
+      ...rest,
       rejected: {
         status: rejection.status,
         message: String(rejection.message ?? "").trim(),
@@ -746,8 +1018,9 @@ function markRecapRejected(
 export function clearRecapRejection(
   code: string,
   storage: StorageLike = liveStorage(),
+  id?: string,
 ): PendingRecap | null {
-  const pending = readPendingRecap(code, storage);
+  const pending = readPendingRecap(code, storage, id);
   if (!pending || !pending.rejected) return pending;
   const rest: PendingRecap = { ...pending };
   delete rest.rejected;
@@ -881,12 +1154,12 @@ export async function putCheckinPhoto(args: {
               ? "Too many photo uploads — wait a minute, then tap Retry."
               : "Couldn't prepare that photo for upload.");
           if (isOfflineClockFailure({ status: urlRes.status })) {
-            lastError = attachUploadDiagnostic(new Error(detail), lastStage);
+            lastError = attachUploadDiagnostic(new Error(detail), lastStage, urlRes.status);
             // Rate limits need extra breathing room; transient 5xx also backs off.
             await pauseBeforeRetry(attempt, urlRes.status === 429 ? 2500 : 1200);
             continue;
           }
-          throw attachUploadDiagnostic(new Error(detail), lastStage);
+          throw attachUploadDiagnostic(new Error(detail), lastStage, urlRes.status);
         }
         cachedSigned = { uploadUrl: meta.uploadUrl, blobName: meta.blobName };
       }
@@ -907,11 +1180,11 @@ export async function putCheckinPhoto(args: {
       if (put.status === 401 || put.status === 403 || isOfflineClockFailure({ status: put.status })) {
         // Expired/rejected signature must remint; transient 5xx reuses the signed URL.
         if (put.status === 401 || put.status === 403) cachedSigned = null;
-        lastError = attachUploadDiagnostic(new Error("upload failed"), lastStage);
+        lastError = attachUploadDiagnostic(new Error("upload failed"), lastStage, put.status);
         await pauseBeforeRetry(attempt, put.status === 429 ? 2500 : 1000);
         continue;
       }
-      throw attachUploadDiagnostic(new Error("upload failed"), lastStage);
+      throw attachUploadDiagnostic(new Error("upload failed"), lastStage, put.status);
     } catch (error) {
       const errStage =
         error instanceof PhotoUploadTimeoutError
@@ -970,24 +1243,155 @@ export async function putCheckinPhoto(args: {
   throw attachUploadDiagnostic(lastError, `${lastStage} (${Math.round(body.size / 1024)}KB ${contentType})`);
 }
 
+export type RecapPostResult = {
+  ok: boolean;
+  status: number;
+  already?: boolean;
+  /** The server knew this key and answered from memory. */
+  replayed?: boolean;
+  /** ... and it says that it took the change that came with it. */
+  updated?: boolean;
+  permanentConflict?: boolean;
+  /** Not turned down by the server: this page would not call it sent. */
+  held?: boolean;
+  message?: string;
+  errorCode?: string;
+  blockedBlobs?: string[];
+};
+
+type RecapPost = (body: Record<string, unknown>) => Promise<RecapPostResult>;
+
+/**
+ * One recap request per link at a time, from the form or from the queue. The
+ * server puts a recap it cannot place on the newest one, so an earlier recap
+ * still on the wire could land on the one filed after it.
+ */
+export function takeRecapTurn<T>(code: string, run: () => Promise<T>): Promise<T> {
+  const turn = (recapTurns.get(code) ?? Promise.resolve()).then(run);
+  recapTurns.set(
+    code,
+    turn.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  return turn;
+}
+const recapTurns = new Map<string, Promise<void>>();
+
+/** True once a recap filed after `row` may be the newest on the server. */
+function newerRecapFiled(row: PendingRecap, storage: StorageLike): boolean {
+  const filed = readFiledRow(row.code, row.token, storage);
+  if (filed && filed.key !== row.id) return true;
+  return readPendingRecaps(row.code, storage).some(
+    (r) => r.id !== row.id && r.token === row.token && r.tried && !r.filed,
+  );
+}
+
+/**
+ * Post `row` so that it can only land on its own recap.
+ *
+ * A server that finds a recap by its key puts it there, and says `updated`.
+ * One that does not puts it on the newest recap without `forceNew`, which is
+ * right until another one is filed, and with `forceNew` adds a recap or, for a
+ * key it knows, saves nothing. So a known key is asked for first.
+ */
+export async function postPendingRecap(
+  row: PendingRecap,
+  body: Record<string, unknown>,
+  post: RecapPost,
+  storage: StorageLike = liveStorage(),
+): Promise<RecapPostResult> {
+  const newer = newerRecapFiled(row, storage);
+  const send = (forceNew: boolean | undefined) =>
+    post({
+      ...body,
+      forceNew,
+      ...(row.ownKey || row.filed ? { ownKey: true } : {}),
+      // Its answers are filed, and Ignite may have corrected them since. Named,
+      // so that a photo Ignite took off the recap is not put back.
+      ...(row.late
+        ? {
+            latePhotos: true,
+            latePhotoBlobs: row.files
+              .filter((f) => f.blobName && row.late?.includes(f.id))
+              .map((f) => f.blobName),
+          }
+        : {}),
+      ...(forceNew && row.forceNew && row.shiftLabel
+        ? { shiftLabel: row.shiftLabel, secondShift: row.secondShift ?? true }
+        : {}),
+    });
+  const refused = (message: string): RecapPostResult => ({
+    ok: false,
+    status: 400,
+    held: true,
+    message,
+  });
+
+  if (row.recapOnly) {
+    const res = await send(row.forceNew);
+    return res.replayed && !res.updated && (row.filed || row.resent)
+      ? refused(row.late ? LATE_PHOTO_NOT_CONFIRMED_MESSAGE : CHANGE_NOT_CONFIRMED_MESSAGE)
+      : res;
+  }
+  const res = await send(newer ? true : row.forceNew);
+  if (!res.replayed || res.updated) return res;
+  // The recap is filed and this server saved nothing. It is the newest one, so
+  // send it once more as a change to that.
+  if (!newer) return send(false);
+  if (row.late) return refused(LATE_PHOTO_NOT_CONFIRMED_MESSAGE);
+  if (row.filed) return refused(NEWER_RECAP_FILED_MESSAGE);
+  return row.resent ? refused(CHANGE_NOT_CONFIRMED_MESSAGE) : res;
+}
+
+/**
+ * The form's own send went through. The row stays only for photos that did
+ * not go along; `sentIds` are the ones that did. False when those photos
+ * could not be kept on this phone.
+ */
+export async function settleSentRecap(
+  row: PendingRecap,
+  sentIds: ReadonlySet<string>,
+  storage: StorageLike = liveStorage(),
+  photos: PhotoBlobStore = livePhotoStore(),
+): Promise<boolean> {
+  keepFiledRecap(row, storage);
+  const late = row.files.filter((f) => !sentIds.has(f.id));
+  let kept = true;
+  if (late.length > 0) {
+    const rest: PendingRecap = { ...row };
+    delete rest.tried;
+    delete rest.resent;
+    kept =
+      writePendingRecap({ ...rest, filed: true, late: late.map((f) => f.id) }, storage) !== null;
+  } else {
+    clearPendingRecap(row.code, storage, row.id);
+  }
+  try {
+    await photos.delete(row.files.filter((f) => sentIds.has(f.id)).map((f) => f.id));
+  } catch {
+    /* leftover blobs are harmless */
+  }
+  return kept;
+}
+
+type FlushArgs = {
+  code: string;
+  postRecap: RecapPost;
+  putPhoto: (file: File, token: string) => Promise<{ blobName: string }>;
+  /** Called with each row the server took: a recap, or photos sent after it. */
+  onSent?: (row: PendingRecap) => void;
+};
+
 export async function flushPendingRecap(
-  args: {
-    code: string;
-    postRecap: (body: Record<string, unknown>) => Promise<{
-      ok: boolean;
-      status: number;
-      already?: boolean;
-      permanentConflict?: boolean;
-      message?: string;
-    }>;
-    putPhoto: (file: File, token: string) => Promise<{ blobName: string }>;
-  },
+  args: FlushArgs,
   storage: StorageLike = liveStorage(),
   photos: PhotoBlobStore = livePhotoStore(),
 ): Promise<RecapFlushResult> {
   const existing = inflightRecap.get(args.code);
   if (existing) return existing;
-  const p = flushRecapOnce(args, storage, photos).finally(() =>
+  const p = flushRecapsOnce(args, storage, photos).finally(() =>
     inflightRecap.delete(args.code),
   );
   inflightRecap.set(args.code, p);
@@ -998,50 +1402,186 @@ export async function flushPendingRecap(
 // concurrent flushes filed the same recap (and its photos) twice.
 const inflightRecap = new Map<string, Promise<RecapFlushResult>>();
 
-async function flushRecapOnce(
-  args: Parameters<typeof flushPendingRecap>[0],
+/** A send whose answer is missing goes first: whether it was filed decides
+ *  where the rest may land. Then changes to filed recaps, then new ones. */
+const sendOrder = (row: PendingRecap): number => (row.filed ? 1 : row.tried ? 0 : 2);
+
+async function flushRecapsOnce(
+  args: FlushArgs,
   storage: StorageLike,
   photos: PhotoBlobStore,
 ): Promise<RecapFlushResult> {
-  const pending = readPendingRecap(args.code, storage);
-  if (!pending) return "none";
-  // Refused for good: held on the device until the BA asks for another try.
-  if (pending.rejected) return "rejected";
-
-  const files = pending.files.map((f) => ({ ...f }));
-  for (const file of files) {
-    if (file.blobName) continue;
-    if ((file.attempts ?? 0) >= PHOTO_FLUSH_MAX_ATTEMPTS) continue; // given up
-    let blob: File | null | undefined;
-    try {
-      blob = await photos.get(file.id);
-    } catch {
-      blob = null;
+  // The form may be sending one of these right now. Let it finish.
+  await recapTurns.get(args.code);
+  const rows = readPendingRecaps(args.code, storage).sort((a, b) => sendOrder(a) - sendOrder(b));
+  const waiting = new Set<string>();
+  let sent: RecapFlushResult | null = null;
+  let retry = false;
+  let rejected = false;
+  for (const row of rows) {
+    // Refused for good: held on the device until the BA asks for another try.
+    if (row.rejected) {
+      rejected = true;
+      continue;
     }
-    if (!blob) continue; // bytes are gone from this device: nothing to send
-    try {
-      const { blobName } = await args.putPhoto(blob, pending.token);
-      file.blobName = blobName;
-      writePendingRecap({ ...pending, files }, storage);
-    } catch (error) {
-      if (isOfflineClockFailure({ error })) return "retry";
-      // A rate limit or server blip is not a reason to file the recap
-      // WITHOUT this photo and then delete it. Hold the recap and try the
-      // photo again next flush; only give up after repeated failures.
-      file.attempts = (file.attempts ?? 0) + 1;
-      writePendingRecap({ ...pending, files }, storage);
-      if (file.attempts < PHOTO_FLUSH_MAX_ATTEMPTS) return "retry";
+    // A recap may not overtake an earlier one of the same session.
+    if (waiting.has(row.token)) {
+      retry = true;
+      continue;
+    }
+    const result = await flushRecapRow(args, row.id, storage, photos);
+    if (result === "flushed" || result === "already") sent = result;
+    else if (result === "rejected") rejected = true;
+    else if (result !== "none") {
+      retry = true;
+      if (!row.late) waiting.add(row.token);
     }
   }
+  return sent ?? (retry ? "retry" : rejected ? "rejected" : "none");
+}
 
-  const uploaded = files.filter((f) => f.blobName);
+/** Change one photo of a row as the row stands now, not as it was read. One
+ *  that the form sent in the meantime keeps its name. */
+function updateRowPhoto(
+  code: string,
+  id: string,
+  photoId: string,
+  change: Partial<PendingRecapFile>,
+  storage: StorageLike,
+): void {
+  const row = readPendingRecap(code, storage, id);
+  if (!row) return;
+  writePendingRecap(
+    {
+      ...row,
+      // The send whose answer is missing went without this photo.
+      ...(row.tried && change.blobName ? { resent: true } : {}),
+      files: row.files.map((f) => (f.id === photoId && !f.blobName ? { ...f, ...change } : f)),
+    },
+    storage,
+  );
+}
+
+const photoGivenUp = (file: PendingRecapFile) =>
+  (file.attempts ?? 0) >= PHOTO_FLUSH_MAX_ATTEMPTS;
+
+async function flushRecapRow(
+  args: FlushArgs,
+  id: string,
+  storage: StorageLike,
+  photos: PhotoBlobStore,
+): Promise<RecapFlushResult> {
+  const { code } = args;
+  const queued = readPendingRecap(code, storage, id);
+  if (!queued) return "none";
+  const gone = new Set<string>(); // bytes no longer on this device
+  for (const file of queued.files) {
+    if (file.blobName) continue;
+    // No answer from the phone's storage is not "no photo". Safari stops it
+    // while the phone is locked, and this runs as soon as the page is back.
+    let blob: File | null = null;
+    let unread: unknown = null;
+    try {
+      // The page can go away after the recap was kept and before its photos
+      // were. The draft still has them then.
+      blob =
+        (await photos.get(file.id)) ??
+        (await photos.get(draftPhotoBlobId(code, queued.token, file.id)));
+    } catch (error) {
+      unread = error ?? new Error("photo store failed");
+    }
+    if (!blob && !unread) {
+      gone.add(file.id);
+      continue;
+    }
+    if (photoGivenUp(file)) continue;
+    try {
+      if (!blob) throw unread;
+      const { blobName } = await args.putPhoto(blob, queued.token);
+      updateRowPhoto(code, id, file.id, { blobName }, storage);
+    } catch (error) {
+      // No signal, a rate limit or a server blip is not a reason to file the recap
+      // WITHOUT this photo. Hold it and try again next flush, for as long as
+      // the service is down; only a photo that is turned down is given up on.
+      if (isOfflineClockFailure({ error }) || isPhotoServiceBusy(error)) return "retry";
+      const attempts = (file.attempts ?? 0) + 1;
+      updateRowPhoto(code, id, file.id, { attempts }, storage);
+      if (attempts < PHOTO_FLUSH_MAX_ATTEMPTS) return "retry";
+    }
+  }
+  return takeRecapTurn(code, () => sendRow(args, id, gone, storage, photos));
+}
+
+async function sendRow(
+  args: FlushArgs,
+  id: string,
+  gone: ReadonlySet<string>,
+  storage: StorageLike,
+  photos: PhotoBlobStore,
+): Promise<RecapFlushResult> {
+  const { code } = args;
+  // Read again: it may have been edited, sent or discarded while photos went up.
+  const pending = readPendingRecap(code, storage, id);
+  if (!pending) return "none";
+  if (pending.rejected) return "rejected";
+  if (pending.files.some((f) => !f.blobName && !photoGivenUp(f) && !gone.has(f.id))) {
+    return "retry";
+  }
+
+  const uploaded = pending.files.filter((f) => f.blobName);
+  const dropped = pending.files.filter((f) => !f.blobName);
   const hostUploaded = uploaded.filter((f) => !f.category?.startsWith("cobrand:"));
   const coBrandUploaded = uploaded.filter((f) => f.category?.startsWith("cobrand:"));
+  /** The recap is on the server. True when photos that were turned down stay
+   *  in the line, until the BA tries again or discards them. */
+  const finish = async (): Promise<boolean> => {
+    const turnedDown = dropped.filter((f) => !gone.has(f.id));
+    const rest: PendingRecap = {
+      ...pending,
+      filed: true,
+      late: turnedDown.map((f) => f.id),
+      rejected: { status: 0, message: "", at: Date.now() },
+    };
+    delete rest.tried;
+    delete rest.resent;
+    // Not when it was discarded meanwhile, and not when there is no room.
+    const held =
+      turnedDown.length > 0 &&
+      readPendingRecap(code, storage, id) !== null &&
+      writePendingRecap(rest, storage) !== null;
+    if (!held) clearPendingRecap(code, storage, id);
+    const lost = held ? dropped.filter((f) => gone.has(f.id)) : dropped;
+    if (lost.length > 0) {
+      writePartialPhotoWarning(
+        code,
+        {
+          droppedCount: lost.length,
+          filenames: lost.map((f) => f.filename),
+          at: Date.now(),
+        },
+        storage,
+      );
+    } else {
+      clearPartialPhotoWarning(code, storage);
+    }
+    try {
+      // What arrived, and what nothing will send any more.
+      await photos.delete([...uploaded, ...lost].map((f) => f.id));
+    } catch {
+      /* leftover blobs are cheaper than a stuck queue */
+    }
+    return held;
+  };
+
+  if (pending.late && !pending.late.some((photoId) => uploaded.some((f) => f.id === photoId))) {
+    // The recap is filed and none of its late photos can follow.
+    return (await finish()) ? "rejected" : "flushed";
+  }
   if (hostUploaded.length === 0) {
     // Every host photo is either given up on or no longer on this device, so no
     // later tick can change the answer. This used to "retry" silently
     // forever without making a single request.
-    markRecapRejected({ ...pending, files }, { status: 0, message: NO_PHOTOS_SENT_MESSAGE }, storage);
+    markRecapRejected(pending, { status: 0, message: NO_PHOTOS_SENT_MESSAGE }, storage);
     return "rejected";
   }
 
@@ -1063,71 +1603,64 @@ async function flushRecapOnce(
     return merged.length > 0 ? { ...entry, files: merged } : entry;
   });
 
+  writePendingRecap({ ...pending, tried: true }, storage);
+  let res: RecapPostResult;
   try {
-    const res = await args.postRecap({
-      session: pending.token,
-      idempotencyKey: pending.id,
-      fieldValues: pending.fieldValues,
-      files: hostUploaded.map((f) => ({
-        blobName: f.blobName,
-        category: f.category,
-        ...(f.sha256 ? { sha256: f.sha256 } : {}),
-      })),
-      productSamples: pending.productSamples,
-      ...(pending.productSales && pending.productSales.length > 0
-        ? { productSales: pending.productSales }
-        : {}),
-      totalEngagements: pending.totalEngagements,
-      ...(pending.templateId ? { templateId: pending.templateId } : {}),
-      usedCorpoCard: pending.usedCorpoCard,
-      ...(pending.storeName
-        ? { storeName: pending.storeName, storeNumber: pending.storeNumber ?? "" }
-        : pending.storeNumberShown !== undefined
-          ? {
-              storeNumber: pending.storeNumber ?? "",
-              storeNumberShown: pending.storeNumberShown,
-            }
-          : {}),
-      ...(coBrandsForPost ? { coBrands: coBrandsForPost } : {}),
-      ...(pending.submitCheck ? pending.submitCheck : {}),
-      forceNew: pending.forceNew,
-      ...(pending.forceNew && pending.shiftLabel
-        ? { shiftLabel: pending.shiftLabel, secondShift: pending.secondShift ?? true }
-        : {}),
-    });
-    const outcome = classifyRecapResponse(res);
-    if (outcome === "sent") {
-      const dropped = files.filter((f) => !f.blobName);
-      if (dropped.length > 0) {
-        writePartialPhotoWarning(
-          args.code,
-          {
-            droppedCount: dropped.length,
-            filenames: dropped.map((f) => f.filename),
-            at: Date.now(),
-          },
-          storage,
-        );
-      } else {
-        clearPartialPhotoWarning(args.code, storage);
-      }
-      try {
-        await photos.delete(pending.files.map((f) => f.id));
-      } catch {
-        /* leftover blobs are cheaper than a stuck queue */
-      }
-      clearPendingRecap(args.code, storage);
-      return res.already ? "already" : "flushed";
-    }
-    if (outcome === "permanent") {
-      // Keep everything (answers, photos, draft) and stop the loop. The page
-      // shows why, with a way to try again.
-      markRecapRejected({ ...pending, files }, res, storage);
-      return "rejected";
-    }
-    return "retry";
+    res = await postPendingRecap(
+      pending,
+      {
+        session: pending.token,
+        idempotencyKey: pending.id,
+        fieldValues: pending.fieldValues,
+        files: hostUploaded.map((f) => ({
+          blobName: f.blobName,
+          category: f.category,
+          ...(f.sha256 ? { sha256: f.sha256 } : {}),
+        })),
+        productSamples: pending.productSamples,
+        // [] is an answer (none sold); left out means the form did not ask.
+        ...(pending.productSales ? { productSales: pending.productSales } : {}),
+        totalEngagements: pending.totalEngagements,
+        ...(pending.templateId ? { templateId: pending.templateId } : {}),
+        usedCorpoCard: pending.usedCorpoCard,
+        ...(pending.storeName
+          ? { storeName: pending.storeName, storeNumber: pending.storeNumber ?? "" }
+          : pending.storeNumberShown !== undefined
+            ? {
+                storeNumber: pending.storeNumber ?? "",
+                storeNumberShown: pending.storeNumberShown,
+              }
+            : {}),
+        ...(coBrandsForPost ? { coBrands: coBrandsForPost } : {}),
+        ...(pending.submitCheck ? pending.submitCheck : {}),
+      },
+      args.postRecap,
+      storage,
+    );
   } catch {
     // Thrown = the request never got an answer. Always worth another try.
     return "retry";
   }
+  const outcome = classifyRecapResponse(res);
+  if (outcome === "transient") return "retry";
+  const now = readPendingRecap(code, storage, id);
+  if (now && now.editedAt !== pending.editedAt) {
+    // Edited while it was on the wire: the newer answers still have to go.
+    const rest: PendingRecap = { ...now };
+    delete rest.tried;
+    if (outcome === "sent") keepFiledRecap(pending, storage);
+    writePendingRecap(outcome === "sent" ? { ...rest, filed: true } : rest, storage);
+    return "retry";
+  }
+  if (outcome === "permanent") {
+    if (!now) return "none"; // discarded while it was on the wire
+    // Keep everything (answers, photos, draft) and stop the loop. The page
+    // shows why, with a way to try again.
+    markRecapRejected(pending, res, storage);
+    return "rejected";
+  }
+  keepFiledRecap(pending, storage);
+  await finish();
+  args.onSent?.(pending);
+  return res.already ? "already" : "flushed";
 }

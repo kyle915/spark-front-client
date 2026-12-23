@@ -68,6 +68,10 @@ export const isSearching = (f: LibraryFilters): boolean =>
     f.sort,
   );
 
+/** Dates alone are the gallery's own range, not a search. */
+export const isSearchingBeyondDates = (f: LibraryFilters): boolean =>
+  isSearching({ ...f, startDate: null, endDate: null });
+
 export const toggleKey = (list: readonly string[], key: string): string[] =>
   list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
 
@@ -124,6 +128,16 @@ const fmtDay = (iso: string): string => {
       });
 };
 
+/** "Jul 1, 2026 to Sep 30, 2026". Empty when no dates are set. */
+export const libraryDatesLabel = ({
+  startDate,
+  endDate,
+}: Pick<LibraryFilters, "startDate" | "endDate">): string => {
+  if (startDate && endDate) return `${fmtDay(startDate)} to ${fmtDay(endDate)}`;
+  if (startDate) return `From ${fmtDay(startDate)}`;
+  return endDate ? `Until ${fmtDay(endDate)}` : "";
+};
+
 /** One removable chip per filter in use, in plain words. */
 export const filterChips = (f: LibraryFilters, labels: Labels): FilterChip[] => {
   const chips: FilterChip[] = [];
@@ -151,22 +165,12 @@ export const filterChips = (f: LibraryFilters, labels: Labels): FilterChip[] => 
   list("productIds", labels.products);
   if (f.store) chips.push({ id: "store", label: f.store, without: { ...f, store: "" } });
   list("states", null);
-  if (f.startDate || f.endDate) {
-    const label = [f.startDate, f.endDate]
-      .map((d) => (d ? fmtDay(d) : ""))
-      .join(" to ")
-      .trim();
+  if (f.startDate || f.endDate)
     chips.push({
       id: "dates",
-      label:
-        f.startDate && f.endDate
-          ? label
-          : f.startDate
-            ? `From ${fmtDay(f.startDate)}`
-            : `Until ${fmtDay(f.endDate ?? "")}`,
+      label: libraryDatesLabel(f),
       without: { ...f, startDate: null, endDate: null },
     });
-  }
   if (f.minQuality !== null)
     chips.push({
       id: "quality",

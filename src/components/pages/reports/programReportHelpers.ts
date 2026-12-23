@@ -543,6 +543,21 @@ export function alignWeeklyOverlayValues(
   return { label, isPercent, values };
 }
 
+/** How long a buyer pack link works. Null when the server sends no end date. */
+export function packLinkUntil(
+  expiresAt: string | null | undefined,
+  nowMs: number = Date.now(),
+): string | null {
+  const ends = Date.parse(expiresAt ?? "");
+  if (!Number.isFinite(ends)) return null;
+  const day = new Date(ends).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  return ends > nowMs ? `Works until ${day}` : `Stopped working ${day}`;
+}
+
 export function formatDeckOpenStatus(
   viewCount?: number | null,
   lastViewedAt?: string | null,

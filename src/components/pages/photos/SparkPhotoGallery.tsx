@@ -85,6 +85,7 @@ import {
   hydratePhotoLibraryFilters,
   normalizePhotoViewSnapshot,
   parsePhotoViewSearchParams,
+  withCarriedDates,
   writePhotoViewSearchParams,
   type PhotoViewSnapshot,
 } from "./photoViewUrl";
@@ -97,12 +98,15 @@ import {
 import {
   EMPTY_OPTIONS,
   isSearching,
+  isSearchingBeyondDates,
+  libraryDatesLabel,
   type LibraryFilters,
   type LibraryOptions,
 } from "./photoLibrary";
 import { AddToDeck, LibraryGrid, LibrarySearchBar } from "./PhotoLibrarySearch";
 import { PhotoTileCaption } from "./PhotoTileCaption";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useReportingPeriodStore } from "@/store/reportingPeriodStore";
 import { CanEdit } from "@/shared/ViewOnly";
 
 const PAGE_SIZE = 60;
@@ -215,9 +219,12 @@ const PhotoGridSkeleton: React.FC = () => (
 const useBrandName = (): string =>
   useAuthStore((a) => tenantDisplayName(a.tenantMeta?.requestUrlName, a.tenantSlug));
 
+type GalleryDates = ReturnType<typeof rangeDates>;
+
 const Grid: React.FC<{
   tenantId: string;
   filters: Filters;
+  dates: GalleryDates;
   view: GalleryViewState;
   onNoBestPhotos: () => void;
   page: number;
@@ -233,6 +240,7 @@ const Grid: React.FC<{
 }> = ({
   tenantId,
   filters,
+  dates,
   view,
   onNoBestPhotos,
   page,
@@ -247,7 +255,6 @@ const Grid: React.FC<{
   onTogglePin,
 }) => {
   const brandName = useBrandName();
-  const dates = useMemo(() => rangeDates(filters.range), [filters.range]);
   const data = useLazyLoadQuery<QueryType>(
     TenantPhotoGalleryQuery,
     {
@@ -384,10 +391,10 @@ const Grid: React.FC<{
                       aria-pressed={isPinned}
                       aria-label={
                         isPinned
-                          ? `Unpin photo from Buyer Pitch Deck: ${caption || p.category || "field photo"}`
-                          : `Pin photo for Buyer Pitch Deck: ${caption || p.category || "field photo"}`
+                          ? `Unpin photo from buyer pack: ${caption || p.category || "field photo"}`
+                          : `Pin photo for buyer pack: ${caption || p.category || "field photo"}`
                       }
-                      title={isPinned ? "Pinned for Buyer Deck (click to unpin)" : "Pin for Deck"}
+                      title={isPinned ? "Pinned for buyer pack (click to unpin)" : "Pin for buyer pack"}
                       onClick={(e) => {
                         e.stopPropagation();
                         onTogglePin(p);
@@ -493,6 +500,7 @@ const Grid: React.FC<{
 const TerritoryPhotoGrid: React.FC<{
   tenantId: string;
   filters: Filters;
+  dates: GalleryDates;
   scope: ActiveTerritoryScope;
   view: GalleryViewState;
   onNoBestPhotos: () => void;
@@ -510,6 +518,7 @@ const TerritoryPhotoGrid: React.FC<{
 }> = ({
   tenantId,
   filters,
+  dates,
   scope,
   view,
   onNoBestPhotos,
@@ -526,7 +535,6 @@ const TerritoryPhotoGrid: React.FC<{
   onTogglePin,
 }) => {
   const brandName = useBrandName();
-  const dates = useMemo(() => rangeDates(filters.range), [filters.range]);
   const [gallery, setGallery] = useState<TerritoryPhotoGalleryData | null>(null);
   const [loading, setLoading] = useState(true);
   const reqSeqRef = useRef(0);
@@ -730,10 +738,10 @@ const TerritoryPhotoGrid: React.FC<{
                       aria-pressed={isPinned}
                       aria-label={
                         isPinned
-                          ? `Unpin photo from Buyer Pitch Deck: ${caption || p.category || "field photo"}`
-                          : `Pin photo for Buyer Pitch Deck: ${caption || p.category || "field photo"}`
+                          ? `Unpin photo from buyer pack: ${caption || p.category || "field photo"}`
+                          : `Pin photo for buyer pack: ${caption || p.category || "field photo"}`
                       }
-                      title={isPinned ? "Pinned for Buyer Deck (click to unpin)" : "Pin for Deck"}
+                      title={isPinned ? "Pinned for buyer pack (click to unpin)" : "Pin for buyer pack"}
                       onClick={(e) => {
                         e.stopPropagation();
                         onTogglePin(p);
@@ -836,6 +844,12 @@ const TerritoryPhotoGrid: React.FC<{
   );
 };
 
+/** The view an address names, on the period picked on the dashboard when it names none. */
+const withDashboardPeriod = (snap: PhotoViewSnapshot, params: URLSearchParams) => {
+  const { dates, period } = useReportingPeriodStore.getState();
+  return withCarriedDates(snap, params, dates, period);
+};
+
 /**
  * Every approved field photo for the brand in one place: search in plain
  * words or by tag, filter, select in a tactile bottom filmstrip dock,
@@ -850,7 +864,7 @@ const SparkPhotoGallery: React.FC = () => {
   const resetToNational = useCallback(() => setMode("national"), [setMode]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [initialSnap] = useState<PhotoViewSnapshot>(() =>
-    parsePhotoViewSearchParams(searchParams),
+    withDashboardPeriod(parsePhotoViewSearchParams(searchParams), searchParams),
   );
   const lastWrittenSearchRef = useRef<string>(searchParams.toString());
 
@@ -862,7 +876,7 @@ const SparkPhotoGallery: React.FC = () => {
     () => Boolean(initialSnap.includePending),
   );
   const [isFilterPending, startFilterTransition] = useTransition();
-  const searching = isSearching(library);
+  const searching = isSearchingBeyondDates(library);
   const changeLibrary = (next: LibraryFilters) => {
     startFilterTransition(() => {
       setLibrary(next);
@@ -875,6 +889,15 @@ const SparkPhotoGallery: React.FC = () => {
     category: initialSnap.category,
     store: initialSnap.store,
   }));
+  // Exact dates win over the range in the menu, so the menu shows them.
+  const exactDates = libraryDatesLabel(library);
+  const dates = useMemo<GalleryDates>(
+    () =>
+      library.startDate || library.endDate
+        ? { startDate: library.startDate, endDate: library.endDate }
+        : rangeDates(filters.range),
+    [library.startDate, library.endDate, filters.range],
+  );
   const [storeDraft, setStoreDraft] = useState(() => initialSnap.store);
   const [page, setPage] = useState(0);
   const [view, setView] = useState<GalleryViewState>(() => ({
@@ -911,10 +934,16 @@ const SparkPhotoGallery: React.FC = () => {
   // Sync local filter changes into the URL so any filtered view can be copied
   // or bookmarked directly.
   useEffect(() => {
+    // An address opened from elsewhere comes first; the filters follow it below.
+    if (searchParams.toString() !== lastWrittenSearchRef.current) return;
     const nextParams = writePhotoViewSearchParams(
       searchParams,
       currentViewSnapshot,
     );
+    // 90 days goes without saying, unless the dashboard's period would open instead.
+    if (withDashboardPeriod(currentViewSnapshot, nextParams) !== currentViewSnapshot) {
+      nextParams.set("range", currentViewSnapshot.range);
+    }
     const nextStr = nextParams.toString();
     if (nextStr !== searchParams.toString()) {
       lastWrittenSearchRef.current = nextStr;
@@ -923,12 +952,16 @@ const SparkPhotoGallery: React.FC = () => {
   }, [currentViewSnapshot, searchParams, setSearchParams]);
 
   // Apply external URL navigations (e.g. clicking a shared permalink or
-  // Back/Forward) without colliding with local edits.
+  // Back/Forward) without colliding with local edits. The address the page
+  // opened with is already in its state, along with any dates carried over.
+  const seenParamsRef = useRef(searchParams);
   useEffect(() => {
+    if (seenParamsRef.current === searchParams) return;
+    seenParamsRef.current = searchParams;
     const currentStr = searchParams.toString();
     if (currentStr === lastWrittenSearchRef.current) return;
     lastWrittenSearchRef.current = currentStr;
-    const parsed = parsePhotoViewSearchParams(searchParams);
+    const parsed = withDashboardPeriod(parsePhotoViewSearchParams(searchParams), searchParams);
     startFilterTransition(() => {
       setFilters({
         range: parsed.range,
@@ -983,6 +1016,7 @@ const SparkPhotoGallery: React.FC = () => {
   const clearGalleryFilters = useCallback(() => {
     startFilterTransition(() => {
       setFilters({ range: "90", state: "", category: "", store: "" });
+      setLibrary((l) => ({ ...l, startDate: null, endDate: null }));
       setStoreDraft("");
       setPage(0);
     });
@@ -1104,7 +1138,7 @@ const SparkPhotoGallery: React.FC = () => {
               return next;
             });
             showAlert(
-              out?.error || "Only store recap photos can be pinned for Buyer Pitch Decks.",
+              out?.error || "Only store recap photos can be pinned for buyer packs.",
               "warning",
             );
             return;
@@ -1117,8 +1151,8 @@ const SparkPhotoGallery: React.FC = () => {
           });
           showAlert(
             out.isPinned
-              ? "Pinned for Buyer Pitch Decks."
-              : "Removed from pitch-deck pins.",
+              ? "Pinned for buyer packs."
+              : "No longer pinned for buyer packs.",
             "success",
           );
         },
@@ -1134,7 +1168,7 @@ const SparkPhotoGallery: React.FC = () => {
             else next.add(photo.id);
             return next;
           });
-          showAlert("Could not update deck pin.", "error");
+          showAlert("Could not update the buyer pack pin.", "error");
         },
       });
     },
@@ -1181,7 +1215,8 @@ const SparkPhotoGallery: React.FC = () => {
   const brandName = useBrandName();
 
   const makeDeck = () => {
-    const rangeLabel = DATE_RANGES.find((r) => r.key === filters.range)?.label ?? "";
+    const rangeLabel =
+      exactDates || (DATE_RANGES.find((r) => r.key === filters.range)?.label ?? "");
     const ok = openDeck(
       buildDeckHtml({
         title: brandName ? `${brandName} · Field Lookbook` : "Field Execution Lookbook",
@@ -1325,7 +1360,7 @@ const SparkPhotoGallery: React.FC = () => {
       const pinnedOk = newlyPinned.length;
       showAlert(
         pinnedOk > 0
-          ? `Pinned ${pinnedOk} photo${pinnedOk === 1 ? "" : "s"} for Buyer Pitch Decks.`
+          ? `Pinned ${pinnedOk} photo${pinnedOk === 1 ? "" : "s"} for buyer packs.`
           : "Selected photos could not be pinned (only store recap photos can be pinned).",
         pinnedOk > 0 ? "success" : "warning",
       );
@@ -1384,7 +1419,7 @@ const SparkPhotoGallery: React.FC = () => {
         <SparkPageHeader
           eyebrow="Recaps · Field gallery"
           title="Photos"
-          infoTip="Approved recap photos, best shots first. Search by content, curate an ordered filmstrip, or export an editorial buyer deck."
+          infoTip="Approved recap photos, best shots first. Search by content, curate an ordered filmstrip, or build a photo deck."
         />
 
         <TerritoryScopeBadge
@@ -1414,9 +1449,15 @@ const SparkPhotoGallery: React.FC = () => {
               <select
                 aria-label="Date range"
                 style={fieldStyle}
-                value={filters.range}
-                onChange={(e) => update({ range: e.target.value as DateRangeKey })}
+                value={exactDates ? "exact" : filters.range}
+                onChange={(e) => {
+                  if (exactDates) {
+                    changeLibrary({ ...library, startDate: null, endDate: null });
+                  }
+                  update({ range: e.target.value as DateRangeKey });
+                }}
               >
+                {exactDates ? <option value="exact">{exactDates}</option> : null}
                 {DATE_RANGES.map((r) => (
                   <option key={r.key} value={r.key}>
                     {r.label}
@@ -1503,7 +1544,7 @@ const SparkPhotoGallery: React.FC = () => {
               )
             }
             onClearExtraFilters={
-              !searching && hasActivePhotoGalleryFilters(filters)
+              !searching && (exactDates || hasActivePhotoGalleryFilters(filters))
                 ? clearGalleryFilters
                 : undefined
             }
@@ -1526,7 +1567,7 @@ const SparkPhotoGallery: React.FC = () => {
               <LibraryGrid
                 tenantId={String(tenantId)}
                 filters={library}
-                dates={rangeDates(filters.range)}
+                dates={dates}
                 territoryStates={isClient && scope.active ? scope.states : undefined}
                 territoryChains={isClient && scope.active ? scope.chains : undefined}
                 onResetToNational={resetToNational}
@@ -1545,6 +1586,7 @@ const SparkPhotoGallery: React.FC = () => {
               <TerritoryPhotoGrid
                 tenantId={String(tenantId)}
                 filters={filters}
+                dates={dates}
                 scope={scope}
                 view={view}
                 onNoBestPhotos={showAll}
@@ -1564,6 +1606,7 @@ const SparkPhotoGallery: React.FC = () => {
               <Grid
                 tenantId={String(tenantId)}
                 filters={filters}
+                dates={dates}
                 view={view}
                 onNoBestPhotos={showAll}
                 page={page}
@@ -1602,7 +1645,7 @@ const SparkPhotoGallery: React.FC = () => {
               WebkitBackdropFilter: "saturate(180%) blur(14px)",
             }}
           >
-            <div className="flex items-center justify-between gap-2 flex-wrap xl:flex-nowrap text-xs">
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
               <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <span
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold tab-num whitespace-nowrap"
@@ -1629,7 +1672,7 @@ const SparkPhotoGallery: React.FC = () => {
                 ) : null}
               </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap xl:flex-nowrap shrink-0">
+              <div className="flex items-center gap-1.5 flex-wrap xl:flex-nowrap min-w-0 xl:shrink-0">
                 <div ref={deckOptionsRef} className="relative">
                   <button
                     type="button"
@@ -1658,7 +1701,7 @@ const SparkPhotoGallery: React.FC = () => {
                       role="dialog"
                       aria-label="Deck options"
                       data-testid="photo-dock-deck-options-popover"
-                      className="absolute right-0 bottom-full mb-2 w-60 rounded-xl p-3 z-50 space-y-2.5 text-xs"
+                      className="absolute left-0 bottom-full mb-2 w-60 rounded-xl p-3 z-50 space-y-2.5 text-xs"
                       style={{
                         background: "var(--spark-surface)",
                         border: "1px solid var(--spark-border)",
@@ -1846,7 +1889,8 @@ const SparkPhotoGallery: React.FC = () => {
                   </button>
                 ) : null}
 
-                <div ref={dockMoreRef} className="relative">
+                {/* Until the buttons fit on one line, the menu lines up with the dock, not the button. */}
+                <div ref={dockMoreRef} className="xl:relative">
                   <button
                     type="button"
                     data-testid="photo-dock-export-more-btn"
@@ -1870,7 +1914,7 @@ const SparkPhotoGallery: React.FC = () => {
                     <div
                       role="menu"
                       aria-label="Export and more photo actions"
-                      className="absolute right-0 bottom-full mb-2 w-64 rounded-xl p-1.5 z-50 space-y-1"
+                      className="absolute right-3 xl:right-0 bottom-full mb-2 w-64 rounded-xl p-1.5 z-50 space-y-1"
                       style={{
                         background: "var(--spark-surface)",
                         border: "1px solid var(--spark-border)",
@@ -1890,7 +1934,7 @@ const SparkPhotoGallery: React.FC = () => {
                         style={{ color: "var(--spark-text)" }}
                       >
                         <Pin size={13} strokeWidth={1.9} aria-hidden />
-                        <span>{pinningDeck ? "Pinning…" : "Pin for buyer deck"}</span>
+                        <span>{pinningDeck ? "Pinning…" : "Pin for buyer pack"}</span>
                       </button>
                       </CanEdit>
                       <button

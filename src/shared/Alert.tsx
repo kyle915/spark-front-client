@@ -24,13 +24,18 @@ const TONE: Record<Alert["type"], { border: string; accent: string }> = {
 export default function Alert() {
   const { alerts, removeAlert, undo } = useAlertStore();
   return (
-    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 right-4 z-[80] flex flex-col items-end gap-2 pointer-events-none print:hidden">
+    // aria-live also keeps these readable while a side panel hides the page behind it.
+    <div
+      aria-live="polite"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 right-4 z-[80] flex flex-col items-end gap-2 pointer-events-none print:hidden"
+    >
       {alerts.map((alert: Alert) => {
         const tone = TONE[alert.type] ?? TONE.info;
         const durationS = `${(alert.durationMs ?? 6000) / 1000}s`;
         return (
           <div
             key={alert.id}
+            data-spark-alert
             role={alert.undoable ? "status" : undefined}
             onClick={alert.undoable ? undefined : () => removeAlert(alert.id)}
             className="spark-alert-enter pointer-events-auto text-left max-w-sm text-sm font-semibold overflow-hidden"

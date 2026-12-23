@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { soldNotByProduct, soldPartlyByProduct } from "@/lib/resultLabels";
 import type { SkuScorecardItemLike } from "./skuScorecardHelpers";
 import type { EfficiencyRow } from "./fieldEfficiency";
 
@@ -105,19 +106,26 @@ const finiteAverage = (
 
 /** Computes totals and averages for the sticky `Total / Avg` footer on `All SKUs`. */
 export function computeSkuTableFooter(
-  items: ReadonlyArray<SkuScorecardItemLike>,
+  items: ReadonlyArray<
+    SkuScorecardItemLike & { readonly conversionSampledBase?: number | null }
+  >,
 ): SkuTableFooterSummary {
   const totalDemos = items.reduce((s, i) => s + Math.max(0, i.demosCount), 0);
   const totalSamples = items.reduce((s, i) => s + Math.max(0, i.samplesCount), 0);
   const totalUnitsSold = items.reduce((s, i) => s + Math.max(0, i.unitsSold), 0);
   const avgUnitsPerDemo = finiteAverage(items.map((i) => i.unitsPerDemo));
   const avgConversionPct = finiteAverage(items.map((i) => i.conversionPct));
-  const weightedUnitsPerDemo =
-    totalDemos > 0
+  // Units recorded for several SKUs together are not in the total, so no rate
+  // can be worked out from it.
+  const unitsMissing = items.some((i) => soldNotByProduct(i) || soldPartlyByProduct(i));
+  const weightedUnitsPerDemo = unitsMissing
+    ? null
+    : totalDemos > 0
       ? Math.round((totalUnitsSold / totalDemos) * 10) / 10
       : avgUnitsPerDemo;
-  const weightedConversionPct =
-    totalSamples > 0
+  const weightedConversionPct = unitsMissing
+    ? null
+    : totalSamples > 0
       ? Math.round((totalUnitsSold / totalSamples) * 1000) / 10
       : avgConversionPct;
   const avgFirstTimePct = finiteAverage(items.map((i) => i.firstTimePct));

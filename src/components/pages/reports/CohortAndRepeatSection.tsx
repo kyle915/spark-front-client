@@ -855,10 +855,10 @@ const CohortMatrixBody: React.FC<{
                     color: "var(--spark-surface)",
                     border: "1px solid var(--spark-text)",
                   }}
-                  title={`Open Buyer Proof Pack scoped to ${h2hComparison.leaderRow.label}`}
+                  title={`Open buyer pack scoped to ${h2hComparison.leaderRow.label}`}
                 >
                   <Presentation size={12.5} aria-hidden="true" />
-                  <span>Open Buyer Proof Pack</span>
+                  <span>Open buyer pack</span>
                 </button>
               ) : null}
               <button

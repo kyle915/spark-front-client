@@ -6,9 +6,11 @@ import { useSyncExternalStore } from "react";
  *
  * Light is a MODIFIER on top of the spark-v2 theme (`data-spark-mode="light"`
  * on <html>) rather than a second daisyUI theme, so nothing else that sets
- * `data-theme` has to know about it. The attribute is only present while the
- * authenticated shell is mounted — public pages and the ambassador check-in
- * keep their own dark styling.
+ * `data-theme` has to know about it. The small script in index.html puts the
+ * attribute on before the first paint, so the signed-in app never fades in
+ * from dark. After that it is only present while the authenticated shell is
+ * mounted — public pages and the ambassador check-in keep their own styling
+ * (see `endFirstPaintAppearance`).
  */
 export type Appearance = "dark" | "light";
 
@@ -69,6 +71,15 @@ export const holdAppearance = (): (() => void) => {
       applyAppearance(readAppearance());
     }
   };
+};
+
+/**
+ * A page outside the signed-in app has arrived: take off the light that
+ * index.html painted the first frame in, unless something on screen holds it.
+ */
+export const endFirstPaintAppearance = (): void => {
+  if (shells > 0 || typeof document === "undefined") return;
+  document.documentElement.removeAttribute(APPEARANCE_ATTR);
 };
 
 export const setAppearance = (mode: Appearance): void => {

@@ -498,9 +498,9 @@ const ProductInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
               })
             }
             className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
-            title={`Build a SKU-focused Buyer Pack for ${skuName}`}
+            title={`Build a SKU-focused buyer pack for ${skuName}`}
           >
-            Build SKU Buyer Pack
+            Build SKU buyer pack
           </button>
           </CanEdit>
         );
@@ -582,9 +582,9 @@ const RetailerInner: React.FC<
               })
             }
             className="spark-btn-ghost !py-1 !px-2 !text-xs whitespace-nowrap cursor-pointer"
-            title={`Build a 1-click Buyer Pitch Pack for ${bar.label}`}
+            title={`Build a 1-click buyer pack for ${bar.label}`}
           >
-            Build Buyer Pack
+            Build buyer pack
           </button>
           </CanEdit>
         );

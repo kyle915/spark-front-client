@@ -88,7 +88,13 @@ import {
   pointChange,
   type PeriodChange,
 } from "@/lib/periodDelta";
-import { soldOfCounted } from "@/lib/resultLabels";
+import {
+  SOLD_NOT_BY_PRODUCT_TIP,
+  countedForConversion,
+  soldNotByProduct,
+  soldOfCounted,
+  soldPartlyByProduct,
+} from "@/lib/resultLabels";
 import { TableHairlineMeter } from "./TableHairlineMeter";
 import { CanEdit } from "@/shared/ViewOnly";
 
@@ -99,7 +105,7 @@ export type SkuScorecardItemWithBases = SkuScorecardItemLike & {
 
 const unitsChange = (item: SkuScorecardItemWithBases): PeriodChange =>
   percentChange({
-    current: item.unitsSold,
+    current: soldNotByProduct(item) || soldPartlyByProduct(item) ? null : item.unitsSold,
     previous: item.priorUnitsSold,
     currentCount: item.demosCount,
     previousCount: item.priorDemosCount ?? 0,
@@ -113,6 +119,9 @@ const conversionChange = (item: SkuScorecardItemWithBases): PeriodChange =>
     previousCount: item.priorDemosCount ?? 0,
     currentBase: item.conversionSampledBase,
   });
+
+/** In place of a sold figure that was only recorded for several SKUs together. */
+const NotByProduct: React.FC = () => <span title={SOLD_NOT_BY_PRODUCT_TIP}>—</span>;
 
 /** A SKU's change since the period before; nothing when it rests on too little. */
 const SkuChange: React.FC<{ change: PeriodChange }> = ({ change }) => {
@@ -364,7 +373,9 @@ export const SkuComparisonMatrix: React.FC<{
                           : "var(--spark-text)",
                       }}
                     >
-                      {sku.unitsPerDemo != null ? (
+                      {soldNotByProduct(sku) ? (
+                        <NotByProduct />
+                      ) : sku.unitsPerDemo != null ? (
                         <CountReel value={Number(sku.unitsPerDemo.toFixed(1))} />
                       ) : (
                         "—"
@@ -585,14 +596,18 @@ export const SkuComparisonMatrix: React.FC<{
                           : "var(--spark-text)",
                       }}
                     >
-                      <CountReel value={sku.unitsSold} />
+                      {soldNotByProduct(sku) ? (
+                        <NotByProduct />
+                      ) : (
+                        <CountReel value={sku.unitsSold} />
+                      )}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <SkuChange change={unitsChange(sku)} />
                       {isLeader ? <LeaderPill /> : null}
                     </div>
                   </div>
-                  {sku.weeklyTrend && sku.weeklyTrend.length >= 2 ? (
+                  {sku.weeklyTrend && sku.weeklyTrend.length >= 2 && !soldNotByProduct(sku) ? (
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                         Weekly units ({sku.weeklyTrend.length}w)
@@ -700,10 +715,13 @@ export const SkuComparisonMatrix: React.FC<{
                           className="tab-num shrink-0"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
-                          {r.unitsSold}u ·{" "}
-                          {r.unitsPerDemo != null
-                            ? `${r.unitsPerDemo.toFixed(1)}/d`
-                            : `${r.demosCount}d`}
+                          {soldNotByProduct(sku) || soldNotByProduct(r)
+                            ? `${r.demosCount}d`
+                            : `${r.unitsSold}u · ${
+                                r.unitsPerDemo != null
+                                  ? `${r.unitsPerDemo.toFixed(1)}/d`
+                                  : `${r.demosCount}d`
+                              }`}
                         </span>
                       </li>
                     ))}
@@ -872,9 +890,11 @@ export const SkuScorecardTable: React.FC<{
       )[0] ?? null;
 
     const topVolume =
-      [...items].sort(
-        (a, b) => b.unitsSold - a.unitsSold || b.samplesCount - a.samplesCount,
-      )[0] ?? null;
+      items
+        .filter((i) => i.unitsSold > 0)
+        .sort(
+          (a, b) => b.unitsSold - a.unitsSold || b.samplesCount - a.samplesCount,
+        )[0] ?? null;
     const volumeSharePct =
       topVolume && footer.totalUnitsSold > 0
         ? Math.round((topVolume.unitsSold / footer.totalUnitsSold) * 1000) / 10
@@ -1033,11 +1053,15 @@ export const SkuScorecardTable: React.FC<{
               style={{ color: "var(--spark-text-meta)" }}
             >
               {keyTakeaways.topConverter
-                ? (soldOfCounted(
-                    keyTakeaways.topConverter.unitsSold,
-                    keyTakeaways.topConverter.conversionSampledBase,
-                  ) ??
-                  `${keyTakeaways.topConverter.demosCount} demos · ${keyTakeaways.topConverter.unitsSold.toLocaleString("en-US")} sold`)
+                ? soldNotByProduct(keyTakeaways.topConverter) ||
+                  soldPartlyByProduct(keyTakeaways.topConverter)
+                  ? (countedForConversion(keyTakeaways.topConverter.conversionSampledBase) ??
+                    `${keyTakeaways.topConverter.demosCount} demos`)
+                  : (soldOfCounted(
+                      keyTakeaways.topConverter.unitsSold,
+                      keyTakeaways.topConverter.conversionSampledBase,
+                    ) ??
+                    `${keyTakeaways.topConverter.demosCount} demos · ${keyTakeaways.topConverter.unitsSold.toLocaleString("en-US")} sold`)
                 : "Needs retail/on-premise conversion counts"}
             </p>
           </div>
@@ -1064,7 +1088,7 @@ export const SkuScorecardTable: React.FC<{
             >
               {keyTakeaways.volumeSharePct != null
                 ? `${keyTakeaways.volumeSharePct.toFixed(1)}% of SKU-attributed units sold`
-                : `${keyTakeaways.topVolume?.samplesCount.toLocaleString("en-US") ?? 0} samples handed out`}
+                : "No units sold recorded by SKU"}
             </p>
           </div>
 
@@ -1266,9 +1290,11 @@ export const SkuScorecardTable: React.FC<{
                         className="text-sm font-bold m-0 mt-0.5"
                         style={{ color: "var(--spark-text)" }}
                       >
-                        {item.unitsPerDemo != null
-                          ? item.unitsPerDemo.toFixed(1)
-                          : "—"}
+                        {soldNotByProduct(item) ? (
+                          <NotByProduct />
+                        ) : (
+                          (item.unitsPerDemo?.toFixed(1) ?? "—")
+                        )}
                       </p>
                     </div>
 
@@ -1321,7 +1347,11 @@ export const SkuScorecardTable: React.FC<{
                           className="text-sm font-bold"
                           style={{ color: "var(--spark-text)" }}
                         >
-                          {item.unitsSold.toLocaleString("en-US")}
+                          {soldNotByProduct(item) ? (
+                            <NotByProduct />
+                          ) : (
+                            item.unitsSold.toLocaleString("en-US")
+                          )}
                         </span>
                         <SkuChange change={unitsChange(item)} />
                       </div>
@@ -1591,7 +1621,11 @@ export const SkuScorecardTable: React.FC<{
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-semibold whitespace-nowrap align-top">
                     <div className="flex items-center justify-end gap-1.5">
-                      <span>{item.unitsSold.toLocaleString("en-US")}</span>
+                      {soldNotByProduct(item) ? (
+                        <NotByProduct />
+                      ) : (
+                        <span>{item.unitsSold.toLocaleString("en-US")}</span>
+                      )}
                       <SkuChange change={unitsChange(item)} />
                     </div>
                     <TableHairlineMeter
@@ -1601,16 +1635,18 @@ export const SkuScorecardTable: React.FC<{
                       align="right"
                       className="ml-auto max-w-[84px]"
                     />
-                    {item.weeklyTrend && item.weeklyTrend.length >= 2 ? (
+                    {item.weeklyTrend && item.weeklyTrend.length >= 2 && !soldNotByProduct(item) ? (
                       <div className="mt-1 flex justify-end">
                         <SkuWeeklyTrendSvg points={item.weeklyTrend} width={60} height={14} />
                       </div>
                     ) : null}
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
-                    {item.unitsPerDemo != null
-                      ? item.unitsPerDemo.toFixed(1)
-                      : "—"}
+                    {soldNotByProduct(item) ? (
+                      <NotByProduct />
+                    ) : (
+                      (item.unitsPerDemo?.toFixed(1) ?? "—")
+                    )}
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top">
                     <div>
@@ -1769,7 +1805,11 @@ export const SkuScorecardTable: React.FC<{
                   {footer.totalSamples.toLocaleString("en-US")}
                 </td>
                 <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
-                  {footer.totalUnitsSold.toLocaleString("en-US")}
+                  {footer.totalUnitsSold === 0 && items.some(soldNotByProduct) ? (
+                    <NotByProduct />
+                  ) : (
+                    footer.totalUnitsSold.toLocaleString("en-US")
+                  )}
                 </td>
                 <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
                   {footer.weightedUnitsPerDemo != null
@@ -2117,7 +2157,7 @@ const SkuScorecardBody: React.FC<{
                       className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold cursor-pointer"
                     >
                       <Presentation size={12} strokeWidth={1.75} />
-                      Build Buyer Deck for Selected SKUs
+                      Build buyer pack for selected SKUs
                     </button>
                     </CanEdit>
                   </>
@@ -2346,13 +2386,13 @@ export default function SkuScorecardPage() {
                         .getState()
                         .showAlert(
                           res.pinned
-                            ? "Insight pinned to Buyer Proof Pack (saved on this device)."
+                            ? "Insight pinned to buyer pack (saved on this device)."
                             : "Removed insight pin.",
                           "success",
                         );
                     }}
                   >
-                    Pin insight to Buyer Proof Pack
+                    Pin insight to buyer pack
                   </SparkGhostButton>
                   </CanEdit>
                   <SparkGhostButton

@@ -25,7 +25,7 @@ const CLIENT_FIELD_SIGNAL_TABS: ReadonlyArray<{
 }> = [
   { key: "oos", label: "Restock & OOS" },
   { key: "leads", label: "Reorder & Promo Leads" },
-  { key: "decks", label: "Buyer Deck Activity" },
+  { key: "decks", label: "Buyer pack activity" },
 ] as const;
 
 export interface ClientFieldSignalsLedgerProps {
@@ -253,7 +253,7 @@ export const ClientFieldSignalsLedger: React.FC<
                   className="text-xs m-0 py-1"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  Loading buyer deck activity…
+                  Loading buyer pack activity…
                 </p>
               }
             >

@@ -461,10 +461,10 @@ const FirstTimeDoorCard: React.FC<{
                 });
               }}
               className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-              title={`Build Buyer Proof Pack for ${banner}`}
+              title={`Build buyer pack for ${banner}`}
             >
               <Presentation size={13} strokeWidth={1.85} aria-hidden="true" />
-              <span>Build banner Buyer Pack</span>
+              <span>Build banner buyer pack</span>
             </button>
             </CanEdit>
           ) : null}
@@ -975,7 +975,7 @@ export const StoreSheet: React.FC = () => {
                     style={{ color: "var(--spark-text)" }}
                   >
                     <Presentation size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Build Buyer Pack</span>
+                    <span>Build buyer pack</span>
                   </button>
                   </CanEdit>
                 ) : null}

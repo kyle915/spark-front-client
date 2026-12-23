@@ -21,6 +21,9 @@ export const isoWeekKey = (d: Date): string => {
 export const formatWeekAxisLabel = (d: Date): string =>
   d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
+const fullDay = (d: Date): string =>
+  d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
 export type RangeKey = "30" | "90" | "180" | "ytd" | "custom";
 export type ReportsRange = { start: Date; end: Date; label: string };
 export type SharedReportHorizon = "30d" | "90d" | "ytd";
@@ -71,7 +74,7 @@ export function buildReportsRange(
       return {
         start: startOf(from),
         end: e,
-        label: `${customFrom} → ${customTo}`,
+        label: `${fullDay(from)} to ${fullDay(to)}`,
       };
     }
     key = "90";

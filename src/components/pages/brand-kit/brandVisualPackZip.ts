@@ -173,7 +173,7 @@ export function collectBrandVisualPackEntries(
     entries.push({
       folder: "03_Buyer_Pitch_Assets",
       baseName: "Buyer_Proof_Pack_Cover_16x9",
-      label: "Buyer Proof Pack Cover (16:9)",
+      label: "Buyer pack cover (16:9)",
       url: input.pitchCoverImageUrl.trim(),
       fallbackExt: "jpg",
     });
@@ -248,7 +248,7 @@ export async function buildBrandVisualPackZip(
     "Folder Guide:",
     "  01_SKU_Packshots/        Transparent studio packshots & SKU product photos",
     "  02_Field_Merchandising/  Ideal Tasting Table Setup visual guide",
-    "  03_Buyer_Pitch_Assets/   16:9 Buyer Proof Pack cover & retailer shelf placement concepts",
+    "  03_Buyer_Pitch_Assets/   16:9 buyer pack cover & retailer shelf placement concepts",
     "",
     "Included Files:",
     ...(includedPaths.length > 0

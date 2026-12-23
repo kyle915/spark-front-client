@@ -3167,7 +3167,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                       }}
                       className="plans-menu-item"
                     >
-                      Buyer readout
+                      Buyer pack
                     </button>
                     </CanEdit>
                     {canEditPlan ? (

@@ -3,11 +3,13 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useTransition,
 } from "react";
-import type { ComponentType, Dispatch, ReactNode, SetStateAction } from "react";
+import type { ComponentType, Dispatch, ReactNode, Ref, SetStateAction } from "react";
 import {
   useLazyLoadQuery,
   usePreloadedQuery,
@@ -18,6 +20,8 @@ import {
 import { fetchQuery } from "relay-runtime";
 import { Link, useNavigate } from "react-router";
 import { Image as ImageIcon } from "lucide-react";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import useSidebarCounts from "@/hooks/useSidebarCounts";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import { RecapsCardGridSkeleton } from "@/layout/PageSkeletons";
 import { RecapPhotoImg } from "./RecapPhotoImg";
@@ -121,6 +125,7 @@ export type RecapCardProps = {
   brandName?: string | null;
   eventAddress?: string | null;
   activePipeline?: StatusKey;
+  linkRef?: Ref<HTMLAnchorElement>;
 };
 
 type RecapsListInnerSharedProps = {
@@ -136,6 +141,8 @@ type RecapsListInnerSharedProps = {
   sortKey: SortKey;
   onMeta: (m: Meta) => void;
   onVisibleRecapsChange?: (recaps: Recap[]) => void;
+  /** True while the rows on screen answer the current filters. */
+  onShownChange?: (shown: boolean) => void;
   onTriageBaseRecapsChange?: (recaps: Recap[]) => void;
   selectedIds: Set<string>;
   onToggleSelected: (id: string) => void;
@@ -143,10 +150,12 @@ type RecapsListInnerSharedProps = {
   queueEmpty: boolean;
   filterChips: { key: string; label: string }[];
   onClearFilters: () => void;
+  onShowAllDates: () => void;
   justApprovedIds: Set<string>;
   refreshKey: number;
   density: "cards" | "compact";
   focusedId: string | null;
+  focusedLinkRef?: Ref<HTMLAnchorElement>;
   needsStoreMap: boolean;
   targetPage: number;
   onPageChange: (page: number) => void;
@@ -174,6 +183,8 @@ type RecapsListFetchedBaseProps = RecapsListInnerSharedProps & {
   environment: ReturnType<typeof useRelayEnvironment>;
   shareTarget: Recap | null;
   setShareTarget: Dispatch<SetStateAction<Recap | null>>;
+  /** The same list is being asked for again while its rows stay up. */
+  reloading?: boolean;
 };
 
 const scanCount = (value: number | null | undefined): string =>
@@ -198,6 +209,7 @@ const RecapCompactRow: React.FC<{
   eventAddress?: string | null;
   brandName?: string | null;
   showStatusCol: boolean;
+  linkRef?: Ref<HTMLAnchorElement>;
 }> = ({
   recap,
   href,
@@ -211,6 +223,7 @@ const RecapCompactRow: React.FC<{
   eventAddress,
   brandName,
   showStatusCol,
+  linkRef,
 }) => {
   const baLabel = useBaLabel();
   const hoverTimerRef = useRef<number | null>(null);
@@ -327,14 +340,18 @@ const RecapCompactRow: React.FC<{
       >
         <input
           type="checkbox"
+          data-recap-uuid={recap.uuid}
           checked={selected}
           onChange={onToggleSelect}
+          // Safari does not focus a clicked checkbox; J and K start from it.
+          onClick={(e) => e.currentTarget.focus()}
           aria-label={`Select ${rowTitle}`}
           className="cursor-pointer block"
           style={{ accentColor: "var(--spark-lime)", width: 15, height: 15 }}
         />
       </label>
       <Link
+        ref={linkRef}
         to={href}
         onClick={(e) => onOpenRecap?.(recap, e)}
         aria-label={ariaSummary}
@@ -520,9 +537,15 @@ const RecapsKindsResolver: React.FC<{
   environment: ReturnType<typeof useRelayEnvironment>;
   children: (kinds: CachedRecapListKinds) => ReactNode;
 }> = ({ tenantId, refreshKey, environment, children }) => {
+  // Read once per brand. A refresh keeps the same branch below, so the list on
+  // screen is updated rather than taken down and built again.
+  const readAtRefreshKeyRef = useRef(refreshKey);
   const cached = useMemo(
-    () => (refreshKey === 0 ? readCachedRecapListKinds(tenantId) : null),
-    [refreshKey, tenantId],
+    () =>
+      readAtRefreshKeyRef.current === 0
+        ? readCachedRecapListKinds(tenantId)
+        : null,
+    [tenantId],
   );
   const [liveOverride, setLiveOverride] = useState<{
     tenantId: string | null;
@@ -530,13 +553,13 @@ const RecapsKindsResolver: React.FC<{
   } | null>(null);
 
   useEffect(() => {
-    if (!cached || !tenantId || refreshKey > 0) return;
+    if (!cached || !tenantId) return;
     let cancelled = false;
     void fetchQuery<RecapListKindsQueryType>(
       environment,
       RecapListKindsQuery,
       { tenantId },
-      { fetchPolicy: "store-or-network" },
+      { fetchPolicy: refreshKey === 0 ? "store-or-network" : "network-only" },
     )
       .toPromise()
       .then((res) => {
@@ -648,13 +671,23 @@ const RecapsBothLive: React.FC<
     useQueryLoader<CustomRecapsListQueryType>(CustomRecapsListQuery);
   const legacyKey = JSON.stringify(legacyVariables);
   const customKey = JSON.stringify(customVariables);
+  const loadedKeyRef = useRef<string | null>(null);
+  const [reloading, startReload] = useTransition();
 
   useEffect(() => {
-    loadLegacy(legacyVariables, { fetchPolicy });
-    loadCustom(customVariables, { fetchPolicy });
+    const load = () => {
+      loadLegacy(legacyVariables, { fetchPolicy });
+      loadCustom(customVariables, { fetchPolicy });
+    };
+    const key = legacyKey + customKey;
+    const isRefresh = loadedKeyRef.current === key;
+    loadedKeyRef.current = key;
+    // Asking for the same list again leaves its rows up until the answer.
+    if (isRefresh) startReload(load);
+    else load();
     // legacyKey / customKey cover deep variable equality cleanly.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [legacyKey, customKey, fetchPolicy, fetchKey, loadLegacy, loadCustom]);
+  }, [legacyKey, customKey, fetchPolicy, fetchKey, loadLegacy, loadCustom, startReload]);
 
   if (!legacyRef || !customRef) {
     return <RecapsCardGridSkeleton />;
@@ -663,8 +696,76 @@ const RecapsBothLive: React.FC<
     <RecapsBothContent
       legacyRef={legacyRef}
       customRef={customRef}
+      reloading={reloading}
       {...rest}
     />
+  );
+};
+
+/** Nothing in the last 30 days, with a way to the older recaps. */
+const RecapQueueOlder: React.FC<{
+  title?: string;
+  onShowAllDates: () => void;
+}> = ({ title, onShowAllDates }) => (
+  <>
+    <p className="display text-2xl font-bold" style={{ color: "var(--spark-text)" }}>
+      {title ?? "Nothing from the last 30 days needs review."}
+    </p>
+    <p className="mt-2">
+      {title
+        ? "Nothing from the last 30 days needs review."
+        : "Show all dates to check for older recaps."}
+    </p>
+    <button
+      type="button"
+      onClick={onShowAllDates}
+      className="mt-3 px-4 py-2 rounded-[8px] text-sm font-semibold cursor-pointer"
+      style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
+    >
+      Show all dates
+    </button>
+  </>
+);
+
+/**
+ * The empty review list. The list starts at the last 30 days while the tab
+ * and sidebar count every date, so what they count beyond this window is
+ * older work. "Caught up" is only said when nothing is waiting at all. The
+ * count is asked for again with each list, so a recap approved a moment ago is
+ * not counted as an older one.
+ */
+const RecapQueueEmpty: React.FC<{
+  refreshKey: number;
+  inWindow: number;
+  inTerritory: boolean;
+  onShowAllDates: () => void;
+}> = ({ refreshKey, inWindow, inTerritory, onShowAllDates }) => {
+  const older = useSidebarCounts(refreshKey + 1).recapsNeedsReview - inWindow;
+  if (older > 0) {
+    return (
+      <RecapQueueOlder
+        // The count covers the whole brand, not just the picked territory.
+        title={
+          inTerritory
+            ? undefined
+            : `${older.toLocaleString("en-US")} older ${older === 1 ? "recap is" : "recaps are"} waiting.`
+        }
+        onShowAllDates={onShowAllDates}
+      />
+    );
+  }
+  return (
+    <>
+      <SparkIllustration kind="inbox-zero" size="md" className="mx-auto mb-3" />
+      <p className="display text-2xl font-bold" style={{ color: "var(--spark-text)" }}>
+        You’re caught up.
+      </p>
+      <p className="mt-2">
+        No filed recaps need review in the last 30 days. Empty
+        check-out stubs stay under{" "}
+        <span className="font-semibold">Submitted</span>.
+      </p>
+    </>
   );
 };
 
@@ -693,6 +794,8 @@ const RecapsListFetched: React.FC<
   sortKey,
   onMeta,
   onVisibleRecapsChange,
+  onShownChange,
+  reloading = false,
   onTriageBaseRecapsChange,
   selectedIds,
   onToggleSelected,
@@ -700,10 +803,12 @@ const RecapsListFetched: React.FC<
   queueEmpty,
   filterChips,
   onClearFilters,
+  onShowAllDates,
   justApprovedIds,
   refreshKey,
   density,
   focusedId,
+  focusedLinkRef,
   needsStoreMap,
   searchQ,
   listFilters,
@@ -1128,6 +1233,14 @@ const RecapsListFetched: React.FC<
     if (onVisibleRecapsChange) onVisibleRecapsChange(displayed);
   }, [displayed, onVisibleRecapsChange]);
 
+  // A layout effect is undone when the list gives way to its placeholder, so
+  // this turns false for as long as new rows are on their way.
+  useLayoutEffect(() => {
+    if (reloading) return;
+    onShownChange?.(true);
+    return () => onShownChange?.(false);
+  }, [reloading, onShownChange]);
+
   useEffect(() => {
     if (onTriageBaseRecapsChange) onTriageBaseRecapsChange(triageBase);
   }, [triageBase, onTriageBaseRecapsChange]);
@@ -1209,17 +1322,19 @@ const RecapsListFetched: React.FC<
         style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
       >
         {emptyKind === "queue" ? (
-          <>
-            <SparkIllustration kind="inbox-zero" size="md" className="mx-auto mb-3" />
-            <p className="display text-2xl font-bold" style={{ color: "var(--spark-text)" }}>
-              You’re caught up.
-            </p>
-            <p className="mt-2">
-              No filed recaps need review in the last 30 days. Empty
-              check-out stubs stay under{" "}
-              <span className="font-semibold">Submitted</span>.
-            </p>
-          </>
+          <ErrorBoundary fallback={<RecapQueueOlder onShowAllDates={onShowAllDates} />}>
+            <Suspense fallback={<RecapQueueOlder onShowAllDates={onShowAllDates} />}>
+              <RecapQueueEmpty
+                refreshKey={refreshKey}
+                inWindow={
+                  (data?.recaps?.totalCount ?? 0) +
+                  (customData?.customRecaps?.totalCount ?? 0)
+                }
+                inTerritory={territoryScope.active}
+                onShowAllDates={onShowAllDates}
+              />
+            </Suspense>
+          </ErrorBoundary>
         ) : emptyKind === "window" ? (
           <div className="text-center max-w-lg mx-auto">
             <SparkIllustration kind="photos" size="md" className="mx-auto mb-3" />
@@ -1331,6 +1446,7 @@ const RecapsListFetched: React.FC<
               href={recapHref(r, statusFilter, activationFilter, returnFilters)}
               selected={selectedIds.has(r.id)}
               focused={focusedId === r.uuid}
+              linkRef={focusedId === r.uuid ? focusedLinkRef : undefined}
               selectMode={selectMode}
               onToggleSelect={() => onToggleSelected(r.id)}
               forceApproved={justApprovedIds.has(r.id)}
@@ -1361,6 +1477,7 @@ const RecapsListFetched: React.FC<
           brandName={brandDisplayName}
           eventAddress={addressByUuid[r.uuid] ?? null}
           activePipeline={pipeline}
+          linkRef={focusedId === r.uuid ? focusedLinkRef : undefined}
           selected={selectedIds.has(r.id)}
           onToggleSelect={() => onToggleSelected(r.id)}
           selectMode={selectMode}
@@ -1435,6 +1552,7 @@ export const RecapsListInner: React.FC<RecapsListInnerSharedProps> = ({
   sortKey,
   onMeta,
   onVisibleRecapsChange,
+  onShownChange,
   onTriageBaseRecapsChange,
   selectedIds,
   onToggleSelected,
@@ -1442,10 +1560,12 @@ export const RecapsListInner: React.FC<RecapsListInnerSharedProps> = ({
   queueEmpty,
   filterChips,
   onClearFilters,
+  onShowAllDates,
   justApprovedIds,
   refreshKey,
   density,
   focusedId,
+  focusedLinkRef,
   needsStoreMap,
   targetPage,
   onPageChange,
@@ -1546,6 +1666,7 @@ export const RecapsListInner: React.FC<RecapsListInnerSharedProps> = ({
     sortKey,
     onMeta,
     onVisibleRecapsChange,
+    onShownChange,
     onTriageBaseRecapsChange,
     selectedIds,
     onToggleSelected,
@@ -1553,10 +1674,12 @@ export const RecapsListInner: React.FC<RecapsListInnerSharedProps> = ({
     queueEmpty,
     filterChips,
     onClearFilters,
+    onShowAllDates,
     justApprovedIds,
     refreshKey,
     density,
     focusedId,
+    focusedLinkRef,
     needsStoreMap,
     searchQ,
     listFilters,

@@ -385,10 +385,10 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
   const copyLink = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(shareUrl());
-      showAlert("Executive snapshot link copied.", "success");
+      showAlert("Link copied. It opens for people with a Spark login.", "success");
     } catch {
       showAlert(
-        "Couldn't copy snapshot link — copy the URL from your browser bar.",
+        "The link did not copy. Copy the address from the top of your browser instead.",
         "warning",
       );
     }
@@ -482,7 +482,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
       {/* Reads the purchase-intent figure for the tile above; draws nothing itself unless it fails. */}
       <RetryOnFailure what="Purchase intent" resetKey={resultsKey}>
         {(attempt) => (
-          <div className="sr-only" aria-hidden="true">
+          <div className="sr-only" aria-hidden="true" inert>
             <Suspense fallback={<StillLoading />}>
               <ClientProgramSnapshot
                 tenantId={tenantId}
@@ -616,7 +616,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
                 ))}
               </select>
               <ExportMenu
-                ready={Boolean(summary)}
+                ready={Boolean(summary) && !pending}
                 failed={resultsFailed}
                 onOpen={() => setExporting(true)}
                 onCopyBrief={() => summary?.copyBrief()}
@@ -692,7 +692,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
 
           {showResults ? (
             <div id="performance" className="spark-dash-anchor">
-              <div className="sr-only" aria-hidden="true">
+              <div className="sr-only" aria-hidden="true" inert>
                 <PresentModeControl
                   extraControls={presentRange}
                   onCopySummary={copySummary}

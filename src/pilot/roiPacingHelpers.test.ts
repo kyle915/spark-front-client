@@ -432,7 +432,7 @@ describe("roiPacingHelpers", () => {
     expect(src).toContain('data-testid="roi-eom-variance-strip"');
     expect(src).toContain('data-efficiency-badge="true"');
     expect(src).toContain('data-testid="roi-copy-reallocation-brief-btn"');
-    expect(src).toContain("Build Buyer Deck");
+    expect(src).toContain("Build buyer pack");
     expect(src).toContain("useBuyerPackStore");
     expect(src).toContain("aria-sort=");
   });

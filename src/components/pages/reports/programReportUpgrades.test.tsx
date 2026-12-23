@@ -246,14 +246,14 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
   it("consolidates SparkReports header & sticky toolbar, elevates 2-tier KPI summary, removes duplicate ShotsCard, and collapses ExecutiveSnapshotCard by default", () => {
     const reportsSrc = readRel("./SparkReports.tsx");
     expect(reportsSrc).toContain("Export &amp; share");
-    expect(reportsSrc).toContain("Generate buyer readout");
+    expect(reportsSrc).toContain("Build buyer pack");
     expect(reportsSrc).toContain("PresentModeControl");
     expect(reportsSrc).toContain("Copy brief");
     expect(reportsSrc).toContain("Export CSV");
     expect(reportsSrc).toContain("Export PDF");
     expect(reportsSrc).toContain("Build deck");
     expect(reportsSrc).toContain("Share live link &amp; schedule");
-    expect(reportsSrc).toContain("Share a frozen copy");
+    expect(reportsSrc).toContain("Buyer pack: share a frozen copy");
     expect(reportsSrc).toContain('aria-label="Date range and compare prior window"');
     expect(reportsSrc).toContain("Compare prior window");
     expect(reportsSrc).toContain("<ReportSectionNav");

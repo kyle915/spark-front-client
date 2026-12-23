@@ -494,9 +494,9 @@ export const EfficiencyTable: React.FC<{
                                 })
                               }
                               className="spark-btn-ghost !py-0.5 !px-2 !text-xs whitespace-nowrap shrink-0 cursor-pointer"
-                              title={`Build Buyer Pitch Pack for ${extractRetailerBannerName(displayLabel)}`}
+                              title={`Build buyer pack for ${extractRetailerBannerName(displayLabel)}`}
                             >
-                              Build Buyer Pack
+                              Build buyer pack
                             </button>
                             </CanEdit>
                           </RowRevealAction>

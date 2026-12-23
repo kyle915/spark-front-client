@@ -73,6 +73,7 @@ import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 // region to the right sibling for the visit date at submit time.
 import { resolveTimezoneIdByDate } from "@/utils";
 import { generateWeeklyRepeatDates } from "./repeatDates";
+import { listedRequestTypes } from "./requestTypeChoices";
 import {
   isEventActivationRequestType,
   isOnPremiseRequestType,
@@ -1187,6 +1188,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
         ?.filter((n): n is NonNullable<typeof n> => Boolean(n)) ?? [],
     [requestTypesData],
   );
+  const listedTypes = useMemo(() => listedRequestTypes(requestTypes), [requestTypes]);
   // Full timezone list (every STD + DST row). matchTimezoneOption and
   // resolveTimezoneIdByDate need both siblings of a region to pick the
   // DST-correct one for a date, so we keep them all here and only dedupe
@@ -2209,7 +2211,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               qpRequestTypeName.toLowerCase(),
           )
         : null;
-      const pick = byName ?? requestTypes[0];
+      const pick = byName ?? listedTypes[0];
       if (pick) setRequestTypeId(String(pick.id));
     }
     if (!timezoneId && timezones.length > 0) {
@@ -2235,6 +2237,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
     address,
     qpState,
     requestTypes,
+    listedTypes,
     resolvedCoords,
     timezones,
     rmms,
@@ -2861,8 +2864,9 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
         {/* HERO — 3 fields visible by default. Everything else collapses. */}
         <div className="space-y-5">
           <div id="request-field-venue" className="relative">
-            <label className="label-mini block mb-1.5">Venue *</label>
+            <label htmlFor="request-venue" className="label-mini block mb-1.5">Venue *</label>
             <input
+              id="request-venue"
               style={inputStyle}
               value={venue}
               onChange={(e) => {
@@ -3026,8 +3030,9 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               client RMM. Forcing a full address at submit time is the
               cheapest way to keep the new routing path warm. */}
           <div id="request-field-address">
-            <label className="label-mini block mb-1.5">Address *</label>
+            <label htmlFor="request-address" className="label-mini block mb-1.5">Address *</label>
             <GooglePlacesInput
+              id="request-address"
               value={address}
               onChange={(val) => {
                 setAddress(val);
@@ -3079,7 +3084,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             ) : (
               <>
                 <div id="request-field-date" className="sm:col-span-2">
-                  <label className="label-mini block mb-1.5">Visit date *</label>
+                  <label htmlFor="request-date" className="label-mini block mb-1.5">Visit date *</label>
                   <div className="flex flex-wrap gap-2 mb-2">
                     {quickDatePresets.map((p) => {
                       const selected = date === p.iso;
@@ -3106,6 +3111,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                     })}
                   </div>
                   <input
+                    id="request-date"
                     style={inputStyle}
                     type="date"
                     value={date}
@@ -3114,8 +3120,9 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                   />
                 </div>
                 <div id="request-field-time">
-                  <label className="label-mini block mb-1.5">Start time *</label>
+                  <label htmlFor="request-start-time" className="label-mini block mb-1.5">Start time *</label>
                   <TimeSlotSelect
+                    id="request-start-time"
                     value={startTime}
                     onChange={setStartTime}
                     style={inputStyle}
@@ -3123,8 +3130,9 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="label-mini block mb-1.5">End time *</label>
+                  <label htmlFor="request-end-time" className="label-mini block mb-1.5">End time *</label>
                   <TimeSlotSelect
+                    id="request-end-time"
                     value={endTime}
                     onChange={setEndTime}
                     style={inputStyle}
@@ -3134,8 +3142,9 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               </>
             )}
             <div id="request-field-timezone">
-              <label className="label-mini block mb-1.5">Time zone *</label>
+              <label htmlFor="request-timezone" className="label-mini block mb-1.5">Time zone *</label>
               <select
+                id="request-timezone"
                 style={inputStyle}
                 value={displayTimezoneId}
                 onChange={(e) => setTimezoneId(e.target.value)}
@@ -3156,8 +3165,9 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               </p>
             </div>
             <div id="request-field-type">
-              <label className="label-mini block mb-1.5">Activation type *</label>
+              <label htmlFor="request-type" className="label-mini block mb-1.5">Activation type *</label>
               <select
+                id="request-type"
                 style={inputStyle}
                 value={requestTypeId}
                 onChange={(e) => setRequestTypeId(e.target.value)}
@@ -3165,14 +3175,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               >
                 <option value="">Select type</option>
                 {requestTypes
-                  .filter((t) =>
-                    [
-                      "retail sampling",
-                      "event activation",
-                      "on-premise sampling",
-                      "on-premise",
-                    ].includes((t.name ?? "").toLowerCase()),
-                  )
+                  .filter((t) => listedTypes.includes(t) || String(t.id) === requestTypeId)
                   .map((t) => (
                     <option key={t.id} value={t.id}>
                       {/* Normalize backend label "On-Premise" → "On-Premise Sampling" */}
@@ -3184,12 +3187,13 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               </select>
             </div>
             <div id="request-field-scheduling">
-              <label className="label-mini block mb-1.5">Scheduling *</label>
+              <label htmlFor="request-scheduling" className="label-mini block mb-1.5">Scheduling *</label>
               {/* Required. Tells the captain whether this visit is
                   already on the account's calendar or Ignite still
                   needs to book it. Plain metadata — doesn't gate
                   approval. */}
               <select
+                id="request-scheduling"
                 style={inputStyle}
                 value={schedulingStatus}
                 onChange={(e) => setSchedulingStatus(e.target.value)}
@@ -3206,10 +3210,11 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             </div>
             {isTorch && isOnPremiseRequestType(selectedRequestTypeName) && (
               <div id="request-field-torch-activation">
-                <label className="label-mini block mb-1.5">
+                <label htmlFor="request-account-spend" className="label-mini block mb-1.5">
                   Account Spend Amount *
                 </label>
                 <input
+                  id="request-account-spend"
                   style={inputStyle}
                   value={accountSpendAmount}
                   onChange={(e) => setAccountSpendAmount(e.target.value)}
@@ -3221,10 +3226,11 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             {isTorch && isEventActivationRequestType(selectedRequestTypeName) && (
               <>
                 <div id="request-field-torch-activation">
-                  <label className="label-mini block mb-1.5">
+                  <label htmlFor="request-assets-needed" className="label-mini block mb-1.5">
                     What assets are needed at this event? *
                   </label>
                   <textarea
+                    id="request-assets-needed"
                     style={inputStyle}
                     value={eventAssetsNeeded}
                     onChange={(e) => setEventAssetsNeeded(e.target.value)}
@@ -3234,10 +3240,11 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="label-mini block mb-1.5">
+                  <label htmlFor="request-load-in" className="label-mini block mb-1.5">
                     What time is Load-In: *
                   </label>
                   <input
+                    id="request-load-in"
                     style={inputStyle}
                     value={loadInTime}
                     onChange={(e) => setLoadInTime(e.target.value)}
@@ -3246,10 +3253,11 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="label-mini block mb-1.5">
+                  <label htmlFor="request-onsite-poc" className="label-mini block mb-1.5">
                     Who is the onsite POC: *
                   </label>
                   <input
+                    id="request-onsite-poc"
                     style={inputStyle}
                     value={onsitePoc}
                     onChange={(e) => setOnsitePoc(e.target.value)}
@@ -3258,10 +3266,11 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="label-mini block mb-1.5">
+                  <label htmlFor="request-team-details" className="label-mini block mb-1.5">
                     Any additional details for the team to know? *
                   </label>
                   <textarea
+                    id="request-team-details"
                     style={inputStyle}
                     value={additionalTeamDetails}
                     onChange={(e) => setAdditionalTeamDetails(e.target.value)}
@@ -3273,7 +3282,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               </>
             )}
             <div className="relative">
-              <label className="label-mini block mb-1.5">Distributor</label>
+              <label htmlFor="request-distributor" className="label-mini block mb-1.5">Distributor</label>
               {/* Autocomplete: typing filters the dropdown; selecting
                   a row sets distributorId. If the typed text doesn't
                   match anything, the last row offers "+ Create new
@@ -3297,6 +3306,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 return (
                   <>
                     <input
+                      id="request-distributor"
                       type="text"
                       style={inputStyle}
                       value={
@@ -3448,10 +3458,11 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               column ships on the Request model. */}
           {isRetailSampling && (
             <div>
-              <label className="label-mini block mb-1.5">
+              <label htmlFor="request-store-number" className="label-mini block mb-1.5">
                 Store number
               </label>
               <input
+                id="request-store-number"
                 style={inputStyle}
                 value={storeNumber}
                 onChange={(e) => setStoreNumber(e.target.value)}
@@ -3703,6 +3714,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               >
                 <button
                   type="button"
+                  aria-label="Fewer ambassadors"
                   onClick={() => setBaCount((n) => Math.max(1, n - 1))}
                   className="w-9 h-9 grid place-items-center"
                   style={{
@@ -3719,6 +3731,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 </span>
                 <button
                   type="button"
+                  aria-label="More ambassadors"
                   onClick={() => setBaCount((n) => Math.min(20, n + 1))}
                   className="w-9 h-9 grid place-items-center"
                   style={{
@@ -3919,10 +3932,11 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
         {showTorchNonActiveFields && (
           <div id="request-field-torch-nonactive" className="space-y-4">
             <div>
-              <label className="label-mini block mb-1.5">
+              <label htmlFor="request-non-active-product" className="label-mini block mb-1.5">
                 Is Non-Active Product Required? *
               </label>
               <select
+                id="request-non-active-product"
                 style={inputStyle}
                 value={nonActiveProductRequired}
                 onChange={(e) => setNonActiveProductRequired(e.target.value)}
@@ -3934,10 +3948,11 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               </select>
             </div>
             <div>
-              <label className="label-mini block mb-1.5">
+              <label htmlFor="request-cases" className="label-mini block mb-1.5">
                 How many cases to be shipped?
               </label>
               <input
+                id="request-cases"
                 style={inputStyle}
                 type="number"
                 min={0}
@@ -3952,8 +3967,9 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
         )}
 
         <div>
-          <label className="label-mini block mb-1.5">Notes (optional)</label>
+          <label htmlFor="request-notes" className="label-mini block mb-1.5">Notes (optional)</label>
           <textarea
+            id="request-notes"
             style={{ ...inputStyle, resize: "vertical", minHeight: 100 }}
             rows={4}
             value={notes}

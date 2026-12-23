@@ -55,7 +55,6 @@ import {
   postCheckinPayableMileage,
   postCheckinRecap,
   retryableUploadFailure,
-  flushQueuedRecap,
 } from "./checkinHelpers";
 import {
   stalledUploadingCount,
@@ -129,14 +128,17 @@ import {
   loadDraftPhotos,
   saveDraftPhotoFile,
   writeDraftPhotos,
+  writeOpenRecap,
+  type DraftPhoto,
 } from "./photoDraft";
 import {
   asRecapDraft,
-  clearDraft,
+  clearScopedDraft,
   draftHasAnswers,
   draftSavedLabel,
-  pickRestoredDraft,
+  openRecapDraft,
   readDraft,
+  sameAnswers,
   writeDraft,
   type DraftScope,
   type RecapDraft,
@@ -205,22 +207,30 @@ import {
 import {
   flushPendingClock,
   isOfflineClockFailure,
-  newIdempotencyKey,
   offlineClockBanner,
   readPendingClock,
 } from "./offlineClock";
 import {
-  clearRecapRejection,
+  clearPendingRecap,
   enqueueRecap,
   isNavigatorOffline,
+  markRecapRejected,
   pendingRecapBanner,
+  PhotoUploadTimeoutError,
+  postPendingRecap,
   putCheckinPhoto,
   getPhotoUploadDiagnostic,
   NO_SIGNAL_PHOTO_MESSAGE,
   OFFLINE_QUEUED_PHOTO_MESSAGE,
+  readFiledRecap,
   readPendingRecap,
+  readPendingRecaps,
+  settleSentRecap,
   shouldQueueRecapResponse,
   stageOfflinePhotoFile,
+  takeRecapTurn,
+  writePendingRecap,
+  type RecapPostResult,
 } from "./offlineRecap";
 import {
   flushPendingMileage,
@@ -247,6 +257,15 @@ import {
   isMileageCustomFieldName,
 } from "./payableMileage";
 
+
+const NO_ROOM_MESSAGE =
+  "Your phone is out of space, so this recap is not saved to send later. Keep this page open, free up some space, then tap Submit again.";
+
+const samePhotos = (a: DraftPhoto[] = [], b: DraftPhoto[] = []): boolean => {
+  const list = (photos: DraftPhoto[]) =>
+    JSON.stringify(photos.map((p) => [p.id, p.blobName, p.category]));
+  return list(a) === list(b);
+};
 
 export type ReBucketPhotoOutcome = {
   changed: boolean;
@@ -335,6 +354,7 @@ export default function RecapForm({
   eventName = null,
   programName = null,
   forceNew = false,
+  recapOnly = false,
   shiftLabel,
   payableMiles = null,
   serverDraft = null,
@@ -359,6 +379,8 @@ export default function RecapForm({
   eventName?: string | null;
   programName?: string | null;
   forceNew?: boolean;
+  /** The link files a new recap every time. */
+  recapOnly?: boolean;
   shiftLabel?: string;
   /** When set, pre-fills the Mileage field from the itinerary (editable for detours). */
   payableMiles?: number | null;
@@ -389,9 +411,11 @@ export default function RecapForm({
   // A restored draft wins over the brand prefill: if the BA edited Event Name
   // before the tab was discarded, their wording is the answer, not ours.
   const draftScope: DraftScope = forceNew ? "additional" : "shift";
-  const restored = useRef<RecapDraft | null>(
-    pickRestoredDraft(readDraft(code, token, draftScope), asRecapDraft(serverDraft)),
+  const [opened] = useState(() =>
+    openRecapDraft(code, token, draftScope, asRecapDraft(serverDraft)),
   );
+  const { submitKey } = opened;
+  const restored = useRef<RecapDraft | null>(opened.draft);
 
   // Answers this phone kept from ANOTHER session on this link — a BA who lost
   // the page and identified again gets a new session and an empty form.
@@ -402,7 +426,7 @@ export default function RecapForm({
       : null,
   );
   const [adopting, setAdopting] = useState(false);
-  const restoredOnOpen = useRef(draftHasAnswers(restored.current));
+  const restoredOnOpen = useRef(!opened.asSent && draftHasAnswers(restored.current));
 
   const [values, setValues] = useState<Record<string, string | string[]>>(() => {
     const seed: Record<string, string | string[]> = {};
@@ -607,9 +631,15 @@ export default function RecapForm({
   const stallCopy = uploadStallMessage(stalledCount, failedCount);
   // Store Wi-Fi / one bar keeps navigator.onLine true while every request
   // stalls, so all-photos-timed-out counts as offline and queues the recap.
+  // So does a photo service that is busy or down: the photos can wait here.
   const allFailedOffline =
     failedCount > 0 &&
-    photos.every((p) => p.state === "failed" && p.failedOffline);
+    photos.every(
+      (p) =>
+        p.state === "failed" &&
+        (p.failedOffline ||
+          (!p.unrecoverable && retryableUploadFailure(false, p.failReason ?? ""))),
+    );
 
   const hasPhotoField = useMemo(
     () => (template?.sections ?? []).some((s) => s.fields.some((f) => isPhotoType(f.type))),
@@ -880,34 +910,69 @@ export default function RecapForm({
   const leaveBehindArmed = useRef(false);
   const inFlightSubmitRef = useRef(false);
 
+  const draftSnapshot = useCallback((): RecapDraft => {
+    const snapshot: RecapDraft = {
+      v: 1,
+      savedAt: Date.now(),
+      submitKey,
+      ...(opened.filed ? { filed: true } : {}),
+      values,
+      samples,
+      ...(Object.keys(productSales).length > 0 ? { productSales } : {}),
+      engagements,
+      usedCorpoCard,
+      // A number Spark filled in is not an answer yet.
+      ...(storeIdentity || (storeNumberAsk && store.number !== storeNumberAsk.number)
+        ? { store }
+        : {}),
+      ...(coBrands
+        ? {
+            coBrands: {
+              enabled: coBrand.enabled,
+              selected: coBrand.selected,
+              values: coBrand.values,
+              samples: coBrand.samples,
+            },
+          }
+        : {}),
+    };
+    if (photosRestored.current) {
+      snapshot.photos = photosRef.current
+        .filter((p) => !p.unrecoverable)
+        .map(draftPhotoOf);
+    }
+    return snapshot;
+  }, [
+    opened,
+    submitKey,
+    values,
+    samples,
+    productSales,
+    engagements,
+    usedCorpoCard,
+    storeIdentity,
+    storeNumberAsk,
+    store,
+    coBrands,
+    coBrand.enabled,
+    coBrand.selected,
+    coBrand.values,
+    coBrand.samples,
+  ]);
+
   const persistDraft = useCallback(
     (keepalive = false): boolean => {
       if (submittedRef.current) return false;
-      const snapshot: Omit<RecapDraft, "v" | "savedAt"> = {
-        values,
-        samples,
-        ...(Object.keys(productSales).length > 0 ? { productSales } : {}),
-        engagements,
-        usedCorpoCard,
-        // A number Spark filled in is not an answer yet.
-        ...(storeIdentity || (storeNumberAsk && store.number !== storeNumberAsk.number)
-          ? { store }
-          : {}),
-        ...(coBrands
-          ? {
-              coBrands: {
-                enabled: coBrand.enabled,
-                selected: coBrand.selected,
-                values: coBrand.values,
-                samples: coBrand.samples,
-              },
-            }
-          : {}),
-      };
-      if (photosRestored.current) {
-        snapshot.photos = photosRef.current
-          .filter((p) => !p.unrecoverable)
-          .map(draftPhotoOf);
+      const snapshot = draftSnapshot();
+      // Looking at a sent recap is not a change to it.
+      if (
+        opened.asSent &&
+        opened.draft &&
+        !readDraft(code, token, draftScope) &&
+        sameAnswers(snapshot, opened.draft) &&
+        (!snapshot.photos || samePhotos(snapshot.photos, opened.draft.photos))
+      ) {
+        return true;
       }
       const at = writeDraft(code, token, snapshot, draftScope);
       if (at) setSavedAt(at);
@@ -934,26 +999,7 @@ export default function RecapForm({
       return true;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- photos triggers debounced draft sync via persistDraft
-    [
-      code,
-      token,
-      template?.id,
-      draftScope,
-      values,
-      samples,
-      productSales,
-      engagements,
-      usedCorpoCard,
-      storeIdentity,
-      storeNumberAsk,
-      store,
-      coBrands,
-      coBrand.enabled,
-      coBrand.selected,
-      coBrand.values,
-      coBrand.samples,
-      photos,
-    ],
+    [code, token, template?.id, draftScope, opened, draftSnapshot, photos],
   );
 
   useEffect(() => {
@@ -1324,6 +1370,9 @@ export default function RecapForm({
     } catch (error) {
       const offlineNow = isNavigatorOffline();
       const failedOffline = offlineNow || isOfflineClockFailure({ error });
+      // Three photos at once split a weak signal three ways and none gets
+      // through in time. From here on they go one by one.
+      if (error instanceof PhotoUploadTimeoutError && !offlineNow) photoUploads.limitTo(1);
       if (failedOffline) {
         const latest = photosRef.current.find((ph) => ph.id === id);
         if (latest) void stageOfflinePhotoFile(id, latest.file);
@@ -1549,7 +1598,7 @@ export default function RecapForm({
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const saved = await loadDraftPhotos(code, token);
+      const saved = await loadDraftPhotos(code, token, undefined, undefined, draftScope);
       if (cancelled) return;
       photosRestored.current = true;
       const have = new Set(photosRef.current.map((p) => p.id));
@@ -1633,7 +1682,13 @@ export default function RecapForm({
           runReceiptRead(ph.id, ph.file, Promise.resolve(), ph.blobName);
         }
       }
-      writeDraftPhotos(code, token, photosRef.current.filter((p) => !p.unrecoverable).map(draftPhotoOf));
+      writeDraftPhotos(
+        code,
+        token,
+        photosRef.current.filter((p) => !p.unrecoverable).map(draftPhotoOf),
+        undefined,
+        draftScope,
+      );
       if (offlineAtRestore) {
         await Promise.all(
           back
@@ -1654,8 +1709,14 @@ export default function RecapForm({
 
   useEffect(() => {
     if (!photosRestored.current || submittedRef.current) return;
-    writeDraftPhotos(code, token, photos.filter((p) => !p.unrecoverable).map(draftPhotoOf));
-  }, [code, token, photos]);
+    writeDraftPhotos(
+      code,
+      token,
+      photos.filter((p) => !p.unrecoverable).map(draftPhotoOf),
+      undefined,
+      draftScope,
+    );
+  }, [code, token, photos, draftScope]);
 
   const retryOne = async (id: string) => {
     const target = photosRef.current.find(
@@ -1796,6 +1857,8 @@ export default function RecapForm({
         code,
         token,
         outcome.photos.filter((p) => !p.unrecoverable).map(draftPhotoOf),
+        undefined,
+        draftScope,
       );
     }
     if (outcome.movedIntoReceipt && !isPhotosOnly) {
@@ -1949,9 +2012,13 @@ export default function RecapForm({
       }
     }
     const offlineForValidation = isNavigatorOffline() || allFailedOffline;
+    // Photos that will go up later count, whether signal or service is down.
+    const photosForChecks = allFailedOffline
+      ? photos.map((p) => ({ ...p, failedOffline: true }))
+      : photos;
     const coBrandErr = isPhotosOnly
       ? null
-      : coBrand.validate(photos, { allowFailedOffline: offlineForValidation });
+      : coBrand.validate(photosForChecks, { allowFailedOffline: offlineForValidation });
     if (coBrandErr) return failValidation(coBrandErr, "cobrand");
     const effectiveUsedCorpoCard = isPhotosOnly ? false : usedCorpoCard;
     if (!isPhotosOnly && effectiveUsedCorpoCard == null) {
@@ -1964,13 +2031,6 @@ export default function RecapForm({
     }
     const donePhotos = photos.filter((p) => p.state === "done" && p.blobName);
     const hostDonePhotos = donePhotos.filter((p) => !isCoBrandPhotoCategory(p.category));
-    const coBrandDonePhotos = donePhotos
-      .filter((p) => isCoBrandPhotoCategory(p.category))
-      .map((p) => ({
-        blobName: p.blobName!,
-        category: p.category,
-        ...(shaOf(p) ? { sha256: shaOf(p) } : {}),
-      }));
     const offlineNow = isNavigatorOffline() || allFailedOffline;
     // Photos that FAILED must never block: a BA standing in a parking lot on
     // one bar has to be able to finish and clock out. The button label tells
@@ -2001,7 +2061,7 @@ export default function RecapForm({
     const receiptNeedForSubmit = spendNeedingReceipt(templateFields, valuesForSubmit, buckets);
     const receiptBlock = receiptSubmitBlock(
       receiptNeedForSubmit,
-      photos,
+      photosForChecks,
       offlineNow,
     );
     if (receiptBlock) {
@@ -2109,23 +2169,16 @@ export default function RecapForm({
           : hasProductsSampledMultiselect
             ? []
             : fromGrid;
+    // [] when the form asks and nothing was sold; left out when it does not ask.
     const productSalesPayload = template?.productSales
       ? Object.entries(productSales)
           .map(([productId, q]) => ({ productId, quantity: Number(q) }))
           .filter((s) => Number.isFinite(s.quantity) && s.quantity > 0)
-      : [];
+      : undefined;
     const fromSamples = engagementsFromSamplesGiven(templateFields, values);
     const typed = engagements.trim() === "" ? null : Number(engagements);
     const totalEngagements = fromSamples ?? (Number.isFinite(typed) ? typed : null);
     const submittedAt = new Date().toISOString();
-    const coBrandsBody = coBrand.payload(coBrandDonePhotos);
-
-    // One key for this tap, carried by the live send AND by any queued
-    // retry of it. If the first answer is lost on the way back, the server
-    // recognises the retry instead of filing the recap twice.
-    const pendingBefore = readPendingRecap(code);
-    const submitKey =
-      pendingBefore && pendingBefore.token === token ? pendingBefore.id : newIdempotencyKey();
 
     // The brand total read off the receipt photos, so the check can compare
     // it with the spend answer, and what the ambassador did with the notes
@@ -2136,38 +2189,48 @@ export default function RecapForm({
       : null;
     let submitCheck = recapCheckAnswers(checkItems, checkConfirmed, receiptSpend);
 
-    const queueThisSubmit = async (opts: { includeUploading?: boolean; silent?: boolean } = {}) => {
+    const before = readPendingRecap(code, undefined, submitKey);
+    // Every photo on the form goes along: the ones still uploading are sent
+    // from this phone after the answers. photosRef, because uploads finish
+    // while the checks above run.
+    const keepOnPhone = (tried: boolean) => {
       const photoFiles: Record<string, File> = {};
-      const files = photos
-        .filter(
-          (p) => (opts.includeUploading || p.state !== "uploading") && !p.unrecoverable,
-        )
-        .map((p) => {
-          if (!p.blobName) photoFiles[p.id] = p.file;
-          return {
-            id: p.id,
-            blobName: p.blobName,
+      const current = photosRef.current.filter((p) => !p.unrecoverable);
+      const files = current.map((p) => {
+        if (!p.blobName) photoFiles[p.id] = p.file;
+        return {
+          id: p.id,
+          blobName: p.blobName,
+          category: p.category,
+          ...(shaOf(p) ? { sha256: shaOf(p) } : {}),
+          filename: p.file.name || "photo.jpg",
+          contentType: browserPlayableContentType({
+            type: p.file.type,
+            name: p.file.name,
+          }),
+        };
+      });
+      const coBrandsBody = coBrand.payload(
+        current
+          .filter((p) => p.blobName && isCoBrandPhotoCategory(p.category))
+          .map((p) => ({
+            blobName: p.blobName!,
             category: p.category,
             ...(shaOf(p) ? { sha256: shaOf(p) } : {}),
-            filename: p.file.name || "photo.jpg",
-            contentType: browserPlayableContentType({
-              type: p.file.type,
-              name: p.file.name,
-            }),
-          };
-        });
-      await enqueueRecap({
+          })),
+      );
+      return enqueueRecap({
         code,
         token,
         fieldValues,
         files,
         productSamples,
-        ...(productSalesPayload.length > 0 ? { productSales: productSalesPayload } : {}),
+        ...(productSalesPayload ? { productSales: productSalesPayload } : {}),
         totalEngagements: isPhotosOnly ? null : totalEngagements,
         templateId: template?.id,
         usedCorpoCard: effectiveUsedCorpoCard,
         ...storeFields,
-        coBrands: coBrandsBody,
+        ...(coBrandsBody ? { coBrands: coBrandsBody } : {}),
         submitCheck,
         forceNew,
         shiftLabel: forceNew ? shiftLabel : undefined,
@@ -2175,14 +2238,34 @@ export default function RecapForm({
         submittedAt,
         photoFiles,
         id: submitKey,
+        draft: draftSnapshot(),
+        ...(recapOnly ? { recapOnly } : {}),
+        ...(tried ? { tried } : {}),
+        ...(opened.filed || readFiledRecap(code, token)?.key === submitKey
+          ? { filed: true }
+          : {}),
       });
-      writeShiftReceiptSnapshot(code, token, {
-        samplesCount: computeRecapSamplesCount({ productSamples, totalEngagements }),
-        photosCount: files.length,
-        filedAt: submittedAt,
-      });
-      // Draft stays until the server ACKs — flushQueuedRecap clears it.
-      if (!opts.silent) onQueued();
+    };
+    const putBack = () => {
+      if (before) writePendingRecap(before);
+      else clearPendingRecap(code, undefined, submitKey);
+    };
+    /** The recap waits on this phone: leave the form, or say that it cannot. */
+    const leaveQueued = (row: { unsaved?: true }) => {
+      if (row.unsaved) {
+        putBack();
+        setErr(NO_ROOM_MESSAGE);
+        setBusy(false);
+        setSubmitPhase("idle");
+        return;
+      }
+      // The waiting recap has these answers now, so the next "File another"
+      // starts blank. A shift draft stays until the server has the recap.
+      if (draftScope === "additional") {
+        submittedRef.current = true;
+        clearScopedDraft(code, token, draftScope);
+      }
+      onQueued();
     };
 
     // One look at the answers before they go in. Skipped offline, and it can
@@ -2235,45 +2318,59 @@ export default function RecapForm({
         postMileage: (body) =>
           postCheckinPayableMileage(code, { session: token, ...body }),
       });
-      if (offlineNow) {
-        await queueThisSubmit({ includeUploading: true });
-        setSubmitPhase("success");
-        await holdActionSuccess();
+      // A recap may not overtake an earlier one that is still waiting: the
+      // line sends them in order.
+      const mustWait =
+        offlineNow ||
+        readPendingRecaps(code).some(
+          (r) => r.id !== submitKey && r.token === token && !r.late && !r.rejected,
+        );
+      if (mustWait) {
+        leaveQueued(await keepOnPhone(false));
         return;
       }
-      const existing = pendingBefore;
-      const recapBody = {
-        session: token,
-        idempotencyKey: submitKey,
-        fieldValues,
-        files: hostDonePhotos.map((p) => ({
-          blobName: p.blobName,
-          category: p.category,
-          ...(shaOf(p) ? { sha256: shaOf(p) } : {}),
-        })),
-        productSamples,
-        ...(productSalesPayload.length > 0 ? { productSales: productSalesPayload } : {}),
-        totalEngagements: isPhotosOnly ? null : totalEngagements,
-        templateId: template?.id,
-        usedCorpoCard: effectiveUsedCorpoCard,
-        ...storeFields,
-        ...(coBrandsBody ? { coBrands: coBrandsBody } : {}),
-        ...submitCheck,
-        forceNew,
-        ...(forceNew && shiftLabel
-          ? { shiftLabel, secondShift: true }
-          : {}),
-      };
-      const posted = await postCheckinRecap(code, recapBody);
+      // On the phone first, then on the wire: whatever happens to the page in
+      // between, the recap and its key are still here.
+      const keeping = keepOnPhone(true);
+      const posted = await takeRecapTurn(code, async () => {
+        const row = await keeping;
+        return postPendingRecap(
+          row,
+          {
+            session: token,
+            idempotencyKey: submitKey,
+            fieldValues,
+            files: row.files
+              .filter((f) => f.blobName && !isCoBrandPhotoCategory(f.category))
+              .map((f) => ({
+                blobName: f.blobName,
+                category: f.category,
+                ...(f.sha256 ? { sha256: f.sha256 } : {}),
+              })),
+            productSamples,
+            ...(productSalesPayload ? { productSales: productSalesPayload } : {}),
+            totalEngagements: isPhotosOnly ? null : totalEngagements,
+            templateId: template?.id,
+            usedCorpoCard: effectiveUsedCorpoCard,
+            ...storeFields,
+            ...(row.coBrands ? { coBrands: row.coBrands } : {}),
+            ...submitCheck,
+          },
+          (body) => postCheckinRecap(code, body),
+        );
+      }).catch((): RecapPostResult => ({ ok: false, status: 0 }));
+      const row = await keeping;
       if (!posted.ok && !posted.already) {
         if (shouldQueueRecapResponse(posted.status)) {
           // No answer, a gateway page, or a server fault: the recap is fine,
           // the trip wasn't. Keep it on the phone and send it again.
-          await queueThisSubmit();
-          setSubmitPhase("success");
-          await holdActionSuccess();
+          leaveQueued(row);
           return;
         }
+        // The form stays open with the reason. A copy that was waiting before
+        // is held too, with these newer answers.
+        if (before) markRecapRejected(row, posted);
+        else clearPendingRecap(code, undefined, submitKey);
         if (posted.errorCode === "multiple_receipts") {
           const blockedSet = new Set(posted.blockedBlobs ?? []);
           const matched = photosRef.current.filter(
@@ -2299,53 +2396,58 @@ export default function RecapForm({
             );
           }
         }
-        setErr(posted.message || "Couldn't submit your recap.");
+        setErr(
+          posted.held
+            ? `${posted.message}. Your answers are saved on this phone. Contact Ignite if the change is missing.`
+            : posted.message || "Couldn't submit your recap.",
+        );
         setBusy(false);
         setSubmitPhase("idle");
         return;
       }
-      // Filed — the draft has served its purpose. Cleared before the parent
-      // unmounts this form so a later shift can't resurrect these answers.
-      submittedRef.current = true;
-      for (const id of [...retryTimers.current.keys()]) cancelAutoRetry(id);
+      // Filed. Photos that did not go along stay in the line and follow.
+      const sent = {
+        ...row,
+        files: row.files.map((f) => ({
+          ...f,
+          blobName:
+            f.blobName ?? photosRef.current.find((p) => p.id === f.id)?.blobName ?? null,
+        })),
+      };
+      const sentIds = new Set(row.files.filter((f) => f.blobName).map((f) => f.id));
+      const missing = sent.files.filter((f) => !sentIds.has(f.id));
+      const noRoom = row.unsaved && missing.some((f) => !f.blobName);
+      const kept = await settleSentRecap(
+        noRoom ? { ...sent, files: sent.files.filter((f) => sentIds.has(f.id)) } : sent,
+        sentIds,
+      );
       writeShiftReceiptSnapshot(code, token, {
         samplesCount: computeRecapSamplesCount({ productSamples, totalEngagements }),
-        photosCount: photos.filter((p) => !p.unrecoverable).length,
+        photosCount: sentIds.size,
         filedAt: submittedAt,
       });
-      clearDraft(code, token);
-      // This submit just went through. If the queued copy of the same recap
-      // had been refused earlier, lift that hold so the queue can settle
-      // (the server answers "already") instead of showing a stale failure.
-      if (existing && existing.token === token) clearRecapRejection(code);
-      // "Submit without N photos" used to throw those photos away for good.
-      // The recap is in; keep the unfinished photos on this device and send
-      // them after it — the server adds photos to the same recap. Not done
-      // for an extra-shift recap, where a re-post would file a second one.
-      const leftBehind = photos.filter((p) => !p.blobName && !p.unrecoverable);
-      if (leftBehind.length > 0 && !forceNew) {
-        try {
-          await queueThisSubmit({ includeUploading: true, silent: true });
-          void flushQueuedRecap(code);
-        } catch {
-          /* could not be stored — same outcome as before this change */
-        }
+      if (noRoom || !kept) {
+        // The only copy of those photos is this page, so it stays.
+        setErr(
+          `Your recap was sent, but ${missing.length} photo${missing.length === 1 ? " is" : "s are"} only on this page. Your phone is out of space. Keep this page open until ${missing.length === 1 ? "it uploads" : "they upload"}, then tap Submit again.`,
+        );
+        setBusy(false);
+        setSubmitPhase("idle");
+        return;
       }
+      // The draft has served its purpose. Cleared before the parent unmounts
+      // this form so a later shift can't resurrect these answers.
+      submittedRef.current = true;
+      for (const id of [...retryTimers.current.keys()]) cancelAutoRetry(id);
+      clearScopedDraft(code, token, draftScope);
+      // A reload from here on shows the shift, not this form again.
+      writeOpenRecap(code, token, null);
       setSubmitPhase("success");
       await holdActionSuccess();
       await onSubmitted();
     } catch (error) {
-      // Whatever went wrong on the way (a dropped connection, a page that
-      // was not JSON, a timeout), the answers must end up held on this
-      // phone with a way forward — never a spinner and never gone.
-      try {
-        await queueThisSubmit();
-        setSubmitPhase("success");
-        await holdActionSuccess();
-        return;
-      } catch {
-        /* could not even store it — say so below; the draft is still saved */
-      }
+      // The draft and, if the send had started, the waiting copy are still on
+      // this phone. Never a spinner, and never gone.
       setErr(
         isOfflineClockFailure({ error })
           ? "No signal. Your answers are saved on this phone — tap Submit again when you have bars."
@@ -2371,7 +2473,8 @@ export default function RecapForm({
   }
 
   const pendingClock = readPendingClock(code);
-  const pendingRecap = readPendingRecap(code);
+  // This form's own copy, once it waits. While it is being sent the button says so.
+  const pendingRecap = busy ? null : readPendingRecap(code, undefined, submitKey);
   const pendingMileage = readPendingMileage(code);
   const completenessValues = { ...values };
   if (payableMiles != null && Number.isFinite(payableMiles)) {
@@ -2390,7 +2493,7 @@ export default function RecapForm({
     photos: photos.map((p) => ({
       category: p.category,
       state: p.state,
-      failedOffline: Boolean(p.failedOffline),
+      failedOffline: Boolean(p.failedOffline) || allFailedOffline,
     })),
     hasPhotoField,
     usedCorpoCard,
@@ -2404,6 +2507,11 @@ export default function RecapForm({
     1 +
     Math.max(1, buckets.filter((b) => b.min > 0).length);
 
+  // On signal with every photo turned away: it is the photo service, not the phone.
+  const waitLabel =
+    isOffline || offlineQueuedCount > 0
+      ? "Save & send when back online"
+      : "Save & send later";
   const submitAccentBg = safeButtonAccent(accent);
   const submitAccentInk = inkOnAccent(submitAccentBg);
   const trimmedEventAddress = (eventAddress ?? "").trim();
@@ -2835,6 +2943,13 @@ export default function RecapForm({
           }}
         >
           {restoredDraftBanner(restored.current.savedAt)}
+        </p>
+      ) : null}
+      {opened.asSent ? (
+        <p role="status" style={{ ...helperText, margin: 0 }}>
+          {isPhotosOnly
+            ? "These are the photos you already sent. Add more, then save."
+            : "This is the recap you already sent. Change what you need, then submit it again."}
         </p>
       ) : null}
       {otherDraft ? (
@@ -3788,7 +3903,10 @@ export default function RecapForm({
 
       {!isPhotosOnly ? (
         <>
-          <RecapCompletenessChecklist items={completenessItems} />
+          <RecapCompletenessChecklist
+            items={completenessItems}
+            canLeavePhotos={doneCount > 0 || allFailedOffline}
+          />
 
           <RecapCheckNotes
             items={checkItems}
@@ -3846,7 +3964,7 @@ export default function RecapForm({
             successLabel={tf(lang, "Saved")}
           >
             {allFailedOffline || (isOffline && (offlineQueuedCount > 0 || doneCount > 0))
-              ? tf(lang, "Save & send when back online")
+              ? tf(lang, waitLabel)
               : failedCount + uploadingCount > 0 && doneCount > 0
                 ? `Save without ${failedCount + uploadingCount} photo${failedCount + uploadingCount === 1 ? "" : "s"}`
                 : tf(lang, "Save photos")}
@@ -3920,7 +4038,7 @@ export default function RecapForm({
               successLabel={tf(lang, "Submitted")}
             >
               {allFailedOffline || (isOffline && (offlineQueuedCount > 0 || doneCount > 0))
-                ? tf(lang, "Save & send when back online")
+                ? tf(lang, waitLabel)
                 : failedCount + uploadingCount > 0 && doneCount > 0
                   ? `Submit without ${failedCount + uploadingCount} photo${failedCount + uploadingCount === 1 ? "" : "s"}`
                   : tf(lang, "Submit recap")}

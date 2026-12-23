@@ -37,8 +37,14 @@ export type RestoredDraftPhoto = { photo: DraftPhoto; file: File | null };
 
 const tokenTail = (token: string) => token.slice(-24);
 
-export const draftPhotosKey = (code: string, token: string) =>
-  `@spark.checkin.draftPhotos/${code}/${tokenTail(token)}`;
+export type DraftScope = "shift" | "additional";
+
+/** "File another" keeps its own list, like its answers: photos of one recap
+ *  must not show up on the other. */
+export const draftPhotosKey = (code: string, token: string, scope: DraftScope = "shift") =>
+  `@spark.checkin.draftPhotos/${code}/${tokenTail(token)}${
+    scope === "additional" ? "/additional" : ""
+  }`;
 
 export const draftPhotoBlobId = (code: string, token: string, id: string) =>
   `draft/${code}/${tokenTail(token)}/${id}`;
@@ -58,10 +64,11 @@ export function readDraftPhotos(
   code: string,
   token: string,
   storage: StorageLike = liveStorage(),
+  scope: DraftScope = "shift",
 ): DraftPhoto[] {
   if (!code || !token) return [];
   try {
-    const raw = storage.getItem(draftPhotosKey(code, token));
+    const raw = storage.getItem(draftPhotosKey(code, token, scope));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
@@ -91,13 +98,15 @@ export function writeDraftPhotos(
   token: string,
   photos: DraftPhoto[],
   storage: StorageLike = liveStorage(),
+  scope: DraftScope = "shift",
 ): void {
   if (!code || !token) return;
+  const key = draftPhotosKey(code, token, scope);
   try {
-    if (photos.length === 0) storage.removeItem(draftPhotosKey(code, token));
-    else storage.setItem(draftPhotosKey(code, token), JSON.stringify(photos));
+    if (photos.length === 0) storage.removeItem(key);
+    else storage.setItem(key, JSON.stringify(photos));
   } catch (error) {
-    notifyStorageQuotaExceeded("photoDraft.writeDraftPhotos", error, draftPhotosKey(code, token));
+    notifyStorageQuotaExceeded("photoDraft.writeDraftPhotos", error, key);
   }
 }
 
@@ -163,18 +172,20 @@ export async function loadDraftPhotos(
   token: string,
   storage: StorageLike = liveStorage(),
   blobs: PhotoBlobStore = livePhotoStore(),
+  scope: DraftScope = "shift",
 ): Promise<RestoredDraftPhoto[]> {
   const out: RestoredDraftPhoto[] = [];
   const dead: string[] = [];
-  for (const photo of readDraftPhotos(code, token, storage)) {
+  for (const photo of readDraftPhotos(code, token, storage, scope)) {
     let file: File | null = null;
+    let unread = false;
     try {
       const stored = await blobs.get(draftPhotoBlobId(code, token, photo.id));
       file = stored ? await readableCopy(stored) : null;
     } catch {
-      file = null;
+      unread = true; // no answer from storage: the photo may still be there
     }
-    if (!file && !photo.blobName) {
+    if (!file && !photo.blobName && !unread) {
       dead.push(photo.id);
       continue;
     }
@@ -186,6 +197,7 @@ export async function loadDraftPhotos(
       token,
       out.map((r) => r.photo),
       storage,
+      scope,
     );
     await deleteDraftPhotoFiles(code, token, dead, blobs);
   }
@@ -197,10 +209,11 @@ export async function clearDraftPhotos(
   token: string,
   storage: StorageLike = liveStorage(),
   blobs: PhotoBlobStore = livePhotoStore(),
+  scope: DraftScope = "shift",
 ): Promise<void> {
-  const ids = readDraftPhotos(code, token, storage).map((p) => p.id);
+  const ids = readDraftPhotos(code, token, storage, scope).map((p) => p.id);
   try {
-    storage.removeItem(draftPhotosKey(code, token));
+    storage.removeItem(draftPhotosKey(code, token, scope));
   } catch {
     /* disposable */
   }

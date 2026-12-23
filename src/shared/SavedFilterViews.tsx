@@ -157,8 +157,8 @@ function Inner<T>({
       }
       showAlert(
         viewName
-          ? `Link to “${viewName}” copied.`
-          : "Filtered view link copied.",
+          ? `Link to “${viewName}” copied. It opens for people with a Spark login.`
+          : "Link copied. It opens for people with a Spark login.",
         "success",
       );
     } catch {

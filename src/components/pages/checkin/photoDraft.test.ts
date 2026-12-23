@@ -173,6 +173,19 @@ describe("draft photos survive a page reload", () => {
   });
 });
 
+describe("photos of File another", () => {
+  it("have a list of their own", () => {
+    const storage = new MemoryStorage();
+    const row = (id: string) => ({ id, blobName: null, category: null, name: `${id}.jpg`, type: "image/jpeg" });
+    writeDraftPhotos(CODE, TOKEN, [row("first")], storage);
+    writeDraftPhotos(CODE, TOKEN, [row("second")], storage, "additional");
+    expect(readDraftPhotos(CODE, TOKEN, storage).map((p) => p.id)).toEqual(["first"]);
+    expect(readDraftPhotos(CODE, TOKEN, storage, "additional").map((p) => p.id)).toEqual(["second"]);
+    writeDraftPhotos(CODE, TOKEN, [], storage, "additional");
+    expect(readDraftPhotos(CODE, TOKEN, storage).map((p) => p.id)).toEqual(["first"]);
+  });
+});
+
 describe("open recap marker", () => {
   it("remembers which recap form was open for this session", () => {
     const storage = new MemoryStorage();
