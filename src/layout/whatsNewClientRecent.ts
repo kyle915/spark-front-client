@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-23s125",
+    date: "December 23, 2026",
+    title: "Flavors with the same name are counted separately",
+    items: [
+      "When two product lines have a flavor with the same name, each demo now counts for the line that was poured. Demo counts, samples and rates for those flavors may change. Brand totals stay the same.",
+      "Reports that added both lines together under one flavor name now show each line on its own.",
+    ],
+  },
+  {
     id: "2026-12-23s122",
     date: "December 23, 2026",
     title: "Product conversion rates follow your dashboard",
