@@ -4,6 +4,7 @@ import { UploadUrlQuery } from "@/api/queries/UploadUrlQuery";
 import type { UploadUrlQuery as UploadUrlQueryType } from "@/api/queries/__generated__/UploadUrlQuery.graphql";
 import { TrainingAssetDownloadUrlQuery } from "@/api/queries/BrandTrainingStudioQueries";
 import type { BrandTrainingStudioQueriesDownloadUrlQuery as DownloadUrlQueryType } from "@/api/queries/__generated__/BrandTrainingStudioQueriesDownloadUrlQuery.graphql";
+import { isLastingMediaLink } from "@/utils/mediaLink";
 
 export type UploadedBrandAsset = {
   url: string;
@@ -31,9 +32,13 @@ function inferKind(file: File): "pdf" | "video" | "image" | "link" {
 }
 
 /**
- * Upload a brand training or prep asset (PDF, image, video) straight to GCS
- * under `training-assets/` using Spark's signed upload URL flow, then resolve
- * its public HTTPS URL via `getDownloadUrl`.
+ * Upload a brand training or prep asset (PDF, image, video) with Spark's signed
+ * upload URL flow, then ask `getDownloadUrl` for the link that gets saved.
+ *
+ * The caller saves that link and people open it weeks later, so it must be one
+ * that never ends. The API gives those for files under `products/`; files under
+ * `training-assets/` can get a link that stops after a day. The save endpoints
+ * take a web address but not a bare file key, so the key cannot be saved.
  */
 export async function uploadBrandAsset(
   file: File,
@@ -43,8 +48,9 @@ export async function uploadBrandAsset(
     throw new Error("File is too large (max 50 MB). For long videos, paste a YouTube or Vimeo link.");
   }
   const contentType = file.type || "application/octet-stream";
-  const scope = String(tenantId || "brand").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "brand";
-  const path = `training-assets/${scope}/${Date.now()}-${safeFilename(file.name)}`;
+  // The API keeps one folder under the prefix, 40 characters at most.
+  const scope = String(tenantId || "brand").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 31) || "brand";
+  const path = `products/training-${scope}/${Date.now()}-${safeFilename(file.name)}`;
 
   const upData = await fetchQuery<UploadUrlQueryType>(environment, UploadUrlQuery, {
     filePath: path,
@@ -72,13 +78,13 @@ export async function uploadBrandAsset(
     { filePath: blobName },
   ).toPromise();
 
-  const publicUrl = dlData?.getDownloadUrl;
-  if (!publicUrl) {
-    throw new Error("Uploaded file, but could not resolve its public URL.");
+  const url = dlData?.getDownloadUrl;
+  if (!url || !isLastingMediaLink(url)) {
+    throw new Error("The file uploaded, but Spark could not make a lasting link for it. Try again, or paste a link instead.");
   }
 
   return {
-    url: publicUrl,
+    url,
     blobName,
     inferredKind: inferKind(file),
     filename: file.name,

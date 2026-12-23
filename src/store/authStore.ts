@@ -196,6 +196,38 @@ export function readHydratedAuthSnapshot() {
   };
 }
 
+/**
+ * The remembered brand logo is a link the API made at sign-in, and that link
+ * can end. Ask for the current one so an old logo mends itself on page load.
+ * Shares its request with the sidebar brand list. On any failure the
+ * remembered logo stays.
+ */
+async function refreshRememberedLogo(userUuid: string): Promise<void> {
+  const { tenantUuid } = useAuthStore.getState();
+  if (!tenantUuid) return;
+  try {
+    const [{ fetchSwitchableTenants }, { default: environment }] =
+      await Promise.all([
+        import("@/hooks/useAdoptRecordTenant"),
+        import("@api/relay/environment"),
+      ]);
+    const tenants = await fetchSwitchableTenants(environment, userUuid);
+    const current = tenants.find((tenant) => tenant.uuid === tenantUuid);
+    const latest = useAuthStore.getState();
+    // Someone who switched brand or signed out meanwhile has a newer answer.
+    if (!current || latest.tenantUuid !== tenantUuid) return;
+
+    const logo = current.logo ?? null;
+    if (logo) safeSetItem("@tenantLogo", logo);
+    else safeRemoveItem("@tenantLogo");
+    if ((latest.tenantMeta?.logo ?? null) !== logo) {
+      useAuthStore.setState({ tenantMeta: { ...latest.tenantMeta, logo } });
+    }
+  } catch {
+    /* keep the remembered logo */
+  }
+}
+
 const initialSnapshot = readHydratedAuthSnapshot();
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -343,6 +375,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         },
         isAuthenticated: true,
       });
+      if (me) void refreshRememberedLogo(me.uuid);
     } catch (err) {
       const error = err as Error;
       console.error("Error loading user from storage:", error.message);

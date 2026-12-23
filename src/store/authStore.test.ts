@@ -138,3 +138,137 @@ describe("useAuthStore persisted session cleanup", () => {
     expect(storage.getItem("@membershipUuid")).toBeNull();
   });
 });
+
+describe("remembered brand logo", () => {
+  const brand = "11111111-1111-4111-8111-111111111111";
+  const oldLogo = "https://api.test/api/public/media/o/s0.old.sig/logo.png";
+  const newLogo = "https://api.test/api/public/media/o/s0.new.sig/logo.png";
+  type Row = { uuid: string; image: string | null };
+
+  /** Signs in from storage with `rows` as the API's brand list. */
+  async function openPage(rows: Row[] | (() => Promise<Row[]>)) {
+    const { resetRelayStore } = await import("@api/relay/environment");
+    resetRelayStore();
+    const storage = createMemoryStorage({
+      "@token": "good.jwt.sig",
+      "@tenantUuid": brand,
+      "@tenantId": "brand-id",
+      "@tenantSlug": "sample-brand",
+      "@tenantLogo": oldLogo,
+      "@tenantRequestUrlName": "sample-brand",
+      "@tenantCheckinCode": "SB-TEST01",
+    });
+    vi.stubGlobal("localStorage", storage);
+    const answered = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const isBrandList = String(init.body).includes("TenantQuery");
+        const json = async () => {
+          if (!isBrandList) {
+            return { data: { me: { id: "me", uuid: "user-1", email: "a@example.com" } } };
+          }
+          const list = typeof rows === "function" ? await rows() : rows;
+          return {
+            data: {
+              tenants: {
+                totalCount: list.length,
+                pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+                edges: list.map((row) => ({
+                  cursor: row.uuid,
+                  node: {
+                    id: row.uuid,
+                    uuid: row.uuid,
+                    name: "Sample",
+                    requestUrlName: "other-name",
+                    tenantSlug: "other-slug",
+                    checkinCode: "OTHER",
+                    image: row.image,
+                  },
+                })),
+              },
+            },
+          };
+        };
+        if (isBrandList) answered();
+        return { ok: true, status: 200, headers: new Headers(), json };
+      }),
+    );
+    await useAuthStore.getState().loadFromStorage();
+    await vi.waitFor(() => expect(answered).toHaveBeenCalled());
+    return storage;
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  beforeEach(() => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    useAuthStore.setState({
+      user: null,
+      token: null,
+      refreshToken: null,
+      tenantUuid: null,
+      tenantId: null,
+      tenantSlug: null,
+      tenantMeta: null,
+      isAuthenticated: false,
+    });
+    useAlertStore.setState({ alerts: [] });
+  });
+
+  it("swaps an old logo link for the current one on page load and leaves the rest alone", async () => {
+    const storage = await openPage([
+      { uuid: "22222222-2222-4222-8222-222222222222", image: "https://api.test/other.png" },
+      { uuid: brand, image: newLogo },
+    ]);
+
+    await vi.waitFor(() =>
+      expect(useAuthStore.getState().tenantMeta).toEqual({
+        logo: newLogo,
+        requestUrlName: "sample-brand",
+        checkinCode: "SB-TEST01",
+      }),
+    );
+    expect(storage.getItem("@tenantLogo")).toBe(newLogo);
+    expect(storage.getItem("@tenantCheckinCode")).toBe("SB-TEST01");
+    expect(useAuthStore.getState().tenantSlug).toBe("sample-brand");
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it("forgets a logo the brand no longer has", async () => {
+    const storage = await openPage([{ uuid: brand, image: null }]);
+    await vi.waitFor(() => expect(storage.getItem("@tenantLogo")).toBeNull());
+    expect(useAuthStore.getState().tenantMeta?.logo).toBeNull();
+  });
+
+  it("keeps the remembered logo when the brand is not in the list or the request fails", async () => {
+    const missing = await openPage([]);
+    await settle();
+    expect(missing.getItem("@tenantLogo")).toBe(oldLogo);
+    expect(useAuthStore.getState().tenantMeta?.logo).toBe(oldLogo);
+
+    const failed = await openPage(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await settle();
+    expect(failed.getItem("@tenantLogo")).toBe(oldLogo);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it("does not put the old brand's logo on a brand picked meanwhile", async () => {
+    let answer!: (rows: Row[]) => void;
+    const storage = await openPage(() => new Promise((resolve) => { answer = resolve; }));
+    await vi.waitFor(() => expect(answer).toBeTypeOf("function"));
+    useAuthStore.getState().setTenant("other-brand", "other-id", "https://api.test/other.png");
+    answer([{ uuid: brand, image: newLogo }]);
+    await settle();
+    expect(storage.getItem("@tenantLogo")).toBe("https://api.test/other.png");
+    expect(useAuthStore.getState().tenantMeta?.logo).toBe("https://api.test/other.png");
+  });
+});

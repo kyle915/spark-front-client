@@ -3167,7 +3167,7 @@ const SparkRecapInner: React.FC<{
                 <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                   {visibleFiles.slice(0, 36).map((p, i) => {
                     const source = recapDisplayUrl(p?.displayUrl || p?.file);
-                    const kind = recapFileKind(source);
+                    const kind = recapFileKind(source || p?.displayUrl || p?.file);
                     const url = recapFileUrlFresh(source);
                     const labelByKind: Record<typeof kind, string> = {
                       image: "",
@@ -3187,7 +3187,11 @@ const SparkRecapInner: React.FC<{
                     return (
                       <a
                         key={p?.uuid ?? i}
-                        href={kind === "video" || (photoSelectMode && isPhoto) ? undefined : url}
+                        href={
+                          kind === "video" || (photoSelectMode && isPhoto)
+                            ? undefined
+                            : url || undefined
+                        }
                         target={
                           kind === "video" || (photoSelectMode && isPhoto) ? undefined : "_blank"
                         }
@@ -3205,9 +3209,10 @@ const SparkRecapInner: React.FC<{
                             : kind === "video"
                               ? (event) => {
                                   event.preventDefault();
-                                  if (!rawFile) return;
+                                  const playSrc = recapVideoPlayUrl(rawFile);
+                                  if (!playSrc) return;
                                   setPlayingVideo({
-                                    playSrc: recapVideoPlayUrl(rawFile),
+                                    playSrc,
                                     fileUrl: recapFileUrl(rawFile),
                                     name: fileLabel,
                                   });

@@ -1,24 +1,13 @@
 /**
  * Spark v2 — recap file URL helper.
  *
- * recaps_recapfile.file stores relative paths like
- *   recaps/1778787257191-recap-1778787257191-1.heic
- * pointing at the GCS bucket that holds the production photos. We
- * prepend the bucket URL so <img src> can actually load them.
- *
- * Override via VITE_RECAP_FILE_BASE in .env.local if the bucket changes.
- * Default points at the existing sparkio-production bucket since the
- * cloned DB references those exact keys.
+ * The API answers with a full link for every recap photo, receipt and
+ * document, and that link is the only way to open the file. A stored file key
+ * ("recaps/<uuid>/<name>.jpg") is a name, not an address: these helpers return
+ * "" for one, and the page shows its "Photo unavailable" tile or no picture.
+ * Right after an upload, before the API has a link, show the picture from the
+ * browser's own copy (see useUploadPreviews).
  */
-
-const DEFAULT_BASE = "https://storage.googleapis.com/sparkio-production/";
-
-const getBase = (): string => {
-  const fromEnv = (import.meta as { env?: Record<string, string> }).env
-    ?.VITE_RECAP_FILE_BASE;
-  const base = fromEnv || DEFAULT_BASE;
-  return base.endsWith("/") ? base : `${base}/`;
-};
 
 const IMAGE_RE = /\.(jpe?g|png|webp|gif)(\?|#|$)/i;
 const HEIC_RE = /\.(heic|heif)(\?|#|$)/i;
@@ -215,6 +204,7 @@ export const normalizeRecapMediaUrl = (
   return `${safeHead}${query}`;
 };
 
+/** The link to open a recap file, or "" when `path` is only a file key. */
 export const recapFileUrl = (path: string | null | undefined): string => {
   if (!path) return "";
   const trimmedInput = path.trim();
@@ -227,19 +217,20 @@ export const recapFileUrl = (path: string | null | undefined): string => {
   ) {
     return normalizeRecapMediaUrl(trimmedInput);
   }
-  // Strip leading slash so prepend doesn't double up.
-  const trimmed = trimmedInput.startsWith("/")
-    ? trimmedInput.slice(1)
-    : trimmedInput;
-  return normalizeRecapMediaUrl(`${getBase()}${trimmed}`);
+  return "";
 };
 
-/** Blob path inside the recap bucket, from a relative key or a public GCS URL. */
+/** File key, from a key or a storage address. "" for any other address. */
 export const recapMediaBlob = (path: string | null | undefined): string => {
-  const url = recapFileUrl(path);
+  const url = normalizeRecapMediaUrl(path);
   if (!url) return "";
   if (!/^https?:\/\//i.test(url)) {
-    return url.replace(/^\//, "").split("?")[0]?.split("#")[0] ?? "";
+    const key = url.replace(/^\//, "").split("?")[0] ?? "";
+    try {
+      return decodeURIComponent(key);
+    } catch {
+      return key;
+    }
   }
   try {
     const parsed = new URL(url);
@@ -272,7 +263,7 @@ const graphqlOrigin = (): string => {
 /**
  * URL for an in-page <video> element. Hits the API play endpoint, which
  * 302s to a signed GCS URL with Content-Disposition: inline and a MIME
- * Chrome will attempt. Falls back to the public object URL when the API
+ * Chrome will attempt. Falls back to the link it was given when the API
  * origin is unknown.
  */
 export const recapVideoPlayUrl = (
@@ -331,7 +322,9 @@ export const pickHeroImage = (
 ): string | null => {
   for (const f of files) {
     if (!f?.file) continue;
-    if (recapFileKind(f.file) === "image") return recapFileUrlFresh(f.file);
+    if (recapFileKind(f.file) !== "image") continue;
+    const url = recapFileUrlFresh(f.file);
+    if (url) return url;
   }
   return null;
 };
