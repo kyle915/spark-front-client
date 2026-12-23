@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from "react-router";
-import type { ReactElement } from "react";
+import { useLayoutEffect, type ReactElement } from "react";
 import { useAuthStore } from "@/store/authStore";
+import { holdAppearance } from "@/theme/appearance";
 
 interface PrivateRouteProps {
   component: ReactElement;
@@ -28,6 +29,9 @@ const PrivateRoute = ({ component }: PrivateRouteProps) => {
   const storeToken = useAuthStore((s) => s.token);
   const jwtToken = storeToken ?? readStoredToken();
   const isAuth = Boolean(jwtToken);
+
+  // Before the paint, so nothing signed-in is drawn dark and then fades.
+  useLayoutEffect(() => (isAuth ? holdAppearance() : undefined), [isAuth]);
 
   if (isAuth) {
     return component;

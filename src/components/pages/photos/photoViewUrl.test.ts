@@ -3,6 +3,7 @@ import {
   buildPhotoViewShareUrl,
   hasActivePhotoGalleryFilters,
   parsePhotoViewSearchParams,
+  withCarriedDates,
   writePhotoViewSearchParams,
   type PhotoViewSnapshot,
 } from "./photoViewUrl";
@@ -116,5 +117,43 @@ describe("photoViewUrl", () => {
         store: "",
       }),
     ).toBe(true);
+  });
+});
+
+describe("exact dates picked on the dashboard", () => {
+  const dates = { startDate: "2026-07-01", endDate: "2026-09-30" };
+  const open = (address: string) => {
+    const params = new URLSearchParams(address);
+    return withCarriedDates(parsePhotoViewSearchParams(params), params, dates);
+  };
+
+  it("open Photos on those dates and go into its address", () => {
+    const params = writePhotoViewSearchParams(new URLSearchParams(), open(""));
+    expect(params.get("from")).toBe("2026-07-01");
+    expect(params.get("to")).toBe("2026-09-30");
+    expect(parsePhotoViewSearchParams(params).library).toMatchObject(dates);
+  });
+
+  it("do not change an address that names its own filters", () => {
+    expect(open("range=30").library).toBeUndefined();
+    expect(open("state=TX").library).toBeUndefined();
+    expect(open("from=2026-01-01&to=2026-01-31").library).toMatchObject({
+      startDate: "2026-01-01",
+      endDate: "2026-01-31",
+    });
+  });
+
+  it("follow the period when it says it all", () => {
+    const openOn = (address: string, period: "30d" | "90d" | "180d" | "ytd") => {
+      const params = new URLSearchParams(address);
+      return withCarriedDates(parsePhotoViewSearchParams(params), params, null, period);
+    };
+    const year = new Date().getFullYear();
+    expect(openOn("", "30d").range).toBe("30");
+    expect(openOn("", "90d")).toMatchObject({ range: "90", library: undefined });
+    expect(openOn("", "180d")).toMatchObject({ range: "90", library: undefined });
+    expect(openOn("", "ytd").library).toMatchObject({ startDate: `${year}-01-01` });
+    expect(openOn("range=90", "30d").range).toBe("90");
+    expect(openOn("range=90", "ytd").library).toBeUndefined();
   });
 });

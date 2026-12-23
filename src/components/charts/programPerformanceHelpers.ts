@@ -1,3 +1,4 @@
+import type { PeriodChange } from "@/lib/periodDelta";
 import type { ChannelLens } from "@/store/channelLensStore";
 
 export type PerformanceKpiTabKey =
@@ -570,6 +571,17 @@ export interface StageCsvSection {
   readonly rows: ReadonlyArray<ReadonlyArray<string | number | null>>;
 }
 
+/** What to say in brackets after a figure: what it is made of, then its change. */
+function briefNotes(change: PeriodChange | undefined, basis = ""): string {
+  // The same words the tile shows. A tile with no change on it adds nothing here.
+  const moved =
+    change?.text && change.kind !== "new"
+      ? change.explanation.charAt(0).toLowerCase() + change.explanation.slice(1)
+      : "";
+  const said = [basis, moved].filter(Boolean);
+  return said.length > 0 ? ` (${said.join("; ")})` : "";
+}
+
 /**
  * Formats a concise plain-text executive brief for the active ProgramPerformanceStage
  * window, channel lens, KPI headline metrics, and top breakdown rows.
@@ -588,23 +600,27 @@ export function formatStageExecutiveBrief(args: {
   /** Events with a sampled count, which the average divides by. */
   countedEvents?: number;
   avgPerEvent: number | null;
+  /** The change since the period before, as the tiles show it. */
+  changes?: Partial<
+    Record<"sampled" | "sold" | "conversion" | "events" | "avg", PeriodChange>
+  >;
   topBreakdownRows?: ReadonlyArray<{ label: string; value: number }>;
 }): string {
+  const { changes = {} } = args;
   const heading = args.sectionTitle?.trim() || "Program performance";
   const channelText = args.channelLabel.trim() || "All channels";
   const counted = args.countedEvents ?? args.totalEvents;
   const countedNote =
     counted < args.totalEvents
-      ? ` (across ${counted.toLocaleString("en-US")} ${counted === 1 ? "event" : "events"} with a count)`
+      ? `across ${counted.toLocaleString("en-US")} ${counted === 1 ? "event" : "events"} with a count`
       : "";
   const lines: string[] = [
     `${heading} — ${args.friendlyDates} (${channelText})`,
-    `Active view: ${args.activeKpiLabel}`,
-    `Consumers sampled: ${args.totalSampled.toLocaleString("en-US")}`,
-    `Units sold: ${args.sold > 0 ? args.sold.toLocaleString("en-US") : "—"}`,
-    `Conversion: ${args.convPct != null && Number.isFinite(args.convPct) ? `${args.convPct.toFixed(1)}%${args.convBase ? ` (${conversionBasePhrase(args.sold, args.convBase)})` : ""}` : "—"}`,
-    `Events run: ${args.totalEvents.toLocaleString("en-US")}`,
-    `Avg / event: ${args.avgPerEvent != null && Number.isFinite(args.avgPerEvent) ? args.avgPerEvent.toLocaleString("en-US") + countedNote : "—"}`,
+    `Consumers sampled: ${args.totalSampled.toLocaleString("en-US")}${briefNotes(changes.sampled)}`,
+    `Units sold: ${args.sold > 0 ? args.sold.toLocaleString("en-US") + briefNotes(changes.sold) : "—"}`,
+    `Conversion: ${args.convPct != null && Number.isFinite(args.convPct) ? `${args.convPct.toFixed(1)}%${briefNotes(changes.conversion, args.convBase ? conversionBasePhrase(args.sold, args.convBase) : "")}` : "—"}`,
+    `Events run: ${args.totalEvents.toLocaleString("en-US")}${briefNotes(changes.events)}`,
+    `Avg / event: ${args.avgPerEvent != null && Number.isFinite(args.avgPerEvent) ? args.avgPerEvent.toLocaleString("en-US") + briefNotes(changes.avg, countedNote) : "—"}`,
   ];
 
   const topRows = (args.topBreakdownRows ?? [])

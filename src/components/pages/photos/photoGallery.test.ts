@@ -10,6 +10,8 @@ import {
   storeLabel,
   type GalleryPhoto,
 } from "./photoGallery";
+import { computeSnapshotHorizon } from "../client-dashboard/clientSnapshotHelpers";
+import { buildReportsRange, ymdLocal } from "../reports/sparkReportsHelpers";
 
 const photo: GalleryPhoto = {
   id: "1",
@@ -49,10 +51,25 @@ describe("photo gallery", () => {
   it("turns a range key into inclusive dates", () => {
     const today = new Date(2026, 10, 10);
     expect(rangeDates("30", today)).toEqual({
-      startDate: "2026-10-11",
+      startDate: "2026-10-12",
       endDate: "2026-11-10",
     });
     expect(rangeDates("all", today)).toEqual({ startDate: null, endDate: null });
+  });
+
+  it("covers the same days as the dashboard and Reports", () => {
+    const today = new Date(2026, 11, 23, 9);
+    for (const [key, horizon] of [["30", "30d"], ["90", "90d"]] as const) {
+      const { startDate, endDate } = computeSnapshotHorizon(horizon, today);
+      expect(rangeDates(key, today)).toEqual({ startDate, endDate });
+    }
+    for (const key of ["30", "90"] as const) {
+      const { start, end } = buildReportsRange(key, "", "", today);
+      expect(rangeDates(key, today)).toEqual({
+        startDate: ymdLocal(start),
+        endDate: ymdLocal(end),
+      });
+    }
   });
 
   it("drops the leading date from walk-up event names", () => {

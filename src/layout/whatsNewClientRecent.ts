@@ -14,6 +14,36 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-23s121",
+    date: "December 23, 2026",
+    title: "Your dashboard's dates on Reports and Photos, and time to undo",
+    items: [
+      "Pick a period on your dashboard, such as last month, last quarter or this year, and Reports and Photos open on the same dates. 30 days and 90 days on Photos cover the same days as your dashboard.",
+      "Home tells you when recaps are waiting for your review, on its own line next to your approvals.",
+      "If you approve a request by mistake, press Undo in the next few seconds. The page or panel you approved it from stays open.",
+      "On a phone, every button for the photos you choose fits on the screen.",
+      "In the dashboard's Export menu, Copy link to this view says who can open it: people with a Spark login. Copy brief includes how each number changed from the period before.",
+    ],
+  },
+  {
+    id: "2026-12-23s120",
+    date: "December 23, 2026",
+    title: "Buyer packs",
+    items: [
+      "The page you send a retail buyer is now called a buyer pack everywhere. It carries your brand's name.",
+      "When you build one from Reports, it covers the dates you are looking at and shows the day its link works until. Your list of buyer packs shows that day too.",
+    ],
+  },
+  {
+    id: "2026-12-23s119",
+    date: "December 23, 2026",
+    title: "Product sales in plain words",
+    items: [
+      "When a recap gives one sales total for several products, a product no longer shows \"0 sold\" beside a conversion rate. The dashboard says the rate comes from shared sales totals. The scorecard, its downloads and buyer packs leave the sold count out.",
+      "Spark opens light from the first moment, without a dark flash. If you chose dark, it opens dark.",
+    ],
+  },
+  {
     id: "2026-12-22s118",
     date: "December 22, 2026",
     title: "One clean results page",

@@ -186,7 +186,7 @@ export function SharedDeckEngagementStrip({
       out.push({
         key: `deck:${d.uuid}`,
         kind: "deck",
-        title: d.title || "Buyer Pitch Deck",
+        title: d.title || "Buyer pack",
         subtitle: context || null,
         views: d.viewCount,
         inquiries: inqCount,
@@ -230,13 +230,13 @@ export function SharedDeckEngagementStrip({
     if (!embedded) return null;
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs" style={{ color: "var(--spark-text-meta)" }}>
-        <span>No buyer deck opens or retail buyer inquiries recorded yet.</span>
+        <span>No buyer pack opens or retail buyer inquiries recorded yet.</span>
         <Link
           to="/buyer-report?deck=1"
           className="font-medium underline underline-offset-2"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          Open Buyer Decks
+          Open buyer packs
         </Link>
       </div>
     );
@@ -339,7 +339,7 @@ export function SharedDeckEngagementStrip({
             className="inline-flex items-center gap-1 text-xs font-medium no-underline transition hover:opacity-80"
             style={{ color: "var(--spark-text-secondary)" }}
           >
-            <span>Manage decks</span>
+            <span>Manage buyer packs</span>
             <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
           </Link>
         </div>

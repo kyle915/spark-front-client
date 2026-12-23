@@ -6,10 +6,13 @@
  * anonymous note — a kind and a short detail, never a name or number — so a
  * lead can see "photo uploads are failing at this store today".
  *
- * Strictly fire-and-forget: it must never slow the ambassador down, throw,
- * or queue. If it can't be sent (no signal — often the very reason for the
- * failure) it is simply dropped.
+ * It must never slow the ambassador down, throw, or queue. If it can't be
+ * sent (no signal — often the very reason for the failure) it is simply
+ * dropped. Resolves true only when it was accepted, for the two notes the
+ * ambassador sends on purpose (hours, wrong store).
  */
+import { timedFetch } from "./timedFetch";
+
 export type FieldIssueKind =
   | "photo_upload_failed"
   | "gps_denied"
@@ -28,7 +31,7 @@ export type FieldIssueKind =
   | "wrong_store_flagged";
 
 /** Same kind + detail is reported at most once per page life. */
-const sent = new Set<string>();
+const sent = new Map<string, Promise<boolean>>();
 
 export const fieldIssueBody = (
   kind: FieldIssueKind,
@@ -48,25 +51,34 @@ export function reportFieldIssue(opts: {
   kind: FieldIssueKind;
   detail?: string;
   session?: string | null;
-}): void {
+}): Promise<boolean> {
   try {
-    if (!opts.origin || !opts.code) return;
+    if (!opts.origin || !opts.code) return Promise.resolve(false);
     const detail = opts.detail ?? "";
     const key = `${opts.code}|${opts.kind}|${detail}`;
-    if (sent.has(key)) return;
-    sent.add(key);
+    const before = sent.get(key);
+    if (before) return before;
     const url = `${opts.origin}/api/public/checkin/${encodeURIComponent(opts.code)}/client-event`;
-    const body = fieldIssueBody(opts.kind, detail, opts.session);
-    void fetch(url, {
+    const report = timedFetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body,
+      body: fieldIssueBody(opts.kind, detail, opts.session),
       keepalive: true,
-    }).catch(() => {
-      /* dropped — reporting is best-effort */
-    });
+    }).then(
+      (res) => res.ok,
+      () => false,
+    );
+    sent.set(key, report);
+    if (opts.kind === "hours_reported" || opts.kind === "wrong_store_flagged") {
+      // The ambassador is told when these fail, and may send them again.
+      void report.then((ok) => {
+        if (!ok) sent.delete(key);
+      });
+    }
+    return report;
   } catch {
     /* never let reporting become a second problem */
+    return Promise.resolve(false);
   }
 }
 

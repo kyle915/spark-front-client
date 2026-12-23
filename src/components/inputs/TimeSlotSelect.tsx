@@ -18,6 +18,7 @@ import { TIME_SLOTS } from "./timeSlots";
 type Props = {
   value: string;
   onChange: (next: string) => void;
+  id?: string;
   className?: string;
   style?: React.CSSProperties;
   disabled?: boolean;
@@ -33,6 +34,7 @@ type Props = {
 const TimeSlotSelect: React.FC<Props> = ({
   value,
   onChange,
+  id,
   className,
   style,
   disabled,
@@ -50,6 +52,7 @@ const TimeSlotSelect: React.FC<Props> = ({
       : TIME_SLOTS;
   return (
     <select
+      id={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}

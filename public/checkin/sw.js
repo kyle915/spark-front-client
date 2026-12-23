@@ -24,8 +24,10 @@ const MEDIA_CACHE = "spark-checkin-media-v1";
 const MEDIA_CACHE_LIMIT = 16;
 // Hashed Vite chunks under /assets/* get their own FIFO-bounded cache so
 // repeated deploys cannot accumulate stale bundles without bound on iOS Safari.
+// The check-in page alone uses about 60, and a file dropped here is a screen
+// that cannot open without signal.
 const ASSETS_CACHE = "spark-checkin-assets-v1";
-const ASSETS_CACHE_LIMIT = 48;
+const ASSETS_CACHE_LIMIT = 150;
 const KEEP = [CACHE, ASSETS_CACHE, PREVIEW_CACHE, TRAINING_CACHE, MEDIA_CACHE];
 // A navigation that has not answered by now falls back to the cached shell.
 // Network-first with no deadline meant one bar of signal held a reload on a

@@ -12,6 +12,42 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-23s121o",
+    date: "December 23, 2026",
+    title: "Check-in works on a weak signal",
+    staffOnly: true,
+    items: [
+      "If the signal drops, an ambassador can still check in, check out, and open and fill in a recap. It all waits on their phone, photos included, and sends when the signal is back and the page is open.",
+      "Edit recap opens with the answers already sent. On a different phone, it says first that sending replaces the earlier recap. File another recap keeps its own answers and photos.",
+      "The receipt shows how many photos are in and how many are still sending. A late photo is added to the recap it belongs to, and anything you corrected in the meantime stays.",
+      "A recap or photo that is turned down stays on the phone, to fix, try again or discard.",
+      "Reported hours and a wrong store say sent only once they have arrived. If the page cannot load, it shows a Try again button.",
+    ],
+  },
+  {
+    id: "2026-12-23s120o",
+    date: "December 23, 2026",
+    title: "Approve Clean, and a recap list that keeps your place",
+    staffOnly: true,
+    items: [
+      "Approve Clean approves only the clean recaps in the list on screen, and tells you how many first. It works on lists of more than 50, and waits while a new search, store or date range loads.",
+      "Clicking Recaps or switching brands opens a fresh list. Approving a recap partway down keeps your place.",
+      "When nothing from the last 30 days needs review, Recaps says how many older recaps are waiting. Show all dates brings them up.",
+      "J, K and the arrow keys move from row to row, also right after you tick a recap. Enter opens the row, or presses the button you are on.",
+    ],
+  },
+  {
+    id: "2026-12-23s119o",
+    date: "December 23, 2026",
+    title: "Missing recaps and Needs you",
+    staffOnly: true,
+    items: [
+      "On Missing Recaps, click an ambassador's name for their phone and email, or use Copy chase list to paste the list on screen into a message. The Nudge buttons are gone, because they only reached the retired phone app.",
+      "Needs you checks missing recaps and stores to rebook again each time you switch brands. Review there opens recaps of every date.",
+      "Export on the dashboard waits until the dates you picked have loaded, so the file matches the screen.",
+    ],
+  },
+  {
     id: "2026-12-22s119o",
     date: "December 22, 2026",
     title: "Ambassadors no longer sign in",
@@ -348,6 +384,12 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-23s121",
+  "2026-12-23s121o",
+  "2026-12-23s120",
+  "2026-12-23s120o",
+  "2026-12-23s119o",
+  "2026-12-23s119",
   "2026-12-22s119o",
   "2026-12-22s118",
   "2026-12-22s118o",

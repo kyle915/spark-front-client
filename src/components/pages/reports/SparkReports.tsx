@@ -96,6 +96,7 @@ import {
   normalizeSharedPeriod,
   periodToScorecardRangeKey,
   useReportingPeriodStore,
+  type ReportingDates,
 } from "@/store/reportingPeriodStore";
 import {
   TerritoryScopeOverrideProvider,
@@ -161,7 +162,7 @@ import { foldToOther } from "@/lib/sparkChart";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useSparkRole from "@/hooks/useSparkRole";
 import { SparkMark } from "@/recap/SparkMark";
-import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { useConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
 import {
   KpiDeltaBadge,
@@ -1720,6 +1721,16 @@ export function ProgramReportBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read initial URL params once on mount
     [],
   );
+  // Dates picked on the dashboard open here as they are. An address that names its own dates wins.
+  const [carriedDates, setCarriedDates] = useState<ReportingDates | null>(() =>
+    embedded ||
+    mappedInitialRange ||
+    initialUrlPatch.range ||
+    initialUrlPatch.from ||
+    initialUrlPatch.to
+      ? null
+      : useReportingPeriodStore.getState().dates,
+  );
   const stickyKey = `@spark.view.reports/${tenantId || "all"}`;
   const [stickyRangeKey, setStickyRangeKey] = useStickyState<RangeKey>(
     `${stickyKey}/range`,
@@ -1732,6 +1743,7 @@ export function ProgramReportBody({
   const [sessionRangeKey, setSessionRangeKey] = useState<RangeKey | null>(() => {
     if (explicitUrlRange) return explicitUrlRange;
     if (embedded && mappedInitialRange) return mappedInitialRange;
+    if (carriedDates) return "custom";
     if (initialSharedRange) return initialSharedRange;
     return null;
   });
@@ -1756,15 +1768,42 @@ export function ProgramReportBody({
   );
   const isYmd = (raw: unknown) =>
     typeof raw === "string" && (raw === "" || /^\d{4}-\d{2}-\d{2}$/.test(raw)) ? raw : null;
-  const [customFrom, setCustomFrom] = useStickyState<string>(
+  const [savedFrom, setSavedFrom] = useStickyState<string>(
     `${stickyKey}/from`,
     initialUrlPatch.from ?? "",
     isYmd,
   );
-  const [customTo, setCustomTo] = useStickyState<string>(
+  const [savedTo, setSavedTo] = useStickyState<string>(
     `${stickyKey}/to`,
     initialUrlPatch.to ?? "",
     isYmd,
+  );
+  const customFrom = carriedDates?.startDate ?? savedFrom;
+  const customTo = carriedDates?.endDate ?? savedTo;
+  // Changing one end keeps the other, and from then on these are the dates this page remembers.
+  // A ref, because both ends are often set in one go and the second must not undo the first.
+  const carriedRef = useRef(carriedDates);
+  const keepCarriedDates = useCallback(() => {
+    const dates = carriedRef.current;
+    if (!dates) return;
+    carriedRef.current = null;
+    setCarriedDates(null);
+    setSavedFrom(dates.startDate);
+    setSavedTo(dates.endDate);
+  }, [setSavedFrom, setSavedTo]);
+  const setCustomFrom = useCallback(
+    (next: string) => {
+      keepCarriedDates();
+      setSavedFrom(next);
+    },
+    [keepCarriedDates, setSavedFrom],
+  );
+  const setCustomTo = useCallback(
+    (next: string) => {
+      keepCarriedDates();
+      setSavedTo(next);
+    },
+    [keepCarriedDates, setSavedTo],
   );
   const [comparePrior, setComparePrior] = useStickyState<boolean>(
     `${stickyKey}/comparePrior`,
@@ -2310,11 +2349,13 @@ function ProgramReportBodyInner({
     },
     [],
   );
+  // A custom range is already named by its dates.
+  const rangeWithDates =
+    rangeKey === "custom" && !customIncomplete && !embedded
+      ? range.label
+      : `${range.label} (${startYmd} → ${endYmd})`;
   const brandTitle =
-    askAiSubjectFromTenant({
-      name: null,
-      requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
-    }) || "Program";
+    tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || "Program";
 
   const collectExportPayload = async () => {
     if (!tenantId) return null;
@@ -2624,7 +2665,7 @@ function ProgramReportBodyInner({
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent text-spark-text transition hover:bg-spark-surface-2 disabled:opacity-45 disabled:cursor-not-allowed"
           >
             <Lock size={13.5} strokeWidth={1.75} className="text-spark-meta" aria-hidden />
-            <span>Share a frozen copy</span>
+            <span>Buyer pack: share a frozen copy</span>
           </button>
           </CanEdit>
 
@@ -2686,9 +2727,9 @@ function ProgramReportBodyInner({
           setBuyerPackOpen(true);
         }}
         disabled={!tenantId}
-        title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
+        title="Build a buyer pack for one chain: a share link and a PDF"
       >
-        Generate buyer readout
+        Build buyer pack
       </SparkPrimaryButton>
       </CanEdit>
     </>
@@ -2733,7 +2774,7 @@ function ProgramReportBodyInner({
           >
             <div>
               <p className="text-xs font-medium" style={{ color: "#6b7280" }}>
-                Program performance report · {range.label} ({startYmd} → {endYmd})
+                Program performance report · {rangeWithDates}
               </p>
               <h1 className="display text-2xl font-semibold mt-0.5">
                 {brandTitle}
@@ -3160,7 +3201,7 @@ function ProgramReportBodyInner({
               <div>
                 <h2 className="spark-section-title">Program performance summary</h2>
                 <p className="spark-section-note tab-num">
-                  {range.label} ({startYmd} → {endYmd})
+                  {rangeWithDates}
                   {comparePrior ? ` · vs ${priorShortLabel}` : ""}
                 </p>
                 {changeNote ? (
@@ -3176,7 +3217,7 @@ function ProgramReportBodyInner({
                   card={{
                     kind: "kpi-snapshot",
                     brandName: brandTitle,
-                    periodLabel: `${range.label} (${startYmd} → ${endYmd})`,
+                    periodLabel: rangeWithDates,
                     comparisonLabel: comparePrior ? "Compared to prior window" : null,
                     tiles: [
                       {

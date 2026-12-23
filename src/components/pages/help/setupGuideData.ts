@@ -47,7 +47,7 @@ export const SETUP_GUIDE_TRACKS: readonly SetupGuideTrack[] = [
     eyebrow: "Admin Preview · Fictional Demo Workspace",
     title: "Interactive Sample Brand Sandbox (Admin Only)",
     summary:
-      "Internal Ignite-admin preview of Program Reports, StoreSheet, Shelf & Voice, Photo Wall, Ask Spark, and Buyer QBR Decks using fictional brand Meadowlark Botanicals and made-up store data — staged for a future public launch.",
+      "Internal Ignite-admin preview of Program Reports, StoreSheet, Shelf & Voice, Photo Wall, Ask Spark, and buyer packs using fictional brand Meadowlark Botanicals and made-up store data — staged for a future public launch.",
     estimatedMinutes: 3,
     primaryTo: "/sandbox",
     primaryLabel: "Open Admin Sandbox Preview",
@@ -68,7 +68,7 @@ export const SETUP_GUIDE_TRACKS: readonly SetupGuideTrack[] = [
       {
         title: "Try Ask Spark & export a real 16:9 PowerPoint (.pptx)",
         detail:
-          "Open Ask Spark from the top sandbox bar to test grounded Q&A, then switch to Buyer QBR Deck and download a native PowerPoint deck.",
+          "Open Ask Spark from the top sandbox bar to test grounded Q&A, then switch to Buyer pack and download a native PowerPoint deck.",
       },
     ],
     tips: [
@@ -119,31 +119,31 @@ export const SETUP_GUIDE_TRACKS: readonly SetupGuideTrack[] = [
     id: "buyer-deck",
     category: "brand",
     eyebrow: "Buyer Meetings · Line Reviews",
-    title: "One-Click Retail Buyer QBR / Line-Review Deck",
+    title: "Buyer pack for a retailer meeting",
     summary:
       "Turn filtered store velocity, US footprint maps, 4-week POS lift halos, Shelf OSA, and curated field photos into a live buyer link and editable 16:9 PowerPoint (.pptx).",
     estimatedMinutes: 4,
     primaryTo: "/buyer-report?deck=1",
-    primaryLabel: "Open Buyer Deck Builder",
+    primaryLabel: "Open buyer packs",
     steps: [
       {
         title: "Pin your strongest field & shelf photos on the Photo Wall",
         detail:
-          "Star hero activation shots on /photo-wall so your Buyer QBR Deck automatically leads with verified visual proof.",
+          "Star hero activation shots on /photo-wall so your buyer pack automatically leads with verified visual proof.",
         to: "/photo-wall",
         ctaLabel: "Curate Photo Wall",
       },
       {
         title: "Filter to the exact retailer or region for your buyer meeting",
         detail:
-          "On /buyer-report, narrow by Retailer Banner (e.g. Whole Foods Market), Market (e.g. TX), or Date Window — the deck inherits your exact slice.",
+          "On /buyer-report, narrow by Retailer Banner (e.g. Whole Foods Market), Market (e.g. TX), or Date Window — the buyer pack uses the same slice.",
         to: "/buyer-report?deck=1",
-        ctaLabel: "Open Deck Builder",
+        ctaLabel: "Open buyer packs",
       },
       {
         title: "Share a live buyer link or export native PowerPoint (.pptx)",
         detail:
-          "Optionally add a buyer name, intro note, passcode, and toggle cost visibility. Click Share Link for a live web deck, or Download PowerPoint (.pptx) for Keynote / PowerPoint / Google Slides.",
+          "Optionally add a buyer name, intro note, passcode, and toggle cost visibility. Click Share Link for a live web page, or Download PowerPoint (.pptx) for Keynote / PowerPoint / Google Slides.",
       },
     ],
   },

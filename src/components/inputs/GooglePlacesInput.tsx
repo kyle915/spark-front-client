@@ -26,6 +26,8 @@ type Props = {
   value: string;
   onChange: (v: string) => void;
   onResolved?: (place: ResolvedPlace) => void;
+  /** Lets a label outside point at the box. */
+  id?: string;
   placeholder?: string;
   className?: string;
   style?: React.CSSProperties;
@@ -45,6 +47,7 @@ export default function GooglePlacesInput({
   value,
   onChange,
   onResolved,
+  id,
   placeholder,
   className,
   style,
@@ -59,7 +62,8 @@ export default function GooglePlacesInput({
   const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(
     null,
   );
-  const inputId = useId();
+  const ownId = useId();
+  const inputId = id ?? ownId;
   const freeTextChosenRef = useRef(false);
 
   useEffect(() => {

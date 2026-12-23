@@ -67,9 +67,7 @@ import { CustomRecapsListQuery } from "@/api/queries/CustomRecapsListQuery";
 import type { CustomRecapsListQuery as CustomRecapsListQueryType } from "@api/queries/__generated__/CustomRecapsListQuery.graphql";
 import { RecapListKindsQuery } from "@/api/queries/RecapListKindsQuery";
 import type { RecapListKindsQuery as RecapListKindsQueryType } from "@api/queries/__generated__/RecapListKindsQuery.graphql";
-import { RECAPS_PAGE_SIZE } from "@/recap/unifiedRecapsFetch";
-
-const APPROVALS_FIRST = Math.max(200, RECAPS_PAGE_SIZE);
+import { APPROVALS_FIRST } from "./recapsToReview";
 
 const EMPTY_LEGACY_PAGE: RecapsListQueryType["response"] = {
   recaps: {
@@ -256,6 +254,12 @@ const ApprovalsKeyboardTriageFooter: React.FC<{
   );
 };
 
+/** The list with the store beside it. In a side panel there is only room for one column. */
+const queueGridClass = (embedded: boolean): string =>
+  embedded
+    ? "grid grid-cols-1 gap-6 items-start"
+    : "grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start";
+
 /* ─────────────────── row ─────────────────── */
 
 const ApprovalRow: React.FC<{
@@ -305,6 +309,17 @@ const ApprovalRow: React.FC<{
   const viewOnly = useViewOnly();
   const hasPhotos = Boolean(row.heroImage) || row.fileCount > 0;
   const numberParts = approvalNumberParts(row.numbers);
+  // Under the note box while it is open, so the reason is next to where it is fixed.
+  const errorLine = error ? (
+    <p
+      id={`client-feedback-error-${row.kind}-${row.id}`}
+      className="text-xs m-0"
+      style={{ color: "var(--spark-danger, var(--spark-flag-ink))" }}
+      role="alert"
+    >
+      {error}
+    </p>
+  ) : null;
 
   const submitFeedback = useCallback(
     (comment: string) => {
@@ -498,15 +513,7 @@ const ApprovalRow: React.FC<{
             ))}
           </p>
         )}
-        {error && (
-          <p
-            className="text-[12px] mt-1.5"
-            style={{ color: "var(--spark-danger, var(--spark-flag-ink))" }}
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
+        {feedbackOpen ? null : errorLine}
       </div>
 
       </div>
@@ -654,8 +661,11 @@ const ApprovalRow: React.FC<{
               if (error) setError(null);
             }}
             placeholder="e.g. Missing close-up of endcap display, or please double-check units sold…"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `client-feedback-error-${row.kind}-${row.id}` : undefined}
             className="w-full rounded-xl px-3 py-2 text-sm resize-y bg-spark-bg border border-spark-border text-spark-text"
           />
+          {errorLine}
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
@@ -745,7 +755,8 @@ const ClientApprovalsInner: React.FC<{
   scope: ActiveTerritoryScope;
   onResetToNational: () => void;
   onCountChange?: (count: number) => void;
-}> = ({ scope, onResetToNational, onCountChange }) => {
+  embedded: boolean;
+}> = ({ scope, onResetToNational, onCountChange, embedded }) => {
   const { tenantId } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -847,6 +858,7 @@ const ClientApprovalsInner: React.FC<{
               scope={scope}
               onResetToNational={onResetToNational}
               onCountChange={onCountChange}
+              embedded={embedded}
             />
           )}
         </ApprovalsCustomGate>
@@ -867,6 +879,7 @@ const ClientApprovalsMerged: React.FC<{
   scope: ActiveTerritoryScope;
   onResetToNational: () => void;
   onCountChange?: (count: number) => void;
+  embedded: boolean;
 }> = ({
   data,
   customData,
@@ -877,6 +890,7 @@ const ClientApprovalsMerged: React.FC<{
   scope,
   onResetToNational,
   onCountChange,
+  embedded,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -1400,7 +1414,7 @@ const ClientApprovalsMerged: React.FC<{
     : null;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
+    <div className={queueGridClass(embedded)}>
       <div className="min-w-0">
       <div className="spark-card mb-3 px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-xs text-spark-secondary">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -2054,6 +2068,15 @@ const RequestApprovalRow: React.FC<{
 
   const age = ageLabel(row.pendingHours);
   const breached = (row.pendingHours ?? 0) >= 72;
+  const errorLine = error ? (
+    <p
+      className="text-xs m-0"
+      style={{ color: "var(--spark-danger, var(--spark-flag-ink))" }}
+      role="alert"
+    >
+      {error}
+    </p>
+  ) : null;
 
   return (
     <li
@@ -2145,15 +2168,7 @@ const RequestApprovalRow: React.FC<{
           <p className="text-[12px] mt-0.5 text-spark-meta">
             {[row.typeLabel, row.requester].filter(Boolean).join(" · ")}
           </p>
-          {error && (
-            <p
-              className="text-[12px] mt-1.5"
-              style={{ color: "var(--spark-danger, var(--spark-flag-ink))" }}
-              role="alert"
-            >
-              {error}
-            </p>
-          )}
+          {declineOpen ? null : errorLine}
         </div>
 
         <div
@@ -2269,6 +2284,7 @@ const RequestApprovalRow: React.FC<{
             rows={2}
             className="w-full text-sm rounded-xl px-3 py-2 resize-y bg-spark-bg text-spark-text border border-spark-border"
           />
+          {errorLine}
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
@@ -2301,7 +2317,10 @@ const ClientRequestApprovalsInner: React.FC<{
   scope: ActiveTerritoryScope;
   onResetToNational: () => void;
   onCountChange?: (count: number) => void;
-}> = ({ scope, onResetToNational, onCountChange }) => {
+  /** Told when someone approves or declines, so the page stays on their tab. */
+  onDecide: () => void;
+  embedded: boolean;
+}> = ({ scope, onResetToNational, onCountChange, onDecide, embedded }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { tenantId } = useAuthStore();
@@ -2330,6 +2349,7 @@ const ClientRequestApprovalsInner: React.FC<{
       decision: RequestDecision,
       declineReason?: string | null,
     ) => {
+      onDecide();
       setDecidedIds((prev) => {
         const next = new Set(prev);
         next.add(row.id);
@@ -2348,7 +2368,7 @@ const ClientRequestApprovalsInner: React.FC<{
       });
       void refreshSidebarCounts(environment, tenantId);
     },
-    [tenantId],
+    [tenantId, onDecide],
   );
 
   // Only pending requests are listed, so ask the server for just those
@@ -2697,6 +2717,7 @@ const ClientRequestApprovalsInner: React.FC<{
   const approveRequestOptimistic = useCallback(
     (row: PendingRequest) => {
       if (pendingReqApprovalsRef.current.has(row.id)) return;
+      onDecide();
       setDecidedIds((prev) => {
         const next = new Set(prev);
         next.add(row.id);
@@ -2777,7 +2798,7 @@ const ClientRequestApprovalsInner: React.FC<{
         },
       });
     },
-    [approveOneRequest, handleDecided],
+    [approveOneRequest, handleDecided, onDecide],
   );
 
   useEffect(() => {
@@ -2938,7 +2959,7 @@ const ClientRequestApprovalsInner: React.FC<{
     : null;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
+    <div className={queueGridClass(embedded)}>
       <div className="space-y-3 min-w-0">
       <div className="spark-card px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
         <LeafTabs
@@ -3313,12 +3334,12 @@ const SidebarCountsSync: React.FC<{
   return null;
 };
 
-const ApprovalsQueueSkeleton: React.FC = () => (
+const ApprovalsQueueSkeleton: React.FC<{ embedded: boolean }> = ({ embedded }) => (
   <div
     data-testid="client-approvals-split-skeleton"
     aria-busy="true"
     aria-label="Loading your approvals"
-    className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start"
+    className={queueGridClass(embedded)}
   >
     <div className="min-w-0 space-y-3">
       <div className="spark-card px-3 py-2.5 flex items-center justify-between gap-2">
@@ -3452,6 +3473,10 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
     }
   }, [urlTab, tab]);
 
+  // Deciding something counts as picking the tab. Leaving it would send a
+  // waiting approval at once, with no time left to undo it.
+  const keepTab = useCallback(() => setUserPickedTab(true), []);
+
   const updateTab = useCallback(
     (next: "requests" | "recaps", userInitiated: boolean) => {
       if (userInitiated) setUserPickedTab(true);
@@ -3563,18 +3588,21 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
   );
 
   const tabChildren = (
-    <Suspense fallback={<ApprovalsQueueSkeleton />}>
+    <Suspense fallback={<ApprovalsQueueSkeleton embedded={embedded} />}>
       {tab === "requests" ? (
         <ClientRequestApprovalsInner
           scope={scope}
           onResetToNational={resetToNational}
           onCountChange={setRequestsCount}
+          onDecide={keepTab}
+          embedded={embedded}
         />
       ) : (
         <ClientApprovalsInner
           scope={scope}
           onResetToNational={resetToNational}
           onCountChange={setRecapsCount}
+          embedded={embedded}
         />
       )}
     </Suspense>
@@ -3617,7 +3645,7 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
         key={scopeKey}
         fallback={tabChildren}
       >
-        <Suspense fallback={<ApprovalsQueueSkeleton />}>
+        <Suspense fallback={<ApprovalsQueueSkeleton embedded={embedded} />}>
           <ClientApprovalsOverviewHydrator
             scope={scope}
             onRecapsCountSeed={handleSeedRecapsCount}

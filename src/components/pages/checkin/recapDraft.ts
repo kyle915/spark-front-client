@@ -10,11 +10,22 @@
  * Photos stay in photoDraft.ts (compressed bytes in IndexedDB). This module
  * only remembers that they exist, including blob names that already uploaded.
  */
-import type { StorageLike } from "./offlineClock";
-import { liveStorage } from "./offlineRecap";
-import { clearDraftPhotos, readDraftPhotos, type DraftPhoto } from "./photoDraft";
+import { newIdempotencyKey, type StorageLike } from "./offlineClock";
+import {
+  livePhotoStore,
+  liveStorage,
+  pendingRecapToDraftFields,
+  readFiledRecap,
+  readPendingRecaps,
+} from "./offlineRecap";
+import {
+  clearDraftPhotos,
+  readDraftPhotos,
+  type DraftPhoto,
+  type DraftScope,
+} from "./photoDraft";
 
-export type DraftScope = "shift" | "additional";
+export type { DraftScope } from "./photoDraft";
 
 export type StoreIdentityDraft = {
   name: string;
@@ -41,6 +52,11 @@ export type RecapDraft = {
   /** Metadata only. Bytes stay in the photo draft store. */
   photos?: DraftPhoto[];
   coBrands?: CoBrandDraft;
+  /** The key this form is sent with. Kept with the answers, so a form that is
+   *  reopened after its send was cut off is not filed as a second recap. */
+  submitKey?: string;
+  /** These answers change a recap that is already filed. */
+  filed?: boolean;
 };
 
 export const draftTokenTail = (token: string) => token.slice(-24);
@@ -84,6 +100,8 @@ export function asRecapDraft(raw: unknown): RecapDraft | null {
     ...(d.store ? { store: d.store } : {}),
     ...(Array.isArray(d.photos) ? { photos: d.photos } : {}),
     ...(d.coBrands ? { coBrands: d.coBrands } : {}),
+    ...(typeof d.submitKey === "string" && d.submitKey ? { submitKey: d.submitKey } : {}),
+    ...(d.filed === true ? { filed: true } : {}),
   };
 }
 
@@ -131,7 +149,35 @@ export function clearDraft(code: string, token: string, storage?: StorageLike): 
   } catch {
     /* the draft is disposable */
   }
-  if (!storage) void clearDraftPhotos(code, token);
+  if (!storage) {
+    void clearDraftPhotos(code, token);
+    void clearDraftPhotos(code, token, liveStorage(), livePhotoStore(), "additional");
+  }
+}
+
+/** Clear the saved form of one scope: its answers and its photos. */
+export function clearScopedDraft(code: string, token: string, scope: DraftScope): void {
+  try {
+    liveStorage().removeItem(draftStorageKey(code, token, scope));
+  } catch {
+    /* the draft is disposable */
+  }
+  void clearDraftPhotos(code, token, liveStorage(), livePhotoStore(), scope);
+}
+
+/** Same answers, whenever they were saved and whatever photos go with them. */
+export function sameAnswers(a: RecapDraft, b: RecapDraft): boolean {
+  const answers = (d: RecapDraft) =>
+    JSON.stringify([
+      d.values,
+      d.samples,
+      d.productSales ?? {},
+      d.engagements,
+      d.usedCorpoCard ?? null,
+      d.store ?? null,
+      d.coBrands ?? null,
+    ]);
+  return answers(a) === answers(b);
 }
 
 export function draftHasAnswers(d: RecapDraft | null | undefined): boolean {
@@ -168,6 +214,65 @@ export function pickRestoredDraft(
   if (!local) return server;
   if (!server) return local;
   return local.savedAt >= server.savedAt ? local : server;
+}
+
+export type OpenedRecap = {
+  draft: RecapDraft | null;
+  /** The key this form is sent with, from the first Submit to the last retry. */
+  submitKey: string;
+  /** The recap with that key is already on the server. */
+  filed: boolean;
+  /** The answers are the ones that were sent, not an unsent draft. */
+  asSent: boolean;
+};
+
+/**
+ * What the recap form opens with, and the key it is sent with.
+ *
+ * Unsent answers come first. Without any, the shift form opens with the copy
+ * kept when its recap was filed. "File another" never does: it starts blank
+ * under a key of its own.
+ */
+export function openRecapDraft(
+  code: string,
+  token: string,
+  scope: DraftScope,
+  serverDraft: RecapDraft | null,
+  storage?: StorageLike,
+): OpenedRecap {
+  const s = storeOf(storage);
+  const local = readDraft(code, token, scope, s);
+  const filed = readFiledRecap(code, token, s);
+  const waiting = readPendingRecaps(code, s).filter((r) => r.token === token && !r.late);
+  const mine = waiting.find((r) => Boolean(r.forceNew) === (scope === "additional"));
+  // The server keeps the draft of a recap that is still waiting here, or was
+  // just filed. Those answers are on their way already.
+  const sentAt = Math.max(filed?.at ?? 0, mine ? (mine.editedAt ?? mine.queuedAt) : 0);
+  const draft = pickRestoredDraft(
+    local,
+    serverDraft && serverDraft.savedAt > sentAt ? serverDraft : null,
+  );
+  const open = (key: string | undefined): OpenedRecap => {
+    const submitKey = key ?? newIdempotencyKey();
+    return {
+      draft,
+      submitKey,
+      filed: Boolean(local?.filed && local.submitKey === submitKey) || filed?.key === submitKey,
+      asSent: false,
+    };
+  };
+  if (scope === "additional") return open(local?.submitKey);
+  if (draftHasAnswers(draft)) return open(local?.submitKey ?? mine?.id ?? filed?.key);
+  if (mine) {
+    return {
+      draft: mine.draft ?? { v: 1, savedAt: mine.queuedAt, ...pendingRecapToDraftFields(mine) },
+      submitKey: mine.id,
+      filed: Boolean(mine.filed),
+      asSent: false,
+    };
+  }
+  if (filed) return { draft: filed.draft, submitKey: filed.key, filed: true, asSent: true };
+  return open(local?.submitKey);
 }
 
 export function draftSavedLabel(savedAt: number): string {

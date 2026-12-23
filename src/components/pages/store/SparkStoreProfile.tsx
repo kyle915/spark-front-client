@@ -905,10 +905,10 @@ export const StoreProfileContent: React.FC<{
           data-testid="store-profile-buyer-deck-btn"
           onClick={handleOpenBuyerDeck}
           className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-          title={`Build a Buyer Proof Pack scoped to ${buyerDeckRetailer}`}
+          title={`Build a buyer pack scoped to ${buyerDeckRetailer}`}
         >
           <Presentation size={13} strokeWidth={1.85} aria-hidden="true" />
-          <span>Build Buyer Deck</span>
+          <span>Build buyer pack</span>
         </button>
         </CanEdit>
       ) : null}

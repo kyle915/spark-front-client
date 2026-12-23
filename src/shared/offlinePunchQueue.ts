@@ -28,7 +28,14 @@ export type StorageLike = {
 
 export type ClockFlushResult = "none" | "flushed" | "retry" | "already" | "rejected";
 
-export type LostPunch = { v: 1; kind: "in" | "out"; at: string; lostAt: number };
+export type LostPunch = {
+  v: 1;
+  kind: "in" | "out";
+  at: string;
+  lostAt: number;
+  /** The check-in before a lost check-out, when that was lost too. */
+  inAt?: string;
+};
 
 const memoryStore = new Map<string, string>();
 const memoryStorage: StorageLike = {

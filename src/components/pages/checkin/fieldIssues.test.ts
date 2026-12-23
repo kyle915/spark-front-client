@@ -47,4 +47,26 @@ describe("check-in field issue reporting", () => {
     ).not.toThrow();
     expect(() => reportFieldIssue({ origin: "", code: "", kind: "gps_denied" })).not.toThrow();
   });
+
+  it("says whether a report was accepted, and sends one that was not again", async () => {
+    const hours = {
+      origin: "https://api.test",
+      code: "FV-3",
+      kind: "hours_reported" as const,
+      detail: "09:00-13:00",
+    };
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+    expect(await reportFieldIssue(hours)).toBe(false);
+    vi.stubGlobal("fetch", () => Promise.resolve({ ok: false, status: 429 } as Response));
+    expect(await reportFieldIssue(hours)).toBe(false);
+    let accepted = 0;
+    vi.stubGlobal("fetch", () => {
+      accepted++;
+      return Promise.resolve({ ok: true } as Response);
+    });
+    expect(await reportFieldIssue(hours)).toBe(true);
+    // Already in: true again, without a second report.
+    expect(await reportFieldIssue(hours)).toBe(true);
+    expect(accepted).toBe(1);
+  });
 });

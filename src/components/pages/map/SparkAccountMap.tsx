@@ -126,7 +126,7 @@ import {
   useBuyerPackStore,
 } from "@/store/buyerPackStore";
 import type { WaveTargetStore } from "./waveSchedule";
-import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
   fetchNearbyProspects,
   optimizeAccountMapRoute,
@@ -588,6 +588,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     parseAccountMapSearchParams(searchParams),
   );
   const lastWrittenSearchRef = useRef<string>(searchParams.toString());
+  // Set while a new address is being copied into the filters. They still hold
+  // the old values in that pass, so writing them back would undo it and the
+  // two would keep swapping.
+  const readingAddressRef = useRef(false);
 
   const [coverage, setCoverage] = useState<CoverageFilter>(
     () => initialMapView.coverage,
@@ -715,25 +719,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     ],
   );
 
-  // Sync local filter changes into the URL so any map slice can be copied or
-  // shared as a permalink (without stripping transient planWave/aiWave params).
-  useEffect(() => {
-    const nextParams = writeAccountMapSearchParams(
-      searchParams,
-      mapViewSnapshot,
-    );
-    const nextStr = nextParams.toString();
-    if (nextStr !== searchParams.toString()) {
-      lastWrittenSearchRef.current = nextStr;
-      setSearchParams(nextParams, { replace: true });
-    }
-  }, [mapViewSnapshot, searchParams, setSearchParams]);
-
   // Apply external deep-links (Jump / Cmd+K / shared URLs / Back-Forward).
   useEffect(() => {
     const currentStr = searchParams.toString();
     if (currentStr === lastWrittenSearchRef.current) return;
     lastWrittenSearchRef.current = currentStr;
+    readingAddressRef.current = true;
     const parsed = parseAccountMapSearchParams(searchParams);
     setSearch(parsed.q);
     setCoverage(parsed.coverage);
@@ -745,6 +736,24 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setOverdueDaysWindow(parsed.overdueDays);
     setWithSignalsOnly(parsed.signals);
   }, [searchParams]);
+
+  // Sync local filter changes into the URL so any map slice can be copied or
+  // shared as a permalink (without stripping transient planWave/aiWave params).
+  useEffect(() => {
+    if (readingAddressRef.current) {
+      readingAddressRef.current = false;
+      return;
+    }
+    const nextParams = writeAccountMapSearchParams(
+      searchParams,
+      mapViewSnapshot,
+    );
+    const nextStr = nextParams.toString();
+    if (nextStr !== searchParams.toString()) {
+      lastWrittenSearchRef.current = nextStr;
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [mapViewSnapshot, searchParams, setSearchParams]);
 
   const setCoverageFilter = (next: CoverageFilter) => {
     setCoverage(next);
@@ -1993,10 +2002,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   }, [buyerPackOpen]);
   const { tenantMeta, tenantSlug } = useAuthStore();
   const mapBrandName =
-    askAiSubjectFromTenant({
-      name: null,
-      requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
-    }) || "Brand";
+    tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || "Brand";
   const selectedRetailerLabel = useMemo(
     () =>
       retailerFilter !== "all"
@@ -2054,11 +2060,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               }}
               onClick={() => setBuyerPackOpen(true)}
               disabled={!tenantId}
-              title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
+              title="Build a buyer pack for one chain: a share link and a PDF"
             >
               {buyerPackInitialRetailer
-                ? `Generate buyer readout · ${buyerPackInitialRetailer}`
-                : "Generate buyer readout"}
+                ? `Build buyer pack · ${buyerPackInitialRetailer}`
+                : "Build buyer pack"}
             </SparkPrimaryButton>
             </CanEdit>
             {stores.length > 0 || listStores.length > 0 ? (
@@ -2889,12 +2895,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                           void loadBuyerProofPackSheet().catch(() => {});
                         }}
                         onClick={() => setBuyerPackOpen(true)}
-                        title="Build a Buyer Deck scoped to this filtered banner or territory"
+                        title="Build a buyer pack scoped to this filtered banner or territory"
                         className="px-1.5 py-0.5 rounded-[5px] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
                         style={{ color: "var(--spark-text)" }}
                       >
                         <FileText size={11} aria-hidden="true" />
-                        <span>Deck</span>
+                        <span>Buyer pack</span>
                       </button>
                       </CanEdit>
                     ) : null}
@@ -3252,9 +3258,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                           }}
                           className="px-1.5 py-0.5 rounded-[5px] text-xs font-medium transition-colors cursor-pointer bg-transparent border-0 hover:bg-[var(--spark-surface-2)] hover:underline"
                           style={{ color: "var(--spark-text-secondary)" }}
-                          title={`Build Buyer Pitch Pack for ${b.label}`}
+                          title={`Build buyer pack for ${b.label}`}
                         >
-                          Buyer Pack
+                          Buyer pack
                         </button>
                         </CanEdit>
                       </div>

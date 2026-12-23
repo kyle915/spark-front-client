@@ -182,7 +182,7 @@ export async function generatePitchCoverBanner(args: {
         coverNotes: args.coverNotes?.trim() || "",
       }),
     },
-    { fallbackError: "Buyer Proof Pack cover generation failed" },
+    { fallbackError: "Buyer pack cover generation failed" },
   );
 }
 

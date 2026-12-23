@@ -6,6 +6,7 @@ export const BulkApproveRecapsMutation = graphql`
       success
       message
       updatedCount
+      skippedCount
     }
   }
 `;

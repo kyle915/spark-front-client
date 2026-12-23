@@ -16,6 +16,7 @@ import {
   buildPitchSlidePlan,
   fmtPitchNum,
   fmtPitchPct,
+  pitchSkus,
   resolveDeckAccentHex,
   sanitizeDeckFilename,
   type PitchPayload,
@@ -394,7 +395,7 @@ function chromeHeaderFooter(opts: {
       y: 7.03,
       w: 8.5,
       h: 0.3,
-      text: `${opts.brandName} · Retail Buyer QBR · ${opts.period} · Prepared with Spark`,
+      text: `${opts.brandName} · Buyer pack · ${opts.period} · Prepared with Spark`,
       fontSize: 9,
       color: MUTED_HEX,
     }),
@@ -669,7 +670,7 @@ async function buildSlideXml(
           y: 0.72,
           w: 6.45,
           h: 0.35,
-          text: `${brandName.toUpperCase()} · RETAIL BUYER QBR & LINE-REVIEW DECK${
+          text: `${brandName.toUpperCase()} · BUYER PACK${
             data.buyerName ? ` · PREPARED FOR ${data.buyerName.toUpperCase()}` : ""
           }`,
           fontSize: 10,
@@ -683,7 +684,7 @@ async function buildSlideXml(
           y: 1.12,
           w: 6.45,
           h: 1.35,
-          text: clip(data.title || `${brandName} Buyer Pitch Deck`, 90),
+          text: clip(data.title || `${brandName} buyer pack`, 90),
           fontSize: 32,
           bold: true,
           color: INK_HEX,
@@ -780,7 +781,7 @@ async function buildSlideXml(
           y: 0.85,
           w: 11.6,
           h: 0.35,
-          text: `${brandName.toUpperCase()} · RETAIL BUYER QBR & LINE-REVIEW DECK${
+          text: `${brandName.toUpperCase()} · BUYER PACK${
             data.buyerName ? ` · PREPARED FOR ${data.buyerName.toUpperCase()}` : ""
           }`,
           fontSize: 10.5,
@@ -794,7 +795,7 @@ async function buildSlideXml(
           y: 1.35,
           w: 11.6,
           h: 1.25,
-          text: clip(data.title || `${brandName} Buyer Pitch Deck`, 90),
+          text: clip(data.title || `${brandName} buyer pack`, 90),
           fontSize: 38,
           bold: true,
           color: INK_HEX,
@@ -1793,7 +1794,7 @@ async function buildSlideXml(
       }),
     );
   } else if (descriptor.id === "skus") {
-    const skus = (data.winningSkus || []).slice(0, 8);
+    const skus = pitchSkus(data).slice(0, 8);
     const headers = [
       "SKU",
       "Category",
@@ -2081,7 +2082,7 @@ ${slideOverrides}
   );
 
   const nowIso = new Date().toISOString();
-  const titleText = xmlEsc(data.title || "Buyer Pitch Deck");
+  const titleText = xmlEsc(data.title || "Buyer pack");
   const brandText = xmlEsc(data.brandName || data.brand?.name || "Spark");
 
   zip.file(
@@ -2099,7 +2100,7 @@ ${slideOverrides}
     "docProps/app.xml",
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
-  <Application>Spark Retail Buyer QBR Generator</Application>
+  <Application>Spark buyer pack</Application>
   <Slides>${builtSlides.length}</Slides>
 </Properties>`,
   );

@@ -14,6 +14,7 @@ import {
   computeRecapSamplesCount,
   deriveCheckinSyncPill,
   readShiftReceiptSnapshot,
+  sentRecapReceipt,
   writeShiftReceiptSnapshot,
 } from "./checkinReceiptAndSync";
 import { CheckinSyncPill, ShiftReceiptCard } from "./CheckinReceiptCard";
@@ -200,6 +201,30 @@ describe("Progressive Route View Transitions (140ms) & Field Check-In Sync + Rec
 
     clearShiftReceiptSnapshot("LD-123", "tok_abcdef1234567890", memStorage);
     expect(readShiftReceiptSnapshot("LD-123", "tok_abcdef1234567890", memStorage)).toBeNull();
+  });
+
+  it("counts only the photos that are on the filed recap", () => {
+    const file = (id: string, blobName: string | null) => ({
+      id,
+      blobName,
+      category: null,
+      filename: `${id}.jpg`,
+      contentType: "image/jpeg",
+    });
+    expect(
+      sentRecapReceipt({
+        v: 1,
+        id: "k1",
+        code: "LD-123",
+        token: "tok",
+        submittedAt: "2026-11-28T19:30:00.000Z",
+        queuedAt: 1,
+        fieldValues: [],
+        files: [file("a", "blob-a"), file("b", "blob-b"), file("c", null)],
+        productSamples: [],
+        totalEngagements: 55,
+      }),
+    ).toEqual({ samplesCount: 55, photosCount: 2, filedAt: "2026-11-28T19:30:00.000Z" });
   });
 
   it("wires AppRouter, index.css, and SparkCheckin cleanly", () => {

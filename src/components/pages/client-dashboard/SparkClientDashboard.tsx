@@ -5,6 +5,8 @@
 import React, { lazy, Suspense, useEffect, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { recapsToReviewText } from "@/components/pages/approvals/recapsToReview";
+import { useRecapsToReview } from "@/components/pages/approvals/useRecapsToReview";
 import {
   ProgramDashboard,
   type ProgramDashboardContext,
@@ -38,23 +40,30 @@ const warmApprovals = () => {
 };
 
 /** On a phone, what is waiting under the folded title. */
-const DecisionNumber: React.FC<{ counts: SidebarCounts | null }> = ({ counts }) => {
+const DecisionNumber: React.FC<{ counts: SidebarCounts | null; recapsText: string | null }> = ({
+  counts,
+  recapsText,
+}) => {
   const { approvals = 0, alertsUnread: unread = 0 } = counts ?? {};
+  const waiting =
+    approvals > 0
+      ? `${approvals.toLocaleString("en-US")} ${approvals === 1 ? "approval" : "approvals"} waiting`
+      : null;
   useFoldNumber(
     !counts
       ? "Approvals did not load"
-      : approvals > 0
-        ? `${approvals.toLocaleString("en-US")} ${approvals === 1 ? "approval" : "approvals"} waiting`
-        : unread > 0
-          ? `${unread.toLocaleString("en-US")} unread ${unread === 1 ? "message" : "messages"}`
-          : null,
+      : // Two things to do, so two numbers. They are never added up.
+        [waiting, recapsText].filter(Boolean).join(" · ") ||
+          (unread > 0
+            ? `${unread.toLocaleString("en-US")} unread ${unread === 1 ? "message" : "messages"}`
+            : null),
   );
   return null;
 };
 
 /**
- * Approvals, unread messages and stores worth booking again. Nothing when there
- * is nothing to decide. `counts` is null when they did not load, and it says so.
+ * Approvals, recaps to review, unread messages and stores worth booking again.
+ * Nothing when there is nothing to decide. `counts` is null when they did not load, and it says so.
  */
 const DecisionBlock: React.FC<{
   context: ProgramDashboardContext;
@@ -73,12 +82,14 @@ const DecisionBlock: React.FC<{
   useEffect(() => {
     if (approvalsOpen) setApprovalsMounted(true);
   }, [approvalsOpen]);
-  const hasActions = approvals > 0 || unread > 0;
+  const { recaps, retry: retryRecaps } = useRecapsToReview(tenantId);
+  const recapsText = recapsToReviewText(recaps);
+  const hasActions = approvals > 0 || unread > 0 || recapsText !== null;
 
   return (
     <>
       <PhoneFold title={title} note={viewOnly ? "Approvals and messages" : "Approvals and stores to rebook"} data-present-hide="true" eager>
-        <DecisionNumber counts={counts} />
+        <DecisionNumber counts={counts} recapsText={recapsText} />
         <RebookDecision
         enabled={Boolean(tenantId) && canCreateRequests(user)}
         tenantId={tenantId}
@@ -88,7 +99,7 @@ const DecisionBlock: React.FC<{
         periodLabel={dates.heading}
       >
         {(rebook) =>
-          hasActions || rebook || !counts ? (
+          hasActions || rebook || !counts || recaps === null ? (
             <section
               data-present-hide="true"
               data-testid="client-home-needs-decision"
@@ -99,6 +110,9 @@ const DecisionBlock: React.FC<{
                 {title}
               </h2>
               {counts ? null : <DidNotLoad what="Approvals and messages" onRetry={onRetry} />}
+              {recaps === null ? (
+                <DidNotLoad what="Recaps to review" onRetry={retryRecaps} />
+              ) : null}
               {hasActions ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
                   {approvals > 0 ? (
@@ -119,6 +133,18 @@ const DecisionBlock: React.FC<{
                       <span className="text-spark-secondary">
                         approval{approvals === 1 ? "" : "s"} waiting
                       </span>
+                      <span className="text-xs font-medium ml-1 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text text-spark-text">
+                        {viewOnly ? "View" : "Review"}
+                      </span>
+                    </button>
+                  ) : null}
+                  {recapsText ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/my-approvals?tab=recaps")}
+                      className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded-[8px] cursor-pointer bg-transparent border border-spark-hairline text-left transition hover:bg-spark-surface-2"
+                    >
+                      <span className="tab-num text-spark-secondary">{recapsText}</span>
                       <span className="text-xs font-medium ml-1 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text text-spark-text">
                         {viewOnly ? "View" : "Review"}
                       </span>

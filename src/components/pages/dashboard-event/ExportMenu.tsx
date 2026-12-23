@@ -60,6 +60,7 @@ export const ExportMenu: React.FC<{
 }) => {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -67,7 +68,9 @@ export const ExportMenu: React.FC<{
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -85,6 +88,7 @@ export const ExportMenu: React.FC<{
   return (
     <div className="relative shrink-0" ref={rootRef}>
       <button
+        ref={buttonRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -121,7 +125,7 @@ export const ExportMenu: React.FC<{
               testId="share-executive-snapshot-btn"
               onSelect={pick(onCopyLink)}
             >
-              Share executive snapshot
+              Copy link to this view
             </Item>
           </CanEdit>
           <Item icon={<MonitorPlay {...ICON} />} onSelect={pick(onPresent)}>

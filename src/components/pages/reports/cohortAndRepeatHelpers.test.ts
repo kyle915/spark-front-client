@@ -316,14 +316,14 @@ describe("cohortAndRepeatHelpers", () => {
     );
     expect(consumerCharts).toContain("onCrossFilterState");
     expect(consumerCharts).toContain("Map ↗");
-    expect(consumerCharts).toContain("Build SKU Buyer Pack");
+    expect(consumerCharts).toContain("Build SKU buyer pack");
     expect(consumerCharts).toContain("/reports/sku-scorecard?sku=");
 
     const insightsPanels = readFileSync(
       resolve(__dirname, "./ProgramInsightsPanels.tsx"),
       "utf8",
     );
-    expect(insightsPanels).toContain("Build SKU Buyer Pack");
+    expect(insightsPanels).toContain("Build SKU buyer pack");
     expect(insightsPanels).toContain("/reports/sku-scorecard?sku=");
     expect(insightsPanels).toContain("useBuyerPackStore");
 

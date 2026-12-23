@@ -772,7 +772,7 @@ const BuyerReportBody: React.FC<{
                 className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Presentation size={12} strokeWidth={1.75} aria-hidden="true" />
-                <span>Package into Buyer Deck</span>
+                <span>Package into buyer pack</span>
               </button>
             </>
           ) : null}

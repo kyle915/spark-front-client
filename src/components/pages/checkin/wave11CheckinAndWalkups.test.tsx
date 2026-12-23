@@ -162,7 +162,6 @@ describe("Wave 11 — Check-in No-Clock Hours, Promoted ProgramSwitch/StoreFix, 
         msg={null}
         switchNotice={null}
         onClockIn={vi.fn()}
-        onClearQueuedClock={vi.fn()}
         onOpenRecap={vi.fn()}
         onRequestStartAnother={vi.fn(() => false)}
         onBlockIfUnsent={vi.fn(() => false)}
@@ -208,7 +207,6 @@ describe("Wave 11 — Check-in No-Clock Hours, Promoted ProgramSwitch/StoreFix, 
         msg={null}
         switchNotice={null}
         onClockIn={vi.fn()}
-        onClearQueuedClock={vi.fn()}
         onOpenRecap={vi.fn()}
         onRequestStartAnother={vi.fn(() => false)}
         onBlockIfUnsent={vi.fn(() => false)}
@@ -237,7 +235,6 @@ describe("Wave 11 — Check-in No-Clock Hours, Promoted ProgramSwitch/StoreFix, 
         msg={null}
         switchNotice={null}
         onClockIn={vi.fn()}
-        onClearQueuedClock={vi.fn()}
         onOpenRecap={vi.fn()}
         onRequestStartAnother={vi.fn(() => false)}
         onBlockIfUnsent={vi.fn(() => false)}

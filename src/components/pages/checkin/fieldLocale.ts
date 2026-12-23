@@ -123,6 +123,7 @@ export const FIELD_ES: Record<string, string> = {
     "Todo está completo — listo para enviar.",
   "Tap one to jump to it. You can still submit with photos missing.":
     "Toca uno para ir directo. Aún puedes enviar si faltan fotos.",
+  "Tap one to jump to it.": "Toca uno para ir directo.",
   "Check these photos while you're still here":
     "Revisa estas fotos mientras sigues aquí",
   "Photo": "Foto",
@@ -211,6 +212,7 @@ export const FIELD_ES: Record<string, string> = {
   "Saved ✓": "Guardado ✓",
   "Save photos": "Guardar fotos",
   "Save & send when back online": "Guardar y enviar al volver la señal",
+  "Save & send later": "Guardar y enviar después",
   "Saving…": "Guardando…",
   "Saved": "Guardado",
   "Checking…": "Revisando…",

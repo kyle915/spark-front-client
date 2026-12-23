@@ -82,6 +82,7 @@
   .spark-checkin-step-bar .spark-step-track-badge {
     position: relative;
     z-index: 1;
+    font-size: 12px !important;
   }
 
   .spark-checkin .spark-step-track-label,

@@ -129,10 +129,19 @@ export function useProgramPeriod({
     writeUrl(next);
   }, [storedPeriod, storageKey]);
 
+  // Reports and Photos open on these exact dates when a shared period only comes close.
+  useEffect(() => {
+    const { startDate, endDate } = computeProgramWindow(picked);
+    useReportingPeriodStore
+      .getState()
+      .setDates(picked.preset && picked.preset !== "ytd" ? { startDate, endDate } : null);
+  }, [picked]);
+
   const choose = useCallback(
     (key: PeriodKey) => {
       const next = periodFromKey(key);
-      // Seven days is not a range the other reports know, so theirs is left alone.
+      // Seven days is not a period the other reports know, so theirs is left alone.
+      // Reports and Photos take its exact dates.
       if (next.preset !== "7d") {
         lastStored.current = next.horizon;
         useReportingPeriodStore.getState().setPeriod(next.horizon);

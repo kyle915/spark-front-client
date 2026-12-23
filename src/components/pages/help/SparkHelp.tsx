@@ -381,7 +381,7 @@ export default function SparkHelp() {
                 </h2>
                 <p className="text-xs sm:text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   Step-by-step instructions and copyable snippets for Shelf &amp; Voice,
-                  Buyer QBR Decks (.pptx), Saved Views &amp; Friday Digests, Outbound
+                  Buyer packs (.pptx), Saved Views &amp; Friday Digests, Outbound
                   Webhooks, and Spark MCP{isAdmin ? ", plus the admin Sandbox preview" : ""}.
                 </p>
               </div>

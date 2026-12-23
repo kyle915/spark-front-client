@@ -107,7 +107,10 @@ const ymd = (d: Date) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
-/** Inclusive start/end for a range key; nulls mean "no bound". */
+/**
+ * Inclusive start/end for a range key; nulls mean "no bound". Today is one of
+ * the days, as it is on the dashboard and Reports.
+ */
 export const rangeDates = (
   key: DateRangeKey,
   today: Date = new Date(),
@@ -115,7 +118,7 @@ export const rangeDates = (
   const range = DATE_RANGES.find((r) => r.key === key);
   if (!range || range.days === null) return { startDate: null, endDate: null };
   const start = new Date(today);
-  start.setDate(start.getDate() - range.days);
+  start.setDate(start.getDate() - (range.days - 1));
   return { startDate: ymd(start), endDate: ymd(today) };
 };
 

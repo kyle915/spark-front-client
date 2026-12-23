@@ -89,7 +89,7 @@ const TABS: ReadonlyArray<{
   { id: "shelf", label: "Shelf & Voice", icon: <Tag size={14} /> },
   { id: "photos", label: "Photo Wall", icon: <Camera size={14} /> },
   { id: "studio", label: "Visual Studio", icon: <Aperture size={14} strokeWidth={1.65} /> },
-  { id: "deck", label: "Buyer QBR Deck", icon: <Presentation size={14} /> },
+  { id: "deck", label: "Buyer pack", icon: <Presentation size={14} /> },
 ];
 
 export const SandboxBrandPage: React.FC = () => {
@@ -631,7 +631,7 @@ export const SandboxBrandPage: React.FC = () => {
                     className="text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                     style={{ color: "#2b4c08" }}
                   >
-                    Open Buyer QBR Deck <ArrowRight size={13} />
+                    Open buyer pack <ArrowRight size={13} />
                   </button>
                 </div>
                 {pitchData?.footprint ? (
@@ -1311,7 +1311,7 @@ export const SandboxBrandPage: React.FC = () => {
                 <p className="text-xs m-0 leading-relaxed" style={META}>
                   Every asset below is generated from a single real can photo and
                   auto-wired across Brand Kit, BA Check-In &amp; Training, shared
-                  Buyer Proof Packs, and downloadable 16:9 PowerPoint decks.
+                  Buyer packs, and downloadable 16:9 PowerPoint decks.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1579,7 +1579,7 @@ export const SandboxBrandPage: React.FC = () => {
                       Plate 03 · Embedded on Slide 1 &amp; .pptx export
                     </p>
                     <h3 className="display text-base font-bold mt-0.5">
-                      Buyer Proof Pack &amp; Pitch Cover (16:9)
+                      Buyer pack cover (16:9)
                     </h3>
                   </div>
                   <button
@@ -1588,14 +1588,14 @@ export const SandboxBrandPage: React.FC = () => {
                     className="text-xs font-semibold inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
                     style={{ color: "#2b4c08" }}
                   >
-                    Open Buyer QBR Deck →
+                    Open buyer pack →
                   </button>
                 </div>
                 <button
                   type="button"
                   onClick={() =>
                     setStudioZoomAsset({
-                      title: "16:9 Buyer Proof Pack & Pitch Cover — Meadowlark Botanicals",
+                      title: "16:9 buyer pack cover — Meadowlark Botanicals",
                       url: studioPack.pitchCover.imageUrl,
                       note: studioPack.pitchCover.note,
                     })
@@ -1605,7 +1605,7 @@ export const SandboxBrandPage: React.FC = () => {
                 >
                   <img
                     src={studioPack.pitchCover.imageUrl}
-                    alt="Meadowlark Botanicals 16:9 Buyer Proof Pack editorial cover"
+                    alt="Meadowlark Botanicals 16:9 buyer pack editorial cover"
                     className="w-full aspect-[16/9] object-cover block"
                   />
                 </button>
@@ -1671,7 +1671,7 @@ export const SandboxBrandPage: React.FC = () => {
             >
               <div>
                 <p className="text-xs font-medium m-0" style={META}>
-                  Retail Buyer QBR &amp; Line-Review Deck
+                  Retail buyer pack
                 </p>
                 <h2 className="display text-xl font-bold mt-0.5">
                   {pitchData.title}
@@ -1709,7 +1709,7 @@ export const SandboxBrandPage: React.FC = () => {
                   >
                     <img
                       src={pitchData.brand.pitchCoverImageUrl}
-                      alt={`${payload.brand.name} Buyer QBR Slide 1 hero cover`}
+                      alt={`${payload.brand.name} buyer pack slide 1 cover`}
                       className="w-full aspect-[16/9] object-cover block"
                     />
                   </div>

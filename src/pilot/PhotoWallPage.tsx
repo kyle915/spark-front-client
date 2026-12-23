@@ -659,8 +659,8 @@ const PhotoWallBody: React.FC<{
           ),
         );
         const msg = targetPinned
-          ? `Pinned ${targets.length} photo${targets.length === 1 ? "" : "s"} for Buyer Pitch Decks.`
-          : `Unpinned ${targets.length} photo${targets.length === 1 ? "" : "s"} from Buyer Pitch Decks.`;
+          ? `Pinned ${targets.length} photo${targets.length === 1 ? "" : "s"} for buyer packs.`
+          : `Unpinned ${targets.length} photo${targets.length === 1 ? "" : "s"} from buyer packs.`;
         setBanner(msg);
         showAlert(msg, "success");
       }
@@ -716,8 +716,8 @@ const PhotoWallBody: React.FC<{
         );
         setBanner(
           out.isPinned
-            ? "Pinned for Buyer Pitch Decks."
-            : "Removed from pitch-deck pins.",
+            ? "Pinned for buyer packs."
+            : "No longer pinned for buyer packs.",
         );
       },
       onError: () => {
@@ -921,7 +921,7 @@ const PhotoWallBody: React.FC<{
               className="spark-btn-primary !px-3 !py-1.5 !text-xs font-semibold"
             >
               <Pin size={12.5} strokeWidth={2} aria-hidden />
-              <span>{batchPinning ? "Updating…" : "Pin for Buyer Deck"}</span>
+              <span>{batchPinning ? "Updating…" : "Pin for buyer pack"}</span>
             </button>
             </CanEdit>
             <CanEdit>
@@ -1064,7 +1064,7 @@ const PhotoWallBody: React.FC<{
                             title: photoTitle(photo, brandName),
                             subtitle: photoSubline(photo, brandName) || null,
                             caption: photo.caption || photo.category || null,
-                            badge: photo.isPinned ? "Pinned for deck" : null,
+                            badge: photo.isPinned ? "Pinned for buyer pack" : null,
                           }}
                         />
                       </div>
@@ -1081,8 +1081,8 @@ const PhotoWallBody: React.FC<{
                         }}
                         title={
                           photo.isPinned
-                            ? "Unpin from Buyer Pitch Deck"
-                            : "Pin to Buyer Pitch Deck"
+                            ? "Unpin from buyer pack"
+                            : "Pin to buyer pack"
                         }
                         className={
                           photo.isPinned
@@ -1462,8 +1462,8 @@ export const PhotoWallPage: React.FC = () => {
       <SparkHubTabs tabs={PHOTOS_HUB_TABS} ariaLabel="Photo views" />
 
       <SparkPageHeader
-        eyebrow={viewOnly ? "Photos" : "Photos · Buyer pitch curation"}
-        title={viewOnly ? "Photo wall" : "Curate demo proof for buyer decks"}
+        eyebrow={viewOnly ? "Photos" : "Photos · Buyer pack picks"}
+        title={viewOnly ? "Photo wall" : "Curate demo proof for buyer packs"}
         support={
           viewOnly ? (
             summary.loaded ? (
@@ -1475,17 +1475,17 @@ export const PhotoWallPage: React.FC = () => {
                 Showing <strong className="mono tab-num">{summary.visibleCount}</strong> in{" "}
                 {scope.summaryLabel || "My Territory"} (
                 <strong className="mono tab-num">{summary.total}</strong> total) ·{" "}
-                <strong className="mono tab-num">{summary.pinnedCount}</strong> pinned for QBR decks
+                <strong className="mono tab-num">{summary.pinnedCount}</strong> pinned for buyer packs
               </>
             ) : (
               <>
                 Showing <strong className="mono tab-num">{summary.visibleCount}</strong> of{" "}
                 <strong className="mono tab-num">{summary.total}</strong> photos ·{" "}
-                <strong className="mono tab-num">{summary.pinnedCount}</strong> pinned for QBR decks
+                <strong className="mono tab-num">{summary.pinnedCount}</strong> pinned for buyer packs
               </>
             )
           ) : (
-            "Pin top in-store execution photos to include directly in Buyer Pitch Decks."
+            "Pin top in-store execution photos to include directly in buyer packs."
           )
         }
         action={
@@ -1536,7 +1536,7 @@ export const PhotoWallPage: React.FC = () => {
               className="spark-btn-primary !px-4 !py-2 !text-xs font-bold"
             >
               <span>
-                Build Buyer Deck ({summary.pinnedCount}{" "}
+                Build buyer pack ({summary.pinnedCount}{" "}
                 {summary.pinnedCount === 1 ? "pin" : "pins"})
               </span>
               <ArrowRight size={13.5} strokeWidth={2.1} aria-hidden />

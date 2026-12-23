@@ -289,7 +289,7 @@ const BuyerPackButton: React.FC<ListWindow & { retailer: string }> = ({ retailer
         useBuyerPackStore.getState().openBuyerPack({ retailer, ...window, autoGenerate: true })
       }
     >
-      Build Buyer Pack
+      Build buyer pack
     </RowButton>
   </CanEdit>
 );
@@ -395,7 +395,7 @@ const SkuBuyerPackButton: React.FC<ListWindow & { product: string }> = ({ produc
         title={`Build a buyer pack about ${sku}`}
         onClick={() => useBuyerPackStore.getState().openBuyerPack({ ...window, skuFocus: [sku] })}
       >
-        Build SKU Buyer Pack
+        Build SKU buyer pack
       </RowButton>
     </CanEdit>
   );

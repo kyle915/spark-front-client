@@ -16,7 +16,6 @@ import {
   writePastRecapIntent,
 } from "./leftoverCheckin";
 import {
-  clearPendingClock,
   offlineClockOutBanner,
   type PendingClockIn,
   type PendingClockOut,
@@ -33,6 +32,8 @@ import {
   TIMESHEET_DONE_TITLE,
   workedHours,
 } from "./timesheetOnly";
+
+const NOT_SENT = "Not sent. Check your signal and try again.";
 
 export function TimesheetDoneCard({
   ctx,
@@ -51,7 +52,7 @@ export function TimesheetDoneCard({
   switchNotice: ReactNode;
   onStartAnother: () => boolean;
 }) {
-  const outAt = ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null;
+  const outAt = queuedClockOut?.clockedOutAt ?? ctx.session?.clock.clockOutAt ?? null;
   const hours = workedHours(clockInAt, outAt);
   const tsMetrics = buildShiftReceiptMetrics({
     workedHoursValue: hours,
@@ -105,6 +106,7 @@ export function ShiftCompleteCard({
   clockInAt,
   queuedClockOut,
   ownQueuedRecap,
+  savedWork,
   hasQueuedWork,
   photosOnly,
   pastDay,
@@ -114,7 +116,6 @@ export function ShiftCompleteCard({
   msg,
   switchNotice,
   onClockIn,
-  onClearQueuedClock,
   onOpenRecap,
   onRequestStartAnother,
   onBlockIfUnsent,
@@ -127,6 +128,8 @@ export function ShiftCompleteCard({
   clockInAt: string | null;
   queuedClockOut: PendingClockOut | null;
   ownQueuedRecap: PendingRecap | null;
+  /** Cards for what is still on this phone: waiting or refused. */
+  savedWork?: ReactNode;
   hasQueuedWork: boolean;
   photosOnly: boolean;
   pastDay: boolean;
@@ -136,13 +139,12 @@ export function ShiftCompleteCard({
   msg: string | null;
   switchNotice: ReactNode;
   onClockIn: () => void;
-  onClearQueuedClock: () => void;
   onOpenRecap: (asNew: boolean) => void;
   onRequestStartAnother: () => boolean;
   onBlockIfUnsent: () => boolean;
   onStartAnother: () => boolean;
 }) {
-  const outAt = ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null;
+  const outAt = queuedClockOut?.clockedOutAt ?? ctx.session?.clock.clockOutAt ?? null;
   const hours = workedHours(clockInAt, outAt);
   const receiptSnap = readShiftReceiptSnapshot(code, token);
   const pendingSamples = ownQueuedRecap
@@ -158,7 +160,9 @@ export function ShiftCompleteCard({
     recapOnly: Boolean(ctx.recapOnly),
     photosOnly,
     snapshot: receiptSnap,
-    pendingRecapFilesCount: ownQueuedRecap ? ownQueuedRecap.files.length : null,
+    pendingRecapFilesCount: ownQueuedRecap
+      ? ownQueuedRecap.files.filter((f) => f.blobName).length
+      : null,
     pendingRecapSamplesCount: pendingSamples,
     isQueuedOffline: hasQueuedWork,
   });
@@ -181,6 +185,7 @@ export function ShiftCompleteCard({
   const [wrongStoreOpen, setWrongStoreOpen] = useState(false);
   const [actualStore, setActualStore] = useState("");
   const [wrongStoreErr, setWrongStoreErr] = useState<string | null>(null);
+  const [wrongStoreBusy, setWrongStoreBusy] = useState(false);
   const [wrongStoreSent, setWrongStoreSent] = useState(false);
 
   const submitReportedHours = async () => {
@@ -192,7 +197,7 @@ export function ShiftCompleteCard({
     setHoursBusy(true);
     const origin = apiOrigin();
     const note = hoursNote.trim();
-    const detail = `Shift hours ${startTime}-${endTime}${note ? ` · ${note}` : ""}`;
+    let sent = false;
     try {
       const res = await fetchWithTimeout(
         `${origin}/api/public/checkin/${encodeURIComponent(code)}/report-hours`,
@@ -208,43 +213,44 @@ export function ShiftCompleteCard({
         },
         15_000,
       );
-      if (!res.ok) {
-        reportFieldIssue({
-          origin,
-          code,
-          kind: "hours_reported",
-          detail,
-          session: token,
-        });
-      }
+      sent = res.ok;
     } catch {
-      reportFieldIssue({
+      /* no answer: the note below is the second way to reach the lead */
+    }
+    if (!sent) {
+      sent = await reportFieldIssue({
         origin,
         code,
         kind: "hours_reported",
-        detail,
+        detail: `Shift hours ${startTime}-${endTime}${note ? ` · ${note}` : ""}`,
         session: token,
       });
-    } finally {
-      setHoursBusy(false);
-      setHoursSent(true);
     }
+    setHoursBusy(false);
+    if (sent) setHoursSent(true);
+    else setHoursErr(NOT_SENT);
   };
 
-  const submitWrongStore = () => {
+  const submitWrongStore = async () => {
     setWrongStoreErr(null);
     const typed = actualStore.trim();
     if (!typed) {
       setWrongStoreErr("Enter the actual store or address.");
       return;
     }
-    reportFieldIssue({
+    setWrongStoreBusy(true);
+    const sent = await reportFieldIssue({
       origin: apiOrigin(),
       code,
       kind: "wrong_store_flagged",
       detail: `Receipt: ${ctx.event?.address ?? ""}; actual: ${typed}`,
       session: token,
     });
+    setWrongStoreBusy(false);
+    if (!sent) {
+      setWrongStoreErr(NOT_SENT);
+      return;
+    }
     setWrongStoreSent(true);
     setWrongStoreOpen(false);
   };
@@ -263,6 +269,7 @@ export function ShiftCompleteCard({
         dateAndPlace={receiptDateAndPlace}
         punchLine={receiptPunchLine}
       />
+      {savedWork ? <div style={{ textAlign: "left" }}>{savedWork}</div> : null}
       {showReportHours ? (
         <div
           data-testid="checkin-report-hours-card"
@@ -500,7 +507,8 @@ export function ShiftCompleteCard({
                   <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                     <button
                       type="button"
-                      onClick={submitWrongStore}
+                      disabled={wrongStoreBusy}
+                      onClick={() => void submitWrongStore()}
                       style={{
                         ...primaryBtn(accent),
                         minHeight: 44,
@@ -508,7 +516,7 @@ export function ShiftCompleteCard({
                         fontSize: 14,
                       }}
                     >
-                      Flag for lead
+                      {wrongStoreBusy ? "Sending…" : "Flag for lead"}
                     </button>
                     <button
                       type="button"
@@ -590,12 +598,7 @@ export function ShiftCompleteCard({
                 </p>
                 {!ctx.recapOnly ? (
                   <button
-                    onClick={() => {
-                      // Drop any stale offline queue before starting shift 2.
-                      clearPendingClock(code);
-                      onClearQueuedClock();
-                      onClockIn();
-                    }}
+                    onClick={onClockIn}
                     disabled={busy !== ""}
                     style={{ ...primaryBtn(accent), width: "100%", marginBottom: 8 }}
                   >

@@ -43,6 +43,9 @@ export function parseReportsUrlParams(search: string): ReportsUrlPatch {
   const rawTo = (params.get("to") || "").trim();
   if (YMD_RE.test(rawTo)) out.to = rawTo;
 
+  // Two dates with no range named are still a request for those dates.
+  if (!out.range && out.from && out.to) out.range = "custom";
+
   const rawCompare = (params.get("compare") || "").trim().toLowerCase();
   if (rawCompare === "1" || rawCompare === "true") out.comparePrior = true;
   else if (rawCompare === "0" || rawCompare === "false") out.comparePrior = false;

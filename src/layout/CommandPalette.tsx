@@ -271,7 +271,7 @@ const ENTRIES: CommandEntry[] = [
   { id: "photos", label: "Photos", hint: "Field proof photo gallery across recaps", to: "/photos", Icon: Images, keywords: "photos gallery proof pictures images wall" },
   { id: "reports-rebates", label: "Rebates & Trial", hint: "Consumer receipt redemptions & QR signage", to: "/reports/rebates", Icon: Ticket, keywords: "rebates trial receipt redemptions qr coupon cash back", hideForAgency: true },
   { id: "shelf-voice", label: "Shelf & Voice", hint: "On-shelf OSA, MSRP drift & shopper feedback", to: "/shelf-voice", Icon: Store, keywords: "shelf voice osa oos msrp price tag drift shopper feedback" },
-  { id: "buyer-report", label: "Buyer Report", hint: "Store performance, POS lift & buyer decks", to: "/buyer-report", Icon: BarChart3, keywords: "buyer report store performance qbr deck recommendations pos", hideForAgency: true },
+  { id: "buyer-report", label: "Buyer Report", hint: "Store performance, POS lift & buyer packs", to: "/buyer-report", Icon: BarChart3, keywords: "buyer report store performance qbr deck recommendations pos", hideForAgency: true },
   { id: "catalog-distributors", label: "Distributors", hint: "Distributor catalog & accounts", to: "/catalogs/distributors/list", Icon: Truck, keywords: "distributors catalog wholesale suppliers", adminOnly: true },
   { id: "catalog-event-types", label: "Event Types", hint: "Manage event type definitions", to: "/catalogs/event-types/list", Icon: CalendarRange, keywords: "event types catalog categories activations", adminOnly: true },
   { id: "catalog-locations", label: "Locations (Towns)", hint: "Manage markets, cities & towns", to: "/catalogs/locations/list", Icon: MapPin, keywords: "locations towns cities markets catalog", adminOnly: true },
@@ -1137,8 +1137,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     const buyerPackEntry: CommandEntry = {
       id: "action-build-buyer-pack",
-      label: "Build Buyer Proof Pack",
-      hint: "Action · Package a retailer-ready PDF & proof deck",
+      label: "Build buyer pack",
+      hint: "Action · Make a results page to send a retail buyer",
       to: "",
       Icon: Briefcase,
       keywords: "buyer proof pack deck pdf pptx powerpoint qbr presentation slides retailer pitch readout",
@@ -1147,7 +1147,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         if (!tenantId) {
           useAlertStore
             .getState()
-            .showAlert("Select a brand workspace first to build a Buyer Proof Pack.", "info");
+            .showAlert("Select a brand workspace first to build a buyer pack.", "info");
           return;
         }
         useBuyerPackStore.getState().openBuyerPack({

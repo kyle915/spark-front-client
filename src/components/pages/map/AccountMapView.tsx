@@ -730,9 +730,9 @@ function StoreCardBody({
                 }
                 className="inline-flex items-center gap-1 hover:underline bg-transparent border-0 p-0 cursor-pointer font-medium"
                 style={{ color: "var(--spark-text-secondary)" }}
-                title={`Build Buyer Pitch Pack for ${extractRetailerBannerName(store.name)}`}
+                title={`Build buyer pack for ${extractRetailerBannerName(store.name)}`}
               >
-                Build Buyer Pack
+                Build buyer pack
               </button>
               </CanEdit>
             ) : null}

@@ -73,6 +73,13 @@
           const root = document.documentElement;
           root.setAttribute("color-scheme", scheme);
         } catch (e) {}
+        // Paint light from the first frame (src/theme/appearance.ts), unless
+        // this browser chose dark or the page itself is always dark.
+        let dark = /^\/(welcome|onboarding|provider-submit)(\/|$)/.test(location.pathname);
+        try {
+          dark = dark || localStorage.getItem("@spark.appearance") === "dark";
+        } catch (e) {}
+        if (!dark) document.documentElement.setAttribute("data-spark-mode", "light");
       })();
     </script>
   </head>

@@ -248,9 +248,16 @@ export function writeLostPunch(
   storage: StorageLike = livePunchStorage(),
 ): void {
   try {
+    // A check-in and its check-out can both be refused. The lead needs both.
+    const before = punch.kind === "out" ? readLostPunch(code, storage) : null;
     storage.setItem(
       lostPunchKey(code),
-      JSON.stringify({ v: 1, ...punch, lostAt: Date.now() } satisfies LostPunch),
+      JSON.stringify({
+        v: 1,
+        ...punch,
+        lostAt: Date.now(),
+        ...(before?.kind === "in" ? { inAt: before.at } : {}),
+      } satisfies LostPunch),
     );
   } catch {
     /* private mode — the banner just won't survive a reload */

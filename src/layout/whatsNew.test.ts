@@ -419,11 +419,11 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === staffId)?.staffOnly).toBe(true);
     }
 
-    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-22s118");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-22s119o");
-    expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-22s118");
-    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-22s119o");
-    expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-22s118");
+    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-23s121");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-23s121");
+    expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-23s121");
+    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-23s121");
+    expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-23s121");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-06p1")).toBeLessThan(
@@ -1004,11 +1004,42 @@ describe("whatsNewFor", () => {
     expect(staffIds.has("2026-12-21s106")).toBe(true);
     expect(clientIds.has("2026-12-21s108")).toBe(true);
     expect(staffIds.has("2026-12-21s108")).toBe(true);
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-22s118");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-22s119o");
+    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-23s121");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-23s121");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
       expect(text).not.toMatch(/Listen \(60s\)|Weekly Audio Brief/i);
+    }
+  });
+
+  it("splits the December 23 daily-work notes between clients and staff", () => {
+    const top = recentWhatsNewFor(false).slice(0, 6).map((e) => [e.id, Boolean(e.staffOnly)]);
+    expect(top).toEqual([
+      ["2026-12-23s121", false],
+      ["2026-12-23s121o", true],
+      ["2026-12-23s120", false],
+      ["2026-12-23s120o", true],
+      ["2026-12-23s119o", true],
+      ["2026-12-23s119", false],
+    ]);
+    // The December 22 note on ambassador sign-in follows, for staff only.
+    expect(recentWhatsNewFor(false)[6]?.id).toBe("2026-12-22s119o");
+    expect(whatsNewFor(true).some((e) => e.id === "2026-12-22s119o")).toBe(false);
+    const forClients = recentWhatsNewFor(true).slice(0, 3);
+    expect(forClients.map((e) => e.id)).toEqual([
+      "2026-12-23s121",
+      "2026-12-23s120",
+      "2026-12-23s119",
+    ]);
+    // Check-in, review tools and chasing are for staff.
+    for (const { title, items } of forClients) {
+      expect([title, ...items].join("\n")).not.toMatch(
+        /ambassador|check-?in|check-?out|staff|approve clean|needs you|missing recap|chase|nudge/i,
+      );
+    }
+    // Product rates belong to another release.
+    for (const { title, items } of recentWhatsNewFor(false).slice(0, 5)) {
+      expect([title, ...items].join("\n")).not.toMatch(/conversion|—/i);
     }
   });
 

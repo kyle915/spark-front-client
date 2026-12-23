@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { registerCheckinPwa } from "./registerCheckinPwa";
 import CheckinErrorBoundary from "@/components/pages/checkin/CheckinErrorBoundary";
+import { endFirstPaintAppearance } from "@/theme/appearance";
 
 /**
  * Field-facing public app — /checkin, /spark-form, /r/:token, /training.
@@ -59,6 +60,7 @@ const Fallback = () => (
 );
 
 export default function PublicFieldApp() {
+  useLayoutEffect(endFirstPaintAppearance, []);
   useEffect(() => {
     registerCheckinPwa();
   }, []);

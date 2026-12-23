@@ -10,7 +10,14 @@ import { create } from "zustand";
  */
 export type SharedReportingPeriod = "30d" | "90d" | "180d" | "ytd";
 
+/** First and last day, as YYYY-MM-DD. */
+export interface ReportingDates {
+  startDate: string;
+  endDate: string;
+}
+
 const STORAGE_KEY = "spark:reporting-period:v1";
+const DATES_KEY = "spark:reporting-dates:v1";
 
 const VALID_PERIODS = new Set<SharedReportingPeriod>([
   "30d",
@@ -52,6 +59,30 @@ function writeStoredPeriod(period: SharedReportingPeriod): void {
   }
 }
 
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function readStoredDates(): ReportingDates | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const [startDate = "", endDate = ""] = (
+      window.sessionStorage.getItem(DATES_KEY) ?? ""
+    ).split("|");
+    return YMD_RE.test(startDate) && YMD_RE.test(endDate) ? { startDate, endDate } : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredDates(dates: ReportingDates | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (dates) window.sessionStorage.setItem(DATES_KEY, `${dates.startDate}|${dates.endDate}`);
+    else window.sessionStorage.removeItem(DATES_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export function periodToClientHorizon(
   period: SharedReportingPeriod | null | undefined,
 ): "30d" | "90d" | "ytd" {
@@ -82,16 +113,29 @@ export function periodToPilotPeriodKey(
 interface ReportingPeriodState {
   /** Explicitly selected period in this session (null = page keeps its own default). */
   period: SharedReportingPeriod | null;
+  /**
+   * The exact dates picked on the dashboard when `period` can only come close,
+   * such as last quarter. Null when `period` says it all.
+   */
+  dates: ReportingDates | null;
+  /** Picking a period anywhere drops the exact dates. */
   setPeriod: (next: SharedReportingPeriod) => void;
+  setDates: (next: ReportingDates | null) => void;
   clearPeriod: () => void;
 }
 
 export const useReportingPeriodStore = create<ReportingPeriodState>((set) => ({
   period: readStoredPeriod(),
+  dates: readStoredDates(),
   setPeriod: (next) => {
     const normalized = normalizeSharedPeriod(next) ?? "30d";
     writeStoredPeriod(normalized);
-    set({ period: normalized });
+    writeStoredDates(null);
+    set({ period: normalized, dates: null });
+  },
+  setDates: (next) => {
+    writeStoredDates(next);
+    set({ dates: next });
   },
   clearPeriod: () => {
     if (typeof window !== "undefined") {
@@ -101,6 +145,7 @@ export const useReportingPeriodStore = create<ReportingPeriodState>((set) => ({
         /* ignore */
       }
     }
-    set({ period: null });
+    writeStoredDates(null);
+    set({ period: null, dates: null });
   },
 }));

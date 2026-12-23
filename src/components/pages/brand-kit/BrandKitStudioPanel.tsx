@@ -534,7 +534,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
           : prev,
       );
       showAlert(
-        "Published 16:9 Buyer Proof Pack cover banner across shared Buyer Pitch Decks.",
+        "Published 16:9 buyer pack cover banner across shared buyer packs.",
         "success",
       );
       onAssetUpdated();
@@ -542,7 +542,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
       showAlert(
         err instanceof Error
           ? err.message
-          : "Could not generate Buyer Proof Pack cover.",
+          : "Could not generate buyer pack cover.",
         "error",
       );
     } finally {
@@ -853,7 +853,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
             >
               Upload a phone photo (or clean an existing SKU photo) to save a
               crisp cutout directly onto the product. Updates Brand Kit, SKU
-              Scorecards, Store Dossiers, Buyer QBR Decks, and Training Hub.
+              Scorecards, Store Dossiers, buyer packs, and Training Hub.
             </p>
           </div>
 
@@ -1517,7 +1517,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   style={{ color: "var(--spark-text-secondary)" }}
                 />
                 <h3 className="text-base font-semibold m-0">
-                  Buyer Proof Pack &amp; Pitch Cover Banner
+                  Buyer pack cover banner
                 </h3>
               </div>
               <p
@@ -1529,10 +1529,10 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                 {skuWithPhotosCount > 0
                   ? ` (auto-referencing up to ${Math.min(4, skuWithPhotosCount)} active SKUs)`
                   : ""}
-                . Automatically appears at the top of shared Retail Buyer Pitch Decks.
+                . Automatically appears at the top of shared buyer packs.
               </p>
             </div>
-            <span className="chip chip-sm chip-muted">16:9 Buyer Deck Hero</span>
+            <span className="chip chip-sm chip-muted">16:9 buyer pack cover</span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -1550,7 +1550,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                       displayUrl={currentPitchCoverUrl}
                       rawUrl={currentPitchCoverUrl}
                       width={800}
-                      alt={`${tenantName} buyer proof pack cover`}
+                      alt={`${tenantName} buyer pack cover`}
                       className="w-full h-full"
                     />
                   </div>
@@ -1567,7 +1567,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
                         {currentPitchCoverNote ||
-                          "Active 16:9 editorial hero cover on shared Buyer Pitch Decks."}
+                          "Active 16:9 editorial hero cover on shared buyer packs."}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -1580,7 +1580,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         {copiedCoverUrl ? "Copied URL" : "Copy URL"}
                       </button>
                       <span className="chip chip-sm chip-lime">
-                        Live on Buyer Decks
+                        Live on buyer packs
                       </span>
                     </div>
                   </figcaption>
@@ -1591,8 +1591,8 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   aspectClass="aspect-[16/9]"
                   objectPosition="object-[50%_42%]"
                   figLabel="Example specimen · Buyer Cover Plate (16:9)"
-                  caption="Illustrative editorial framing — generate a bespoke 16:9 hero banner showcasing your brand's real cans or bottles for shared retail buyer pitch decks."
-                  alt="Example specimen of a 16:9 buyer proof pack cover banner"
+                  caption="Illustrative editorial framing — generate a bespoke 16:9 hero banner showcasing your brand's real cans or bottles for shared retail buyer packs."
+                  alt="Example specimen of a 16:9 buyer pack cover banner"
                 />
               )}
             </div>
@@ -1661,7 +1661,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   ) : (
                     <>
                       <Frame size={14} strokeWidth={1.65} />
-                      Generate 16:9 Buyer Pitch Cover
+                      Generate 16:9 buyer pack cover
                     </>
                   )}
                 </button>
@@ -1673,7 +1673,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     <CheckCircle2 size={14} />
                     {coverResult.skuCountReferenced > 0
                       ? `Referenced ${coverResult.skuCountReferenced} SKU photo${coverResult.skuCountReferenced === 1 ? "" : "s"}`
-                      : "Published to Buyer Decks"}
+                      : "Published to buyer packs"}
                   </span>
                 ) : null}
               </div>

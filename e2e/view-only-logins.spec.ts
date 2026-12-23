@@ -280,8 +280,8 @@ test.describe("Full brand logins keep every button", () => {
       await expect(page.getByTestId("view-only-page")).toHaveCount(0);
 
       const names = await walkResults(page);
-      expect(names).toContain("Share executive snapshot");
-      expect(names.some((name) => /^Build .*Buyer Pack/.test(name))).toBe(true);
+      expect(names).toContain("Copy link to this view");
+      expect(names.some((name) => /^Build .*buyer pack/.test(name))).toBe(true);
     });
   }
 });

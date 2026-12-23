@@ -133,7 +133,14 @@ export function RecapCompletionBar({
  * It never disables Submit — failed/offline photos still file by the
  * existing rules.
  */
-export function RecapCompletenessChecklist({ items }: { items: CompletenessItem[] }) {
+export function RecapCompletenessChecklist({
+  items,
+  canLeavePhotos = true,
+}: {
+  items: CompletenessItem[];
+  /** False until a photo has gone up: until then Submit asks for one. */
+  canLeavePhotos?: boolean;
+}) {
   const [lang] = useFieldLocale();
   if (items.length === 0) {
     return (
@@ -174,7 +181,9 @@ export function RecapCompletenessChecklist({ items }: { items: CompletenessItem[
           : `Before you submit — ${items.length} thing${items.length === 1 ? "" : "s"} to check`}
       </p>
       <p style={{ margin: "4px 0 0", fontSize: 13, color: "#44403c" }}>
-        {tf(lang, "Tap one to jump to it. You can still submit with photos missing.")}
+        {canLeavePhotos
+          ? tf(lang, "Tap one to jump to it. You can still submit with photos missing.")
+          : tf(lang, "Tap one to jump to it.")}
       </p>
       <div
         style={{

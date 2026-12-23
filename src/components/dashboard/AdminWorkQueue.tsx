@@ -31,6 +31,7 @@ import useSidebarCounts from "@/hooks/useSidebarCounts";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { apiOrigin, authHeader } from "@/api/httpClient";
+import { useWorkspaceEpoch } from "@/api/relay/environment";
 import { switchWorkspace } from "@/layout/workspaceSwitch";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import SparkConfirm from "@/shared/SparkConfirm";
@@ -261,11 +262,14 @@ const RequestCountsLoader: React.FC<{
   return null;
 };
 
+const FIRST_NOTICE_KEY = "0:0";
+
 const AttentionNoticesLoader: React.FC<{
-  fetchKey: number;
+  fetchKey: string;
   onChange: (next: AttentionNoticesState) => void;
 }> = ({ fetchKey, onChange }) => {
-  const fetchPolicy = fetchKey > 0 ? "network-only" : "store-and-network";
+  const fetchPolicy =
+    fetchKey === FIRST_NOTICE_KEY ? "store-and-network" : "network-only";
   const data = useLazyLoadQuery<QueueQueryType>(
     TodayAttentionQueueQuery,
     {},
@@ -546,7 +550,11 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   );
 
   const liveFetchKey = refreshTick + localLiveKey;
-  const noticeFetchKey = refreshTick + localNoticeKey;
+  // The notices query carries no brand, so a brand switch has to ask again.
+  // The two counts stay apart: added up, a refresh on one brand could match a
+  // first look at the next.
+  const workspaceEpoch = useWorkspaceEpoch();
+  const noticeFetchKey = `${workspaceEpoch}:${refreshTick + localNoticeKey}`;
 
   const markLiveFailed = useCallback(() => {
     setLiveShifts((prev) => ({ ...prev, loaded: true, failed: true }));
@@ -752,6 +760,17 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
     rowRefs.current = rowRefs.current.slice(0, rows.length);
   }, [rows.length]);
 
+  // Discarding takes away the row that had keyboard focus. Once it is gone,
+  // the row now in its place gets the focus.
+  const discardedKeysRef = useRef<ReadonlyArray<string>>([]);
+  useEffect(() => {
+    const gone = discardedKeysRef.current;
+    if (gone.length === 0 || rows.some((r) => gone.includes(r.key))) return;
+    discardedKeysRef.current = [];
+    if (document.activeElement && document.activeElement !== document.body) return;
+    rowRefs.current[Math.min(focusIndex, rows.length - 1)]?.focus();
+  }, [rows, focusIndex]);
+
   const openAssignByEventUuid = useCallback(
     async (eventUuid: string) => {
       try {
@@ -793,6 +812,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
               ? "Discarded 1 notice for all admins."
               : `Discarded ${n} notices for all admins.`,
           );
+          discardedKeysRef.current = itemsToDiscard.map((item) => item.key);
           setLocalNoticeKey((k) => k + 1);
         },
         onError: () => {

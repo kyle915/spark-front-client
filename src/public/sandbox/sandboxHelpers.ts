@@ -420,10 +420,10 @@ export function answerSandboxQuestion(
   ) {
     const studio = resolveSandboxStudioPack(payload);
     return {
-      headline: `${payload.brand.name} Visual Studio has all ${studio.skuPackshots.length} transparent SKU packshots, Ideal Table Setup, 16:9 Buyer Pitch Cover, and Cold-Box Shelf Concept ready.`,
+      headline: `${payload.brand.name} Visual Studio has all ${studio.skuPackshots.length} transparent SKU packshots, Ideal Table Setup, 16:9 buyer pack cover, and Cold-Box Shelf Concept ready.`,
       bullets: [
         `Transparent SKU packshots: ${studio.skuPackshots.map((s) => s.name).join(", ")} (with interactive phone-photo Before/After comparison).`,
-        `Field & Buyer visuals: 4:3 Ideal Tasting Table Setup card for ambassadors + 16:9 Buyer Proof Pack cover auto-embedded on Slide 1 of downloaded PowerPoint (.pptx) decks.`,
+        `Field & Buyer visuals: 4:3 Ideal Tasting Table Setup card for ambassadors + 16:9 buyer pack cover auto-embedded on Slide 1 of downloaded PowerPoint (.pptx) decks.`,
         `Retailer placement concept: ${studio.shelfConcept.note} — download all 6 assets together from the Visual Studio tab.`,
       ],
       recommendedStoreKeys: payload.stores.slice(0, 2).map((s) => s.storeKey),
@@ -449,7 +449,7 @@ export function answerSandboxQuestion(
     bullets: [
       `${focusBanner} (${focusStores.length} doors): ${focusConsumers.toLocaleString()} consumers sampled, ${focusUnits.toLocaleString()} units sold (${focusConv}% conversion)${topFocus ? `, led by ${topFocus.storeName} at ${topFocus.conversionPct}% conversion` : ""}.`,
       `Shelf health: ${payload.kpis.osaRatePct}% on-shelf availability, ${payload.kpis.avgFacings} avg front facings, and $${payload.kpis.medianPrice} median retail price.`,
-      `Top shopper theme: "${payload.shopperThemes[0]?.theme}" (${payload.shopperThemes[0]?.mentions} mentions) — ready to export as a 16:9 Buyer QBR PowerPoint deck.`,
+      `Top shopper theme: "${payload.shopperThemes[0]?.theme}" (${payload.shopperThemes[0]?.mentions} mentions) — ready to export as a PowerPoint buyer pack.`,
     ],
     recommendedStoreKeys: focusStores.slice(0, 3).map((s) => s.storeKey),
   };
@@ -529,7 +529,7 @@ export function buildSandboxPitchPayload(
 
   return {
     ok: true,
-    title: `${payload.brand.name} — Retail Buyer QBR`,
+    title: `${payload.brand.name} · Buyer pack`,
     subtitle: `${payload.brand.tagline} · ${payload.brand.periodStart} → ${payload.brand.periodEnd}`,
     buyerName: "Category Buyer & Regional Team",
     brandName: payload.brand.name,

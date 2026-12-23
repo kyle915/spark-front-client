@@ -58,6 +58,8 @@ import {
   fetchPublicPitchPayload,
   fmtPitchNum,
   fmtPitchPct,
+  allSoldBySku,
+  pitchSkus,
   resolveDeckAccentHex,
   type PitchPayload,
   type PitchPhoto,
@@ -109,7 +111,7 @@ export function buildInstantBuyerQaItems(
   deck: PitchPayload,
 ): InstantBuyerQaItem[] {
   const items: InstantBuyerQaItem[] = [];
-  const skus = deck.winningSkus ?? [];
+  const skus = pitchSkus(deck);
   if (skus.length > 0) {
     const byConv = [...skus].sort((a, b) => {
       const ac = a.conversionPct ?? -1;
@@ -118,7 +120,7 @@ export function buildInstantBuyerQaItems(
       const au = a.unitsPerDemo ?? -1;
       const bu = b.unitsPerDemo ?? -1;
       if (bu !== au) return bu - au;
-      return b.unitsSold - a.unitsSold;
+      return (b.unitsSold ?? 0) - (a.unitsSold ?? 0);
     });
     const topSku = byConv[0];
     const parts = [
@@ -128,7 +130,9 @@ export function buildInstantBuyerQaItems(
       topSku.unitsPerDemo != null
         ? `${topSku.unitsPerDemo} units/demo`
         : null,
-      `${fmtPitchNum(topSku.unitsSold)} units sold across ${fmtPitchNum(topSku.demosCount)} demos`,
+      topSku.unitsSold != null
+        ? `${fmtPitchNum(topSku.unitsSold)} units sold across ${fmtPitchNum(topSku.demosCount)} demos`
+        : `${fmtPitchNum(topSku.demosCount)} demos`,
       topSku.sharePct != null
         ? `${fmtPitchPct(topSku.sharePct)} unit share`
         : null,
@@ -743,9 +747,9 @@ const PublicPitch: React.FC = () => {
             }
             setError(
               status === 410
-                ? "This Buyer Pitch Deck has expired. Ask for a fresh link."
+                ? "This buyer pack has expired. Ask for a fresh link."
                 : status === 403
-                  ? "This Buyer Pitch Deck link has been revoked."
+                  ? "This buyer pack link has been revoked."
                   : payload.message ||
                     "This link isn't valid. Double-check it or ask for a new one.",
             );
@@ -969,7 +973,7 @@ const PublicPitch: React.FC = () => {
             <main
               className="recap-doc-body space-y-6"
               aria-busy="true"
-              aria-label="Loading Buyer Pitch Deck"
+              aria-label="Loading buyer pack"
             >
               <div className="space-y-2.5 pt-1">
                 <div
@@ -1026,7 +1030,7 @@ const PublicPitch: React.FC = () => {
     return (
       <PublicPaperAppearanceGuard className="min-h-dvh">
         <PublicDeadLink
-          eyebrow="Buyer Pitch Deck"
+          eyebrow="Buyer pack"
           title="This link isn't available"
           message={error}
         />
@@ -1046,7 +1050,7 @@ const PublicPitch: React.FC = () => {
           className="min-h-dvh"
         >
           <div data-public-leavebehind="pitch-deck">
-            <RecapDocument page brandName={brandDisplayName} status="Buyer deck">
+            <RecapDocument page brandName={brandDisplayName} status="Buyer pack">
               <main className="recap-doc-body max-w-md mx-auto py-4">
                 <div
                   data-testid="pitch-passcode-gate"
@@ -1073,7 +1077,7 @@ const PublicPitch: React.FC = () => {
                       className="editorial-serif text-2xl sm:text-3xl font-medium text-center"
                       style={{ color: ink, letterSpacing: "-0.02em", lineHeight: 1.12 }}
                     >
-                      {data.title || "Buyer Pitch Deck"}
+                      {data.title || "Buyer pack"}
                     </h1>
                     {data.subtitle ? (
                       <p className="text-sm text-center text-recap-muted">
@@ -1081,7 +1085,7 @@ const PublicPitch: React.FC = () => {
                       </p>
                     ) : null}
                     <p className="text-sm text-center leading-relaxed text-recap-muted">
-                      This deck is passcode-protected. Enter the code from your brand
+                      This buyer pack is passcode-protected. Enter the code from your brand
                       contact to view the slides, POS lift halo, and store photos.
                     </p>
                     {error ? (
@@ -1107,7 +1111,7 @@ const PublicPitch: React.FC = () => {
                           value={passcode}
                           onChange={(e) => setPasscode(e.target.value)}
                           placeholder="Enter passcode"
-                          aria-label="Deck passcode"
+                          aria-label="Buyer pack passcode"
                           className="w-full min-h-[44px] pl-3.5 pr-12 py-2.5 rounded-lg border text-sm bg-recap-surface text-recap-text border-recap-border"
                           autoComplete="current-password"
                         />
@@ -1136,7 +1140,7 @@ const PublicPitch: React.FC = () => {
                           border: `1px solid ${ink}`,
                         }}
                       >
-                        {unlocking ? "Unlocking…" : "Unlock deck"}
+                        {unlocking ? "Unlocking…" : "Unlock buyer pack"}
                       </button>
                     </form>
                   </div>
@@ -1153,7 +1157,7 @@ const PublicPitch: React.FC = () => {
     return (
       <PublicPaperAppearanceGuard className="min-h-dvh">
         <PublicDeadLink
-          eyebrow="Buyer Pitch Deck"
+          eyebrow="Buyer pack"
           title="This link isn't available"
           message={
             error ||
@@ -1199,7 +1203,7 @@ const PublicPitch: React.FC = () => {
   });
   const galleryPhotos = buildPitchGalleryItems(photos);
 
-  const winningSkus = data.winningSkus || [];
+  const winningSkus = pitchSkus(data);
   const toggleRetailerSort = (key: typeof retailerSort.key) =>
     setRetailerSort((prev) =>
       prev.key === key
@@ -1350,7 +1354,7 @@ const PublicPitch: React.FC = () => {
         return dir * (Number(a.sharePct ?? -1) - Number(b.sharePct ?? -1));
       case "unitsSold":
       default:
-        return dir * (a.unitsSold - b.unitsSold);
+        return dir * (Number(a.unitsSold ?? -1) - Number(b.unitsSold ?? -1));
     }
   });
   const skuTotals = sortedWinningSkus.reduce(
@@ -1363,10 +1367,14 @@ const PublicPitch: React.FC = () => {
     },
     { demos: 0, samples: 0, units: 0, share: 0 },
   );
+  // Units recorded for several SKUs together are in no SKU's count, so the
+  // totals cannot give a rate.
+  const skuUnitsComplete = allSoldBySku(winningSkus);
+  const skuTotalUnits = skuUnitsComplete || skuTotals.units > 0 ? skuTotals.units : null;
   const skuWeightedUnitsPerDemo =
-    skuTotals.demos > 0 ? Math.round((skuTotals.units / skuTotals.demos) * 10) / 10 : null;
+    skuUnitsComplete && skuTotals.demos > 0 ? Math.round((skuTotals.units / skuTotals.demos) * 10) / 10 : null;
   const skuWeightedConv =
-    skuTotals.samples > 0 ? Math.round((skuTotals.units / skuTotals.samples) * 1000) / 10 : null;
+    skuUnitsComplete && skuTotals.samples > 0 ? Math.round((skuTotals.units / skuTotals.samples) * 1000) / 10 : null;
 
   const doorQuery = doorSearch.trim().toLowerCase();
   const filteredSortedDoors = [...(data.topStoreWins || [])]
@@ -1662,7 +1670,7 @@ const PublicPitch: React.FC = () => {
                       <p
                         className="text-xs font-medium text-recap-muted"
                       >
-                        {brandDisplayName || "Brand"} · Retail Buyer QBR
+                        {brandDisplayName || "Brand"} · Buyer pack
                         {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
                       </p>
                       <h1
@@ -1673,7 +1681,7 @@ const PublicPitch: React.FC = () => {
                           lineHeight: 1.08,
                         }}
                       >
-                        {data.title || "Buyer Pitch Deck"}
+                        {data.title || "Buyer pack"}
                       </h1>
                       {data.subtitle ? (
                         <p className="text-base sm:text-lg text-recap-muted">
@@ -1715,7 +1723,7 @@ const PublicPitch: React.FC = () => {
                     >
                       <img
                         src={data.brand.pitchCoverImageUrl}
-                        alt={`${brandDisplayName || "Brand"} buyer pitch cover`}
+                        alt={`${brandDisplayName || "Brand"} buyer pack cover`}
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -1733,7 +1741,7 @@ const PublicPitch: React.FC = () => {
                       <p
                         className="text-xs font-medium text-recap-muted"
                       >
-                        {brandDisplayName || "Brand"} · Retail Buyer QBR
+                        {brandDisplayName || "Brand"} · Buyer pack
                         {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
                       </p>
                       <h1
@@ -1744,7 +1752,7 @@ const PublicPitch: React.FC = () => {
                           lineHeight: 1.08,
                         }}
                       >
-                        {data.title || "Buyer Pitch Deck"}
+                        {data.title || "Buyer pack"}
                       </h1>
                       {data.subtitle ? (
                         <p className="text-base sm:text-lg text-recap-muted">
@@ -1808,7 +1816,7 @@ const PublicPitch: React.FC = () => {
                         <p
                           className="text-xs font-medium text-recap-muted"
                         >
-                          {[data.retailerFilter || "Retail Buyer QBR", data.marketFilter]
+                          {[data.retailerFilter || "Buyer pack", data.marketFilter]
                             .filter(Boolean)
                             .join(" · ")}
                         </p>
@@ -3119,7 +3127,7 @@ const PublicPitch: React.FC = () => {
                           {fmtPitchNum(skuTotals.samples)}
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          {fmtPitchNum(skuTotals.units)}
+                          {fmtPitchNum(skuTotalUnits)}
                         </td>
                         <td className="py-2.5 px-3 text-right" style={{ color: okInk }}>
                           {skuWeightedUnitsPerDemo != null ? skuWeightedUnitsPerDemo : "—"}
@@ -3443,7 +3451,7 @@ const PublicPitch: React.FC = () => {
             actions={
               <PublicShareHeader
                 embedded
-                ariaLabel="Buyer deck share and print actions"
+                ariaLabel="Buyer pack share and print actions"
                 onCopyLink={handleCopyLink}
                 showCopyLink
                 showPrint
@@ -3787,7 +3795,7 @@ const PublicPitch: React.FC = () => {
 
         {viewMode === "readout" ? (
           <article
-            aria-label="Retail Buyer Proof Readout"
+            aria-label="Buyer pack"
             className="rounded-xl overflow-hidden print:rounded-none print:shadow-none"
             style={{
               background: "#ffffff",
@@ -3807,7 +3815,7 @@ const PublicPitch: React.FC = () => {
               >
                 <img
                   src={data.brand.pitchCoverImageUrl}
-                  alt={`${brandDisplayName || "Brand"} buyer proof pack editorial hero`}
+                  alt={`${brandDisplayName || "Brand"} buyer pack editorial hero`}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -3824,8 +3832,8 @@ const PublicPitch: React.FC = () => {
                     {[
                       brandDisplayName || "Brand",
                       data.retailerFilter
-                        ? `${data.retailerFilter} Buyer Readout`
-                        : "Retail Buyer Proof Pack",
+                        ? `${data.retailerFilter} buyer pack`
+                        : "Buyer pack",
                       data.buyerName ? `Prepared for ${data.buyerName}` : null,
                     ]
                       .filter(Boolean)
@@ -3849,7 +3857,7 @@ const PublicPitch: React.FC = () => {
                   className="editorial-serif text-2xl sm:text-4xl font-medium"
                   style={{ color: ink, letterSpacing: "-0.02em", lineHeight: 1.1 }}
                 >
-                  {data.title || "Retail Buyer Proof Pack"}
+                  {data.title || "Buyer pack"}
                 </h1>
                 {asOfLabel ? (
                   <p className="text-xs text-recap-muted tab-num">{asOfLabel}</p>
@@ -4811,7 +4819,7 @@ const PublicPitch: React.FC = () => {
                             {fmtPitchNum(skuTotals.samples)}
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            {fmtPitchNum(skuTotals.units)}
+                            {fmtPitchNum(skuTotalUnits)}
                           </td>
                           <td className="py-2.5 px-3 text-right" style={{ color: okInk }}>
                             {skuWeightedUnitsPerDemo != null ? skuWeightedUnitsPerDemo : "—"}
@@ -5575,7 +5583,7 @@ const PublicPitch: React.FC = () => {
               aria-modal={presenting ? true : undefined}
               aria-label={
                 presenting
-                  ? `${data.title || brandDisplayName || "Buyer pitch deck"} presentation`
+                  ? `${data.title || brandDisplayName || "Buyer pack"} presentation`
                   : undefined
               }
               tabIndex={presenting ? -1 : undefined}
@@ -5617,7 +5625,7 @@ const PublicPitch: React.FC = () => {
                       className="text-xs font-medium truncate"
                       style={{ color: "rgba(244, 245, 239, 0.72)" }}
                     >
-                      {slides[clampedSlide]?.title || data.title || "Buyer Pitch Deck"}
+                      {slides[clampedSlide]?.title || data.title || "Buyer pack"}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

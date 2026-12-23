@@ -14,16 +14,40 @@ type FlagTarget = {
   kind: "legacy" | "custom";
 };
 
+/** The most recaps the server scores in one request. */
 const MAX_BATCH = 50;
 /** A scoring pass that takes longer than this is treated as failed so the
  *  toolbar never sits on "Scoring Clean…" forever. */
 const SETTLE_TIMEOUT_MS = 20_000;
 
+type TriageRows = RecapReviewTriageQueryType["response"]["recapReviewTriage"];
+
+function readScores(rows: TriageRows): Map<string, RecapTriageSummary> {
+  const scores = new Map<string, RecapTriageSummary>();
+  for (const row of rows) {
+    if (!row?.recapId) continue;
+    const reasons: RecapTriageReason[] = [];
+    for (const r of row.reasons ?? []) {
+      if (!r?.code || !r.label || !r.source) continue;
+      reasons.push({ code: r.code, label: r.label, source: r.source });
+    }
+    scores.set(String(row.recapId), {
+      label: parseRecapTriageLabel(row.label),
+      reasons,
+      why: row.why ?? null,
+      whySource: row.whySource ?? "",
+    });
+  }
+  return scores;
+}
+
 /**
  * Staff-only batched Clean / Needs Eyes labels for the Needs-review page.
  * Pass the unfiltered review set (not the Clean/Needs Eyes-filtered list).
- * Quiet-fails to an empty map — callers must treat missing ids as unresolved,
- * never as Clean. Never call with isClient — the resolver refuses brand users.
+ * Every recap in it is asked about, 50 to a request. When the set grows only
+ * the new ones are asked about, and the answers already here stay.
+ * Quiet-fails to missing ids — callers must treat those as unresolved, never
+ * as Clean. Never call with isClient — the resolver refuses brand users.
  */
 export function useRecapReviewTriage(
   targets: readonly FlagTarget[],
@@ -31,16 +55,16 @@ export function useRecapReviewTriage(
 ): {
   byId: Map<string, RecapTriageSummary>;
   settled: boolean;
-  /** The last pass errored or timed out; labels may be missing. */
+  /** A request errored or timed out; labels may be missing. */
   failed: boolean;
-  /** Run the scoring pass again for the same targets. */
-  retry: () => void;
+  /** Ask about every recap still without a score, and about `ids` again. */
+  retry: (ids?: readonly string[]) => void;
 } {
   const environment = useRelayEnvironment();
   const [byId, setById] = useState<Map<string, RecapTriageSummary>>(
     () => new Map(),
   );
-  // False only while the latest request is in flight. A finished request,
+  // False only while a request is in flight. A finished request,
   // including a quiet failure, is settled so the toolbar can drop
   // "Scoring Clean…".
   const [settled, setSettled] = useState(true);
@@ -48,136 +72,84 @@ export function useRecapReviewTriage(
   const [attempt, setAttempt] = useState(0);
   const signature = useMemo(() => {
     if (!enabled) return "";
-    return targets
-      .slice(0, MAX_BATCH * 2)
-      .map((t) => `${t.kind}:${t.id}`)
-      .join("|");
+    return targets.map((t) => `${t.kind}:${t.id}`).join("|");
   }, [enabled, targets]);
-  const lastSig = useRef("");
+  // Which request each recap was last asked about in. Only that request's
+  // answer counts for it, so a late one never replaces a newer score.
+  const askedRef = useRef(new Map<string, readonly string[]>());
+  const openRef = useRef(new Set<readonly string[]>());
   // Targets ride in a ref so a new array with the same ids (every parent
-  // re-render) does not re-run the effect. It used to: the re-run cancelled
-  // the in-flight pass, then bailed on the unchanged signature, so the
-  // cancelled pass never marked itself settled and the toolbar was stuck
-  // on "Scoring Clean…".
+  // re-render) does not re-run the effect.
   const targetsRef = useRef(targets);
   targetsRef.current = targets;
 
   useEffect(() => {
-    if (!enabled || !signature) {
+    const asked = askedRef.current;
+    const open = openRef.current;
+    if (!enabled) {
+      asked.clear();
+      open.clear();
       setById((prev) => (prev.size === 0 ? prev : new Map()));
       setSettled(true);
       setFailed(false);
-      lastSig.current = "";
       return;
     }
-    const sigKey = `${signature}#${attempt}`;
-    if (sigKey === lastSig.current) return;
-    lastSig.current = sigKey;
-    setSettled(false);
-    setFailed(false);
 
-    let cancelled = false;
-    let anyFailed = false;
-    const targets = targetsRef.current;
-    const legacyIds = targets
-      .filter((t) => t.kind === "legacy")
-      .map((t) => t.id)
-      .slice(0, MAX_BATCH);
-    const customIds = targets
-      .filter((t) => t.kind === "custom")
-      .map((t) => t.id)
-      .slice(0, MAX_BATCH);
-
-    (async () => {
-      const next = new Map<string, RecapTriageSummary>();
-      const pulls: Promise<void>[] = [];
-
-      const ingest = (
-        rows:
-          | ReadonlyArray<{
-              readonly recapId: string;
-              readonly label: string;
-              readonly why?: string | null;
-              readonly whySource?: string | null;
-              readonly reasons: ReadonlyArray<{
-                readonly code: string;
-                readonly label: string;
-                readonly source: string;
-              } | null> | null;
-            } | null>
-          | null
-          | undefined,
-      ) => {
-        for (const row of rows ?? []) {
-          if (!row?.recapId) continue;
-          const reasons: RecapTriageReason[] = [];
-          for (const r of row.reasons ?? []) {
-            if (!r?.code || !r.label || !r.source) continue;
-            reasons.push({ code: r.code, label: r.label, source: r.source });
-          }
-          next.set(String(row.recapId), {
-            label: parseRecapTriageLabel(row.label),
-            reasons,
-            why: row.why ?? null,
-            whySource: row.whySource ?? "",
-          });
-        }
-      };
-
-      if (legacyIds.length > 0) {
-        pulls.push(
-          fetchQuery<RecapReviewTriageQueryType>(
-            environment,
-            RecapReviewTriageQuery,
-            { recapIds: legacyIds, isCustom: false },
-          )
-            .toPromise()
-            .then((data) => ingest(data?.recapReviewTriage))
-            .catch(() => {
-              /* quiet fail — leave unresolved; never invent Clean */
-              anyFailed = true;
-            }),
-        );
-      }
-      if (customIds.length > 0) {
-        pulls.push(
-          fetchQuery<RecapReviewTriageQueryType>(
-            environment,
-            RecapReviewTriageQuery,
-            { recapIds: customIds, isCustom: true },
-          )
-            .toPromise()
-            .then((data) => ingest(data?.recapReviewTriage))
-            .catch(() => {
-              /* quiet fail — leave unresolved */
-              anyFailed = true;
-            }),
-        );
-      }
+    const ask = async (batch: readonly string[], isCustom: boolean) => {
+      let rows: TriageRows | null = null;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const timedOut = await Promise.race([
-        Promise.all(pulls).then(() => false),
-        new Promise<boolean>((resolve) => {
-          timer = setTimeout(() => resolve(true), SETTLE_TIMEOUT_MS);
-        }),
-      ]);
-      if (timer) clearTimeout(timer);
-      if (!cancelled) {
-        setById(next);
-        setSettled(true);
-        setFailed(anyFailed || timedOut);
+      try {
+        rows = await Promise.race([
+          fetchQuery<RecapReviewTriageQueryType>(environment, RecapReviewTriageQuery, {
+            recapIds: [...batch],
+            isCustom,
+          })
+            .toPromise()
+            .then((data) => data?.recapReviewTriage ?? []),
+          new Promise<null>((resolve) => {
+            timer = setTimeout(() => resolve(null), SETTLE_TIMEOUT_MS);
+          }),
+        ]);
+      } catch {
+        /* quiet fail — leave unresolved; never invent Clean */
       }
-    })();
-
-    return () => {
-      cancelled = true;
-      // Let a re-run with the same signature start a fresh pass instead of
-      // bailing while nothing is in flight.
-      lastSig.current = "";
+      clearTimeout(timer);
+      if (!open.delete(batch)) return;
+      const scores = readScores(rows ?? []);
+      const current = batch.filter((id) => asked.get(id) === batch);
+      // No answer leaves a recap without a score, to be asked about next time.
+      for (const id of current) if (!scores.has(id)) asked.delete(id);
+      setById((prev) => {
+        const next = new Map(prev);
+        for (const id of current) {
+          const score = scores.get(id);
+          if (score) next.set(id, score);
+          else next.delete(id);
+        }
+        return next;
+      });
+      if (!rows) setFailed(true);
+      setSettled(open.size === 0);
     };
+
+    setFailed(false);
+    const missing = targetsRef.current.filter((t) => !asked.has(t.id));
+    for (const kind of ["legacy", "custom"] as const) {
+      const ids = missing.filter((t) => t.kind === kind).map((t) => t.id);
+      for (let i = 0; i < ids.length; i += MAX_BATCH) {
+        const batch = ids.slice(i, i + MAX_BATCH);
+        for (const id of batch) asked.set(id, batch);
+        open.add(batch);
+        void ask(batch, kind === "custom");
+      }
+    }
+    setSettled(open.size === 0);
   }, [enabled, environment, signature, attempt]);
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback((ids: readonly string[] = []) => {
+    for (const id of ids) askedRef.current.delete(id);
+    setAttempt((n) => n + 1);
+  }, []);
 
   return { byId, settled, failed, retry };
 }

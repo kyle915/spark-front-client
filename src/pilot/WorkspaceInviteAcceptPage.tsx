@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useLayoutEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation } from "react-relay/hooks";
 import { ArrowRight, CheckCircle2, KeyRound, ShieldCheck } from "lucide-react";
@@ -23,7 +23,7 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
   >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => holdAppearance(), []);
+  useLayoutEffect(() => holdAppearance(), []);
 
   const cleanToken = token.trim();
   const loginReturnUrl = `/login?next=${encodeURIComponent(`/workspace-invite/${cleanToken}`)}`;

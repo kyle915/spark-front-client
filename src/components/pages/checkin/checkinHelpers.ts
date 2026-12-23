@@ -1,5 +1,5 @@
 import { apiOrigin } from "@/api/httpClient";
-import { clearDraft } from "./recapDraft";
+import { clearScopedDraft, readDraft, sameAnswers } from "./recapDraft";
 import type { DraftPhoto } from "./photoDraft";
 import { coerceHeicFile, isHeicUpload } from "./heicUpload";
 import {
@@ -7,6 +7,7 @@ import {
   prepareImageForUpload,
   snapshotFileToMemory,
 } from "@/utils/compressImageForUpload";
+import { bufferResponse } from "./timedFetch";
 import { createLimiter } from "./uploadLimiter";
 import {
   CLOCK_FETCH_TIMEOUT_MS,
@@ -15,9 +16,12 @@ import {
   RECAP_FETCH_TIMEOUT_MS,
   flushPendingRecap,
   putCheckinPhoto,
-  readPendingRecap,
+  readFiledRecap,
+  type PendingRecap,
+  type RecapPostResult,
 } from "./offlineRecap";
 import { recapSubmitErrorMessage } from "./recapSubmitError";
+import { sentRecapReceipt, writeShiftReceiptSnapshot } from "./checkinReceiptAndSync";
 import type { CheckinResource, Clock, Context, Photo } from "./checkinTypes";
 import type { PayableMileageClaim, PayableMileageState } from "./payableMileage";
 
@@ -151,7 +155,7 @@ export async function fetchWithTimeout(
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
+    return await bufferResponse(await fetch(url, { ...init, signal: ctrl.signal }));
   } finally {
     window.clearTimeout(timer);
   }
@@ -298,6 +302,7 @@ export async function postCheckinClock(
   code?: string;
   geofenceMismatchMiles?: number | null;
   message?: string;
+  clock?: Clock;
 }> {
   const res = await fetchWithTimeout(
     `${apiOrigin()}/api/public/checkin/${encodeURIComponent(code)}/clock`,
@@ -312,6 +317,7 @@ export async function postCheckinClock(
   let respCode: string | undefined;
   let geofenceMismatchMiles: number | null | undefined;
   let message: string | undefined;
+  let clock: Clock | undefined;
   try {
     const json = (await res.clone().json()) as {
       alreadyIn?: boolean;
@@ -322,6 +328,7 @@ export async function postCheckinClock(
       geofenceMismatchMiles?: number | null;
       message?: string;
     };
+    clock = json.clock;
     alreadyIn = Boolean(json.alreadyIn || json.clock?.state === "clocked_in");
     alreadyOut = Boolean(json.alreadyOut || json.clock?.state === "clocked_out");
     respCode = (json.code || json.error || "").trim() || undefined;
@@ -345,6 +352,7 @@ export async function postCheckinClock(
     ...(respCode ? { code: respCode } : {}),
     ...(geofenceMismatchMiles !== undefined ? { geofenceMismatchMiles } : {}),
     ...(message ? { message } : {}),
+    ...(clock ? { clock } : {}),
   };
 }
 
@@ -413,15 +421,7 @@ const NON_DUPLICATE_CONFLICT_CODES = new Set([
 export async function postCheckinRecap(
   code: string,
   body: Record<string, unknown>,
-): Promise<{
-  ok: boolean;
-  status: number;
-  already?: boolean;
-  permanentConflict?: boolean;
-  errorCode?: string;
-  blockedBlobs?: string[];
-  message?: string;
-}> {
+): Promise<RecapPostResult> {
   const res = await fetchWithTimeout(
     `${apiOrigin()}/api/public/checkin/${encodeURIComponent(code)}/recap`,
     {
@@ -432,6 +432,8 @@ export async function postCheckinRecap(
     RECAP_FETCH_TIMEOUT_MS,
   );
   let already = false;
+  let replayed = false;
+  let updated = false;
   let permanentConflict = false;
   let errorCode: string | undefined;
   let blockedBlobs: string[] | undefined;
@@ -442,6 +444,8 @@ export async function postCheckinRecap(
       already?: boolean;
       alreadySubmitted?: boolean;
       hasRecap?: boolean;
+      replayed?: boolean;
+      updated?: boolean;
       success?: boolean;
       message?: string;
       error?: string;
@@ -449,6 +453,8 @@ export async function postCheckinRecap(
       blockedBlobs?: unknown;
     };
     already = Boolean(json.already || json.alreadySubmitted || json.hasRecap);
+    replayed = json.replayed === true;
+    updated = json.updated === true;
     success = json.success;
     const errCode = (json.error || json.code || "").trim().toLowerCase();
     if (errCode) errorCode = errCode;
@@ -470,6 +476,8 @@ export async function postCheckinRecap(
     ok: res.ok && success !== false,
     status: res.status,
     already,
+    ...(replayed ? { replayed } : {}),
+    ...(updated ? { updated } : {}),
     permanentConflict,
     ...(errorCode ? { errorCode } : {}),
     ...(blockedBlobs ? { blockedBlobs } : {}),
@@ -477,9 +485,30 @@ export async function postCheckinRecap(
   };
 }
 
+/** Clear the saved form a sent recap came from, unless it was changed since. */
+export function clearSentDraft(row: PendingRecap): void {
+  if (row.late) return;
+  for (const scope of ["shift", "additional"] as const) {
+    const saved = readDraft(row.code, row.token, scope);
+    if (saved) {
+      const mine = saved.submitKey
+        ? saved.submitKey === row.id
+        : scope === (row.forceNew ? "additional" : "shift");
+      if (!mine) continue;
+      const edited =
+        row.draft &&
+        saved.savedAt > (row.editedAt ?? row.queuedAt) &&
+        !sameAnswers(saved, row.draft);
+      if (edited) continue;
+    } else if (scope !== (row.forceNew ? "additional" : "shift")) {
+      continue;
+    }
+    clearScopedDraft(row.code, row.token, scope);
+  }
+}
+
 export async function flushQueuedRecap(code: string) {
-  const pending = readPendingRecap(code);
-  const result = await flushPendingRecap({
+  return flushPendingRecap({
     code,
     postRecap: (body) => postCheckinRecap(code, body),
     putPhoto: async (file, sessionToken) => {
@@ -491,11 +520,14 @@ export async function flushQueuedRecap(code: string) {
         apiOrigin: apiOrigin(),
       });
     },
+    onSent: (row) => {
+      clearSentDraft(row);
+      // Photos of an earlier recap do not change the receipt of the newest.
+      if (!row.late || readFiledRecap(code, row.token)?.key === row.id) {
+        writeShiftReceiptSnapshot(code, row.token, sentRecapReceipt(row));
+      }
+    },
   });
-  if ((result === "flushed" || result === "already") && pending) {
-    clearDraft(code, pending.token);
-  }
-  return result;
 }
 
 export const fmtTime = (iso: string | null): string => {

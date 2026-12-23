@@ -86,6 +86,28 @@ describe("findOtherSessionDraft", () => {
     expect(findOtherSessionDraft(CODE, NEW, s, NOW)).toBeNull();
   });
 
+  it("leaves a recap that already waits to its own card", async () => {
+    const s = new KeyedStorage();
+    seedDraft(s, OLD, NOW);
+    const saved = readDraft(CODE, OLD, "shift", s);
+    s.setItem(draftStorageKey(CODE, OLD), JSON.stringify({ ...saved, submitKey: "k1" }));
+    expect(findOtherSessionDraft(CODE, NEW, s, NOW)).not.toBeNull();
+    await enqueueRecap(
+      {
+        id: "k1",
+        code: CODE,
+        token: OLD,
+        fieldValues: [],
+        files: [],
+        productSamples: [],
+        totalEngagements: null,
+      },
+      s,
+      memoryPhotoStore(),
+    );
+    expect(findOtherSessionDraft(CODE, NEW, s, NOW)).toBeNull();
+  });
+
   it("picks the newest when several sessions left drafts", () => {
     const s = new KeyedStorage();
     seedDraft(s, OLD, NOW - 7200_000, { f1: "older" });
@@ -114,6 +136,19 @@ describe("adoptOtherSessionDraft", () => {
     expect(await blobs.get(draftPhotoBlobId(CODE, NEW, "p1"))).not.toBeNull();
     // Copy, not move.
     expect(readDraft(CODE, OLD, "shift", s)).not.toBeNull();
+  });
+
+  it("gives the copy a key of its own, so it cannot take the place of the first", async () => {
+    const s = new KeyedStorage();
+    seedDraft(s, OLD, NOW);
+    const saved = readDraft(CODE, OLD, "shift", s);
+    s.setItem(draftStorageKey(CODE, OLD), JSON.stringify({ ...saved, submitKey: "k1", filed: true }));
+    await adoptOtherSessionDraft(CODE, OLD.slice(-24), NEW, s, memoryPhotoStore());
+    const copied = readDraft(CODE, NEW, "shift", s);
+    expect(copied?.values).toEqual({ f1: "42" });
+    expect(copied?.submitKey).toBeUndefined();
+    expect(copied?.filed).toBeUndefined();
+    expect(readDraft(CODE, OLD, "shift", s)?.submitKey).toBe("k1");
   });
 
   it("says no when there is nothing to copy", async () => {

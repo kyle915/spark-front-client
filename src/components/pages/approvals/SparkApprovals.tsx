@@ -3227,7 +3227,7 @@ const OpsCleanQueueInner: React.FC = () => {
       {confirmBrand ? (
         <Suspense fallback={null}>
           <SparkConfirm
-            kicker="Confidence-gated recap approval"
+            kicker="Approve clean recaps"
             title={
               confirmBrand.cleanCount > 50
                 ? `Approve next 50 of ${confirmBrand.cleanCount} clean recaps for ${confirmBrand.tenantName}?`

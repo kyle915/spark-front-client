@@ -460,6 +460,9 @@ export function syncLiveCounterToRecapDraft({
     {
       values,
       samples,
+      ...(base?.productSales ? { productSales: base.productSales } : {}),
+      ...(base?.submitKey ? { submitKey: base.submitKey } : {}),
+      ...(base?.filed ? { filed: true } : {}),
       engagements,
       ...(base?.usedCorpoCard !== undefined
         ? { usedCorpoCard: base.usedCorpoCard }

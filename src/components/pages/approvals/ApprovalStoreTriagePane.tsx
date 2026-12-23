@@ -249,7 +249,7 @@ const FirstTimeDoorFallback: React.FC<{
               className="text-xs font-medium underline underline-offset-4 cursor-pointer"
               style={{ color: "var(--spark-text-secondary)" }}
             >
-              Build {banner} Buyer Pack
+              Build {banner} buyer pack
             </button>
             </CanEdit>
           ) : null}
@@ -340,7 +340,7 @@ const ResolvedStoreProfilePanel: React.FC<{
                 }
                 className="spark-btn-ghost text-xs px-2.5 py-1 rounded-lg cursor-pointer"
               >
-                Buyer Pack
+                Buyer pack
               </button>
               </CanEdit>
             ) : null}

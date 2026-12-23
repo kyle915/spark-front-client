@@ -45,7 +45,7 @@ import {
 import { inputColorScheme } from "@/theme/inputColorScheme";
 import { fetchBrandKitStudioStatus } from "@/components/pages/brand-kit/brandKitStudioClient";
 import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
-import { formatDeckOpenStatus } from "./programReportHelpers";
+import { formatDeckOpenStatus, packLinkUntil } from "./programReportHelpers";
 import { normalizeCrossFilterStateCode } from "./cohortAndRepeatHelpers";
 import useSparkRole from "@/hooks/useSparkRole";
 
@@ -85,6 +85,7 @@ const BUYER_PACK_BOOTSTRAP_QUERY = `
       retailerFilter
       marketFilter
       hasPasscode
+      expiresAt
       revokedAt
       photoCount
       viewCount
@@ -280,6 +281,7 @@ const CREATE_BUYER_PACK_MUTATION = `
         retailerFilter
         marketFilter
         hasPasscode
+        expiresAt
         revokedAt
         photoCount
         viewCount
@@ -289,6 +291,9 @@ const CREATE_BUYER_PACK_MUTATION = `
     }
   }
 `;
+
+/** How long a new link works. The server sends back the exact end date. */
+const PACK_LINK_DAYS = 60;
 
 const CUSTOMIZABLE_SLIDES = [
   { id: "kpis", label: "Headline KPIs & Banners" },
@@ -347,6 +352,7 @@ interface BuyerDeckSummaryItem {
   retailerFilter?: string | null;
   marketFilter?: string | null;
   hasPasscode?: boolean;
+  expiresAt?: string | null;
   revokedAt?: string | null;
   photoCount?: number;
   viewCount?: number;
@@ -426,8 +432,8 @@ function defaultTitleFor(retailer: string, brand: string): string {
   const cleanRetailer = retailer.trim();
   const cleanBrand = brand.trim() || "Brand";
   return cleanRetailer
-    ? `${cleanBrand} × ${cleanRetailer} · Buyer Proof Pack`
-    : `${cleanBrand} · Retail Buyer Proof Pack`;
+    ? `${cleanBrand} × ${cleanRetailer} · Buyer pack`
+    : `${cleanBrand} · Buyer pack`;
 }
 
 function followUpTitleFor(retailer: string, brand: string): string {
@@ -546,6 +552,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     note?: string | null;
   } | null>(null);
   const autoGenFiredKeyRef = useRef<string | null>(null);
+  const readyRef = useRef<HTMLDivElement | null>(null);
   const wasOpenRef = useRef(false);
 
   // Sync context defaults strictly on the open: false -> true transition
@@ -883,9 +890,9 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       await navigator.clipboard.writeText(url);
       setCopiedToken(token);
       window.setTimeout(() => setCopiedToken(null), 2000);
-      showAlert("Buyer readout link copied.", "success");
+      showAlert("Buyer pack link copied.", "success");
     } catch {
-      showAlert("Couldn't copy automatically — use Open readout.", "warning");
+      showAlert("The link did not copy. Use Open buyer pack instead.", "warning");
     }
   };
 
@@ -924,7 +931,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       );
     }
     if (bulletPool.length < 3) {
-      pushBullet(`Verified field performance readout (${scopeSummary})`);
+      pushBullet(`Verified field results (${scopeSummary})`);
     }
 
     const lines: string[] = [deck.title];
@@ -934,7 +941,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       lines.push(scopeSummary);
     }
     lines.push("", ...bulletPool.slice(0, 4).map((b) => `• ${b}`), "");
-    lines.push(`Live deck: ${liveLink}`);
+    lines.push(`Buyer pack: ${liveLink}`);
     if (deck.hasPasscode && activePasscode) {
       lines.push(`Passcode: ${activePasscode}`);
     }
@@ -945,9 +952,9 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       window.setTimeout(() => {
         setCopiedSummaryToken((cur) => (cur === deck.token ? null : cur));
       }, 2200);
-      showAlert("Buyer pitch summary copied to clipboard.", "success");
+      showAlert("Buyer pack summary copied.", "success");
     } catch {
-      showAlert("Couldn't copy pitch summary automatically.", "warning");
+      showAlert("The summary did not copy. Try again.", "warning");
     }
   };
 
@@ -1013,7 +1020,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     const activePasscode = (deckPasscodes[token] || passcode).trim();
     if (hasPasscode && !activePasscode) {
       showAlert(
-        "This pack is passcode-protected — enter its passcode above or open the live deck link to unlock and download .pptx.",
+        "This pack is passcode-protected — enter its passcode above or open the live link to unlock and download .pptx.",
         "warning",
       );
       return;
@@ -1041,7 +1048,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       if (status < 200 || status >= 300 || !payload || payload.locked) {
         showAlert(
           payload?.message ||
-            "Could not export .pptx directly — verify the passcode or open the live deck link to export.",
+            "Could not export .pptx directly — verify the passcode or open the live link to export.",
           "warning",
         );
         return;
@@ -1053,7 +1060,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       showAlert(`Downloaded ${slideCount}-slide PowerPoint (.pptx).`, "success");
     } catch {
       showAlert(
-        "Could not build PowerPoint right now. Open the live deck to export.",
+        "Could not build PowerPoint right now. Open the live link to export.",
         "error",
       );
     } finally {
@@ -1094,7 +1101,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
             marketFilter: opts.marketName.trim() || null,
             includeCosts: false,
             passcode: cleanPasscode || null,
-            expiresInDays: 60,
+            expiresInDays: PACK_LINK_DAYS,
             slideConfigJson: opts.slideConfigJson ?? null,
             deckType: opts.mode ?? deckType,
           },
@@ -1104,7 +1111,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
           const msg =
             out?.error ||
             res.errors?.[0]?.message ||
-            "Could not generate buyer readout.";
+            "Could not build the buyer pack.";
           showAlert(msg, "error");
           return;
         }
@@ -1125,17 +1132,17 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
           setCopiedToken(out.deck.token);
           window.setTimeout(() => setCopiedToken(null), 2200);
           showAlert(
-            "Buyer Pitch Pack ready — co-branded link copied to clipboard.",
+            "Buyer pack ready — co-branded link copied to clipboard.",
             "success",
           );
         } catch {
-          showAlert("Buyer Pitch Pack ready.", "success");
+          showAlert("Buyer pack ready.", "success");
         }
       } catch (err) {
         showAlert(
           err instanceof Error
             ? err.message
-            : "Could not generate buyer readout.",
+            : "Could not build the buyer pack.",
           "error",
         );
       } finally {
@@ -1221,7 +1228,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     });
   };
 
-  // The same request as "Generate buyer readout", so the note and passcode typed above still count.
+  // The same request as "Build buyer pack", so the note and passcode typed above still count.
   const handleGeneratePostWave = async () => {
     if (creating) return;
     setCreatingFollowup(true);
@@ -1309,7 +1316,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       }
       setDecks((prev) => prev.filter((d) => d.uuid !== deckUuid));
       if (createdDeck?.uuid === deckUuid) setCreatedDeck(null);
-      showAlert("Buyer readout link revoked.", "success");
+      showAlert("Buyer pack link revoked.", "success");
     } catch {
       showAlert("Could not revoke link.", "error");
     } finally {
@@ -1317,14 +1324,24 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     }
   };
 
+  const createdLinkUntil = packLinkUntil(createdDeck?.expiresAt);
+
+  // The finished pack sits above the form, out of sight on a phone. Go to it.
+  const readyUuid = createdDeck?.uuid;
+  useEffect(() => {
+    if (!readyUuid) return;
+    readyRef.current?.focus({ preventScroll: true });
+    readyRef.current?.scrollIntoView?.({ block: "start" });
+  }, [readyUuid]);
+
   return (
     <SparkSheet
       open={open}
       onOpenChange={onOpenChange}
       side="right"
       size="md"
-      eyebrow={`Buyer Proof Pack · ${brandName}`}
-      title="Generate buyer readout"
+      eyebrow={`Buyer pack · ${brandName}`}
+      title="Build buyer pack"
     >
       <div className="space-y-5 spark-scale">
         <p className="text-xs leading-relaxed" style={{ color: "var(--spark-text-secondary)" }}>
@@ -1332,13 +1349,17 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
           specific retail chain or market — combining verified doors sampled,{" "}
           <strong>Units / Demo</strong>, <strong>Conversion %</strong>, winning
           SKUs from SKU Scorecard, real shopper quotes, and top in-store photos.
-          Results are frozen when you generate it, so the link shows the same
-          numbers later.
+          The results stay as they are when you build it, and the link works for{" "}
+          {PACK_LINK_DAYS} days.
         </p>
 
         {createdDeck ? (
           <div
-            className="rounded-[12px] p-4 space-y-3"
+            ref={readyRef}
+            tabIndex={-1}
+            role="group"
+            aria-label="Buyer pack ready"
+            className="rounded-[12px] p-4 space-y-3 scroll-mt-4"
             style={{
               background: "var(--spark-ok-bg)",
               border: "1px solid var(--spark-ok-border)",
@@ -1350,7 +1371,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                   className="text-xs font-semibold"
                   style={{ color: "var(--spark-ok-ink)" }}
                 >
-                  Buyer Proof Pack ready
+                  Buyer pack ready
                 </p>
                 <p
                   className="text-sm font-semibold truncate mt-0.5"
@@ -1373,6 +1394,14 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {createdLinkUntil ? (
+                  <p
+                    className="text-xs tab-num mt-0.5"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    {createdLinkUntil}
+                  </p>
+                ) : null}
               </div>
             </div>
 
@@ -1399,7 +1428,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 data-testid="bpp-copy-pitch-summary-btn"
                 onClick={() => void handleCopyPitchSummary(createdDeck)}
                 className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer"
-                title="Copy plain-text buyer pitch note with proof bullets, live link, and passcode"
+                title="Copy a plain-text summary with proof points, the link and the passcode"
               >
                 {copiedSummaryToken === createdDeck.token ? (
                   <Check size={13} strokeWidth={1.9} />
@@ -1409,7 +1438,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 <span>
                   {copiedSummaryToken === createdDeck.token
                     ? "Copied summary"
-                    : "Copy Buyer Pitch Summary"}
+                    : "Copy buyer pack summary"}
                 </span>
               </button>
 
@@ -1420,7 +1449,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 className="spark-btn-ghost !py-1.5 !px-3 !text-xs"
               >
                 <Presentation size={13} strokeWidth={1.75} />
-                Open deck
+                Open buyer pack
                 <ExternalLink size={12} strokeWidth={1.75} />
               </a>
 
@@ -1429,7 +1458,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="spark-btn-ghost !py-1.5 !px-3 !text-xs"
-                title="Open print-ready buyer readout and save as PDF"
+                title="Open print-ready buyer pack and save as PDF"
               >
                 <FileDown size={13} strokeWidth={1.75} />
                 Save PDF
@@ -1458,12 +1487,12 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
 
         <form onSubmit={(e) => void handleGenerate(e)} className="space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="label-mini">Deck format</span>
+            <span className="label-mini">Format</span>
             <div
               data-testid="bpp-deck-type-toggle"
               className="pill-group"
               role="group"
-              aria-label="Buyer deck format"
+              aria-label="Buyer pack format"
             >
               {(
                 [
@@ -1592,7 +1621,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
 
           <div>
             <label className="label-mini block mb-1.5" htmlFor="bpp-title">
-              Readout headline
+              Headline
             </label>
             <input
               id="bpp-title"
@@ -2044,7 +2073,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
               disabled={creating || !tenantId}
               onClick={() => void handleGeneratePostWave()}
               className="spark-btn-ghost !py-2 !px-3 !text-xs font-semibold cursor-pointer"
-              title="Auto-assemble a 30-day post-wave follow-up deck for this retailer"
+              title="Auto-assemble a 30-day follow-up buyer pack for this retailer"
             >
               {creatingFollowup ? "Building follow-up…" : "1-Click Post-Wave Follow-Up"}
             </button>
@@ -2054,7 +2083,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
               </SparkGhostButton>
               <SparkPrimaryButton type="submit" disabled={creating || !tenantId}>
                 <Link2 size={14} strokeWidth={1.75} />
-                {creating && !creatingFollowup ? "Generating readout…" : "Generate buyer readout"}
+                {creating && !creatingFollowup ? "Building buyer pack…" : "Build buyer pack"}
               </SparkPrimaryButton>
             </div>
           </div>
@@ -2193,19 +2222,19 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
           </div>
         ) : null}
 
-        {/* Active shareable readouts */}
+        {/* Active links */}
         <div
           className="pt-4 space-y-2.5"
           style={{ borderTop: "1px solid var(--spark-border)" }}
         >
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <p className="label-mini m-0">Recent buyer readouts</p>
+              <p className="label-mini m-0">Recent buyer packs</p>
               <p
                 className="text-xs m-0 mt-0.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                Live open tracking — you receive an inbox alert when a buyer opens your readout link.
+                Live open tracking — you receive an inbox alert when a buyer opens your link.
               </p>
             </div>
             {loadingBootstrap ? (
@@ -2217,7 +2246,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
 
           {decks.length === 0 ? (
             <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-              No active buyer readout links yet. Generate one above to share with a
+              No active buyer pack links yet. Build one above to share with a
               retail buyer.
             </p>
           ) : (
@@ -2279,6 +2308,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                         d.retailerFilter || "All retailers",
                         d.marketFilter || null,
                         `${d.periodStart} → ${d.periodEnd}`,
+                        packLinkUntil(d.expiresAt),
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -2289,7 +2319,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       type="button"
                       onClick={() => void handleCopyUrl(d.token)}
                       className="spark-btn-ghost !py-1 !px-2 !text-xs"
-                      title="Copy buyer readout link"
+                      title="Copy buyer pack link"
                     >
                       {copiedToken === d.token ? "Copied" : "Copy"}
                     </button>
@@ -2298,7 +2328,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="spark-btn-ghost !py-1 !px-2 !text-xs"
-                      title="Open live buyer pitch deck"
+                      title="Open live buyer pack"
                     >
                       Open ↗
                     </a>

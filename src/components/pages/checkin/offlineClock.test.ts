@@ -375,6 +375,24 @@ describe("a queued punch the server will never accept", () => {
     expect(readLostPunch("LD-9", storage)).toBeNull();
   });
 
+  it("keeps both times when the check-in and the check-out are refused", async () => {
+    const storage = new MemoryStorage();
+    const out = new Date(THREE_PM_MS + 4 * 3600_000).toISOString();
+    queue(storage);
+    enqueueClockOut(
+      { code: "LD-9", token: "t", clockedOutAt: out, nowMs: new Date(out).getTime() },
+      storage,
+    );
+    const postClock = async () => ({ ok: false, status: 409 });
+    await flushPendingClock({ code: "LD-9", postClock }, storage);
+    await flushPendingClockOut({ code: "LD-9", postClock }, storage);
+    expect(readLostPunch("LD-9", storage)).toMatchObject({
+      kind: "out",
+      at: out,
+      inAt: new Date(THREE_PM).toISOString(),
+    });
+  });
+
   it("keeps retrying through a server error", async () => {
     const storage = new MemoryStorage();
     queue(storage);

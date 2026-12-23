@@ -13,7 +13,7 @@ import { MobileNavProvider, useMobileNav } from "./MobileNavContext";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useBuyerPackStore } from "@/store/buyerPackStore";
-import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { jumpOriginFromEvent, type JumpOrigin } from "@/motion/opsMotion";
 import { applyAppearance, holdAppearance, readAppearance } from "@/theme/appearance";
 import { useViewOnly } from "@/hooks/useViewOnly";
@@ -91,10 +91,7 @@ function BuyerPackHost() {
     target?.tenantId !== undefined ? target.tenantId : (tenantId ? String(tenantId) : null);
   const resolvedBrandName =
     target?.brandName ||
-    askAiSubjectFromTenant({
-      name: null,
-      requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
-    }) ||
+    tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) ||
     "Brand";
 
   return (

@@ -28,4 +28,26 @@ describe("createLimiter", () => {
     await expect(run(async () => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
     await expect(run(async () => "ok")).resolves.toBe("ok");
   });
+
+  it("goes down to one at a time, and stays there", async () => {
+    const run = createLimiter(3);
+    let active = 0;
+    let peak = 0;
+    const task = async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await tick();
+      active--;
+    };
+    const before = Array.from({ length: 6 }, () => run(task));
+    run.limitTo(1);
+    await Promise.all(before.slice(0, 3));
+    peak = active;
+    await Promise.all(before);
+    await Promise.all(Array.from({ length: 4 }, () => run(task)));
+    expect(peak).toBe(1);
+    run.limitTo(3);
+    await Promise.all(Array.from({ length: 4 }, () => run(task)));
+    expect(peak).toBe(1);
+  });
 });

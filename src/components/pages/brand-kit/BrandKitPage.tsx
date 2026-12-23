@@ -572,7 +572,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 illustration="brand-setup"
                 illustrationSize="sm"
                 title="No active SKUs yet"
-                body="Configure active products for this workspace to unlock SKU scorecards, packshots, and buyer proof packs."
+                body="Configure active products for this workspace to unlock SKU scorecards, packshots, and buyer packs."
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

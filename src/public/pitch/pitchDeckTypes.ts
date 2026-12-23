@@ -2,6 +2,7 @@
  * Shared types, API fetcher, and slide-plan builder for the Retail Buyer QBR /
  * Line-Review Deck (`/pitch/:token` + `.pptx` export).
  */
+import { soldNotByProduct, soldPartlyByProduct } from "@/lib/resultLabels";
 
 export interface PitchRetailerRow {
   retailerBanner?: string;
@@ -187,7 +188,8 @@ export interface PitchWinningSku {
   imageUrl?: string | null;
   demosCount: number;
   samplesCount: number;
-  unitsSold: number;
+  /** Null from `pitchSkus` when sales were not recorded by product. */
+  unitsSold: number | null;
   unitsPerDemo?: number | null;
   conversionPct?: number | null;
   /** What conversionPct divides by; older saved decks do not carry it. */
@@ -292,6 +294,28 @@ export function pitchApiOrigin(): string {
   }
 }
 
+/** Whether every unit behind the SKUs' rates is in a SKU's own sold count. */
+export const allSoldBySku = (skus: ReadonlyArray<PitchWinningSku>): boolean =>
+  !skus.some(
+    (sku) =>
+      soldNotByProduct(sku) ||
+      soldPartlyByProduct({ ...sku, conversionSampledBase: sku.conversionBase }),
+  );
+
+/**
+ * The deck's SKUs, with no sales figures where only a rate is known, and no
+ * share of sales while some units are in no SKU's count.
+ */
+export function pitchSkus(data: PitchPayload): PitchWinningSku[] {
+  const skus = data.winningSkus ?? [];
+  if (allSoldBySku(skus)) return skus;
+  return skus.map((sku) => ({
+    ...sku,
+    sharePct: null,
+    ...(soldNotByProduct(sku) ? { unitsSold: null, unitsPerDemo: null } : {}),
+  }));
+}
+
 export function fmtPitchNum(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
   if (typeof v === "number") return v.toLocaleString("en-US");
@@ -378,7 +402,7 @@ export function normalizePitchSlideKey(rawKey: string): string {
  */
 export function buildPitchSlidePlan(data: PitchPayload): PitchSlideDescriptor[] {
   const slides: PitchSlideDescriptor[] = [
-    { id: "cover", label: "Cover", title: data.title || "Buyer Pitch Deck" },
+    { id: "cover", label: "Cover", title: data.title || "Buyer pack" },
     { id: "kpis", label: "KPIs", title: "Program Headline & Banner Summary" },
   ];
 

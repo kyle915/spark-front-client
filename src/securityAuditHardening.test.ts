@@ -285,13 +285,13 @@ describe("14-day public PII expiry & clear helpers", () => {
     ).toBeNull();
   });
 
-  it("keeps check-in SW /assets/ cache bounded to 48 entries", () => {
+  it("keeps check-in SW /assets/ cache bounded to 150 entries", () => {
     const swSrc = readFileSync(
       path.resolve(import.meta.dirname, "../public/checkin/sw.js"),
       "utf8",
     );
     expect(swSrc).toContain('const ASSETS_CACHE = "spark-checkin-assets-v1"');
-    expect(swSrc).toContain("const ASSETS_CACHE_LIMIT = 48");
+    expect(swSrc).toContain("const ASSETS_CACHE_LIMIT = 150");
     expect(swSrc).toContain("trimCache(cache, ASSETS_CACHE_LIMIT)");
   });
 });

@@ -397,8 +397,8 @@ export function ClientFieldProofStrip({
         nextPinned
           ? savedOnDeviceOnly
             ? "Pinned — saved on this device."
-            : "Pinned to Buyer Pitch Deck."
-          : "Removed from pitch-deck pins.",
+            : "Pinned to buyer pack."
+          : "No longer pinned for buyer packs.",
         "success",
       );
     },
@@ -847,12 +847,12 @@ export function ClientFieldProofStrip({
                           aria-label={
                             pinned
                               ? `Unpin photo from ${frame.storeLabel}`
-                              : `Pin photo from ${frame.storeLabel} to Buyer Pitch Deck`
+                              : `Pin photo from ${frame.storeLabel} to buyer pack`
                           }
                           title={
                             pinned
-                              ? "Pinned to Buyer Pitch Deck (click to unpin)"
-                              : "Pin photo to Buyer Pitch Deck"
+                              ? "Pinned to buyer pack (click to unpin)"
+                              : "Pin photo to buyer pack"
                           }
                           onClick={() => void togglePinFrame(frame)}
                           className="h-8 px-2.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
@@ -970,8 +970,8 @@ export function ClientFieldProofStrip({
                           onClick={() => void togglePinFrame(frame)}
                           title={
                             pinned
-                              ? "Pinned to Buyer Pitch Deck (click to unpin)"
-                              : "Pin photo to Buyer Pitch Deck"
+                              ? "Pinned to buyer pack (click to unpin)"
+                              : "Pin photo to buyer pack"
                           }
                           className="h-8 px-2.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
                           style={

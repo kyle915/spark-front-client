@@ -1,5 +1,5 @@
 import type { StorageLike } from "./offlineClock";
-import { liveStorage } from "./offlineRecap";
+import { liveStorage, type PendingRecap } from "./offlineRecap";
 
 export type CheckinSyncTone = "synced" | "draft" | "offline" | "attention";
 
@@ -86,6 +86,15 @@ export function computeRecapSamplesCount(opts: {
     return opts.totalEngagements;
   }
   return null;
+}
+
+/** The receipt of a recap the server has: only photos that are on it count. */
+export function sentRecapReceipt(row: PendingRecap): ShiftReceiptSnapshot {
+  return {
+    samplesCount: computeRecapSamplesCount(row),
+    photosCount: row.files.filter((f) => f.blobName).length,
+    filedAt: row.submittedAt,
+  };
 }
 
 export function writeShiftReceiptSnapshot(

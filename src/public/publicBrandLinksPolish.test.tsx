@@ -193,7 +193,7 @@ describe("Public Shareable Brand Links Polish", () => {
     expect(pitchSrc).toContain("Copy link");
     expect(pitchSrc).toContain("Copied");
     expect(pitchSrc).toContain("All slides");
-    expect(pitchSrc).toContain("Retail Buyer Proof Readout");
+    expect(pitchSrc).toContain('aria-label="Buyer pack"');
     expect(pitchSrc).toContain("Winning SKUs");
     expect(pitchSrc).toContain("+{overflowCount} more");
     expect(pitchSrc).toContain("View all {photos.length}");

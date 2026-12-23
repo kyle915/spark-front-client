@@ -426,7 +426,7 @@ describe("Brand Kit Visual Studio client & Training Hub integration", () => {
     const readme = await pack.zip.file("README.txt")?.async("string");
     expect(readme).toContain("Meadowlark Botanicals — Spark Brand Visual Pack");
     expect(readme).toContain("01_SKU_Packshots/Yuzu_Ginger_12oz.png");
-    expect(readme).toContain("Buyer Proof Pack Cover (16:9) (HTTP 404)");
+    expect(readme).toContain("Buyer pack cover (16:9) (HTTP 404)");
   });
 
   it("embeds the 16:9 Buyer Pitch Cover into exported PowerPoint (.pptx) Slide 1", async () => {

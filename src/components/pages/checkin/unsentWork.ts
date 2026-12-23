@@ -14,7 +14,7 @@ import {
   type StorageLike,
 } from "./offlineClock";
 import { readPendingMileage } from "./offlineMileage";
-import { readPendingRecap } from "./offlineRecap";
+import { readPendingRecaps } from "./offlineRecap";
 import { readPendingRoaming } from "./offlineRoaming";
 
 export type UnsentWork = {
@@ -24,19 +24,23 @@ export type UnsentWork = {
   roaming?: boolean;
   /** A recap still trying to send. */
   recap: boolean;
+  /** Photos that follow a recap already sent. */
+  recapPhotos?: boolean;
   /** A recap the server refused. Held on the device, not retrying. */
   rejectedRecap: boolean;
 };
 
 export function readUnsentWork(code: string, storage?: StorageLike): UnsentWork {
-  const recap = readPendingRecap(code, storage);
+  const recaps = readPendingRecaps(code, storage);
+  const waiting = recaps.filter((r) => !r.rejected);
   return {
     clockIn: Boolean(readPendingClock(code, storage)),
     clockOut: Boolean(readPendingClockOut(code, storage)),
     mileage: Boolean(readPendingMileage(code, storage)),
     roaming: readPendingRoaming(code, storage).length > 0,
-    recap: Boolean(recap && !recap.rejected),
-    rejectedRecap: Boolean(recap?.rejected),
+    recap: waiting.some((r) => !r.late),
+    ...(waiting.some((r) => r.late) ? { recapPhotos: true } : {}),
+    rejectedRecap: recaps.some((r) => r.rejected),
   };
 }
 
@@ -50,6 +54,7 @@ export function unsentItems(work: UnsentWork): string[] {
   if (work.mileage) items.push("a mileage claim");
   if (work.roaming) items.push("drive or stop logs");
   if (work.recap) items.push("a recap");
+  if (work.recapPhotos) items.push("a recap photo");
   return items;
 }
 

@@ -8,6 +8,10 @@ export interface OfflineQueueInspectorItem {
   readonly detail: string;
   readonly error?: string | null;
   readonly rejected?: boolean;
+  /** Photos that follow a recap already sent. */
+  readonly late?: boolean;
+  /** False hides "Edit & fix". */
+  readonly canEdit?: boolean;
 }
 
 export interface OfflineQueueDrawerProps {
@@ -176,7 +180,9 @@ export default function OfflineQueueDrawer({
                         }}
                       >
                         <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: "#7f1d1d" }}>
-                          Discard this saved recap and its queued photos? This cannot be undone.
+                          {item.late
+                            ? "Discard the photos that are still on this phone? The recap you sent stays. This cannot be undone."
+                            : "Discard this saved recap and its queued photos? This cannot be undone."}
                         </p>
                         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                           <button
@@ -253,7 +259,7 @@ export default function OfflineQueueDrawer({
                         >
                           {retrying ? tf(lang, "Retrying…") : "Retry"}
                         </button>
-                        {onEditRecap ? (
+                        {onEditRecap && item.canEdit !== false ? (
                           <button
                             type="button"
                             data-testid="offline-queue-edit-btn"

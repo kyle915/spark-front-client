@@ -873,9 +873,9 @@ const ActionRowOverflowMenu: React.FC<{
                 });
               }}
               className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
-              title={`Build a 1-click Buyer Pitch Pack for ${retailerBanner}`}
+              title={`Build a 1-click buyer pack for ${retailerBanner}`}
             >
-              Buyer Pack
+              Buyer pack
             </button>
           ) : null}
         </>
@@ -1433,7 +1433,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
                   <ErrorBoundary fallback={null}>
                     <Suspense
                       fallback={
-                        <WorkbenchLoadingSkeleton label="Loading buyer deck activity" />
+                        <WorkbenchLoadingSkeleton label="Loading buyer pack activity" />
                       }
                     >
                       <SharedDeckEngagementStrip
@@ -1510,7 +1510,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
           <ErrorBoundary fallback={null}>
             <Suspense
               fallback={
-                <WorkbenchLoadingSkeleton label="Loading buyer deck activity" />
+                <WorkbenchLoadingSkeleton label="Loading buyer pack activity" />
               }
             >
               <SharedDeckEngagementStrip

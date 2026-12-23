@@ -22,7 +22,13 @@ import {
 } from "@/store/buyerPackStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
-import { approvedRecapsLabel, countedForConversion } from "@/lib/resultLabels";
+import {
+  approvedRecapsLabel,
+  countedForConversion,
+  FROM_SHARED_TOTALS,
+  soldNotByProduct,
+} from "@/lib/resultLabels";
+import { formatUsd as fmtMoney } from "@/utils/currencyFormat";
 import { ScrollTable } from "@/shared/ScrollTable";
 import { CanEdit } from "@/shared/ViewOnly";
 import { useFoldNumber } from "@/shared/foldOnPhone";
@@ -36,9 +42,6 @@ const metaStyle = { color: "var(--spark-text-meta)" } as const;
 const hairlineBorder = {
   borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
 } as const;
-
-const fmtMoney = (v: number | null | undefined) =>
-  v != null && Number.isFinite(v) ? `$${v.toFixed(2)}` : "—";
 
 const fmtInt = (v: number | null | undefined) =>
   v != null && Number.isFinite(v) ? Math.round(v).toLocaleString("en-US") : "0";
@@ -318,6 +321,27 @@ const QUADRANT_META: Record<
   },
 };
 
+/** "109 samples · 40 sold · 36.7% conversion", saying only what is known. */
+const skuFigures = (sku: InsightsData["skuQuadrant"]["items"][number]): string => {
+  const rate =
+    sku.conversionPct != null ? `${sku.conversionPct.toFixed(1)}%\u00a0conversion` : null;
+  const sales = soldNotByProduct(sku)
+    ? [`${rate} ${FROM_SHARED_TOTALS}`]
+    : [
+        sku.unitsSold > 0
+          ? `${fmtInt(sku.unitsSold)} sold`
+          : "no sales recorded for this product",
+        rate,
+      ];
+  return [
+    `${fmtInt(sku.samplesCount)} samples`,
+    ...sales,
+    sku.firstTimePct != null ? `${sku.firstTimePct.toFixed(0)}% new to the brand` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
+
 /** What the group names mean, for the groups that are there. */
 const skuGroupsExplained = (
   items: ReadonlyArray<{ readonly quadrant: string }>,
@@ -351,6 +375,10 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
 }) => {
   const [activeQuad, setActiveQuad] = useState<string>("all");
   const skuItems = skuQuadrant.items ?? [];
+  // Some units are in no product's sold count, so a product's units may not
+  // add up to its rate.
+  const soldOutsideSkus =
+    funnel.unitsSold > skuItems.reduce((sum, i) => sum + i.unitsSold, 0);
   const hasFunnel =
     funnel.visitsCount > 0 &&
     (funnel.consumersSampled > 0 || funnel.unitsSold > 0);
@@ -587,6 +615,9 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
           <div className={hasFunnel ? "lg:col-span-7" : "lg:col-span-12"}>
             <p className="text-xs m-0 mb-2" style={metaStyle}>
               {skuGroupsExplained(skuItems)}
+              {skuItems.some(soldNotByProduct) || soldOutsideSkus
+                ? " Sold counts only the units recorded for that product. Where a recap gave one sales total for several products, conversion takes a share of it, based on the product’s samples."
+                : ""}
             </p>
             <div className="flex flex-wrap items-center gap-1.5 mb-3">
               <button
@@ -659,14 +690,7 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                           {sku.productName}
                         </Link>
                         <p className="text-xs mt-0.5 m-0 tab-num" style={metaStyle}>
-                          {fmtInt(sku.samplesCount)} samples · {fmtInt(sku.unitsSold)}{" "}
-                          sold
-                          {sku.conversionPct != null
-                            ? ` · ${sku.conversionPct.toFixed(1)}%\u00a0conv`
-                            : ""}
-                          {sku.firstTimePct != null
-                            ? ` · ${sku.firstTimePct.toFixed(0)}% new to the brand`
-                            : ""}
+                          {skuFigures(sku)}
                         </p>
                       </div>
                       <span
@@ -693,10 +717,10 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                             })
                           }
                           className="spark-btn-ghost !py-0.5 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                          title={`Build a SKU-focused Buyer Pack for ${sku.productName}`}
+                          title={`Build a SKU-focused buyer pack for ${sku.productName}`}
                         >
                           <Briefcase size={11} aria-hidden />
-                          <span>Build SKU Buyer Pack</span>
+                          <span>Build SKU buyer pack</span>
                         </button>
                         </CanEdit>
                       </RowRevealAction>
@@ -1017,7 +1041,7 @@ export const StoreActionMatrixPanel: React.FC<{
               <th className="text-right font-medium py-2 px-2">Conversion</th>
               <th className="text-right font-medium py-2 px-2">In-stock</th>
               <th className="text-right font-medium py-2 px-2">Facings</th>
-              <th className="text-right font-medium py-2 pl-2">Buyer proof</th>
+              <th className="text-right font-medium py-2 pl-2">Buyer pack</th>
             </tr>
           </thead>
           <tbody>
@@ -1132,7 +1156,7 @@ export const StoreActionMatrixPanel: React.FC<{
                           background: "var(--spark-surface-2)",
                           color: "var(--spark-text)",
                         }}
-                        title={`Build Buyer Proof Pack for ${banner}`}
+                        title={`Build buyer pack for ${banner}`}
                       >
                         <Briefcase size={11} aria-hidden />
                         Buyer pack

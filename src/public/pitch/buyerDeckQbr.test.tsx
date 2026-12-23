@@ -254,7 +254,7 @@ describe("Retail Buyer QBR / Line-Review Deck Generator", () => {
       resolve(__dirname, "../../pilot/BuyerPitchDeckShareCard.tsx"),
       "utf8",
     );
-    expect(shareCard).toContain("Build Buyer QBR / Line-Review Deck");
+    expect(shareCard).toContain("Build buyer pack");
     expect(shareCard).toContain("downloadBuyerDeckPptx");
     expect(shareCard).toContain("periodStart: effectiveStart");
 
@@ -262,7 +262,7 @@ describe("Retail Buyer QBR / Line-Review Deck Generator", () => {
       resolve(__dirname, "../../pilot/PhotoWallPage.tsx"),
       "utf8",
     );
-    expect(photoWall).toContain("Build Buyer Deck");
+    expect(photoWall).toContain("Build buyer pack");
     expect(photoWall).toContain("/buyer-report?");
 
     const publicPitch = readFileSync(
@@ -273,7 +273,7 @@ describe("Retail Buyer QBR / Line-Review Deck Generator", () => {
     expect(publicPitch).toContain("PitchFootprintMap");
     expect(publicPitch).toContain("RecapKpiStrip");
     expect(publicPitch).toContain("Save PDF");
-    expect(publicPitch).toContain("Retail Buyer Proof Readout");
+    expect(publicPitch).toContain('aria-label="Buyer pack"');
     expect(publicPitch).toContain("Winning SKUs");
 
     const reportsSrc = readFileSync(
@@ -285,9 +285,9 @@ describe("Retail Buyer QBR / Line-Review Deck Generator", () => {
       "utf8",
     );
     expect(reportsSrc).toContain("BuyerProofPackSheet");
-    expect(reportsSrc).toContain("Generate buyer readout");
+    expect(reportsSrc).toContain("Build buyer pack");
     expect(mapSrc).toContain("BuyerProofPackSheet");
-    expect(mapSrc).toContain("Generate buyer readout");
+    expect(mapSrc).toContain("Build buyer pack");
   });
 
   it("includes Winning SKUs slide in outline + .pptx and builds readout/print URLs", async () => {
