@@ -41,7 +41,7 @@ import {
   StoreFieldSignalsStrip,
   type StoreFieldSignalsData,
 } from "@/components/reports/StoreFieldSignalsStrip";
-import { formatStoreDossierBrief } from "./storeDossierBriefHelpers";
+import { formatStoreDossierBrief, visitsConversionPct } from "./storeDossierBriefHelpers";
 
 interface StoreDossierStoreData {
   storeKey: string;
@@ -1555,8 +1555,7 @@ export const PublicStoreDossier: React.FC = () => {
                       const shown = showAllVisits ? sortedVisits : sortedVisits.slice(0, 20);
                       const sumSampled = shown.reduce((s, v) => s + (v.consumers ?? 0), 0);
                       const sumSold = shown.reduce((s, v) => s + (v.unitsSold ?? 0), 0);
-                      const avgConv =
-                        sumSampled > 0 ? `${((sumSold / sumSampled) * 100).toFixed(1)}%` : "—";
+                      const conversion = visitsConversionPct(shown);
                       return (
                         <tr
                           className="font-semibold"
@@ -1574,7 +1573,7 @@ export const PublicStoreDossier: React.FC = () => {
                             {sumSold.toLocaleString("en-US")}
                           </td>
                           <td className="py-2 pl-3 text-right tab-num" style={{ color: muted }}>
-                            {avgConv}
+                            {conversion != null ? `${conversion.toFixed(1)}%` : "—"}
                           </td>
                         </tr>
                       );

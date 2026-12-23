@@ -1,5 +1,9 @@
 import type { CSSProperties } from "react";
-import { soldNotByProduct, soldPartlyByProduct } from "@/lib/resultLabels";
+import {
+  combinedProductConversion,
+  soldNotByProduct,
+  soldPartlyByProduct,
+} from "@/lib/resultLabels";
 import type { SkuScorecardItemLike } from "./skuScorecardHelpers";
 import type { EfficiencyRow } from "./fieldEfficiency";
 
@@ -115,19 +119,15 @@ export function computeSkuTableFooter(
   const totalUnitsSold = items.reduce((s, i) => s + Math.max(0, i.unitsSold), 0);
   const avgUnitsPerDemo = finiteAverage(items.map((i) => i.unitsPerDemo));
   const avgConversionPct = finiteAverage(items.map((i) => i.conversionPct));
-  // Units recorded for several SKUs together are not in the total, so no rate
-  // can be worked out from it.
+  // Units recorded for several SKUs together are not in the total, so no units
+  // per demo can be worked out from it.
   const unitsMissing = items.some((i) => soldNotByProduct(i) || soldPartlyByProduct(i));
   const weightedUnitsPerDemo = unitsMissing
     ? null
     : totalDemos > 0
       ? Math.round((totalUnitsSold / totalDemos) * 10) / 10
       : avgUnitsPerDemo;
-  const weightedConversionPct = unitsMissing
-    ? null
-    : totalSamples > 0
-      ? Math.round((totalUnitsSold / totalSamples) * 1000) / 10
-      : avgConversionPct;
+  const weightedConversionPct = combinedProductConversion(items);
   const avgFirstTimePct = finiteAverage(items.map((i) => i.firstTimePct));
   return {
     skuCount: items.length,

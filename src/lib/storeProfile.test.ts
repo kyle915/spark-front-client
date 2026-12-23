@@ -13,6 +13,7 @@ import {
   previousMonth,
   recapHref,
   storeHref,
+  visitChartPoints,
   visitSeries,
   visitStatusLabel,
 } from "./storeProfile";
@@ -92,6 +93,18 @@ describe("what the store page says", () => {
       values: [10, 30, 20],
     });
     expect(visitSeries(visits.slice(0, 3))).toEqual({ labels: [], values: [] });
+  });
+
+  it("keeps a visit's blank conversion rate blank in the trend chart", () => {
+    const rows = visitChartPoints([
+      { date: "2026-10-09", status: "upcoming", consumers: null, unitsSold: null, conversion: null },
+      { date: "2026-10-07", status: "approved", consumers: 40, unitsSold: 10, conversion: 25 },
+      { date: "2026-10-05", status: "approved", consumers: null, unitsSold: 12, conversion: null },
+    ]);
+    expect(rows.map((r) => [r.sold, r.conversion])).toEqual([
+      [12, null],
+      [10, 25],
+    ]);
   });
 });
 

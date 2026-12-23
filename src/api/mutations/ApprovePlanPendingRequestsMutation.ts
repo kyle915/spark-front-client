@@ -27,6 +27,8 @@ export const ApprovePlanPendingRequestsMutation = graphql`
           unitsSold
           casesCommitted
           conversionPct
+          conversionUnits
+          conversionBase
           actualSpend
           pendingApprovalCount
           channelCounts {

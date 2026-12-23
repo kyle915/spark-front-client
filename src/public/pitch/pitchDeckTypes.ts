@@ -2,7 +2,11 @@
  * Shared types, API fetcher, and slide-plan builder for the Retail Buyer QBR /
  * Line-Review Deck (`/pitch/:token` + `.pptx` export).
  */
-import { soldNotByProduct, soldPartlyByProduct } from "@/lib/resultLabels";
+import {
+  combinedProductConversion,
+  soldNotByProduct,
+  soldPartlyByProduct,
+} from "@/lib/resultLabels";
 
 export interface PitchRetailerRow {
   retailerBanner?: string;
@@ -314,6 +318,27 @@ export function pitchSkus(data: PitchPayload): PitchWinningSku[] {
     sharePct: null,
     ...(soldNotByProduct(sku) ? { unitsSold: null, unitsPerDemo: null } : {}),
   }));
+}
+
+/**
+ * The rate on the SKU table's total row. A pack saved before packs carried
+ * `kpis.conversionBase` keeps the figure it has always shown its buyer, unless
+ * that figure counts the sales of a SKU whose own rate is blank.
+ */
+export function pitchSkuTotalPct(
+  data: PitchPayload,
+  skus: ReadonlyArray<PitchWinningSku>,
+): number | null {
+  if (data.kpis?.conversionBase !== undefined) {
+    return combinedProductConversion(
+      skus.map((sku) => ({ ...sku, conversionSampledBase: sku.conversionBase })),
+    );
+  }
+  const blankRate = skus.some((sku) => Number(sku.unitsSold || 0) > 0 && sku.conversionPct == null);
+  if (blankRate || !allSoldBySku(skus)) return null;
+  const samples = skus.reduce((sum, sku) => sum + Number(sku.samplesCount || 0), 0);
+  const units = skus.reduce((sum, sku) => sum + Number(sku.unitsSold || 0), 0);
+  return samples > 0 ? Math.round((units / samples) * 1000) / 10 : null;
 }
 
 export function fmtPitchNum(v: unknown): string {

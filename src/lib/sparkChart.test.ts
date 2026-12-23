@@ -76,6 +76,13 @@ describe("spark chart style", () => {
     expect(barSeries({ label: "x", data: [1, 2], quiet: [] }).backgroundColor).toBe(chartInk());
   });
 
+  it("keeps an unknown figure as a gap, and never as the peak", () => {
+    expect(barSeries({ label: "x", data: [null, 4] }).data).toEqual([null, 4]);
+    expect(peakIndex([null, 4, 9, null])).toBe(2);
+    expect(peakIndex([null, 0])).toBe(1);
+    expect(peakIndex([null])).toBe(-1);
+  });
+
   it("marks only the last real point of a line, and none on the quiet one", () => {
     const line = lineSeries({ label: "Sampled", data: [1, 2, 3, null] });
     expect(line.pointRadius).toEqual([0, 0, 4, 0]);

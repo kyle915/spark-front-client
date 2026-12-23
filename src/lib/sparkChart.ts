@@ -91,17 +91,21 @@ export function foldToOther<T extends { label: string; value: number }>(
 }
 
 /** Which bar to draw in full ink when none is named: the largest. */
-export const peakIndex = (values: readonly number[]): number => {
+export const peakIndex = (values: readonly (number | null)[]): number => {
   let best = -1;
+  let top = -Infinity;
   values.forEach((v, i) => {
-    if (Number.isFinite(v) && (best < 0 || v > values[best])) best = i;
+    if (v === null || !Number.isFinite(v) || (best >= 0 && v <= top)) return;
+    best = i;
+    top = v;
   });
   return best;
 };
 
 type BarOpts = {
   label: string;
-  data: number[];
+  /** Null leaves a gap: the figure is not known, which is not zero. */
+  data: (number | null)[];
   /** Index drawn in full ink; the rest are quiet. Omit to ink every bar. */
   emphasis?: number;
   /**
@@ -122,7 +126,7 @@ export function barSeries({
   quiet,
   color,
   horizontal = false,
-}: BarOpts): ChartDataset<"bar", number[]> {
+}: BarOpts): ChartDataset<"bar", (number | null)[]> {
   const ink = color ?? chartInk();
   const inked = (i: number): boolean =>
     emphasis === undefined ? !quiet?.includes(i) : i === emphasis;

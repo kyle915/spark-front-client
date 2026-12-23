@@ -12,6 +12,26 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-23s122e",
+    date: "December 23, 2026",
+    title: "The weekly summary email's conversion rate",
+    staffOnly: true,
+    items: [
+      "In the staff copy of the weekly summary email, conversion is now the main dashboard's rate: approved retail and on-premise demos, by event date. It can be blank while the week's recaps wait for approval.",
+      "Every other number in the email is worked out as before.",
+    ],
+  },
+  {
+    id: "2026-12-23s122o",
+    date: "December 23, 2026",
+    title: "Each confirmation sheet has its own key",
+    staffOnly: true,
+    items: [
+      "Each client confirmation sheet now has its own limited key. It works for that one sheet, and only for its event confirmations: send, resend and cancel.",
+      "Sending confirmations from a sheet works as before.",
+    ],
+  },
+  {
     id: "2026-12-23s121o",
     date: "December 23, 2026",
     title: "Check-in works on a weak signal",
@@ -384,6 +404,9 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-23s122",
+  "2026-12-23s122e",
+  "2026-12-23s122o",
   "2026-12-23s121",
   "2026-12-23s121o",
   "2026-12-23s120",

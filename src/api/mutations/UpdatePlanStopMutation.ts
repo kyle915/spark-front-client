@@ -26,6 +26,8 @@ export const UpdatePlanStopMutation = graphql`
           unitsSold
           casesCommitted
           conversionPct
+          conversionUnits
+          conversionBase
           actualSpend
           pendingApprovalCount
           channelCounts {

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildPitchExecutiveBrief,
   buildPitchStoreCsv,
   buildProgramSummaryCsv,
   escapeCsvCell,
   sanitizeCsvFilename,
 } from "./pitchCsvExport";
+import { pitchSkuTotalPct, type PitchPayload } from "./pitchDeckTypes";
 
 describe("pitchCsvExport", () => {
   it("escapes quotes, commas, newlines, and neutralizes spreadsheet formulas", () => {
@@ -74,6 +76,50 @@ describe("pitchCsvExport", () => {
     expect(csv).toContain("Retailer Banner Summary");
     expect(csv).toContain("Winning SKUs");
     expect(csv).toContain("Mango Chainsaw,Sparkling,18,2100,420,23.3,20,58.4,2100");
+  });
+
+  it("copies the pack's own conversion rate, and none when it is blank", () => {
+    const brief = (conversionPct: number | null) =>
+      buildPitchExecutiveBrief({
+        title: "Line review",
+        brand: { name: "Meadow Test" },
+        kpis: {
+          totalVisits: 10,
+          totalSamplesDistributed: 600,
+          repObservedUnits: 200,
+          conversionPct,
+          conversionBase: conversionPct == null ? null : 400,
+        },
+      });
+    expect(brief(25)).toContain("25% conversion of 400 counted for conversion");
+    // 200 over 600 would read 33.3%.
+    expect(brief(null)).toContain("200 units sold");
+    expect(brief(null)).not.toMatch(/conversion|33\.3/);
+  });
+
+  it("keeps the SKU total a saved pack has always shown its buyer", () => {
+    const sku = (skuName: string, figures: object) => ({
+      skuName,
+      demosCount: 4,
+      samplesCount: 100,
+      unitsSold: 40,
+      conversionPct: 40,
+      conversionBase: 100,
+      ...figures,
+    });
+    // 60 sold beside 40% of 100, so 20 of them are left out of the product's rate.
+    const skus = [sku("Lime", {}), sku("Mint", { unitsSold: 60 })];
+    const total = (kpis: object, rows = skus) => pitchSkuTotalPct({ kpis } as PitchPayload, rows);
+    expect(total({ conversionPct: 40 })).toBe(50);
+    expect(total({ conversionPct: 40, conversionBase: 200 })).toBeNull();
+    expect(total({ conversionPct: null, conversionBase: null })).toBeNull();
+    // 80 over the 200 samples then, over the 210 its rates divide by now.
+    const close = [sku("Lime", {}), sku("Mint", { conversionPct: 36.4, conversionBase: 110 })];
+    expect(total({ conversionPct: 40 }, close)).toBe(40);
+    expect(total({ conversionPct: 40, conversionBase: 210 }, close)).toBe(38.1);
+    // 46 sold where 40 were sampled has no rate, so the total has none either.
+    const blank = [sku("Lime", { unitsSold: 46, samplesCount: 40, conversionPct: null })];
+    expect(total({ conversionPct: 40 }, blank)).toBeNull();
   });
 
   it("builds a Public Program Summary CSV with totals and market shares", () => {
