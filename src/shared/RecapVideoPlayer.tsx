@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { recapVideoMime } from "@/utils/recapFileUrl";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { useInBody } from "./useInBody";
 
 const CANT_PLAY =
   "This clip can't play in Chrome — open in Safari or download.";
@@ -29,6 +30,7 @@ export function RecapVideoPlayer({
   }, [src]);
 
   useEscapeClose(true, onClose, { priority: LAYER_PRIORITY.TOP });
+  const inBody = useInBody(true);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -39,10 +41,10 @@ export function RecapVideoPlayer({
 
   const mime = recapVideoMime(fileUrl || src);
 
-  return (
+  return inBody(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4"
+      className="spark-scale fixed inset-0 z-[70] flex items-center justify-center p-4"
       style={{ background: "rgba(var(--spark-bg-rgb),0.78)", backdropFilter: "blur(10px)" }}
       role="dialog"
       aria-modal="true"
@@ -139,6 +141,6 @@ export function RecapVideoPlayer({
           </p>
         ) : null}
       </div>
-    </div>
+    </div>,
   );
 }
