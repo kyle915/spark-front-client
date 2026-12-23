@@ -206,7 +206,7 @@ export function PhotoLightbox({
         e.stopPropagation();
         onClose();
       }}
-      className="spark-scale fixed inset-0 z-[70] pointer-events-auto outline-none flex flex-col items-center justify-center p-4"
+      className="spark-scale fixed inset-0 m-0 z-[70] pointer-events-auto outline-none flex flex-col items-center justify-center p-4"
       style={{ background: "rgba(10,13,9,0.78)", backdropFilter: "blur(10px)" }}
       role="dialog"
       aria-modal="true"

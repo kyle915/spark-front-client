@@ -237,7 +237,7 @@ export function SharedPhotoGallerySheet({
       role="dialog"
       aria-modal="true"
       aria-label={`${title} gallery`}
-      className="spark-scale fixed inset-0 z-[60] flex flex-col p-0 sm:p-4 md:p-6"
+      className="spark-scale fixed inset-0 m-0 z-[60] flex flex-col p-0 sm:p-4 md:p-6"
       style={{
         background: STUDIO.backdrop,
         color: STUDIO.ink,
