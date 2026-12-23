@@ -5,6 +5,11 @@ import SparkOverlay from "@/shared/SparkOverlay";
 import { useAlertStore } from "@/store/alertStore";
 import { TenantsQuery } from "@/api/queries/TenantsQuery";
 import type { TenantsQuery as TenantsQueryType } from "@api/queries/__generated__/TenantsQuery.graphql";
+import {
+  addAmbassador,
+  alreadyInSparkMessage,
+} from "@/components/pages/talent/addAmbassador";
+import { AMBASSADOR_SIGN_IN_ENABLED } from "@/shared/ambassadorAppTools";
 import { parseBulkInviteRows } from "./userActivationStatus";
 
 export type InviteRole = "admin" | "client" | "ambassador";
@@ -224,6 +229,8 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
 
   const effectiveTenantId = lockedTenantId || pickedTenantId;
   const parsedRows = useMemo(() => parseBulkInviteRows(bulkText), [bulkText]);
+  // While ambassadors don't sign in, they are added, never invited.
+  const addingAmbassador = role === "ambassador" && !AMBASSADOR_SIGN_IN_ENABLED;
 
   const sendSingle = async () => {
     if (!email.trim()) {
@@ -234,10 +241,41 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
       showAlert("Pick a brand to assign this client to.", "warning");
       return;
     }
+    if (addingAmbassador && !name.trim()) {
+      showAlert("Name required.", "warning");
+      return;
+    }
     const [firstName, ...rest] = name.trim().split(/\s+/);
     const lastName = rest.join(" ");
     setSingleBusy(true);
     try {
+      if (addingAmbassador) {
+        const added = await addAmbassador({
+          name,
+          email,
+          tenantId: localStorage.getItem("@tenantId"),
+        });
+        if (added.status === "failed") throw new Error(added.message);
+        if (added.status === "added") {
+          showAlert(
+            added.rosterProblem
+              ? `${name.trim()} was added, but isn't on this brand's roster yet: ${added.rosterProblem}`
+              : `${name.trim()} added.`,
+            added.rosterProblem ? "warning" : "success",
+          );
+          onInvited?.();
+          onClose();
+          return;
+        }
+        // Already in Spark: the call below links them to the brand and turns
+        // a removed account back on, as it always has.
+      }
+      const tenantForInvite =
+        role === "admin"
+          ? null
+          : role === "client"
+            ? effectiveTenantId
+            : localStorage.getItem("@tenantId");
       const data = await postGql<{
         inviteUser?: { success?: boolean; message?: string };
       }>(
@@ -250,12 +288,7 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
             firstName: firstName || null,
             lastName: lastName || null,
             role,
-            tenantId:
-              role === "admin"
-                ? null
-                : role === "client"
-                  ? effectiveTenantId
-                  : localStorage.getItem("@tenantId"),
+            tenantId: tenantForInvite,
           },
         },
       );
@@ -263,11 +296,21 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
       if (!r?.success) {
         throw new Error(r?.message ?? "Invite failed.");
       }
-      showAlert(r.message ?? "Invite sent.", "success");
+      showAlert(
+        addingAmbassador
+          ? alreadyInSparkMessage(r.message, tenantForInvite)
+          : (r.message ?? "Invite sent."),
+        "success",
+        // Long enough to read who was emailed and what they can now see.
+        addingAmbassador ? 10_000 : undefined,
+      );
       onInvited?.();
       onClose();
     } catch (e) {
-      showAlert(`Invite failed: ${(e as Error).message}`, "error");
+      showAlert(
+        `${addingAmbassador ? "Couldn't add them" : "Invite failed"}: ${(e as Error).message}`,
+        "error",
+      );
     } finally {
       setSingleBusy(false);
     }
@@ -337,7 +380,11 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
   const busy = singleBusy || bulkBusy;
 
   return (
-    <SparkOverlay onClose={onClose} size="md" label={`Invite a ${role}`}>
+    <SparkOverlay
+      onClose={onClose}
+      size="md"
+      label={addingAmbassador ? "Add an ambassador" : `Invite a ${role}`}
+    >
       <div>
         <p
           className="mono text-xs mb-1"
@@ -355,7 +402,9 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
         >
           {lockedTenantName && role === "client"
             ? `Invite to ${lockedTenantName}.`
-            : `Invite a ${role}.`}
+            : addingAmbassador
+              ? "Add an ambassador."
+              : `Invite a ${role}.`}
         </h2>
 
         {bulkResults ? (
@@ -475,7 +524,9 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
               {tab === "single" || role !== "client" ? (
                 <>
                   <div>
-                    <label className="label-mini block mb-1.5">Name</label>
+                    <label className="label-mini block mb-1.5">
+                      {addingAmbassador ? "Name *" : "Name"}
+                    </label>
                     <input
                       style={inputStyle}
                       value={name}
@@ -500,6 +551,15 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                       required
                     />
                   </div>
+                  {addingAmbassador ? (
+                    <p
+                      className="text-xs"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Ambassadors don&rsquo;t sign in to Spark. They check in and
+                      send recaps with the link for their event.
+                    </p>
+                  ) : null}
                 </>
               ) : (
                 <div>
@@ -561,9 +621,13 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                 ? bulkBusy
                   ? "Sending…"
                   : `Send ${parsedRows.length || ""} invite${parsedRows.length === 1 ? "" : "s"} →`
-                : singleBusy
-                  ? "Sending…"
-                  : "Send invite →"}
+                : addingAmbassador
+                  ? singleBusy
+                    ? "Adding…"
+                    : "Add ambassador"
+                  : singleBusy
+                    ? "Sending…"
+                    : "Send invite →"}
             </button>
           </div>
         )}

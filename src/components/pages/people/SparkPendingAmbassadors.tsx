@@ -9,6 +9,7 @@ import { commitMutation } from "relay-runtime";
 import { Link, useNavigate } from "react-router";
 import { Check, Search, X } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { AMBASSADOR_SIGN_IN_ENABLED } from "@/shared/ambassadorAppTools";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -766,7 +767,11 @@ const Inner: React.FC = () => {
           tone="danger"
           kicker="Ambassador signup"
           title="Disable this signup?"
-          body="They won't be able to sign in or claim shifts."
+          body={
+            AMBASSADOR_SIGN_IN_ENABLED
+              ? "They won't be able to sign in or claim shifts."
+              : "They won't be able to claim shifts."
+          }
           confirmLabel="Disable signup"
           busy={isDisabling}
           onConfirm={executeDisable}
@@ -779,7 +784,11 @@ const Inner: React.FC = () => {
           tone="danger"
           kicker="Bulk disable"
           title={`Disable ${selectedVisibleIds.length} signup${selectedVisibleIds.length === 1 ? "" : "s"}?`}
-          body="These people won't be able to sign in or claim shifts."
+          body={
+            AMBASSADOR_SIGN_IN_ENABLED
+              ? "These people won't be able to sign in or claim shifts."
+              : "These people won't be able to claim shifts."
+          }
           confirmLabel={`Disable ${selectedVisibleIds.length}`}
           busy={bulkBusy}
           onConfirm={() => void runBulkDisable()}

@@ -3,7 +3,11 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SPARK_ROUTE_PRESETS } from "@/components/pages/help/helpKnowledgeHelpers";
 import { resolveNotificationHref } from "@/layout/notificationBellApi";
-import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
+import {
+  AMBASSADOR_APP_TOOLS_ENABLED,
+  AMBASSADOR_SIGN_IN_ENABLED,
+  canOfferSignIn,
+} from "@/shared/ambassadorAppTools";
 import { COMMUNICATION_HUB_TABS } from "@/shared/sparkHubNav";
 
 const read = (rel: string) =>
@@ -61,5 +65,57 @@ describe("tools that only reached ambassadors through the retired phone app", ()
     guarded(src, '"Send back to BA"', 200);
     expect(src).toContain("Text or email them to the ambassador.");
     expect(src).toContain("the note couldn't be copied");
+  });
+});
+
+describe("sign-in for people who are only ambassadors", () => {
+  it("is switched off for them and nobody else", () => {
+    expect(AMBASSADOR_SIGN_IN_ENABLED).toBe(false);
+    expect(canOfferSignIn("ambassador")).toBe(false);
+    expect(canOfferSignIn("Ambassador")).toBe(false);
+    for (const role of ["client", "Client", "admin", "spark-admin", "member", "", null]) {
+      expect(canOfferSignIn(role), String(role)).toBe(true);
+    }
+  });
+
+  it("stays on for an ambassador who has another reason to sign in", () => {
+    expect(canOfferSignIn("ambassador", true)).toBe(true);
+    expect(canOfferSignIn("ambassador", false)).toBe(false);
+  });
+
+  it("hides every sign-in link and password button behind the switch", () => {
+    const people = read("components/pages/people/SparkPeople.tsx");
+    const buttons = people.split("handleResendMagicLink(p.email)").slice(0, -1);
+    expect(buttons).toHaveLength(2);
+    for (const before of buttons) {
+      expect(before.slice(-200)).toContain(
+        "canOfferSignIn(p.roleSlug, stillSignIn.has(p.uuid))",
+      );
+    }
+    const users = read("users/UsersList.tsx");
+    const at = users.indexOf("onClick={() => onChangePassword(row)}");
+    expect(users.slice(at - 200, at)).toContain(
+      'canOfferSignIn(row.role?.name, stillSignIn.has(row.uuid ?? ""))',
+    );
+    // Someone just invited as a client gets the button without a reload.
+    expect(people).toContain("onInvited={reloadStillSignIn}");
+  });
+
+  it("adds ambassadors on People and Talent instead of inviting them", () => {
+    const people = read("components/pages/people/InviteUserModal.tsx");
+    expect(people).toContain(
+      'const addingAmbassador = role === "ambassador" && !AMBASSADOR_SIGN_IN_ENABLED;',
+    );
+    expect(people).toContain("await addAmbassador({");
+    // Clients and admins are still invited with a sign-in link.
+    expect(people).toContain("Send invite →");
+    expect(people).toContain("`Invite a ${role}.`");
+
+    const talent = read("components/pages/talent/InviteNewBAModal.tsx");
+    expect(talent).toContain("if (AMBASSADOR_SIGN_IN_ENABLED) invite();");
+    expect(talent).toContain("else void add();");
+    expect(read("components/pages/talent/SparkTalent.tsx")).toContain(
+      'AMBASSADOR_SIGN_IN_ENABLED ? "+ Invite BA" : "+ Add ambassador"',
+    );
   });
 });

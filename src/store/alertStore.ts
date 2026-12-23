@@ -18,6 +18,12 @@ export interface Alert {
 
 export const UNDO_WINDOW_MS = 6000;
 
+/** How long a toast stays up: a long problem needs time to be read. */
+export const alertDuration = (message: string, type: AlertType): number =>
+    (type === "error" || type === "warning") && message.length > 80
+        ? 10_000
+        : 3_000;
+
 type Pending = {
     timer: ReturnType<typeof setTimeout>;
     run: () => void;
@@ -76,7 +82,11 @@ interface AlertStore {
 export const useAlertStore = create<AlertStore>((set) => ({
     alerts: [],
 
-    showAlert: (message, type = "info", duration = 3000) => {
+    showAlert: (
+        message,
+        type = "info",
+        duration = alertDuration(message, type),
+    ) => {
         // "Save failed: Too many requests…" right after the network layer
         // said "Too many requests…" is the same news twice.
         if (type !== "success" && guardrailToasts.isEcho(message)) return;

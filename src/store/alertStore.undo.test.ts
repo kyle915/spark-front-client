@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  alertDuration,
   flushPendingUndoables,
   pendingUndoableCount,
   useAlertStore,
@@ -73,5 +74,30 @@ describe("undoable alerts", () => {
     const x = s.showUndoable("x", () => {});
     const y = s.showUndoable("y", () => {});
     expect(x).not.toBe(y);
+  });
+});
+
+describe("how long a toast stays up", () => {
+  const long =
+    "Ambassadors don't sign in to Spark. Check in and send your recap with the link for your event.";
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useAlertStore.setState({ alerts: [] });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("gives a long problem time to be read, in full", () => {
+    useAlertStore.getState().showAlert(long, "error");
+    vi.advanceTimersByTime(9_000);
+    expect(useAlertStore.getState().alerts.map((a) => a.message)).toEqual([long]);
+    vi.advanceTimersByTime(1_000);
+    expect(useAlertStore.getState().alerts).toEqual([]);
+  });
+
+  it("leaves short problems and good news as they were", () => {
+    expect(alertDuration("Couldn't save.", "error")).toBe(3_000);
+    expect(alertDuration(long, "success")).toBe(3_000);
+    expect(alertDuration(long, "info")).toBe(3_000);
   });
 });

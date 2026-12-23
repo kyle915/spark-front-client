@@ -3,6 +3,7 @@ import {
   executeAuthenticatedGraphQL,
   isAuthErrorMessage,
   isAuthErrors,
+  sessionEndMessage,
 } from "./environment";
 import { readHydratedAuthSnapshot, useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -117,6 +118,60 @@ describe("Relay auth error detection & stale session cleanup", () => {
     expect(storage.getItem("@tenantUuid")).toBeNull();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().token).toBeNull();
+  });
+
+  it("gives the server's reason, once, when sign-in is off for this person", async () => {
+    const reason =
+      "Ambassadors no longer sign in to Spark. Check in and send your recap in your web browser, using the link for your event.";
+    const storage = createMemoryStorage({
+      "@token": "good-jwt-token",
+      "@refreshToken": "good-refresh-token",
+    });
+    vi.stubGlobal("localStorage", storage);
+    useAuthStore.setState({
+      token: "good-jwt-token",
+      refreshToken: "good-refresh-token",
+      isAuthenticated: true,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: async () =>
+          init.body.includes("RefreshToken")
+            ? { data: { refreshToken: { success: false, token: null } } }
+            : {
+                data: null,
+                errors: [{ message: `Authentication required. ${reason}` }],
+              },
+      })),
+    );
+
+    await Promise.all([
+      executeAuthenticatedGraphQL("query A { me { id } }", {}),
+      executeAuthenticatedGraphQL("query B { me { id } }", {}),
+    ]);
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAlertStore.getState().alerts.map((a) => a.message)).toEqual([
+      reason,
+    ]);
+  });
+
+  it("keeps the usual wording when the server gives no reason", () => {
+    for (const errors of [
+      undefined,
+      [],
+      [{ message: "Authentication required" }],
+      [{ message: "Authentication required." }],
+      [{ message: "Signature has expired" }],
+    ]) {
+      expect(sessionEndMessage(errors)).toBe(
+        "Session expired. Please login again.",
+      );
+    }
   });
 
   it("handles bare HTTP 401 responses without throwing JSON SyntaxError and clears stale session", async () => {

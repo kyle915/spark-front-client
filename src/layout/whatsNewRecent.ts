@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-22s119o",
+    date: "December 22, 2026",
+    title: "Ambassadors no longer sign in",
+    staffOnly: true,
+    items: [
+      "Ambassadors do everything with the link for their event, so their sign-in links and passwords are off. Staff and client sign-in works as before.",
+      "On People and Talent, add an ambassador with a name and email. They are ready to book right away, with no invite to accept.",
+    ],
+  },
+  {
     id: "2026-12-22s118o",
     date: "December 22, 2026",
     title: "Long Drink shifts, photos and brand logos",
@@ -338,6 +348,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-22s119o",
   "2026-12-22s118",
   "2026-12-22s118o",
   "2026-12-22s117o",

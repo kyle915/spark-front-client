@@ -4,7 +4,9 @@ import { CreateAmbassadorInvitationMutation } from "@/api/mutations/CreateAmbass
 import type { CreateAmbassadorInvitationMutation as CreateAmbassadorInvitationMutationType } from "@api/mutations/__generated__/CreateAmbassadorInvitationMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { AMBASSADOR_SIGN_IN_ENABLED } from "@/shared/ambassadorAppTools";
 import SparkOverlay from "@/shared/SparkOverlay";
+import { addAmbassador, addToBrandRoster, isEmail } from "./addAmbassador";
 
 /**
  * Email-invite a new Brand Ambassador to the current tenant.
@@ -21,6 +23,9 @@ import SparkOverlay from "@/shared/SparkOverlay";
  *   - This one creates a FRESH ambassador invitation (creates an
  *     AmbassadorInvitation row + sends email).
  * Same words, very different mutations — easier to keep distinct.
+ *
+ * While ambassador sign-in is off nobody can accept an invitation, so the
+ * same window asks for a name too and adds the person directly.
  */
 
 type Props = {
@@ -31,19 +36,53 @@ type Props = {
 export default function InviteNewBAModal({ onClose, onInvited }: Props) {
   const { tenantId } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [adding, setAdding] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
-  const [commit, isInviting] =
+  const [commit, isSending] =
     useMutation<CreateAmbassadorInvitationMutationType>(
       CreateAmbassadorInvitationMutation,
     );
 
   // Cheap RFC-ish email check — the backend re-validates so we just
   // want to spare a round-trip on obvious typos.
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const emailValid = isEmail(email);
+  const nameValid = AMBASSADOR_SIGN_IN_ENABLED || name.trim().length > 0;
+  const canSubmit = emailValid && nameValid;
+  const isInviting = isSending || adding;
 
-  const submit = () => {
+  const add = async () => {
+    setSubmitAttempted(true);
+    if (!canSubmit || adding) return;
+    const who = name.trim();
+    setAdding(true);
+    try {
+      const added = await addAmbassador({ name: who, email, tenantId });
+      if (added.status === "failed") throw new Error(added.message);
+      if (added.status === "exists") {
+        const link = await addToBrandRoster(email, tenantId);
+        if (!link.ok) throw new Error(link.message);
+        showAlert(link.message, "success");
+      } else if (added.rosterProblem) {
+        showAlert(
+          `${who} was added, but isn't on this brand's roster yet: ${added.rosterProblem}`,
+          "warning",
+        );
+      } else {
+        showAlert(`${who} added.`, "success");
+      }
+      onInvited?.(email.trim());
+      onClose();
+    } catch (e) {
+      showAlert((e as Error).message || "Couldn't add this ambassador.", "error");
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const invite = () => {
     setSubmitAttempted(true);
     const trimmed = email.trim();
     if (!emailValid) return;
@@ -76,12 +115,21 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
     });
   };
 
+  const submit = () => {
+    if (AMBASSADOR_SIGN_IN_ENABLED) invite();
+    else void add();
+  };
+
   return (
     <SparkOverlay
       onClose={onClose}
       saving={isInviting}
       size="md"
-      label="Invite a Brand Ambassador"
+      label={
+        AMBASSADOR_SIGN_IN_ENABLED
+          ? "Invite a Brand Ambassador"
+          : "Add an ambassador"
+      }
     >
       <div className="overflow-hidden">
         <div
@@ -95,7 +143,9 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
               color: "var(--spark-text-meta)",
             }}
           >
-            INVITE A BRAND AMBASSADOR
+            {AMBASSADOR_SIGN_IN_ENABLED
+              ? "INVITE A BRAND AMBASSADOR"
+              : "New ambassador"}
           </p>
           <h2 className="display text-xl font-bold">
             Add a new BA to the roster.
@@ -104,12 +154,39 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
             className="text-[12px] mt-1.5"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            We&rsquo;ll email a magic-link sign-up. They finish account
-            setup themselves (name, password, address).
+            {AMBASSADOR_SIGN_IN_ENABLED
+              ? "We’ll email a magic-link sign-up. They finish account setup themselves (name, password, address)."
+              : "Ambassadors don’t sign in to Spark. They check in and send recaps with the link for their event."}
           </p>
         </div>
 
         <div className="p-5 space-y-3">
+          {AMBASSADOR_SIGN_IN_ENABLED ? null : (
+            <div>
+              <label
+                htmlFor="add-ambassador-name"
+                className="label-mini block mb-1.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Name
+              </label>
+              <input
+                id="add-ambassador-name"
+                autoFocus
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="First and last name"
+                className="w-full rounded-xl text-sm"
+                style={{
+                  padding: "0.65rem 0.9rem",
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                  outline: "none",
+                }}
+              />
+            </div>
+          )}
           <div>
             <label
               className="label-mini block mb-1.5"
@@ -118,12 +195,12 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
               Email
             </label>
             <input
-              autoFocus
+              autoFocus={AMBASSADOR_SIGN_IN_ENABLED}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && emailValid && !isInviting) submit();
+                if (e.key === "Enter" && canSubmit && !isInviting) submit();
               }}
               placeholder="ba@example.com"
               className="w-full rounded-xl text-sm"
@@ -168,18 +245,24 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
           </button>
           <button
             onClick={submit}
-            disabled={isInviting || !emailValid}
+            disabled={isInviting || !canSubmit}
             className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
             style={{
               background: "var(--spark-lime)",
               color: "var(--spark-on-accent)",
               boxShadow:
-                emailValid && !isInviting
+                canSubmit && !isInviting
                   ? "0 0 16px rgba(var(--spark-accent-rgb),0.35)"
                   : "none",
             }}
           >
-            {isInviting ? "Sending…" : "Send invite"}
+            {AMBASSADOR_SIGN_IN_ENABLED
+              ? isInviting
+                ? "Sending…"
+                : "Send invite"
+              : isInviting
+                ? "Adding…"
+                : "Add ambassador"}
           </button>
         </div>
       </div>
