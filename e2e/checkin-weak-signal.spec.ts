@@ -236,6 +236,53 @@ test("a check-out made while the check-in still waits is kept, and both go in or
   await expect(clockWaits(page)).toHaveCount(0);
 });
 
+test("Try again opens the page once the signal is back, after parts of it could not load", async ({ page, context }) => {
+  const server = new CheckinServer();
+  await server.attach(context);
+  let signal = false;
+  await page.route(/\/assets\/LiveShiftCounterCard-.*\.js$/, (route) =>
+    signal ? route.fallback() : route.abort("internetdisconnected"),
+  );
+  await signIn(page);
+  await tapClock(page, "Check in");
+  await expect(page.getByText("This page hit a snag")).toBeVisible();
+  signal = true;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: "Check out", exact: true }).first()).toBeVisible();
+  expect(server.punches.map((punch) => punch.kind)).toEqual(["in"]);
+});
+
+// Safari asks for the location again and again, and waits for the answer.
+for (const leave of ["closed", "put away"] as const) {
+  test(`a tap is kept when the page is ${leave} while the phone still asks for the location`, async ({ page, context }) => {
+    const server = new CheckinServer();
+    await server.attach(context);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "geolocation", {
+        value: { getCurrentPosition: () => undefined, watchPosition: () => 0, clearWatch: () => undefined },
+      });
+    });
+    await signIn(page);
+    for (const kind of ["in", "out"] as const) {
+      await tapClock(page, kind === "in" ? "Check in" : "Check out");
+      await expect(page.getByText(kind === "in" ? "Checking in…" : "Checking out…").first()).toBeVisible();
+      const left = Date.now();
+      if (leave === "closed") await page.reload();
+      else {
+        await page.evaluate(() => {
+          Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+          document.dispatchEvent(new Event("visibilitychange"));
+          Reflect.deleteProperty(document, "visibilityState");
+        });
+      }
+      await expect.poll(() => server.punches.at(-1)?.kind, { timeout: 20_000 }).toBe(kind);
+      expect(Date.parse(server.punches.at(-1)?.at ?? "")).toBeLessThanOrEqual(left);
+      await expect(clockWaits(page)).toHaveCount(0);
+    }
+    expect(server.punches.map((punch) => punch.kind)).toEqual(["in", "out"]);
+  });
+}
+
 test("a check-in the server could not record is kept with the time it was tapped", async ({ page, context }) => {
   const server = new CheckinServer();
   await server.attach(context);

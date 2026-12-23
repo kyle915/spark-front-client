@@ -13,6 +13,7 @@
 
 import type { RecapCheckAnswers } from "./recapCheck";
 import type { RecapDraft } from "./recapDraft";
+import { draftPhotoBlobId } from "./photoDraft";
 import { bufferResponse } from "./timedFetch";
 import {
   isOfflineClockFailure,
@@ -21,7 +22,7 @@ import {
   type StorageLike,
 } from "./offlineClock";
 import { browserPlayableContentType } from "@/utils/recapFileUrl";
-import { snapshotFileToMemory } from "@/utils/compressImageForUpload";
+import { SNAPSHOT_MAX_BYTES, snapshotFileToMemory } from "@/utils/compressImageForUpload";
 
 export const RECAP_FETCH_TIMEOUT_MS = 20_000;
 export const PHOTO_PUT_ATTEMPTS = 3;
@@ -474,9 +475,36 @@ function openRecapPhotoDb(): Promise<IDBDatabase> {
   });
 }
 
+async function readRecapPhoto(id: string): Promise<File | null> {
+  const db = await openRecapPhotoDb();
+  try {
+    type Row = { blob: Blob | ArrayBuffer; name: string; type: string };
+    const row = await new Promise<Row | File | null>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(id);
+      req.onsuccess = () => resolve((req.result as Row | File | null) ?? null);
+      req.onerror = () => reject(req.error ?? new Error("idb get failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("idb get aborted"));
+    });
+    if (!row) return null;
+    if (row instanceof File) return row;
+    return new File([row.blob], row.name || "photo.jpg", {
+      type: row.type || "image/jpeg",
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export function idbPhotoStore(): PhotoBlobStore {
   return {
     async put(id, file) {
+      // As bytes, not as a file. Safari turns a stored file down in private
+      // browsing, and writes it next to the database, where a page closed in
+      // the middle of it leaves an entry without a photo. Only a long video
+      // stays a file: it would not fit in memory.
+      const blob =
+        file.size > SNAPSHOT_MAX_BYTES ? file : await file.arrayBuffer().catch(() => file);
       const db = await openRecapPhotoDb();
       try {
         await new Promise<void>((resolve, reject) => {
@@ -487,7 +515,7 @@ export function idbPhotoStore(): PhotoBlobStore {
           // an error event — without this the put never settles.
           tx.onabort = () => reject(tx.error ?? new Error("idb put aborted"));
           tx.objectStore(IDB_STORE).put(
-            { blob: file, name: file.name, type: file.type },
+            { blob, name: file.name, type: file.type },
             id,
           );
         });
@@ -496,24 +524,15 @@ export function idbPhotoStore(): PhotoBlobStore {
       }
     },
     async get(id) {
-      const db = await openRecapPhotoDb();
-      try {
-        const row = await new Promise<{ blob: Blob; name: string; type: string } | File | null>(
-          (resolve, reject) => {
-            const tx = db.transaction(IDB_STORE, "readonly");
-            const req = tx.objectStore(IDB_STORE).get(id);
-            req.onsuccess = () => resolve((req.result as { blob: Blob; name: string; type: string } | File | null) ?? null);
-            req.onerror = () => reject(req.error ?? new Error("idb get failed"));
-          },
-        );
-        if (!row) return null;
-        if (row instanceof File) return row;
-        return new File([row.blob], row.name || "photo.jpg", {
-          type: row.type || "image/jpeg",
-        });
-      } finally {
-        db.close();
+      // The first read after the phone was locked can fail in Safari.
+      for (const wait of [200, 1000]) {
+        try {
+          return await readRecapPhoto(id);
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, wait));
+        }
       }
+      return readRecapPhoto(id);
     },
     async delete(ids) {
       if (!ids.length) return;
@@ -1458,18 +1477,26 @@ async function flushRecapRow(
   const gone = new Set<string>(); // bytes no longer on this device
   for (const file of queued.files) {
     if (file.blobName) continue;
-    let blob: File | null | undefined;
+    // No answer from the phone's storage is not "no photo". Safari stops it
+    // while the phone is locked, and this runs as soon as the page is back.
+    let blob: File | null = null;
+    let unread: unknown = null;
     try {
-      blob = await photos.get(file.id);
-    } catch {
-      blob = null;
+      // The page can go away after the recap was kept and before its photos
+      // were. The draft still has them then.
+      blob =
+        (await photos.get(file.id)) ??
+        (await photos.get(draftPhotoBlobId(code, queued.token, file.id)));
+    } catch (error) {
+      unread = error ?? new Error("photo store failed");
     }
-    if (!blob) {
+    if (!blob && !unread) {
       gone.add(file.id);
       continue;
     }
     if (photoGivenUp(file)) continue;
     try {
+      if (!blob) throw unread;
       const { blobName } = await args.putPhoto(blob, queued.token);
       updateRowPhoto(code, id, file.id, { blobName }, storage);
     } catch (error) {

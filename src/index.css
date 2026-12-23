@@ -78,6 +78,14 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* Signed in, or with something shown full screen, the window itself does not
+   scroll. The space kept for its scrollbar would show as a light strip down
+   the right edge, on computers whose scrollbars take up room. */
+html:has(.spark-main-scroll),
+html:has(:fullscreen) {
+  scrollbar-gutter: auto;
+}
+
 .spark-main-scroll {
   scrollbar-gutter: stable;
 }
@@ -986,8 +994,12 @@ textarea::placeholder {
   border-radius: var(--spark-radius-card, 12px);
 }
 .spark-fade-in {
-  /* Short and subtle: a long fade made every page look greyed-out on load. */
-  animation: spark-fade-in 0.16s ease-out both;
+  /* Short and subtle: a long fade made every page look greyed-out on load.
+     No forwards fill, and no transform at the end: this class wraps whole
+     pages, and a transform left in force, even one that moves nothing, makes
+     the wrapper the frame for every position: fixed child. Viewers, dialogs
+     and bottom bars were then placed against the page, not the window. */
+  animation: spark-fade-in 0.16s ease-out backwards;
 }
 @keyframes spark-fade-in {
   from {
@@ -996,7 +1008,7 @@ textarea::placeholder {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4018,20 +4030,34 @@ main table th {
 
 /* === Ops Queues & Live Dispatch upgrades (Linear + Deputy + HubSpot patterns) === */
 
-/* Unified bottom-centered floating selection pill — zero layout shift, stays in reach */
+/* Unified bottom-centered floating selection pill — zero layout shift, stays in reach.
+   Centred on the page beside the sidebar (18rem on its left, 1.5rem on its
+   right), so none of it slides under the sidebar. `translate`, not
+   `transform`: the -translate-x-1/2 in the markup sets the same property, and
+   with a transform here the two added up. */
 .spark-floating-bulk-bar {
   position: fixed;
-  left: 50%;
+  left: calc(50% + 8.25rem);
   bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
+  translate: -50% 0;
   z-index: 30;
-  max-width: calc(100vw - 1.5rem);
+  width: max-content;
+  max-width: calc(100vw - 19.5rem);
   animation: spark-floating-pill-in 160ms var(--spark-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 @media (max-width: 767px) {
   .spark-floating-bulk-bar {
+    left: 50%;
     bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
     z-index: 40;
+    max-width: calc(100vw - 1.5rem);
+  }
+}
+/* Folded, the sidebar gives the page another 11.5rem. */
+@media (min-width: 768px) {
+  body:has(.spark-sidebar.is-collapsed) .spark-floating-bulk-bar {
+    left: calc(50% + 2.5rem);
+    max-width: calc(100vw - 8rem);
   }
 }
 .spark-floating-bulk-pill {
@@ -4174,11 +4200,11 @@ main table th {
 @keyframes spark-floating-pill-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 8px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: none;
   }
 }
 

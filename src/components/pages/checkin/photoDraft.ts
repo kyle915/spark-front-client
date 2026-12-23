@@ -178,13 +178,14 @@ export async function loadDraftPhotos(
   const dead: string[] = [];
   for (const photo of readDraftPhotos(code, token, storage, scope)) {
     let file: File | null = null;
+    let unread = false;
     try {
       const stored = await blobs.get(draftPhotoBlobId(code, token, photo.id));
       file = stored ? await readableCopy(stored) : null;
     } catch {
-      file = null;
+      unread = true; // no answer from storage: the photo may still be there
     }
-    if (!file && !photo.blobName) {
+    if (!file && !photo.blobName && !unread) {
       dead.push(photo.id);
       continue;
     }

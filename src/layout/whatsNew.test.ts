@@ -1022,8 +1022,10 @@ describe("whatsNewFor", () => {
       ["2026-12-23s119o", true],
       ["2026-12-23s119", false],
     ]);
-    // The December 22 note on ambassador sign-in follows, for staff only.
-    expect(recentWhatsNewFor(false)[6]?.id).toBe("2026-12-22s119o");
+    // The note on photos follows, then the December 22 one on ambassador sign-in, for staff only.
+    expect(recentWhatsNewFor(false)[6]?.id).toBe("2026-12-23s118");
+    expect(whatsNewFor(true).some((e) => e.id === "2026-12-23s118")).toBe(true);
+    expect(recentWhatsNewFor(false)[7]?.id).toBe("2026-12-22s119o");
     expect(whatsNewFor(true).some((e) => e.id === "2026-12-22s119o")).toBe(false);
     const forClients = recentWhatsNewFor(true).slice(0, 3);
     expect(forClients.map((e) => e.id)).toEqual([

@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { useRecapPhotoSrc } from "@/recap/recapPhotoLoader";
 import { CopyBrandedCardButton } from "./CopyBrandedCardButton";
+import { useInBody } from "./useInBody";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 const IMAGE_FILE_EXT_RE =
@@ -44,6 +45,16 @@ const C = {
 } as const;
 
 /**
+ * Events a sheet watches for on the document. When the viewer is opened from a
+ * sheet, the sheet stays up behind it and would take focus back, close on a
+ * press outside itself and refuse to let anything else scroll.
+ */
+const KEPT_FROM_THE_PAGE = ["pointerdown", "focusin", "focusout", "wheel", "touchmove"] as const;
+
+/** Keys that scroll whatever is behind the viewer when no button has the keyboard. */
+const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
+
+/**
  * Shared recap + campaign photo overlay.
  * Esc / ArrowLeft / ArrowRight, click-to-zoom, thumb strip. No slideshow or share chrome.
  */
@@ -69,6 +80,8 @@ export function PhotoLightbox({
   const hasPrev = loop ? photos.length > 1 : index > 0;
   const hasNext = loop ? photos.length > 1 : index < last;
   const [zoom, setZoom] = useState(1);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const open = Boolean(photo);
 
   const stagePhoto = useRecapPhotoSrc({
     displayUrl: photo?.url ?? null,
@@ -80,7 +93,47 @@ export function PhotoLightbox({
     setZoom(1);
   }, [index]);
 
-  useEscapeClose(Boolean(photo), onClose, { priority: LAYER_PRIORITY.TOP });
+  useEscapeClose(open, onClose, { priority: LAYER_PRIORITY.TOP });
+  const inBody = useInBody(open);
+
+  // The keyboard moves into the viewer, stays there, and goes back to the photo
+  // it was opened from.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!open || !root) return;
+    const keep = (e: Event) => e.stopPropagation();
+    KEPT_FROM_THE_PAGE.forEach((kind) => root.addEventListener(kind, keep));
+
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Let go first: a sheet pulls focus back when it sees it move elsewhere.
+    opener?.blur();
+    root.focus({ preventScroll: true });
+
+    const onKeyFirst = (e: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(e.key) && (e.target === root || e.target === document.body)) {
+        e.preventDefault();
+      }
+      if (e.key !== "Tab") return;
+      e.stopPropagation();
+      const stops = Array.from(
+        root.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
+      );
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      if (at !== -1 && at !== (e.shiftKey ? 0 : stops.length - 1)) return;
+      e.preventDefault();
+      stops[e.shiftKey ? stops.length - 1 : 0]?.focus();
+    };
+    window.addEventListener("keydown", onKeyFirst, true);
+
+    return () => {
+      KEPT_FROM_THE_PAGE.forEach((kind) => root.removeEventListener(kind, keep));
+      window.removeEventListener("keydown", onKeyFirst, true);
+      const now = document.activeElement;
+      if (opener?.isConnected && (!now || now === document.body || root.contains(now))) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [open]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -141,11 +194,19 @@ export function PhotoLightbox({
     onStep(loop ? (index - 1 + photos.length) % photos.length : index - 1);
   const stepNext = () =>
     onStep(loop ? (index + 1) % photos.length : index + 1);
+  // Until the picture is in, the stage has a size of its own and says so.
+  const waiting = !stagePhoto.failed && !(stagePhoto.src && stagePhoto.loaded);
 
-  return (
+  return inBody(
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-[70] flex flex-col items-center justify-center p-4"
+      ref={rootRef}
+      tabIndex={-1}
+      onClick={(e) => {
+        // Closing a photo opened from a gallery must not close the gallery too.
+        e.stopPropagation();
+        onClose();
+      }}
+      className="spark-scale fixed inset-0 m-0 z-[70] pointer-events-auto outline-none flex flex-col items-center justify-center p-4"
       style={{ background: "rgba(10,13,9,0.78)", backdropFilter: "blur(10px)" }}
       role="dialog"
       aria-modal="true"
@@ -218,6 +279,7 @@ export function PhotoLightbox({
           }}
         >
           <div
+            className="relative"
             style={{
               overflow: zoom > 1 ? "auto" : "hidden",
               maxWidth: "100%",
@@ -225,10 +287,19 @@ export function PhotoLightbox({
               borderRadius: 16,
               border: `1px solid ${C.border}`,
               background: C.surface,
-              minWidth: stagePhoto.failed || stagePhoto.resolving ? 260 : undefined,
-              minHeight: stagePhoto.failed || stagePhoto.resolving ? 200 : undefined,
+              minWidth: stagePhoto.failed || waiting ? 260 : undefined,
+              minHeight: stagePhoto.failed || waiting ? 200 : undefined,
             }}
           >
+            {waiting ? (
+              <div
+                role="status"
+                className="absolute inset-0 flex items-center justify-center text-xs"
+                style={{ color: C.muted }}
+              >
+                Loading photo…
+              </div>
+            ) : null}
             {stagePhoto.failed ? (
               <div
                 className="flex flex-col items-center justify-center gap-2 p-8 text-center"
@@ -265,18 +336,12 @@ export function PhotoLightbox({
                   width: zoom > 1 ? `${zoom * 100}%` : "auto",
                   objectFit: "contain",
                   display: "block",
+                  position: "relative",
                   cursor: zoom === 1 ? "zoom-in" : "zoom-out",
                   transformOrigin: "center top",
                 }}
               />
-            ) : (
-              <div
-                className="flex items-center justify-center p-10 mono text-xs"
-                style={{ color: C.muted, minHeight: 200, letterSpacing: "0.12em" }}
-              >
-                LOADING PHOTO…
-              </div>
-            )}
+            ) : null}
           </div>
           {(captionText || nameText) && (
             <figcaption
@@ -366,7 +431,7 @@ export function PhotoLightbox({
           })}
         </div>
       )}
-    </div>
+    </div>,
   );
 }
 

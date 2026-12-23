@@ -44,6 +44,15 @@ export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
     ],
   },
   {
+    id: "2026-12-23s118",
+    date: "December 23, 2026",
+    title: "Photos open where you are",
+    items: [
+      "Click a photo and it now opens in the middle of your screen, wherever you have scrolled to. Close is always in reach, and Escape works too.",
+      "On a long list, the buttons for the rows you picked stay in view at the bottom of the screen.",
+    ],
+  },
+  {
     id: "2026-12-22s118",
     date: "December 22, 2026",
     title: "One clean results page",

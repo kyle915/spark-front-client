@@ -2430,10 +2430,36 @@ function CheckedInFlow({
       dispatched = true;
       void withCoords(opts.overrideCoords);
     } else if (navigator.geolocation) {
+      // An iPhone may first ask to share the location, and waits for the
+      // answer. A phone put away or a page closed meanwhile keeps the tap.
+      const located = () => {
+        document.removeEventListener("visibilitychange", putAway);
+        window.removeEventListener("pagehide", putAway);
+      };
+      let kept = false;
+      const putAway = (event: Event) => {
+        if (event.type !== "pagehide" && document.visibilityState !== "hidden") return;
+        // One of the shift before is still on the phone: its place is taken.
+        if (startingFreshShift && (readPendingClock(code) || readPendingClockOut(code))) return;
+        located();
+        kept = true;
+        if (kind === "in") queueOfflineIn({}, tappedAt, confirmFar);
+        else queueOfflineOut({}, tappedAt);
+        clockingRef.current = false;
+        setInPhase("idle");
+        setBusy("");
+      };
+      document.addEventListener("visibilitychange", putAway);
+      window.addEventListener("pagehide", putAway);
       try {
         navigator.geolocation.getCurrentPosition(
-          (pos) => void withCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+          (pos) => {
+            located();
+            if (kept) return;
+            void withCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+          },
           (geoErr) => {
+            located();
             if (geoErr?.code === 1) {
               setGpsDenied(true);
               setShowLocationGuide(true);
@@ -2445,12 +2471,13 @@ function CheckedInFlow({
               detail: `clock ${kind}`,
               session: token,
             });
-            void withCoords({});
+            if (!kept) void withCoords({});
           },
           { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
         );
         dispatched = true;
       } catch {
+        located();
         dispatched = true;
         void withCoords({});
       }

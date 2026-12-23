@@ -27,6 +27,17 @@ export function crashDetail(error: unknown): string {
   return `${name}: ${msg}`.slice(0, 160);
 }
 
+/**
+ * Safari remembers a page part that failed to load, and gives the reloaded
+ * page the same failure without asking the server again, also with full
+ * signal. Asking for each part once makes it forget.
+ */
+export function forgetFailedParts(): void {
+  document
+    .querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')
+    .forEach((link) => void fetch(link.href).catch(() => {}));
+}
+
 export default class CheckinErrorBoundary extends Component<Props, State> {
   state: State = { error: null, sending: false, note: null };
 
@@ -42,6 +53,7 @@ export default class CheckinErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[CheckinErrorBoundary]", error, info);
+    forgetFailedParts();
     const code = this.code();
     if (code) {
       reportFieldIssue({ origin: apiOrigin(), code, kind: "page_crashed", detail: crashDetail(error) });
@@ -104,7 +116,10 @@ export default class CheckinErrorBoundary extends Component<Props, State> {
             <button
               type="button"
               style={saved.queuedRecap ? { ...secondaryBtn, width: "100%" } : primaryBtn(ACCENT)}
-              onClick={() => window.location.reload()}
+              onClick={() => {
+                forgetFailedParts();
+                window.location.reload();
+              }}
             >
               Try again
             </button>
