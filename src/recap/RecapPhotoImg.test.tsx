@@ -55,9 +55,24 @@ describe("RecapPhotoImg & recapPhotoLoader", () => {
     ).toBe(
       "https://storage.googleapis.com/sparkio-new/recaps/already%20encoded.jpg?X-Goog-Signature=abc",
     );
-    expect(recapFileUrl("recaps/Kroger #342 photo.jpg")).toContain(
-      "Kroger%20%23342%20photo.jpg",
-    );
+    expect(recapFileUrl("recaps/Store #342 photo.jpg")).toBe("");
+  });
+
+  it("says the photo is unavailable, with nothing to load, for a bare file key", () => {
+    expect(
+      buildRecapPhotoCandidates({
+        displayUrl: "recaps/photo.jpg",
+        rawUrl: "recaps/photo.jpg",
+      }),
+    ).toEqual([]);
+    const html = renderToStaticMarkup(<RecapPhotoImg displayUrl="" rawUrl="" alt="Table" />);
+    expect(html).toContain("Photo unavailable");
+    expect(html).not.toContain("<img");
+  });
+
+  it("shows this browser's copy of a new upload as it is", () => {
+    const local = "blob:https://app.test/1234";
+    expect(buildRecapPhotoCandidates({ displayUrl: local, rawUrl: local })).toEqual([local]);
   });
 
   it("identifies HEIC magic bytes and standard renderable image headers", () => {

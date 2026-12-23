@@ -6,18 +6,19 @@ import {
   recapFileUrlFresh,
   pickHeroImage,
   recapGallerySlot,
+  recapMediaBlob,
   recapVideoMime,
   recapVideoPlayUrl,
   browserPlayableContentType,
 } from "./recapFileUrl";
 
 /**
- * Smoke tests for the GCS URL helper — this module is on the hot
+ * Smoke tests for the recap file link helper — this module is on the hot
  * path for every recap card / view / PDF render, so a regression
  * here breaks photo display everywhere. Tests cover the kind sniffer
- * (extension → category), the URL builder (relative → absolute), and
- * the hero picker (prefers a browser-renderable image when one
- * exists).
+ * (extension → category), the link helpers (links pass through, bare file
+ * keys give nothing), and the hero picker (prefers a browser-renderable
+ * image when one exists).
  */
 
 describe("recapFileKind", () => {
@@ -76,19 +77,25 @@ describe("recapGallerySlot", () => {
   });
 });
 
+const MEDIA = "https://api.test/api/public/media/o/k1.abc.def";
+
 describe("recapFileUrl", () => {
-  it("prepends bucket base for relative paths", () => {
-    const out = recapFileUrl("recaps/foo.jpg");
-    expect(out.startsWith("https://storage.googleapis.com/")).toBe(true);
-    expect(out.endsWith("recaps/foo.jpg")).toBe(true);
+  it("returns links unchanged", () => {
+    for (const url of [
+      `${MEDIA}/foo.jpg`,
+      "https://example.com/foo.jpg",
+      "blob:https://app.test/1234",
+      "data:image/png;base64,AAAA",
+    ]) {
+      expect(recapFileUrl(url)).toBe(url);
+    }
   });
-  it("returns absolute URLs unchanged", () => {
-    const url = "https://example.com/foo.jpg";
-    expect(recapFileUrl(url)).toBe(url);
-  });
-  it("strips a leading slash so the join doesn't double up", () => {
-    const out = recapFileUrl("/recaps/foo.jpg");
-    expect(out.includes("//recaps")).toBe(false);
+  it("never builds an address from a file key", () => {
+    expect(recapFileUrl("recaps/foo.jpg")).toBe("");
+    expect(recapFileUrl("/recaps/foo.jpg")).toBe("");
+    expect(recapDisplayUrl("recaps/foo.heic")).toBe("");
+    expect(recapFileUrlFresh("recaps/foo.jpg")).toBe("");
+    expect(recapVideoPlayUrl("recaps/clip.mp4", "https://api.test")).toBe("");
   });
   it("empty/null returns empty string", () => {
     expect(recapFileUrl(null)).toBe("");
@@ -97,21 +104,30 @@ describe("recapFileUrl", () => {
   });
 });
 
+describe("recapMediaBlob", () => {
+  it("reads the key from a key or a storage address", () => {
+    expect(recapMediaBlob("/recaps/foo.jpg?x=1")).toBe("recaps/foo.jpg");
+    expect(recapMediaBlob("recaps/Store #342 photo.jpg")).toBe("recaps/Store #342 photo.jpg");
+    expect(recapMediaBlob("recaps/50% off.jpg")).toBe("recaps/50% off.jpg");
+    expect(
+      recapMediaBlob("https://storage.googleapis.com/some-bucket/recaps/a%20b.jpg"),
+    ).toBe("recaps/a b.jpg");
+    expect(recapMediaBlob("https://example.com/recaps/foo.jpg")).toBe("");
+  });
+});
+
 describe("recapDisplayUrl", () => {
   it("rewrites HEIC to the jpg sibling", () => {
-    const out = recapDisplayUrl("recaps/bin.heic");
-    expect(out.endsWith("recaps/bin.jpg")).toBe(true);
-    expect(out.includes(".heic")).toBe(false);
+    expect(recapDisplayUrl(`${MEDIA}/bin.heic`)).toBe(`${MEDIA}/bin.jpg`);
   });
-  it("leaves jpeg paths alone", () => {
-    const out = recapDisplayUrl("recaps/table.jpg");
-    expect(out.endsWith("recaps/table.jpg")).toBe(true);
+  it("leaves jpeg links alone", () => {
+    expect(recapDisplayUrl(`${MEDIA}/table.jpg`)).toBe(`${MEDIA}/table.jpg`);
   });
 });
 
 describe("recapFileUrlFresh", () => {
   it("appends a cache-buster", () => {
-    const out = recapFileUrlFresh("recaps/foo.jpg");
+    const out = recapFileUrlFresh(`${MEDIA}/foo.jpg`);
     expect(out.includes("cb=")).toBe(true);
   });
   it("uses & when URL already has a query string", () => {
@@ -127,17 +143,23 @@ describe("recapFileUrlFresh", () => {
 describe("pickHeroImage", () => {
   it("picks the first .jpg in a mixed list", () => {
     const out = pickHeroImage([
-      { file: "doc.pdf" },
-      { file: "photo.jpg" },
-      { file: "extra.png" },
+      { file: `${MEDIA}/doc.pdf` },
+      { file: `${MEDIA}/photo.jpg` },
+      { file: `${MEDIA}/extra.png` },
     ]);
     expect(out).not.toBeNull();
     expect(out!.includes("photo.jpg")).toBe(true);
   });
+  it("skips a file that has no link", () => {
+    expect(pickHeroImage([{ file: "recaps/photo.jpg" }])).toBeNull();
+    expect(
+      pickHeroImage([{ file: "recaps/photo.jpg" }, { file: `${MEDIA}/extra.png` }]),
+    ).toContain("extra.png");
+  });
   it("returns null when only non-image files are present", () => {
     const out = pickHeroImage([
-      { file: "doc.pdf" },
-      { file: "photo.heic" },
+      { file: `${MEDIA}/doc.pdf` },
+      { file: `${MEDIA}/photo.heic` },
     ]);
     expect(out).toBeNull();
   });

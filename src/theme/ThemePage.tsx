@@ -14,6 +14,7 @@ import {
 import { useColorScheme } from "./hook/useColorScheme";
 import { ThemeVariableRow } from "./ThemeVariableRow";
 import { ThemeLivePreview } from "./ThemeLivePreview";
+import { loadBrandLogo, uploadBrandLogo } from "./brandLogo";
 import type { UpsertTenantThemeMutation as UpsertTenantThemeMutationType } from "@api/mutations/__generated__/UpsertTenantThemeMutation.graphql";
 import { UpsertTenantThemeMutation } from "@/api/mutations/UpsertTenantThemeMutation";
 import { useAlertStore } from "@/store/alertStore";
@@ -40,10 +41,6 @@ function applyCssVariablesToRoot(vars: CssVariablesMap) {
   });
 }
 
-// GraphQL calls below use raw fetch(), not Relay: updateTenant/getUploadUrl
-// already work server-side but aren't in the local hand-patched
-// schema_clients.graphql, and this app never does a full schema re-export
-// (see spark-front-client conventions) — Relay codegen would fail on them.
 function TenantLogoCard({
   tenantId,
   logoUrl,
@@ -66,19 +63,8 @@ function TenantLogoCard({
     setLoading(true);
     (async () => {
       try {
-        const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-          },
-          body: JSON.stringify({
-            query: `query TenantLogo($id: ID!) { tenant(id: $id) { id image } }`,
-            variables: { id: tenantId },
-          }),
-        });
-        const json = await res.json();
-        if (!cancelled) onLogoChange(json?.data?.tenant?.image ?? null);
+        const image = await loadBrandLogo(tenantId);
+        if (!cancelled) onLogoChange(image);
       } catch {
         // Leave logoUrl as-is — the card just shows the current or empty state.
       } finally {
@@ -94,54 +80,7 @@ function TenantLogoCard({
     if (!file || !tenantId) return;
     setUploading(true);
     try {
-      const filePath = `tenant-logos/${tenantId}/${Date.now()}_${file.name}`;
-      const uploadRes = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query: `query GetUploadUrl($filePath: String!, $contentType: String!) {
-            getUploadUrl(filePath: $filePath, contentType: $contentType) { uploadUrl blobName }
-          }`,
-          variables: { filePath, contentType: file.type },
-        }),
-      });
-      const uploadJson = await uploadRes.json();
-      const uploadUrl = uploadJson?.data?.getUploadUrl?.uploadUrl;
-      const blobName = uploadJson?.data?.getUploadUrl?.blobName;
-      if (!uploadUrl || !blobName) {
-        throw new Error(
-          uploadJson?.errors?.[0]?.message ?? "Unable to get an upload URL."
-        );
-      }
-
-      const putRes = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      if (!putRes.ok) throw new Error("Failed to upload the logo to storage.");
-
-      const updateRes = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-        },
-        body: JSON.stringify({
-          query: `mutation UpdateTenantLogo($input: UpdateTenantInput!) {
-            updateTenant(input: $input) { success message tenant { id image } }
-          }`,
-          variables: { input: { id: tenantId, image: blobName } },
-        }),
-      });
-      const updateJson = await updateRes.json();
-      const result = updateJson?.data?.updateTenant;
-      if (updateJson.errors?.length || !result?.success) {
-        throw new Error(
-          result?.message ?? updateJson.errors?.[0]?.message ?? "Unknown error"
-        );
-      }
-      onLogoChange(result.tenant?.image ?? null);
+      onLogoChange(await uploadBrandLogo(tenantId, file));
       showAlert("Logo updated.", "success");
     } catch (e) {
       showAlert(`Logo upload failed: ${(e as Error).message}`, "error");

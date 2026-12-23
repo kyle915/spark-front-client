@@ -67,6 +67,9 @@ export const UpdateCustomRecapMutation = graphql`
           id
           name
           value
+          # The link for a newly saved picture. Without it the store keeps the
+          # old picture's link next to the new value until the next refetch.
+          mediaUrl
           # Mirror GetCustomRecapQuery so select/multiselect options and
           # section labels survive an in-place save (not just the value).
           options

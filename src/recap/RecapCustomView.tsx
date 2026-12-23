@@ -161,6 +161,7 @@ import { useAlertStore } from "@/store/alertStore";
 import { recapDisplayUrl, recapFileUrl, recapGallerySlot, recapVideoPlayUrl } from "@/utils/recapFileUrl";
 import { useRecapPageCrumb } from "@/layout/pageCrumb";
 import RecapStickyOpsBar from "@/recap/RecapStickyOpsBar";
+import { imageFieldSrc, useUploadPreviews } from "@/recap/useUploadPreviews";
 import useSparkRole from "@/hooks/useSparkRole";
 import { tickedByDefault } from "./retailerSuggestionCopy";
 import useBaLabel from "@/hooks/useBaLabel";
@@ -778,6 +779,7 @@ const RecapCustomViewInner = ({
   // from the recap on enter-edit so the user starts with what's
   // already there.
   const [editedValues, setEditedValues] = useState<Record<string, string>>({});
+  const { previews: uploadPreviews, rememberUpload } = useUploadPreviews();
   // Working copy of the recap TITLE — editable inline in edit mode so an
   // admin can rename a recap (e.g. clear the generic "Imported from
   // Connecteam" default) without re-doing it. Seeded from recap.name.
@@ -3334,31 +3336,27 @@ const RecapCustomViewInner = ({
                     }
 
                     // ── IMAGE field ────────────────────────────────
-                    // The field's value is a GCS blob path (or full URL);
-                    // recapFileUrl() resolves it to something <img src>
-                    // can load. In read mode show the image (or a dash);
-                    // in edit mode show it plus an upload/replace + clear
-                    // control. Uploading writes the new blob path into
-                    // editedValues so the existing saveValues mutation
-                    // persists it as this field's CustomFieldValue —
-                    // exactly mirroring how SparkRecapCreate captures
-                    // image fields via the GCS upload flow.
+                    // The field's value is a file key (or a full link).
+                    // In read mode show the picture; in edit mode show it
+                    // plus an upload/replace + clear control. Uploading
+                    // writes the new key into editedValues so the existing
+                    // saveValues mutation persists it as this field's
+                    // CustomFieldValue, exactly mirroring how
+                    // SparkRecapCreate captures image fields.
                     if (kind === "image") {
-                      // Prefer the server-resolved URL for the saved value:
-                      // once the bucket is private a URL built from the raw
-                      // key 403s. A just-uploaded (unsaved) key has no
-                      // mediaUrl yet and keeps the old resolution.
-                      const serverMediaUrl =
-                        field.mediaUrl && displayValue === field.value
-                          ? field.mediaUrl
-                          : null;
-                      const imgSrc = displayValue
-                        ? serverMediaUrl || recapDisplayUrl(displayValue)
-                        : "";
+                      // The API's link for the saved picture; a new upload
+                      // has none until it is saved, so show our own copy.
+                      const picture = imageFieldSrc({
+                        value: displayValue,
+                        savedValue: field.value,
+                        mediaUrl: field.mediaUrl,
+                        previews: uploadPreviews,
+                      });
                       // One photo surface: empty IMAGE fields stay out of
                       // read mode when the Photos gallery already has files
                       // (or when the field is blank).
-                      if (!isEditingValues && !imgSrc) return null;
+                      const hasPicture = Boolean(displayValue.trim());
+                      if (!isEditingValues && !hasPicture) return null;
                       return (
                         <div
                           key={field.id}
@@ -3368,10 +3366,10 @@ const RecapCustomViewInner = ({
                           {!recapLabelsMatch(field.name, section.name) && (
                             <RecapFieldBlockLabel label={field.name} />
                           )}
-                          {imgSrc ? (
+                          {hasPicture ? (
                             <RecapPhotoImg
-                              displayUrl={imgSrc}
-                              rawUrl={serverMediaUrl || recapFileUrl(displayValue)}
+                              displayUrl={picture.displayUrl}
+                              rawUrl={picture.rawUrl}
                               width={400}
                               eager
                               fit="contain"
@@ -3420,12 +3418,13 @@ const RecapCustomViewInner = ({
                                   recapUuid={recap.uuid}
                                   category="photo"
                                   label={`Upload ${field.name ?? "photo"}`}
-                                  onUploaded={(blobName) =>
+                                  onUploaded={(blobName, _kind, file) => {
+                                    rememberUpload(blobName, file);
                                     setEditedValues((prev) => ({
                                       ...prev,
                                       [fieldId]: blobName,
-                                    }))
-                                  }
+                                    }));
+                                  }}
                                 />
                               </Suspense>
                               {displayValue && (
@@ -4502,11 +4501,19 @@ const RecapCustomViewInner = ({
                                         );
                                         if (idx >= 0) setPreviewIndex(idx);
                                       } else {
-                                        window.open(
-                                          recapFileUrl(file.url || "") || "#",
-                                          "_blank",
-                                          "noopener,noreferrer",
-                                        );
+                                        const href = recapFileUrl(file.url);
+                                        if (href) {
+                                          window.open(
+                                            href,
+                                            "_blank",
+                                            "noopener,noreferrer",
+                                          );
+                                        } else {
+                                          showAlert(
+                                            "Spark has no link for this file right now. Refresh the page and try again.",
+                                            "error",
+                                          );
+                                        }
                                       }
                                     }}
                                   >

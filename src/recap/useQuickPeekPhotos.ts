@@ -547,13 +547,13 @@ export function normalizeQuickPeekPhotos(
   }
 
   // Only fall back to heroUrl if the file list returned zero valid images.
+  const resolvedHero = recapDisplayUrl(heroUrl);
   if (
     out.length === 0 &&
-    heroUrl &&
-    recapFileKind(heroUrl) !== "video" &&
-    recapFileKind(heroUrl) !== "pdf"
+    resolvedHero &&
+    recapFileKind(resolvedHero) !== "video" &&
+    recapFileKind(resolvedHero) !== "pdf"
   ) {
-    const resolvedHero = recapDisplayUrl(heroUrl) || heroUrl;
     out.push({
       url: thumbUrl(resolvedHero, 800) || resolvedHero,
       thumb: thumbUrl(resolvedHero, 400) || resolvedHero,
