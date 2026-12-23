@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-23s123o",
+    date: "December 23, 2026",
+    title: "Terms of Service: check-in times and pay",
+    staffOnly: true,
+    items: [
+      "Section 29.1 now says check-in and check-out records are also used to calculate the fee when an activation is paid on verified time.",
+      "The updated Terms take effect January 7, 2027. The page and the PDF download match.",
+    ],
+  },
+  {
     id: "2026-12-23s122e",
     date: "December 23, 2026",
     title: "The weekly summary email's conversion rate",
@@ -404,6 +414,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-23s123o",
   "2026-12-23s122",
   "2026-12-23s122e",
   "2026-12-23s122o",
