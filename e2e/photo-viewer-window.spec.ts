@@ -183,14 +183,16 @@ const viewerOf = (page: Page) =>
   page.getByRole("dialog").filter({ has: page.getByText(/^\d+ \/ \d+/) });
 const largePhoto = (viewer: Locator) => viewer.locator("figure img");
 
+/** The whole window, less the page's own scrollbar where the browser shows one. */
+async function windowBox(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  const right = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(width - right, "only a scrollbar is left out").toBeLessThanOrEqual(17);
+  return { left: 0, top: 0, right, bottom: height };
+}
+
 async function expectViewerFillsWindow(page: Page, viewer: Locator) {
-  const size = page.viewportSize()!;
-  expect(await boxOf(viewer), "the viewer covers the window").toEqual({
-    left: 0,
-    top: 0,
-    right: size.width,
-    bottom: size.height,
-  });
+  expect(await boxOf(viewer), "the viewer covers the window").toEqual(await windowBox(page));
   // The bar across the top, the side menu and the bar along the foot are behind it.
   const uncovered = await viewer.evaluate((el) =>
     [
@@ -517,6 +519,8 @@ test("a photo opened from a deck shown full screen is on the screen", async ({ p
   // Leaving full screen with the photo open keeps it open, and it still works.
   await page.evaluate(() => document.exitFullscreen());
   await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBe(null);
+  // The deck gives its spacing back a moment later; the photo must not move with it.
+  await expect(page.getByRole("button", { name: "Present", exact: true })).toBeAttached();
   await expectViewerFillsWindow(page, viewer);
   await page.keyboard.press("ArrowRight");
   await expect(viewer.getByText(`3 / ${COUNT}`)).toBeVisible();
@@ -556,5 +560,5 @@ test("the box that asks before declining an event dims the whole window", async 
   await page.getByRole("button", { name: "Decline event" }).first().click();
   const scrim = page.locator(".spark-overlay-scrim");
   await expect(scrim).toBeVisible();
-  expect(await boxOf(scrim)).toEqual({ left: 0, top: 0, right: 1440, bottom: SIZES[0].height });
+  expect(await boxOf(scrim)).toEqual(await windowBox(page));
 });

@@ -44,7 +44,7 @@ export function RecapVideoPlayer({
   return inBody(
     <div
       onClick={onClose}
-      className="spark-scale fixed inset-0 z-[70] flex items-center justify-center p-4"
+      className="spark-scale fixed inset-0 m-0 z-[70] flex items-center justify-center p-4"
       style={{ background: "rgba(var(--spark-bg-rgb),0.78)", backdropFilter: "blur(10px)" }}
       role="dialog"
       aria-modal="true"
