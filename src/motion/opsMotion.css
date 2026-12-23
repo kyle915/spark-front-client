@@ -186,6 +186,8 @@
 .spark-overlay-scrim {
   position: fixed;
   inset: 0;
+  /* The spacing between a page's rows would leave a strip uncovered. */
+  margin: 0;
   z-index: 60;
   display: flex;
   align-items: flex-start;

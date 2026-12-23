@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { useInBody } from "@/shared/useInBody";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import SparkThumb from "@/shared/SparkThumb";
 import { thumbSources } from "@/utils/thumb";
@@ -112,6 +113,7 @@ export function SharedPhotoGallerySheet({
   }, [open, initialGroup]);
 
   useEscapeClose(open, onClose, { priority: LAYER_PRIORITY.SHEET });
+  const inBody = useInBody(open);
 
   useEffect(() => {
     if (!open || typeof document === "undefined") return;
@@ -230,12 +232,12 @@ export function SharedPhotoGallerySheet({
     ? `${visibleCount.toLocaleString("en-US")} of ${photos.length.toLocaleString("en-US")} photos`
     : `${photos.length.toLocaleString("en-US")} ${photos.length === 1 ? "photo" : "photos"}`;
 
-  return (
+  return inBody(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`${title} gallery`}
-      className="fixed inset-0 z-[60] flex flex-col p-0 sm:p-4 md:p-6"
+      className="spark-scale fixed inset-0 z-[60] flex flex-col p-0 sm:p-4 md:p-6"
       style={{
         background: STUDIO.backdrop,
         color: STUDIO.ink,
@@ -651,7 +653,7 @@ export function SharedPhotoGallerySheet({
           onStep={setInternalLightboxIndex}
         />
       ) : null}
-    </div>
+    </div>,
   );
 }
 
