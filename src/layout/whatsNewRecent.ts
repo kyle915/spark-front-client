@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-23s125o",
+    date: "December 23, 2026",
+    title: "Check-in keeps both sales numbers for a shared flavor name",
+    staffOnly: true,
+    items: [
+      "If two product lines share a flavor name and both sell at one demo, new recaps keep both sales numbers. Before, only one was saved, and those lost numbers cannot be recovered.",
+      "If a recap does not say which line a flavor belongs to, the demo counts for the brand and no product gets the credit.",
+    ],
+  },
+  {
     id: "2026-12-23s124o",
     date: "December 23, 2026",
     title: "Fix a retailer's name from the dashboard",
@@ -425,6 +435,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-23s125",
+  "2026-12-23s125o",
   "2026-12-23s124o",
   "2026-12-23s123o",
   "2026-12-23s122",
