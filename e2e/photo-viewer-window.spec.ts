@@ -183,10 +183,17 @@ const viewerOf = (page: Page) =>
   page.getByRole("dialog").filter({ has: page.getByText(/^\d+ \/ \d+/) });
 const largePhoto = (viewer: Locator) => viewer.locator("figure img");
 
-/** The whole window, less the page's own scrollbar where the browser shows one. */
+/**
+ * The whole window. Only where the window itself scrolls, less its scrollbar:
+ * some computers keep room for one, also where the test browser hides it.
+ */
 async function windowBox(page: Page) {
   const { width, height } = page.viewportSize()!;
-  const right = await page.evaluate(() => document.documentElement.clientWidth);
+  const right = await page.evaluate(() => {
+    const root = document.documentElement;
+    const scrolls = !document.fullscreenElement && root.scrollHeight > window.innerHeight;
+    return scrolls ? root.getBoundingClientRect().right : window.innerWidth;
+  });
   expect(width - right, "only a scrollbar is left out").toBeLessThanOrEqual(17);
   return { left: 0, top: 0, right, bottom: height };
 }

@@ -78,6 +78,14 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* Signed in, or with something shown full screen, the window itself does not
+   scroll. The space kept for its scrollbar would show as a light strip down
+   the right edge, on computers whose scrollbars take up room. */
+html:has(.spark-main-scroll),
+html:has(:fullscreen) {
+  scrollbar-gutter: auto;
+}
+
 .spark-main-scroll {
   scrollbar-gutter: stable;
 }
