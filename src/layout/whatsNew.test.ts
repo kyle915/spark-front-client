@@ -420,9 +420,9 @@ describe("whatsNewFor", () => {
     }
 
     expect(whatsNewFor(true)[0]?.id).toBe("2026-12-23s121");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-23s121");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-23s122o");
     expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-23s121");
-    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-23s121");
+    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-23s122o");
     expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-23s121");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
@@ -1005,7 +1005,7 @@ describe("whatsNewFor", () => {
     expect(clientIds.has("2026-12-21s108")).toBe(true);
     expect(staffIds.has("2026-12-21s108")).toBe(true);
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-23s121");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-23s121");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-23s122o");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
       expect(text).not.toMatch(/Listen \(60s\)|Weekly Audio Brief/i);
@@ -1013,8 +1013,9 @@ describe("whatsNewFor", () => {
   });
 
   it("splits the December 23 daily-work notes between clients and staff", () => {
-    const top = recentWhatsNewFor(false).slice(0, 6).map((e) => [e.id, Boolean(e.staffOnly)]);
+    const top = recentWhatsNewFor(false).slice(0, 7).map((e) => [e.id, Boolean(e.staffOnly)]);
     expect(top).toEqual([
+      ["2026-12-23s122o", true],
       ["2026-12-23s121", false],
       ["2026-12-23s121o", true],
       ["2026-12-23s120", false],
@@ -1023,9 +1024,9 @@ describe("whatsNewFor", () => {
       ["2026-12-23s119", false],
     ]);
     // The note on photos follows, then the December 22 one on ambassador sign-in, for staff only.
-    expect(recentWhatsNewFor(false)[6]?.id).toBe("2026-12-23s118");
+    expect(recentWhatsNewFor(false)[7]?.id).toBe("2026-12-23s118");
     expect(whatsNewFor(true).some((e) => e.id === "2026-12-23s118")).toBe(true);
-    expect(recentWhatsNewFor(false)[7]?.id).toBe("2026-12-22s119o");
+    expect(recentWhatsNewFor(false)[8]?.id).toBe("2026-12-22s119o");
     expect(whatsNewFor(true).some((e) => e.id === "2026-12-22s119o")).toBe(false);
     const forClients = recentWhatsNewFor(true).slice(0, 3);
     expect(forClients.map((e) => e.id)).toEqual([
