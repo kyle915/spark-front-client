@@ -29,7 +29,6 @@ import { computeInlineSparklineGeometry } from "@/components/charts/fusedKpiTabs
 import { MiniSparkline } from "@/motion/StudioKpiCard";
 import {
   buildStageAskSparkQuestion,
-  computeWeeklyBenchmarkSummary,
   ProgramPerformanceStage,
 } from "@/components/charts/ProgramPerformanceStage";
 import { buildScorecardRange } from "@/components/pages/reports/skuScorecardHelpers";
@@ -272,90 +271,7 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
       expect(qAvg).toContain("average consumers sampled per event");
     });
 
-    it("computes period weekly benchmark stats across sampled, activations, and avg", () => {
-      const byWeek = [
-        { weekStart: "2026-11-02", consumers: 300, recaps: 4 },
-        { weekStart: "2026-11-09", consumers: 450, recaps: 5 },
-        { weekStart: "2026-11-16", consumers: 600, recaps: 6 },
-      ];
-      const priorByWeek = [
-        { weekStart: "2026-10-05", consumers: 250, recaps: 3 },
-        { weekStart: "2026-10-12", consumers: 350, recaps: 5 },
-      ];
-
-      const sampledBench = computeWeeklyBenchmarkSummary(
-        byWeek,
-        "sampled",
-        priorByWeek,
-      );
-      expect(sampledBench).toMatchObject({
-        avg: 450,
-        peak: 600,
-        aboveAvgCount: 2,
-        totalWeeks: 3,
-        priorAvg: 300,
-        unitLabel: "sampled / wk",
-      });
-      expect(sampledBench?.noteText).toContain("Period benchmark: 450 sampled / wk");
-
-      const actBench = computeWeeklyBenchmarkSummary(byWeek, "activations");
-      expect(actBench).toMatchObject({
-        avg: 5,
-        peak: 6,
-        aboveAvgCount: 2,
-        totalWeeks: 3,
-        priorAvg: null,
-        unitLabel: "recaps / wk",
-      });
-
-      const avgBench = computeWeeklyBenchmarkSummary(byWeek, "avg");
-      // 300/4=75, 450/5=90, 600/6=100 -> avg 88, peak 100
-      expect(avgBench).toMatchObject({
-        avg: 88,
-        peak: 100,
-        aboveAvgCount: 2,
-        totalWeeks: 3,
-        unitLabel: "sampled / event",
-      });
-
-      expect(computeWeeklyBenchmarkSummary([], "sampled")).toBeNull();
-      expect(
-        computeWeeklyBenchmarkSummary(
-          [{ consumers: 0, recaps: 0 }],
-          "sampled",
-        ),
-      ).toBeNull();
-
-      // Excludes the in-progress current week from avg, peak, aboveAvgCount, and totalWeeks.
-      const wed = new Date(2026, 10, 18); // Wednesday Nov 18, 2026 -> Monday Nov 16 is in progress
-      const excludingCurrent = computeWeeklyBenchmarkSummary(
-        byWeek,
-        "sampled",
-        priorByWeek,
-        wed,
-      );
-      expect(excludingCurrent).toMatchObject({
-        avg: 375,
-        peak: 450,
-        aboveAvgCount: 1,
-        totalWeeks: 2,
-        priorAvg: 300,
-        unitLabel: "sampled / wk",
-      });
-      expect(excludingCurrent?.noteText).toContain(
-        "Period benchmark: 375 sampled / wk (1 of 2 weeks at or above avg · Peak 450",
-      );
-      expect(
-        computeWeeklyBenchmarkSummary(
-          [{ weekStart: "2026-11-16", consumers: 90, recaps: 1 }],
-          "sampled",
-          undefined,
-          wed,
-        ),
-      ).toBeNull();
-    });
-
-    it("renders ProgramPerformanceStage cleanly with zero inline KPI sparklines, Ask Spark button, and Benchmark toggle", () => {
+    it("renders ProgramPerformanceStage cleanly with zero inline KPI sparklines, and an Ask Spark button", () => {
       mockUseLazyLoadQuery.mockReturnValue({
         currentBreakdown: {
           total: 1350,
@@ -364,9 +280,9 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
           storeCount: 9,
           stateCount: 3,
           byWeek: [
-            { weekStart: "2026-11-02", consumers: 300, recaps: 4 },
-            { weekStart: "2026-11-09", consumers: 450, recaps: 5 },
-            { weekStart: "2026-11-16", consumers: 600, recaps: 6 },
+            { weekStart: "2026-11-02", consumers: 300, recaps: 4, events: 4, approvedRecaps: 4, approvedEvents: 4 },
+            { weekStart: "2026-11-09", consumers: 450, recaps: 5, events: 5, approvedRecaps: 5, approvedEvents: 5 },
+            { weekStart: "2026-11-16", consumers: 600, recaps: 6, events: 6, approvedRecaps: 6, approvedEvents: 6 },
           ],
           byStore: [{ label: "H-E-B #12", kind: "named", consumers: 400, recaps: 4 }],
           byState: [{ label: "TX", kind: "named", consumers: 1350, recaps: 15 }],
@@ -378,8 +294,8 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
           storeCount: 7,
           stateCount: 2,
           byWeek: [
-            { weekStart: "2026-10-05", consumers: 400, recaps: 6 },
-            { weekStart: "2026-10-12", consumers: 500, recaps: 6 },
+            { weekStart: "2026-10-05", consumers: 400, recaps: 6, events: 6, approvedRecaps: 6, approvedEvents: 6 },
+            { weekStart: "2026-10-12", consumers: 500, recaps: 6, events: 6, approvedRecaps: 6, approvedEvents: 6 },
           ],
           byStore: [],
           byState: [],
@@ -420,8 +336,6 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
       expect(html).not.toContain('data-testid="fused-kpi-sparkline"');
       expect(html).toContain('data-testid="stage-ask-spark-btn"');
       expect(html).toContain("Ask Spark");
-      expect(html).toContain('data-testid="stage-benchmark-toggle"');
-      expect(html).toContain("Benchmark");
     });
 
     it("dispatches ASK_SPARK_EVENT via dispatchOpenAskSpark and wires stage + dashboard cleanly without Sparkles", () => {
@@ -452,7 +366,7 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
       const stageSrc = readSrc("src/components/charts/ProgramPerformanceStage.tsx");
       expect(stageSrc).toContain("dispatchOpenAskSpark");
       expect(stageSrc).toContain('data-testid="stage-ask-spark-btn"');
-      expect(stageSrc).toContain('data-testid="stage-benchmark-toggle"');
+      expect(stageSrc).toContain('testId: "stage-benchmark-toggle"');
       expect(stageSrc).toContain("MessageSquare");
       expect(stageSrc).toContain("Target");
       expect(stageSrc).not.toContain("sparkline: weeklySparklines");
@@ -464,14 +378,15 @@ describe("Wave 17 Track A — KPI Sparklines, Shared Period Sync & Ask Spark", (
       expect(bandSrc).not.toContain("MiniSparkline");
       expect(bandSrc).not.toMatch(/\bSparkles\b/);
 
-      const dashSrc = readSrc(
-        "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
+      const periodSrc = readSrc(
+        "src/components/pages/dashboard-event/useProgramPeriod.ts",
       );
-      expect(dashSrc).toContain("useReportingPeriodStore");
-      expect(dashSrc).toContain("periodToClientHorizon");
-      expect(dashSrc).toContain("useReportingPeriodStore.getState().setPeriod(next)");
-      expect(dashSrc).toContain(
-        "z-20 spark-sticky-horizon py-2",
+      expect(periodSrc).toContain("periodToClientHorizon");
+      expect(periodSrc).toContain(
+        "useReportingPeriodStore.getState().setPeriod(next.horizon)",
+      );
+      const dashSrc = readSrc(
+        "src/components/pages/dashboard-event/ProgramDashboard.tsx",
       );
       expect(dashSrc).toContain('aria-label="Overview date horizon"');
       expect(dashSrc).not.toMatch(/\bSparkles\b/);

@@ -21,6 +21,7 @@ export const ReportsFieldPhotosQuery = graphql`
           customRecapFiles {
             url
             displayUrl
+            leadLast
             fileType {
               name
             }

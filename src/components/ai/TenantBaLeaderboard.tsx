@@ -16,6 +16,8 @@ import {
  */
 
 const VISIBLE_LIMIT = 10;
+const CONVERSION_COLUMN_TIP =
+  "Retail and on-premise recaps only, so it can differ from units ÷ consumers here.";
 const BANNER_BENCHMARK_TOOLTIP =
   "Conversion compared to brand average at the same retailer banners this ambassador worked";
 
@@ -348,7 +350,7 @@ export const TenantBaLeaderboardView: React.FC<{
                     Ambassador
                   </th>
                   {renderSortHeader("unitsSold", "Units Sold")}
-                  {renderSortHeader("conversionPct", "Conversion %")}
+                  {renderSortHeader("conversionPct", "Conversion %", CONVERSION_COLUMN_TIP)}
                   {renderSortHeader(
                     "conversionVsBannerAvgPts",
                     "vs Banner Avg",

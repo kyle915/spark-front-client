@@ -28,6 +28,7 @@ export const WeeklyClientSummariesQuery = graphql`
           body
           editedBody
           text
+          staffNotes
           status
           generatedAt
           reviewedByName

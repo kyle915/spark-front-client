@@ -11,6 +11,7 @@ export const MultiBrandPortfolioQuery = graphql`
       startDate
       endDate
       totalRecapsApproved
+      totalConversionBase
       totalConsumersSampled
       totalUnitsSold
       overallConversionPct
@@ -22,10 +23,6 @@ export const MultiBrandPortfolioQuery = graphql`
       priorTotalRecapsApproved
       priorTotalConsumersSampled
       priorTotalUnitsSold
-      priorOverallConversionPct
-      recapsDeltaPct
-      consumersSampledDeltaPct
-      unitsSoldDeltaPct
       conversionDeltaPp
       caveat
       brands {
@@ -33,9 +30,12 @@ export const MultiBrandPortfolioQuery = graphql`
         tenantUuid
         tenantName
         recapsApproved
+        eventsApproved
         consumersSampled
         unitsSold
         conversionPct
+        conversionSold
+        conversionBase
         spendAmount
         budgetTarget
         pacingPct

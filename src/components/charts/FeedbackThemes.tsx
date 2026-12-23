@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import ChartBlock from "@/components/charts/ChartBlock";
+import { useFoldNumber } from "@/shared/foldOnPhone";
 
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
@@ -11,7 +12,7 @@ import type { TenantFeedbackThemesQuery as TenantFeedbackThemesQueryType } from 
 import { RefreshTenantFeedbackThemesMutation } from "@/api/mutations/RefreshTenantFeedbackThemesMutation";
 import type { RefreshTenantFeedbackThemesMutation as RefreshMutationType } from "@api/mutations/__generated__/RefreshTenantFeedbackThemesMutation.graphql";
 import { labelsEveryRow } from "@/lib/chartRows";
-import { shortLabel } from "@/lib/consumerBreakdown";
+import { wrapLabel } from "@/lib/consumerBreakdown";
 import { recapsLabel, themeBars, themeSections, themesBasis } from "@/lib/feedbackThemes";
 import { barSeries, chartOptions, valueLabels } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
@@ -28,21 +29,20 @@ const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
 const TITLE = "What consumers said";
 const CHART_TITLE = "Themes by recaps that mention them";
 const ROW_HEIGHT = 34;
+const LINE_HEIGHT = 15;
 
 type Window = { tenantId: string; startDate: string; endDate: string };
 type Themes = TenantFeedbackThemesQueryType["response"]["tenantFeedbackThemes"];
 
 const Heading: React.FC = () => (
-  <h3 className="display font-bold mb-1" style={{ letterSpacing: "-0.02em" }}>
-    {TITLE}
-  </h3>
+  <h2 className="spark-section-title" data-fold-title>{TITLE}</h2>
 );
 
 /** The heading and one short sentence, when there is nothing to draw. */
 const Quiet: React.FC<{ children: ReactNode; action?: ReactNode }> = ({ children, action }) => (
   <section aria-label={TITLE}>
     <Heading />
-    <p className="text-sm py-2" style={META}>
+    <p className="spark-section-line">
       {children}
     </p>
     {action}
@@ -69,6 +69,11 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
 
   const sections = useMemo(() => themeSections(result.themes), [result]);
   const bars = useMemo(() => themeBars(result.themes), [result]);
+  const names = useMemo(() => bars.map((b) => wrapLabel(b.label)), [bars]);
+  const rowHeight = Math.max(
+    ROW_HEIGHT,
+    ...names.map((lines) => lines.length * LINE_HEIGHT + 8),
+  );
 
   const refresh = () => {
     if (refreshing) return;
@@ -97,6 +102,12 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
     </button>
   ) : null;
 
+  useFoldNumber(
+    result.status === "ready" && sections.length > 0
+      ? `${result.commentCount.toLocaleString("en-US")} ${result.commentCount === 1 ? "comment" : "comments"} read`
+      : null,
+  );
+
   if (result.status === "too_few") {
     return (
       <Quiet>
@@ -116,7 +127,7 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
     <section aria-label={TITLE} className="flex flex-col gap-5">
       <div>
         <Heading />
-        <p className="text-xs" style={META}>
+        <p className="spark-section-note">
           {themesBasis(result.commentCount, result.recapCount, result.truncated)}{" "}
           {refreshControl}
           {failed ? " The refresh did not work." : ""}
@@ -127,7 +138,7 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
       {bars.length > 1 ? (
         <ChartBlock
           title={CHART_TITLE}
-          height={Math.max(96, bars.length * ROW_HEIGHT + 36)}
+          height={Math.max(96, bars.length * rowHeight + 36)}
           categoryHeader="Theme"
           valueHeader="Recaps"
           tableRows={bars.map((b) => ({ label: b.label, value: b.value }))}
@@ -135,7 +146,7 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
           <Suspense fallback={null}>
             <LazyBarCanvas
               data={{
-                labels: bars.map((b) => shortLabel(b.label)),
+                labels: names,
                 datasets: [
                   barSeries({
                     label: "Recaps",
@@ -151,14 +162,12 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
         </ChartBlock>
       ) : null}
 
-      <div className="grid gap-x-8 gap-y-6 md:grid-cols-3">
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-3">
         {sections.map((section) => {
           const sentence = result.sentences.find((s) => s.section === section.key)?.text ?? "";
           return (
           <div key={section.key} className="min-w-0">
-            <h4 className="text-[13px] font-medium mb-2" style={SECONDARY}>
-              {section.title}
-            </h4>
+            <h3 className="spark-section-subtitle mb-2">{section.title}</h3>
             {sentence ? (
               <p className="text-sm leading-relaxed mb-2" style={{ color: "var(--spark-text)" }}>
                 {sentence}

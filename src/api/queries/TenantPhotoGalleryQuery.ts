@@ -9,6 +9,8 @@ export const TenantPhotoGalleryQuery = graphql`
     $state: String
     $store: String
     $category: String
+    $states: [String!]
+    $chains: [String!]
     $picksOnly: Boolean!
     $first: Int!
     $offset: Int!
@@ -20,6 +22,8 @@ export const TenantPhotoGalleryQuery = graphql`
       state: $state
       store: $store
       category: $category
+      states: $states
+      chains: $chains
       picksOnly: $picksOnly
       first: $first
       offset: $offset
@@ -37,6 +41,7 @@ export const TenantPhotoGalleryQuery = graphql`
         eventDate
         isPick
         caption
+        leadLast
       }
     }
   }

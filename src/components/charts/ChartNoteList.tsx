@@ -6,12 +6,19 @@ import { NOTE_KINDS, NOTE_MAX, noteLabel, type ChartNotes } from "./chartNotes";
 const FIELD = "spark-input text-xs rounded-lg px-2.5 py-1.5 focus:outline-none";
 const META = { color: "var(--spark-text-meta)" } as const;
 
-/** Launch and price-change notes under the weekly chart. Staff can add and remove them. */
+/** Launch and price-change notes on the weekly chart. Staff can add and remove them. */
 export const ChartNoteList: React.FC<
-  ChartNotes & { tenantId: string; defaultDate: string }
-> = ({ tenantId, defaultDate, notes, add, remove }) => {
+  ChartNotes & {
+    tenantId: string;
+    defaultDate: string;
+    /** Open with the form showing (the chart menu's "Add a note"). */
+    startAdding?: boolean;
+    /** Called when the form is put away without saving. */
+    onCancel?: () => void;
+  }
+> = ({ tenantId, defaultDate, notes, add, remove, startAdding = false, onCancel }) => {
   const { isAdmin } = useSparkRole();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startAdding);
   const [date, setDate] = useState(defaultDate);
   const [kind, setKind] = useState<string>(NOTE_KINDS[0].value);
   const [text, setText] = useState("");
@@ -33,10 +40,7 @@ export const ChartNoteList: React.FC<
         <ul className="m-0 p-0 list-none space-y-0.5">
           {notes.map((n) => (
             <li key={n.id} className="flex items-center gap-1.5">
-              <span>
-                <span aria-hidden="true">◆ </span>
-                {noteLabel(n)}
-              </span>
+              <span>{noteLabel(n)}</span>
               {isAdmin ? (
                 <button
                   type="button"
@@ -110,7 +114,14 @@ export const ChartNoteList: React.FC<
           <button type="submit" className="spark-btn-primary !text-xs" disabled={busy || !text.trim()}>
             Save note
           </button>
-          <button type="button" className="spark-btn-ghost !text-xs" onClick={() => setOpen(false)}>
+          <button
+            type="button"
+            className="spark-btn-ghost !text-xs"
+            onClick={() => {
+              setOpen(false);
+              onCancel?.();
+            }}
+          >
             Cancel
           </button>
           <span className="basis-full">The brand sees this note on its own chart.</span>

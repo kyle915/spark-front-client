@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { RefreshCw, User } from "lucide-react";
@@ -10,21 +10,26 @@ import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { LeafTabs } from "@/motion/LeafTabs";
+import { useFoldNumber } from "@/shared/foldOnPhone";
+import { SectionDidNotLoad } from "@/shared/RetryOnFailure";
 import {
   AUTO_SYNC_INTERVAL_MS,
   formatElapsedSince,
   formatSyncAge,
 } from "./clockSummaryHelpers";
+import TodayCardSkeleton from "./TodayCardSkeleton";
 
 const BAProfileModal = lazy(
   () => import("@/components/pages/talent/BAProfileModal"),
 );
 
 /**
- * Who's working, and what it adds up to — on the dashboard rather than a click
- * away, with LeafTabs, live elapsed clock timers, clickable BA rows, and a
- * 60-second visibility-aware background refresh.
+ * Hours this pay week by ambassador, with today's check-ins one tab away. It
+ * refreshes itself every minute while the tab is visible.
  */
+
+/** Rows shown before the link to the full page. */
+const SHOWN = 6;
 
 const ymd = (d: Date): string => {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -61,8 +66,8 @@ const fmtClock = (iso: string | null | undefined): string => {
 type Tab = "today" | "week";
 
 const CLOCK_TAB_OPTIONS = [
-  { key: "today" as const, label: "Today" },
   { key: "week" as const, label: "Pay week" },
+  { key: "today" as const, label: "Today" },
 ] as const;
 
 const ClockFrame: React.FC<{
@@ -71,69 +76,68 @@ const ClockFrame: React.FC<{
   weekLabel: string;
   syncLabel: string;
   onRefresh: () => void;
-  children: React.ReactNode;
-}> = ({ tab, setTab, weekLabel, syncLabel, onRefresh, children }) => (
-  <div data-rail-card="" className="spark-card p-5">
-    <div className="flex items-start justify-between gap-3 flex-wrap">
-      <div>
-        <div className="flex items-center gap-2">
-          <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-            Check-in
-          </p>
-          <span
-            className="text-xs tab-num"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            · Last synced {syncLabel}
-          </span>
-          <button
-            type="button"
-            onClick={onRefresh}
-            title="Refresh live board & timesheet"
-            aria-label="Refresh check-ins"
-            className="p-1 rounded-md cursor-pointer transition hover:opacity-100 opacity-70"
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            <RefreshCw size={11.5} strokeWidth={1.9} />
-          </button>
-        </div>
-        <p
-          className="text-[13px] mt-1 mb-0"
-          style={{ color: "rgba(var(--spark-ink-rgb),0.55)" }}
-        >
-          {tab === "today"
-            ? "Who's working right now · tap any BA to message or view profile"
-            : `Hours this pay week · ${weekLabel}`}
-        </p>
-      </div>
+  summary: React.ReactNode;
+  /** Said in place of the rows when there are none. */
+  empty: string | null;
+  /** Said in place of the rows, and of when they were read, when they are not here. */
+  missing?: React.ReactNode;
+  children?: React.ReactNode;
+}> = ({ tab, setTab, weekLabel, syncLabel, onRefresh, summary, empty, missing, children }) => (
+  <section
+    aria-label={tab === "week" ? "Hours this pay week" : "Check-ins today"}
+    data-rail-card=""
+    className={`spark-card spark-panel flex flex-col${empty || missing ? " is-quiet" : ""}`}
+  >
+    <div className="spark-panel-head flex-wrap !gap-y-1">
+      <h2 className="spark-section-title" data-fold-title={tab === "week" || undefined}>
+        {tab === "week" ? "Hours" : "Check-ins"}
+      </h2>
       <LeafTabs
         ariaLabel="Check-in view"
         value={tab}
         onChange={setTab}
         options={CLOCK_TAB_OPTIONS}
       />
+      <p className="basis-full text-xs m-0 tab-num text-spark-meta">
+        {tab === "week" ? weekLabel : null}
+        {tab === "week" && summary ? " · " : null}
+        {summary}
+      </p>
     </div>
-    {children}
-    <div className="mt-3.5 flex items-center justify-between gap-3">
+    {missing ? (
+      <div className="px-5 pb-4">{missing}</div>
+    ) : empty ? (
+      <p className="spark-panel-empty !border-t-0 !pt-0">{empty}</p>
+    ) : (
+      children
+    )}
+    <div className="mt-auto px-5 py-3 flex items-center justify-between gap-3 border-t border-spark-hairline text-xs">
       <Link
         to={tab === "today" ? "/live-board" : "/timesheet"}
-        className="text-xs font-medium no-underline hover:underline"
-        style={{ color: "var(--spark-lime)" }}
+        className="font-medium underline underline-offset-2 text-spark-secondary"
       >
-        {tab === "today" ? "Open Live Board →" : "Open Timesheet →"}
+        {tab === "today" ? "Open live board" : "Open timesheet"}
       </Link>
+      {missing ? null : (
+        <button
+          type="button"
+          onClick={onRefresh}
+          title="Check again now"
+          className="inline-flex items-center gap-1.5 cursor-pointer bg-transparent border-0 p-1 -m-1 text-spark-meta tab-num"
+        >
+          Updated {syncLabel}
+          <RefreshCw size={12} strokeWidth={1.9} aria-hidden="true" />
+        </button>
+      )}
     </div>
-  </div>
+  </section>
 );
 
 // ── Today ───────────────────────────────────────────────────────────────────
 const TodayView: React.FC<{
   tenantId: string;
   fetchKey: number;
+  fresh: boolean;
   nowMs: number;
   syncLabel: string;
   onRefresh: () => void;
@@ -143,6 +147,7 @@ const TodayView: React.FC<{
 }> = ({
   tenantId,
   fetchKey,
+  fresh,
   nowMs,
   syncLabel,
   onRefresh,
@@ -153,7 +158,7 @@ const TodayView: React.FC<{
   const data = useLazyLoadQuery<LiveShiftBoardQueryType>(
     LiveShiftBoardQuery,
     { tenantId },
-    { fetchPolicy: "store-and-network", fetchKey },
+    { fetchPolicy: fresh ? "network-only" : "store-and-network", fetchKey },
   );
   const shifts = (data?.liveShiftBoard ?? []).filter(Boolean);
 
@@ -174,7 +179,7 @@ const TodayView: React.FC<{
   const notIn = rows.filter((r) => !r.clockInAt);
   const totalToday = done.reduce((sum, r) => sum + Number(r.hours ?? 0), 0);
 
-  if (!rows.length) return null;
+  useFoldNumber(done.length > 0 ? `${fmtHours(totalToday)} logged today` : null);
 
   return (
     <ClockFrame
@@ -183,13 +188,15 @@ const TodayView: React.FC<{
       weekLabel={weekLabel}
       syncLabel={syncLabel}
       onRefresh={onRefresh}
+      summary={
+        rows.length > 0
+          ? `${onClock.length} checked in · ${fmtHours(totalToday)} logged · ${notIn.length} not checked in`
+          : null
+      }
+      empty={rows.length === 0 ? "Nobody is booked today." : null}
     >
-      <p className="text-sm mt-3.5 mb-0" style={{ color: "var(--spark-text)" }}>
-        {onClock.length} checked in · {fmtHours(totalToday)} logged ·{" "}
-        {notIn.length} not checked in
-      </p>
       <Rows>
-        {[...onClock, ...done, ...notIn].slice(0, 8).map((r) => {
+        {[...onClock, ...done, ...notIn].slice(0, SHOWN).map((r) => {
           const isLive = Boolean(r.clockInAt && !r.clockOutAt);
           const elapsed = isLive ? formatElapsedSince(r.clockInAt, nowMs) : "";
           const rightText = isLive
@@ -211,17 +218,7 @@ const TodayView: React.FC<{
           );
         })}
       </Rows>
-      {rows.length > 8 ? (
-        <p
-          className="text-xs mt-2 mb-0"
-          style={{ color: "rgba(var(--spark-ink-rgb),0.55)" }}
-        >
-          +{rows.length - 8} more on{" "}
-          <Link to="/live-board" className="underline underline-offset-2">
-            Checked in
-          </Link>
-        </p>
-      ) : null}
+      <MoreRows hidden={rows.length - SHOWN} to="/live-board" />
     </ClockFrame>
   );
 };
@@ -232,6 +229,7 @@ const WeekView: React.FC<{
   start: string;
   end: string;
   fetchKey: number;
+  fresh: boolean;
   syncLabel: string;
   onRefresh: () => void;
   setTab: (t: Tab) => void;
@@ -242,6 +240,7 @@ const WeekView: React.FC<{
   start,
   end,
   fetchKey,
+  fresh,
   syncLabel,
   onRefresh,
   setTab,
@@ -252,17 +251,17 @@ const WeekView: React.FC<{
   const data = useLazyLoadQuery<PayrollTimesheetQueryType>(
     PayrollTimesheetQuery,
     { startDate: start, endDate: end, tenantId },
-    { fetchPolicy: "store-and-network", fetchKey },
+    { fetchPolicy: fresh ? "network-only" : "store-and-network", fetchKey },
   );
   const sheet = data?.payrollTimesheet;
   const rows = (sheet?.rows ?? []).filter(Boolean);
-
-  if (!rows.length) return null;
 
   const sorted = [...rows].sort(
     (a, b) => Number(b!.hours ?? 0) - Number(a!.hours ?? 0),
   );
   const needsReview = rows.filter((r) => r!.needsReview).length;
+
+  useFoldNumber(rows.length > 0 ? `${fmtHours(sheet?.totalHours)} this pay week` : null);
 
   return (
     <ClockFrame
@@ -271,14 +270,15 @@ const WeekView: React.FC<{
       weekLabel={weekLabel}
       syncLabel={syncLabel}
       onRefresh={onRefresh}
+      summary={
+        rows.length > 0
+          ? `${fmtHours(sheet?.totalHours)} total · ${rows.length} ${rows.length === 1 ? "ambassador" : "ambassadors"}${needsReview ? ` · ${needsReview} to review` : ""}`
+          : null
+      }
+      empty={rows.length === 0 ? "No hours yet this pay week." : null}
     >
-      <p className="text-sm mt-3.5 mb-0" style={{ color: "var(--spark-text)" }}>
-        {fmtHours(sheet?.totalHours)} total · {rows.length}{" "}
-        {rows.length === 1 ? "BA" : "BAs"}
-        {needsReview ? ` · ${needsReview} need review` : ""}
-      </p>
       <Rows>
-        {sorted.slice(0, 8).map((r) => {
+        {sorted.slice(0, SHOWN).map((r) => {
           const displayName = r!.name || r!.email || "Unknown BA";
           const uuid = String(r!.ambassadorUuid);
           return (
@@ -300,25 +300,22 @@ const WeekView: React.FC<{
           );
         })}
       </Rows>
-      {rows.length > 8 ? (
-        <p
-          className="text-xs mt-2 mb-0"
-          style={{ color: "rgba(var(--spark-ink-rgb),0.55)" }}
-        >
-          +{rows.length - 8} more in{" "}
-          <Link to="/timesheet" className="underline underline-offset-2">
-            Timesheet
-          </Link>
-        </p>
-      ) : null}
+      <MoreRows hidden={rows.length - SHOWN} to="/timesheet" />
     </ClockFrame>
   );
 };
 
 // ── Bits ────────────────────────────────────────────────────────────────────
 const Rows: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="mt-3.5 flex flex-col">{children}</div>
+  <div className="flex flex-col">{children}</div>
 );
+
+const MoreRows: React.FC<{ hidden: number; to: string }> = ({ hidden, to }) =>
+  hidden > 0 ? (
+    <Link to={to} className="spark-panel-row spark-panel-more">
+      {hidden} more
+    </Link>
+  ) : null;
 
 const Row: React.FC<{
   name: string;
@@ -353,25 +350,16 @@ const Row: React.FC<{
         onClick?.();
       }
     }}
-    className="group flex items-center justify-between gap-3 py-2 px-1.5 -mx-1.5 rounded-lg cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
-    style={{
-      borderTop: "1px solid var(--spark-border)",
-      opacity: dim ? 0.6 : 1,
-    }}
+    className="spark-panel-row group cursor-pointer"
   >
-    <div className="min-w-0">
-      <div className="text-sm font-semibold flex items-center gap-1.5">
+    <div className="spark-panel-row-main">
+      <div className="flex items-center gap-1.5 min-w-0">
         {live ? <span className="spark-live-clock-dot" aria-hidden /> : null}
-        <span className="truncate group-hover:underline underline-offset-2">
+        <span className="spark-panel-row-title group-hover:underline underline-offset-2">
           {name}
         </span>
       </div>
-      <div
-        className="text-xs truncate"
-        style={{ color: "rgba(var(--spark-ink-rgb),0.55)" }}
-      >
-        {sub}
-      </div>
+      <div className="spark-panel-row-sub">{sub}</div>
     </div>
     <div className="flex items-center gap-2 shrink-0">
       {secondaryAction ? (
@@ -393,14 +381,8 @@ const Row: React.FC<{
         </button>
       ) : null}
       <div
-        className="mono text-xs whitespace-nowrap tab-num"
-        style={{
-          color: live
-            ? "var(--spark-lime)"
-            : warn
-              ? "#f0b429"
-              : "rgba(var(--spark-ink-rgb),0.75)",
-        }}
+        className={`text-xs whitespace-nowrap tab-num ${dim ? "text-spark-meta" : "text-spark-text"}`}
+        style={warn ? { color: "var(--spark-flag-ink)" } : undefined}
       >
         {right}
       </div>
@@ -412,8 +394,13 @@ const Row: React.FC<{
 const ClockSummaryCard: React.FC = () => {
   const { tenantId, user } = useAuthStore();
   const { isClient } = useSparkRole();
-  const [tab, setTab] = useState<Tab>("today");
-  const [fetchKey, setFetchKey] = useState(0);
+  const [tab, setTab] = useState<Tab>("week");
+  // `fresh` waits for the server: after a failure, older rows never stand in for new ones.
+  const [{ fetchKey, fresh }, setSync] = useState({ fetchKey: 0, fresh: false });
+  const failed = useRef(false);
+  const noteFailed = useCallback((next: boolean) => {
+    failed.current = next;
+  }, []);
   const [lastSyncedAt, setLastSyncedAt] = useState<number>(() => Date.now());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [selectedBa, setSelectedBa] = useState<{
@@ -423,7 +410,8 @@ const ClockSummaryCard: React.FC = () => {
 
   const triggerSync = useCallback(() => {
     const t = Date.now();
-    setFetchKey((k) => k + 1);
+    const afterFailure = failed.current;
+    setSync((prev) => ({ fetchKey: prev.fetchKey + 1, fresh: afterFailure }));
     setLastSyncedAt(t);
     setNowMs(t);
   }, []);
@@ -478,15 +466,48 @@ const ClockSummaryCard: React.FC = () => {
   if (!user || isClient || !tenantId) return null;
 
   const syncLabel = formatSyncAge(lastSyncedAt, nowMs);
+  const what = tab === "week" ? "Hours" : "Check-ins";
+  /** The card without its rows. The tabs stay, so the other view is still a click away. */
+  const frameWith = (missing: React.ReactNode) => (
+    <ClockFrame
+      tab={tab}
+      setTab={setTab}
+      weekLabel={weekLabel}
+      syncLabel={syncLabel}
+      onRefresh={triggerSync}
+      summary={null}
+      empty={null}
+      missing={missing}
+    />
+  );
 
   return (
     <>
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
+      {/* The refresh each minute asks again too. */}
+      <ErrorBoundary
+        resetKey={`${tenantId}|${tab}|${fetchKey}`}
+        fallback={frameWith(
+          <SectionDidNotLoad what={what} onRetry={triggerSync} onFailed={noteFailed} />,
+        )}
+      >
+        <Suspense
+          fallback={
+            fresh ? (
+              frameWith(
+                <p role="status" className="text-sm m-0 text-spark-secondary">
+                  Loading {what.toLowerCase()}…
+                </p>,
+              )
+            ) : (
+              <TodayCardSkeleton label="hours" />
+            )
+          }
+        >
           {tab === "today" ? (
             <TodayView
               tenantId={tenantId}
               fetchKey={fetchKey}
+              fresh={fresh}
               nowMs={nowMs}
               syncLabel={syncLabel}
               onRefresh={triggerSync}
@@ -500,6 +521,7 @@ const ClockSummaryCard: React.FC = () => {
               start={start}
               end={end}
               fetchKey={fetchKey}
+              fresh={fresh}
               syncLabel={syncLabel}
               onRefresh={triggerSync}
               setTab={setTab}

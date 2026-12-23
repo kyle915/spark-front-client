@@ -46,8 +46,8 @@ export const ProgramDashboardInsightsQuery = graphql`
         consumersSampled
         samplesPoured
         unitsSold
+        conversionBase
         conversionPct
-        samplesPerConsumer
         brandSpend
         costPerTrial
         costPerUnit
@@ -125,6 +125,7 @@ export const ProgramDashboardInsightsQuery = graphql`
           visitDate
           facings
           inStock
+          emptySpot
           price
           photoUrl
         }

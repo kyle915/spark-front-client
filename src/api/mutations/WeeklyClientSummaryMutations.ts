@@ -25,6 +25,7 @@ export const GenerateWeeklyClientSummaryMutation = graphql`
         body
         editedBody
         text
+        staffNotes
         status
         generatedAt
         reviewedByName
@@ -54,6 +55,7 @@ export const SaveWeeklyClientSummaryMutation = graphql`
         body
         editedBody
         text
+        staffNotes
         status
         generatedAt
         reviewedByName
@@ -83,6 +85,7 @@ export const SetWeeklyClientSummaryReviewedMutation = graphql`
         body
         editedBody
         text
+        staffNotes
         status
         generatedAt
         reviewedByName
@@ -117,6 +120,7 @@ export const SendWeeklyClientSummaryMutation = graphql`
         body
         editedBody
         text
+        staffNotes
         status
         generatedAt
         reviewedByName

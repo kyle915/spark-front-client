@@ -41,6 +41,7 @@ import {
   shiftWeek,
   statusLine,
   weekLabel,
+  withoutStaffNotes,
   writtenLine,
   type SummaryPeriod,
 } from "@/lib/weeklySummary";
@@ -78,7 +79,13 @@ const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
 
 type Week = NonNullable<WeekQueryType["response"]["weeklyClientSummaries"]>;
 type Row = Week["rows"][number];
-type Summary = NonNullable<Row["summary"]>;
+type Summary = NonNullable<Row["summary"]> & {
+  /** Parts of the text that are for staff; the brand never sees them. */
+  readonly staffNotes?: ReadonlyArray<string>;
+};
+
+const staffNotesOf = (summary: Summary | null | undefined): ReadonlyArray<string> =>
+  summary?.staffNotes ?? [];
 
 function validRecipientsForRow(row: Row): string[] {
   const joined = (row.suggestedRecipients ?? []).join(", ");
@@ -238,7 +245,7 @@ const BrandSummary: React.FC<{
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text.trim());
+      await navigator.clipboard.writeText(withoutStaffNotes(text, staffNotesOf(summary)));
       showAlert("Copied.", "success");
     } catch {
       showAlert("Could not copy. Select the text and copy it by hand.", "error");
@@ -316,6 +323,11 @@ const BrandSummary: React.FC<{
             {writtenLine(summary)}
             {dirty ? " You have changes that are not saved." : ""}
           </p>
+          {staffNotesOf(summary).length > 0 ? (
+            <p className="text-xs mt-1" style={META}>
+              Not shown to the brand: {staffNotesOf(summary).join(" ")}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <button
               type="button"
@@ -399,7 +411,11 @@ const BrandSummary: React.FC<{
           tone="danger"
           kicker="Rewrite summary"
           title="Write this summary again?"
-          body="The current text, including any edits, will be replaced and returned to draft status."
+          body={`The current text, including any edits, will be replaced. ${
+            monthly
+              ? "It goes back to draft."
+              : "The new text is published to the brand right away."
+          }`}
           confirmLabel="Write again"
           busy={writing}
           onConfirm={runGenerate}
@@ -756,7 +772,7 @@ const WeekBody: React.FC<{
           r.approvedRecaps,
           r.pendingRecaps,
           r.summary?.sentAt ?? "",
-          (r.summary?.text ?? "").slice(0, 180),
+          withoutStaffNotes(r.summary?.text ?? "", staffNotesOf(r.summary)).slice(0, 180),
         ];
       }),
     ];
@@ -1103,8 +1119,8 @@ export default function SparkWeeklySummaries() {
         </p>
         {view === "insights" ? (
           <p className="text-sm" style={SECONDARY}>
-            Where to go next and alerts, worked out each day from approved recaps. A brand sees a
-            finding only once it is published here. Publishing sends nothing.
+            The store findings behind What to do next, worked out each day from approved recaps. A
+            brand sees a finding only once it is published here. Publishing sends nothing.
           </p>
         ) : null}
         <ErrorBoundary

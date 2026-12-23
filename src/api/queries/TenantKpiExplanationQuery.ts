@@ -13,8 +13,24 @@ import { graphql } from "react-relay";
  * `canFixMapping` is true for Ignite staff only.
  */
 export const TenantKpiExplanationQuery = graphql`
-  query TenantKpiExplanationQuery($tenantId: ID!, $metric: String!, $year: Int) {
-    tenantKpiExplanation(tenantId: $tenantId, metric: $metric, year: $year) {
+  query TenantKpiExplanationQuery(
+    $tenantId: ID!
+    $metric: String!
+    $year: Int
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantKpiExplanation(
+      tenantId: $tenantId
+      metric: $metric
+      year: $year
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) {
       metric
       label
       total

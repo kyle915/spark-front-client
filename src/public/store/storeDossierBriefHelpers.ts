@@ -1,3 +1,5 @@
+import { countedForConversion } from "@/lib/resultLabels";
+
 export interface StoreDossierBriefStore {
   readonly name: string;
   readonly totals: {
@@ -5,6 +7,7 @@ export interface StoreDossierBriefStore {
     readonly consumers: number;
     readonly unitsSold: number;
     readonly conversion?: number | null;
+    readonly conversionBase?: number | null;
   };
   readonly benchmark?: {
     readonly chainName?: string | null;
@@ -59,7 +62,14 @@ export function formatStoreDossierBrief(
   const cleanBrand = (brandName || "Brand").trim();
   const locPart = location?.trim() ? ` (${location.trim()})` : "";
   const convLabel =
-    store.totals.conversion != null ? `${store.totals.conversion}% conv` : "— conv";
+    store.totals.conversion != null
+      ? [
+          `${store.totals.conversion}% conversion`,
+          countedForConversion(store.totals.conversionBase),
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : "conversion not recorded";
 
   const lines: string[] = [
     `${cleanBrand} × ${store.name}${locPart} — Verified Store Proof Brief`,
@@ -121,7 +131,7 @@ export function formatStoreDossierBrief(
     for (const p of topProducts) {
       const pct =
         p.sold != null && p.samples > 0
-          ? ` (${((p.sold / p.samples) * 100).toFixed(1)}% conv)`
+          ? ` (${((p.sold / p.samples) * 100).toFixed(1)}% of sampled)`
           : "";
       const soldPart =
         p.sold != null ? `${p.sold.toLocaleString("en-US")} sold / ` : "";

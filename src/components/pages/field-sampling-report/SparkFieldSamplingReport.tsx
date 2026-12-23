@@ -31,7 +31,6 @@ import {
   type SharedReportingPeriod,
 } from "@/store/reportingPeriodStore";
 import {
-  matchesTerritoryScope,
   territoryFilterArgs,
   useActiveTerritoryScope,
   useTerritoryStore,
@@ -629,63 +628,28 @@ const ReportBody: React.FC<{
   const ytdTotal = report.ytdSkuBreakdown.items.reduce((s, i) => s + i.total, 0);
   const basisLabels = samplesBasisLabels(report.samplesPerHour.basis);
   const normalizedSearch = searchQuery.trim().toLowerCase();
-  const scopedLocations = useMemo(
-    () =>
-      scope.active
-        ? report.locationsHit.filter((loc) =>
-            matchesTerritoryScope(scope, {
-              market: loc.market,
-              text: `${loc.corridor ?? ""} ${loc.address ?? ""}`,
-            }),
-          )
-        : report.locationsHit,
-    [report.locationsHit, scope],
-  );
+  // The server applies the territory to every list in this report.
   const visibleLocations = useMemo(
     () =>
       normalizedSearch
-        ? scopedLocations.filter((loc) =>
+        ? report.locationsHit.filter((loc) =>
             `${loc.market ?? ""} ${loc.corridor ?? ""} ${loc.address ?? ""} ${loc.date ?? ""}`
               .toLowerCase()
               .includes(normalizedSearch),
           )
-        : scopedLocations,
-    [scopedLocations, normalizedSearch],
-  );
-  const visibleUpcoming = useMemo(
-    () =>
-      scope.active
-        ? report.upcoming.items.filter((sh) =>
-            matchesTerritoryScope(scope, {
-              market: sh.market,
-              text: `${sh.name ?? ""} ${sh.corridor ?? ""} ${sh.address ?? ""}`,
-            }),
-          )
-        : report.upcoming.items,
-    [report.upcoming.items, scope],
-  );
-  const scopedCallouts = useMemo(
-    () =>
-      scope.active
-        ? report.callouts.filter((c) =>
-            matchesTerritoryScope(scope, {
-              market: c.market,
-              text: `${c.corridor ?? ""} ${c.text}`,
-            }),
-          )
-        : report.callouts,
-    [report.callouts, scope],
+        : report.locationsHit,
+    [report.locationsHit, normalizedSearch],
   );
   const visibleCallouts = useMemo(
     () =>
       normalizedSearch
-        ? scopedCallouts.filter((c) =>
+        ? report.callouts.filter((c) =>
             `${c.market ?? ""} ${c.corridor ?? ""} ${c.date ?? ""} ${c.text}`
               .toLowerCase()
               .includes(normalizedSearch),
           )
-        : scopedCallouts,
-    [scopedCallouts, normalizedSearch],
+        : report.callouts,
+    [report.callouts, normalizedSearch],
   );
 
   // Market stop density for inline micro-bars in Locations Hit
@@ -1025,8 +989,8 @@ const ReportBody: React.FC<{
           </div>
           {normalizedSearch ? (
             <span className="text-xs tab-num" style={dim}>
-              {visibleLocations.length} of {scopedLocations.length} stops ·{" "}
-              {visibleCallouts.length} of {scopedCallouts.length} call-outs
+              {visibleLocations.length} of {report.locationsHit.length} stops ·{" "}
+              {visibleCallouts.length} of {report.callouts.length} call-outs
             </span>
           ) : null}
         </div>
@@ -1079,7 +1043,7 @@ const ReportBody: React.FC<{
         <h3 className="font-bold text-sm mb-1">Locations Hit</h3>
         <p className="text-xs mb-3 tab-num" style={dimmer}>
           {normalizedSearch
-            ? `${visibleLocations.length} of ${scopedLocations.length} stops matching`
+            ? `${visibleLocations.length} of ${report.locationsHit.length} stops matching`
             : `${visibleLocations.length} stop${visibleLocations.length === 1 ? "" : "s"} in window`}
         </p>
         {visibleLocations.length === 0 ? (
@@ -1333,13 +1297,13 @@ const ReportBody: React.FC<{
           {report.upcoming.total} SHIFT{report.upcoming.total === 1 ? "" : "S"}{" "}
           SCHEDULED
         </p>
-        {visibleUpcoming.length === 0 ? (
+        {report.upcoming.items.length === 0 ? (
           <p className="text-xs py-4 text-center" style={dim}>
             Nothing scheduled in the next 7 days.
           </p>
         ) : (
           <ul className="space-y-2">
-            {visibleUpcoming.map((shift, i) => (
+            {report.upcoming.items.map((shift, i) => (
               <li
                 key={i}
                 className="flex flex-wrap items-baseline justify-between gap-2 py-2"
@@ -1381,8 +1345,8 @@ const ReportBody: React.FC<{
             <h3 className="font-bold text-sm">Field Call-Outs</h3>
             <p className="mono text-xs mt-1 tab-num" style={dimmer}>
               {normalizedSearch
-                ? `${visibleCallouts.length} OF ${scopedCallouts.length} NOTES MATCHING`
-                : `${scopedCallouts.length} NOTE${scopedCallouts.length === 1 ? "" : "S"} IN WINDOW`}
+                ? `${visibleCallouts.length} OF ${report.callouts.length} NOTES MATCHING`
+                : `${report.callouts.length} NOTE${report.callouts.length === 1 ? "" : "S"} IN WINDOW`}
             </p>
           </div>
           <button

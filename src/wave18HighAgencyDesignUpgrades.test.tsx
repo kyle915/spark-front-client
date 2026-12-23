@@ -25,7 +25,6 @@ import {
   RecapCard,
   type Recap,
 } from "@/recap/SparkRecapsList";
-import { formatAskedBasis } from "@/components/pages/client-dashboard/ClientProgramSnapshot";
 import { fusedKpiGridClass } from "@/components/charts/fusedKpiTabs";
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { WhatChangedDriversCard } from "@/components/insights/ExecutiveInsightsStrip";
@@ -110,12 +109,6 @@ describe("Wave 18 — High-Agency Studio Polish & Visual Audit Fixes", () => {
       );
       expect(isRenderablePhotoUrl("https://cdn.example.com/recaps/photo.heic")).toBe(true);
       expect(isRenderablePhotoUrl(null)).toBe(false);
-    });
-
-    it("prevents duplicated 'asked asked' phrasing on Purchase Intent sublabels", () => {
-      expect(formatAskedBasis("of 835 asked")).toBe("of 835 asked");
-      expect(formatAskedBasis("835")).toBe("835 asked");
-      expect(formatAskedBasis("")).toBe("");
     });
 
     it("renders non-colliding Sampled/Reached stat label and editorial client card hygiene", () => {
@@ -259,19 +252,19 @@ describe("Wave 18 — High-Agency Studio Polish & Visual Audit Fixes", () => {
       expect(html).not.toContain("rounded-full px-2.5 py-1 text-[11.5px]");
     });
 
-    it("suppresses duplicate WhatChangedLine on merged Client Home and flattens Admin clear row", () => {
+    it("shows what changed once, in the report, and flattens Admin clear row", () => {
       const dashSrc = readSrc(
-        "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
+        "src/components/pages/dashboard-event/ProgramDashboard.tsx",
       );
-      const insightsSrc = readSrc(
-        "src/components/pages/insights/SparkInsights.tsx",
+      const staffSrc = readSrc(
+        "src/components/pages/dashboard-event/StaffResults.tsx",
       );
       const adminQueueSrc = readSrc(
         "src/components/dashboard/AdminWorkQueue.tsx",
       );
 
-      expect(dashSrc).not.toContain("<InsightsBody");
-      expect(insightsSrc).toContain("omitTakeawayText = false");
+      expect(dashSrc).not.toContain("WhatChangedLine");
+      expect(staffSrc).not.toContain("WhatChangedLine");
       expect(adminQueueSrc).toContain('data-testid="work-queue-clear"');
     });
   });
@@ -280,7 +273,7 @@ describe("Wave 18 — High-Agency Studio Polish & Visual Audit Fixes", () => {
     it("applies full-bleed hairline divider to .spark-sticky-horizon and compact empty schedule bar", () => {
       const css = readSrc("src/index.css");
       const dashSrc = readSrc(
-        "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
+        "src/components/pages/dashboard-event/WeekAheadPanel.tsx",
       );
       const pacingSrc = readSrc(
         "src/components/pages/client-dashboard/ProgramPacingBar.tsx",

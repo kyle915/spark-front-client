@@ -17,7 +17,7 @@ import {
 } from "./programReportHelpers";
 import {
   buildCampaignFunnel,
-  computeCampaignConversionPct,
+  campaignConversion,
 } from "@/reports/campaignFunnel";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -25,12 +25,21 @@ const readRel = (rel: string) => readFileSync(join(here, rel), "utf8");
 
 describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
   it("computes equal-length prior date windows and delta badges accurately", () => {
-    const prior = computePriorDateWindow("2026-11-01", "2026-11-30");
+    const prior = computePriorDateWindow("2026-11-02", "2026-12-01");
     expect(prior).toEqual({
-      startDate: "2026-10-02",
-      endDate: "2026-10-31",
+      startDate: "2026-10-03",
+      endDate: "2026-11-01",
       spanDays: 30,
       shortLabel: "prior 30d",
+      longLabel: "the prior 30 days",
+    });
+    // A whole calendar month is compared with the month before it.
+    expect(computePriorDateWindow("2026-03-01", "2026-03-31")).toEqual({
+      startDate: "2026-02-01",
+      endDate: "2026-02-28",
+      spanDays: 28,
+      shortLabel: "Feb 2026",
+      longLabel: "February 2026",
     });
 
     expect(formatPercentDelta(1200, 1000, "prior 30d")).toEqual({
@@ -49,7 +58,7 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     });
   });
 
-  it("switches weekly and split rows cleanly across Sampled, Avg / activation, and Activations", () => {
+  it("switches weekly and split rows cleanly across Sampled, Avg / event, and Events", () => {
     const weeks = [
       { weekStart: "2026-11-02", consumers: 300, recaps: 3 },
       { weekStart: "2026-11-09", consumers: 450, recaps: 5 },
@@ -63,6 +72,20 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
       new Date("2026-11-27T12:00:00Z"),
     );
     expect(actTrend.values).toEqual([3, 5]);
+
+    // Two recaps on one event are one event; averages divide by sampled events.
+    const shared = [
+      {
+        weekStart: "2026-11-02",
+        consumers: 300,
+        recaps: 3,
+        approvedRecaps: 4,
+        events: 2,
+        approvedEvents: 3,
+      },
+    ];
+    expect(transformWeeklyByMetric(shared, "activations").values).toEqual([3]);
+    expect(transformWeeklyByMetric(shared, "avg").values).toEqual([150]);
 
     expect(
       alignPriorWeeklyValues(
@@ -84,7 +107,7 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     );
     expect(stores).toEqual([{ label: "H-E-B #12", kind: "named", consumers: 80 }]);
     expect(metricAxisTitle("store", "avg").title).toBe(
-      "Avg sampled per activation by store",
+      "Avg sampled per event by store",
     );
   });
 
@@ -98,10 +121,20 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
       approvedRecaps: 44,
       unitsSold: 1410,
       conversionPct: 29.3,
+      conversionBase: 4812,
       eventsRun: 46,
       samplesPerHour: 31.4,
       unitsPerHour: 9.2,
-      byWeek: [{ weekStart: "2026-11-09", consumers: 620, recaps: 6 }],
+      byWeek: [
+        {
+          weekStart: "2026-11-09",
+          consumers: 620,
+          recaps: 6,
+          approvedRecaps: 7,
+          events: 5,
+          approvedEvents: 6,
+        },
+      ],
       byStore: [{ label: "Sprouts Austin", kind: "named", consumers: 540, recaps: 4 }],
       byState: [{ label: "TX", kind: "named", consumers: 2900, recaps: 24 }],
       skus: [{ product: "Feel Free Classic", samples: 3100 }],
@@ -120,10 +153,24 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     expect(csv).toContain("Program Performance Report,Feel Free");
     expect(csv).toContain("Units Sold (Retail & On-Premise),1410");
     expect(csv).toContain("Sprouts Austin,540,4,135");
+    // New figures are added after the columns people already use.
+    expect(csv).toContain("Conversion base (retail and on-premise),4812");
+    expect(csv).toContain(
+      "Week Starting,Consumers Sampled,Approved Recaps,Avg / Recap,Events,Avg / Event with a sample count",
+    );
+    expect(csv).toContain("2026-11-09,620,7,103,6,124");
 
     const brief = buildProgramExecutiveBrief(payload);
     expect(brief).toContain("Feel Free — Program Report");
-    expect(brief).toContain("1,410 (29.3% conversion)");
+    expect(brief).toContain("46, 44 approved recaps");
+    expect(brief).toContain(
+      "Retail and on-premise units sold: 1,410 of 4,812 counted for conversion, 29.3%",
+    );
+    // The printed percent is the printed units over the printed base.
+    expect(((1410 / 4812) * 100).toFixed(1)).toBe("29.3");
+    expect(
+      buildProgramExecutiveBrief({ ...payload, conversionBase: 0 }),
+    ).not.toContain("29.3%");
     expect(brief).toContain("31.4 samples/hr · 9.2 units sold/hr");
   });
 
@@ -159,7 +206,13 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
       willingToPurchase: 960,
     };
 
-    expect(computeCampaignConversionPct(kpis)).toBe("30.0%");
+    expect(campaignConversion(kpis)).toEqual({
+      pct: "30.0%",
+      base: "samples handed out",
+    });
+    expect(
+      campaignConversion({ productsSold: 300, samplesDistributed: 0, consumersReached: 1500 }),
+    ).toEqual({ pct: "20.0%", base: "people reached" });
     const funnel = buildCampaignFunnel(kpis);
     expect(funnel.map((s) => s.key)).toEqual([
       "reached",
@@ -169,7 +222,10 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
       "sold",
     ]);
     expect(funnel.find((s) => s.key === "sold")?.rateNote).toBe(
-      "30.0% conversion",
+      "30.0% of samples handed out",
+    );
+    expect(funnel.find((s) => s.key === "willing")?.rateNote).toBe(
+      "80% of samples handed out",
     );
 
     const publicReportSrc = readRel(

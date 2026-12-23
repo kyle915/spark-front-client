@@ -9,7 +9,8 @@ export type ProgramSharePayload = {
     productsSold: number;
     states: number;
   };
-  markets: { state: string; activations: number }[];
+  /** `activations` counts approved recaps, `events` the events they came from. */
+  markets: { state: string; activations: number; events?: number }[];
   photos: { url: string; caption: string }[];
 };
 
@@ -24,13 +25,32 @@ export const programStats = (t: ProgramSharePayload["totals"]): ProgramStat[] =>
   const add = (label: string, n: number) => {
     if (Number.isFinite(n) && n > 0) out.push({ label, value: fmt(n) });
   };
-  add("Activations", t.activations);
+  add(t.events === 1 ? "Event" : "Events", t.events);
   add("Consumers reached", t.consumersReached);
   add("Samples handed out", t.samplesDistributed);
   add("Products sold", t.productsSold);
   add(t.states === 1 ? "State" : "States", t.states);
   return out;
 };
+
+/**
+ * One count per state, biggest first: events, or approved recaps when the
+ * page's data has no event counts. `total` is what each state's share is of.
+ */
+export function programMarketCounts(data: Pick<ProgramSharePayload, "totals" | "markets">) {
+  const byEvents = data.markets.every((m) => typeof m.events === "number");
+  const markets = data.markets.map((m) => ({
+    state: m.state,
+    count: byEvents ? (m.events ?? 0) : m.activations,
+    recaps: m.activations,
+  }));
+  const headline = byEvents ? data.totals.events : data.totals.activations;
+  return {
+    unit: byEvents ? ("events" as const) : ("approved recaps" as const),
+    markets,
+    total: Math.max(1, headline || markets.reduce((sum, m) => sum + m.count, 0)),
+  };
+}
 
 export const programLinkUrl = (origin: string, token: string): string =>
   `${origin.replace(/\/$/, "")}/program/${encodeURIComponent(token)}`;

@@ -48,7 +48,8 @@ describe("Wave 34 — All 8 Clean-Tech Dashboard, Mobile Reports, Shared Pickers
       totalSampled: 1240,
       sold: 380,
       convPct: 30.6,
-      totalEvents: 22,
+      totalEvents: 24,
+      countedEvents: 22,
       avgPerEvent: 56,
       topBreakdownRows: [
         { label: "Whole Foods Lamar", value: 185 },
@@ -58,6 +59,7 @@ describe("Wave 34 — All 8 Clean-Tech Dashboard, Mobile Reports, Shared Pickers
     expect(brief).toContain("Last 30 days");
     expect(brief).toContain("1,240");
     expect(brief).toContain("30.6%");
+    expect(brief).toContain("Avg / event: 56 (across 22 events with a count)");
     expect(brief).toContain("Whole Foods Lamar");
 
     const csv = buildStageBreakdownCsv({

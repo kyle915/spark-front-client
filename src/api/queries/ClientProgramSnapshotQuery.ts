@@ -28,6 +28,9 @@ export const ClientProgramSnapshotQuery = graphql`
         purchaseIntent
         purchaseIntentBase
       }
+      performanceInsights {
+        willingToPurchase
+      }
     }
     priorDashboard: eventDashboard(filters: $priorFilters) {
       metrics {
@@ -35,6 +38,9 @@ export const ClientProgramSnapshotQuery = graphql`
         consumersSampled
         purchaseIntent
         purchaseIntentBase
+      }
+      performanceInsights {
+        willingToPurchase
       }
     }
     tenantConversionKpis(

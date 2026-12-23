@@ -970,8 +970,7 @@ const Inner: React.FC<{
     return rawShifts.filter((s) =>
       matchesTerritoryScope(scope, {
         storeLabel: s.store || s.eventName,
-        market: s.address ?? "",
-        text: s.address ?? "",
+        address: s.address,
       }),
     );
   }, [rawShifts, scope]);

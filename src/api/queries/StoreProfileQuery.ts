@@ -32,6 +32,7 @@ export const StoreProfileQuery = graphql`
         consumers
         unitsSold
         conversion
+        conversionBase
         averageConsumers
         averageUnitsSold
         firstVisit
@@ -50,6 +51,7 @@ export const StoreProfileQuery = graphql`
         consumers
         unitsSold
         conversion
+        conversionBase
       }
       products {
         label

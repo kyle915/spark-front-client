@@ -111,6 +111,17 @@ export function shortLabel(label: string, max = 18): string {
   return `${clean.slice(0, max - 1).replace(/[\s—–\-·,]+$/, "")}…`;
 }
 
+/** A whole name for a chart's axis, over as many lines as it needs. */
+export function wrapLabel(label: string, max = 20): string[] {
+  const lines: string[] = [];
+  for (const word of label.trim().split(/\s+/)) {
+    const last = lines[lines.length - 1];
+    if (last && last.length + word.length < max) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
+
 /** Marks an event venue on the chart's axis, after the name. */
 export const VENUE_MARK = " (venue)";
 
@@ -220,21 +231,61 @@ export function weeklyTrend(
   return { labels, values, hasData: values.some((v) => v > 0) };
 }
 
+/** The rate from its own count, or null when no count belongs to it. */
+function countedRate(
+  rate: number,
+  base: number | null | undefined,
+  count: number | null | undefined,
+): number | null {
+  if (typeof base !== "number" || !(base > 0) || typeof count !== "number" || !(count >= 0)) {
+    return null;
+  }
+  const exact = Math.min(100, (count / base) * 100);
+  return Math.abs(exact - rate) <= 0.0501 ? exact : null;
+}
+
 /**
- * "62% of 1,240 asked": a rate with the number of consumers it is out of.
- * Returns null for the words when the base is unknown, so the caller prints
- * the rate alone rather than an invented base.
+ * A survey rate as exactly as it is known, 0 to 100. The API rounds the rate it
+ * sends, so the count behind it is used when it is sent too.
  */
-export function ofAsked(
+export function surveyRate(
   rate: number | null | undefined,
   base: number | null | undefined,
-): { rate: string; asked: string | null } | null {
+  count?: number | null,
+): number | null {
   if (typeof rate !== "number" || !Number.isFinite(rate)) return null;
-  const shown = `${Math.round(rate)}%`;
+  return countedRate(rate, base, count) ?? rate;
+}
+
+/**
+ * A rate already rounded to one decimal, as a whole percent. One sent as 52.5
+ * may have been 52.45 or 52.54, so which way it rounds is not known: it is
+ * printed as it was sent.
+ */
+const wholePercent = (sent: number): string =>
+  Math.abs((sent % 1) - 0.5) < 1e-6 ? `${sent.toFixed(1)}%` : `${Math.round(sent)}%`;
+
+/**
+ * A survey rate and what it was measured on: "62%" and "of 1,240 people
+ * sampled where an answer was recorded". How many people were asked is not
+ * recorded, so it is never claimed. `basis` is null when the base is unknown,
+ * so the caller prints the rate alone.
+ */
+export function ofSampled(
+  rate: number | null | undefined,
+  base: number | null | undefined,
+  count?: number | null,
+): { rate: string; basis: string | null } | null {
+  if (typeof rate !== "number" || !Number.isFinite(rate)) return null;
+  const counted = countedRate(rate, base, count);
+  const shown = counted === null ? wholePercent(rate) : `${Math.round(counted)}%`;
   if (typeof base !== "number" || !Number.isFinite(base) || base <= 0) {
-    return { rate: shown, asked: null };
+    return { rate: shown, basis: null };
   }
-  return { rate: shown, asked: `of ${Math.round(base).toLocaleString("en-US")} asked` };
+  return {
+    rate: shown,
+    basis: `of ${Math.round(base).toLocaleString("en-US")} people sampled where an answer was recorded`,
+  };
 }
 
 /**
@@ -266,13 +317,18 @@ export function productSplit(
 export const isCutOff = (shown: number, total: number | null | undefined): boolean =>
   typeof total === "number" && total > shown;
 
+/** Consumers sampled per event, not rounded: what a change is worked out from. */
+export function averagePerEvent(total: number, events: number): number | null {
+  return events > 0 && total > 0 ? total / events : null;
+}
+
 /**
- * Consumers sampled per event, or null when there is nothing to divide.
- * One decimal under ten, whole numbers above.
+ * Consumers sampled per event to print, or null when there is nothing to
+ * divide. One decimal under ten, whole numbers above.
  */
 export function perEvent(total: number, events: number): number | null {
-  if (!(events > 0) || !(total > 0)) return null;
-  const each = total / events;
+  const each = averagePerEvent(total, events);
+  if (each === null) return null;
   return each < 10 ? Math.round(each * 10) / 10 : Math.round(each);
 }
 

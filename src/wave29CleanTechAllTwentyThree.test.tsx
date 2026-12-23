@@ -124,7 +124,7 @@ describe("Wave 29 — All 23 Mobbin-Grounded UI/UX & Feature Upgrades (P0/P1/P2)
     expect(clientApprovals).toContain("onRecapsCountSeed");
 
     const clientDash = readRepo(
-      "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
+      "src/components/pages/dashboard-event/ProgramDashboard.tsx",
     );
     expect(clientDash).toContain('id="performance"');
     expect(clientDash).not.toContain('id="recommended-actions"');

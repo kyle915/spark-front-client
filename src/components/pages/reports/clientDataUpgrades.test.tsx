@@ -25,9 +25,18 @@ describe("Client Data, Views & Self-Serve Pillars", () => {
     expect(
       matchesTerritoryScope(scope, {
         market: "Austin, TX",
-        storeLabel: "Whole Foods Lamar",
+        storeLabel: "Whole Foods - Lamar",
       }),
     ).toBe(true);
+
+    // The store's own name decides, not a word somewhere in the row.
+    expect(
+      matchesTerritoryScope(scope, {
+        stateCode: "TX",
+        storeLabel: "Whole Foods Cafe",
+        text: "Next to Whole Foods",
+      }),
+    ).toBe(false);
 
     expect(
       matchesTerritoryScope(scope, {

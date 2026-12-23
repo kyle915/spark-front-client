@@ -56,7 +56,7 @@ export const TerritoryControl: React.FC = () => {
           onMouseEnter={warmPicker}
           onFocus={warmPicker}
           onClick={() => setOpen((v) => !v)}
-          className="spark-focus-ring inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] text-xs font-medium transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+          className="spark-focus-ring inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] text-xs font-medium whitespace-nowrap transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
           style={{
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",
@@ -82,7 +82,7 @@ export const TerritoryControl: React.FC = () => {
               data-testid="territory-mode-territory"
               aria-pressed={territory.mode === "territory"}
               onClick={() => setMode("territory")}
-              className="inline-flex items-center gap-1.5 h-full px-2.5 rounded-[6px] text-xs transition-colors cursor-pointer whitespace-nowrap max-w-[196px]"
+              className="inline-flex items-center gap-1.5 h-full px-2.5 rounded-[6px] text-xs transition-colors cursor-pointer whitespace-nowrap max-w-[98px] lg:max-w-[196px]"
               style={
                 territory.mode === "territory"
                   ? {
@@ -97,6 +97,7 @@ export const TerritoryControl: React.FC = () => {
                       fontWeight: 500,
                     }
               }
+              aria-label={`My Territory${summaryLabel ? ` · ${summaryLabel}` : ""}`}
               title={`My Territory · ${summaryLabel}`}
             >
               {territory.mode === "territory" ? (
@@ -109,7 +110,14 @@ export const TerritoryControl: React.FC = () => {
                 <MapPin size={12} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
               )}
               <span className="truncate">
-                My Territory{summaryLabel ? ` · ${summaryLabel}` : ""}
+                {summaryLabel ? (
+                  <>
+                    <span className="hidden lg:inline">My Territory · </span>
+                    {summaryLabel}
+                  </>
+                ) : (
+                  "My Territory"
+                )}
               </span>
             </button>
             <button
@@ -117,6 +125,7 @@ export const TerritoryControl: React.FC = () => {
               data-testid="territory-mode-national"
               aria-pressed={territory.mode === "national"}
               onClick={() => setMode("national")}
+              aria-label="All National"
               className="inline-flex items-center h-full px-2.5 rounded-[6px] text-xs transition-colors cursor-pointer whitespace-nowrap"
               style={
                 territory.mode === "national"
@@ -133,7 +142,8 @@ export const TerritoryControl: React.FC = () => {
                     }
               }
             >
-              All National
+              <span className="hidden lg:inline">All&nbsp;</span>
+              National
             </button>
           </div>
           <button

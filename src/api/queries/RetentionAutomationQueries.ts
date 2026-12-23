@@ -15,6 +15,7 @@ export const ExecutiveSnapshotQuery = graphql`
       monthLabel
       priorMonthLabel
       hasActivity
+      changeNote
       config {
         enabled
         recipientEmails

@@ -16,6 +16,7 @@ import {
   analyzeChartTableTotals,
   buildChartTableCsv,
   computeChartDistributionStats,
+  escapeCsvCell,
   exportChartCanvasPng,
   formatDistributionStatValue,
   nextChartTableSort,
@@ -35,6 +36,10 @@ export interface ChartTableRow {
   label: string;
   value: string | number;
   secondary?: string | number | null;
+  /** One cell per `extraColumns` header. */
+  extra?: ReadonlyArray<string | number | null>;
+  /** Shown on screen when `value` is empty because nothing was recorded. */
+  emptyNote?: string | null;
 }
 
 const SortGlyph: React.FC<{
@@ -57,6 +62,7 @@ const SortGlyph: React.FC<{
  * and one More menu for PNG, TSV copy, CSV and the fullscreen view.
  */
 const NO_TOOLS: readonly ChartTool[] = [];
+const NO_COLUMNS: readonly string[] = [];
 
 export default function ChartBlock({
   title,
@@ -79,7 +85,11 @@ export default function ChartBlock({
   expandable = true,
   autoHeight = false,
   phoneTools = NO_TOOLS,
+  menuTools = NO_TOOLS,
   toolsSlot,
+  plotClassName,
+  extraColumns = NO_COLUMNS,
+  tableStats = true,
   children,
 }: {
   title: string;
@@ -110,8 +120,16 @@ export default function ChartBlock({
   autoHeight?: boolean;
   /** Controls the caller hides on phones; offered in this chart's More menu instead. */
   phoneTools?: readonly ChartTool[];
+  /** This chart's own options, listed first in its More menu at every width. */
+  menuTools?: readonly ChartTool[];
   /** The caller already shows a title row: put this chart's controls in it, not in a second row. */
   toolsSlot?: HTMLElement | null;
+  /** Height classes for a plot that is shorter on phones. `height` then sizes only the table and the expanded view. */
+  plotClassName?: string;
+  /** Further table columns, after the secondary one. */
+  extraColumns?: readonly string[];
+  /** Share, totals and the mean/median strip. Off for rates and for rows with gaps. */
+  tableStats?: boolean;
   children: ReactNode;
 }) {
   const [mode, setMode] = useState<"chart" | "table">(defaultMode);
@@ -139,16 +157,16 @@ export default function ChartBlock({
   const { showShare, valueTotal, secondaryTotal } = useMemo(
     () =>
       analyzeChartTableTotals(
-        tableRows ?? [],
+        tableStats ? (tableRows ?? []) : [],
         valueHeader,
         hasSecondary ? secondaryHeader : undefined,
       ),
-    [tableRows, valueHeader, secondaryHeader, hasSecondary],
+    [tableRows, tableStats, valueHeader, secondaryHeader, hasSecondary],
   );
 
   const distributionStats = useMemo(
-    () => computeChartDistributionStats(tableRows ?? [], valueHeader),
-    [tableRows, valueHeader],
+    () => (tableStats ? computeChartDistributionStats(tableRows ?? [], valueHeader) : null),
+    [tableRows, tableStats, valueHeader],
   );
 
   useEffect(() => {
@@ -202,15 +220,16 @@ export default function ChartBlock({
     return sort.direction === "asc" ? "ascending" : "descending";
   };
 
-  const copyTable = async () => {
-    if (!sortedRows.length) return;
-    const header = [
+  /** Header row, then every row as shown, for copying and for CSV with extra columns. */
+  const tableCells = (): Array<Array<string | number>> => [
+    [
       categoryHeader,
       valueHeader,
       ...(showShare ? ["Share"] : []),
       ...(hasSecondary ? [secondaryHeader!] : []),
-    ].join("\t");
-    const body = sortedRows.map((r) => {
+      ...extraColumns,
+    ],
+    ...sortedRows.map((r) => {
       const shareStr =
         showShare && typeof r.value === "number" && valueTotal > 0
           ? `${((r.value / valueTotal) * 100).toFixed(1)}%`
@@ -220,12 +239,18 @@ export default function ChartBlock({
         r.value,
         ...(showShare ? [shareStr] : []),
         ...(hasSecondary ? [r.secondary ?? ""] : []),
-      ]
-        .map((c) => String(c).replace(/\t|\r|\n/g, " "))
-        .join("\t");
-    });
+        ...extraColumns.map((_, i) => r.extra?.[i] ?? ""),
+      ];
+    }),
+  ];
+
+  const copyTable = async () => {
+    if (!sortedRows.length) return;
+    const body = tableCells().map((row) =>
+      row.map((c) => String(c).replace(/\t|\r|\n/g, " ")).join("\t"),
+    );
     try {
-      await navigator.clipboard.writeText([header, ...body].join("\n"));
+      await navigator.clipboard.writeText(body.join("\n"));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -235,7 +260,11 @@ export default function ChartBlock({
 
   const downloadCsv = () => {
     if (!sortedRows.length || typeof document === "undefined") return;
-    const csv = buildChartTableCsv({
+    const csv = extraColumns.length
+      ? tableCells()
+          .map((row) => row.map(escapeCsvCell).join(","))
+          .join("\n")
+      : buildChartTableCsv({
       rows: sortedRows,
       categoryHeader,
       valueHeader,
@@ -374,7 +403,10 @@ export default function ChartBlock({
   const renderControls = (inModal: boolean) => {
     const tableInMenu = inCallerRow && !inModal;
     const viewAction = mode === "chart" ? headerAction : null;
-    const tools: ChartTool[] = phoneTools.map((tool) => ({ ...tool, phoneOnly: true }));
+    const tools: ChartTool[] = [
+      ...(inModal ? NO_TOOLS : menuTools),
+      ...phoneTools.map((tool) => ({ ...tool, phoneOnly: true })),
+    ];
     if (hasTable) {
       tools.push({
         key: "view",
@@ -561,6 +593,16 @@ export default function ChartBlock({
                 </button>
               </th>
             ) : null}
+            {extraColumns.map((header) => (
+              <th
+                key={header}
+                scope="col"
+                className="text-right font-medium py-2 px-3 whitespace-nowrap"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {header}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -591,9 +633,15 @@ export default function ChartBlock({
                   className="py-1.5 px-3 text-right tab-num font-semibold whitespace-nowrap"
                   style={{ color: "var(--spark-text)" }}
                 >
-                  {typeof r.value === "number"
-                    ? r.value.toLocaleString("en-US")
-                    : r.value}
+                  {typeof r.value === "number" ? (
+                    r.value.toLocaleString("en-US")
+                  ) : r.value === "" && r.emptyNote ? (
+                    <span className="font-medium" style={{ color: "var(--spark-text-meta)" }}>
+                      {r.emptyNote}
+                    </span>
+                  ) : (
+                    r.value
+                  )}
                 </td>
                 {showShare ? (
                   <td className="py-1.5 px-3 text-right tab-num whitespace-nowrap w-[92px]">
@@ -629,6 +677,18 @@ export default function ChartBlock({
                       : (r.secondary ?? "—")}
                   </td>
                 ) : null}
+                {extraColumns.map((header, i) => {
+                  const cell = r.extra?.[i];
+                  return (
+                    <td
+                      key={header}
+                      className="py-1.5 px-3 text-right tab-num whitespace-nowrap"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {typeof cell === "number" ? cell.toLocaleString("en-US") : (cell ?? "—")}
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}
@@ -740,7 +800,7 @@ export default function ChartBlock({
           >
             {title}
           </figcaption>
-          {headerAction || hasTable || expandable || canSavePng || phoneTools.length > 0 ? renderControls(false) : null}
+          {headerAction || hasTable || expandable || canSavePng || phoneTools.length > 0 || menuTools.length > 0 ? renderControls(false) : null}
         </div>
       )}
 
@@ -750,9 +810,9 @@ export default function ChartBlock({
         renderTable(false)
       ) : expanded ? (
         <div
-          className="relative w-full rounded-lg"
+          className={`relative w-full rounded-lg ${plotClassName ?? ""}`.trim()}
           style={{
-            height,
+            height: plotClassName ? undefined : height,
             background: "rgba(var(--spark-ink-rgb), 0.025)",
           }}
           aria-hidden
@@ -760,8 +820,8 @@ export default function ChartBlock({
       ) : (
         <div
           ref={inlinePlotRef}
-          className={`relative w-full ${autoHeight ? "min-h-[64px]" : ""}`.trim()}
-          style={autoHeight ? undefined : { height }}
+          className={`relative w-full ${autoHeight ? "min-h-[64px]" : (plotClassName ?? "")}`.trim()}
+          style={autoHeight || plotClassName ? undefined : { height }}
           onMouseLeave={onPlotMouseLeave}
         >
           {children}

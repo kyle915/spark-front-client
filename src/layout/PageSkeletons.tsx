@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
+import { PrintNote } from "@/shared/PrintNote";
+import { useKeepEarlyPrint } from "@/shared/usePrintEverything";
 
 /**
  * Layout-shaped loading skeletons with quiet accessible status announcements.
@@ -106,12 +108,14 @@ export function AppShellSkeleton({
  * page silhouette while keeping loading feedback quiet until 5 seconds.
  */
 export function RouteContentSkeleton() {
+  const printNote = useKeepEarlyPrint();
   return (
     <div
       className="spark-delayed-fallback space-y-6 w-full max-w-[1600px]"
       aria-busy="true"
       aria-label="Loading page"
     >
+      <PrintNote text={printNote} />
       <div>
         <Block style={{ height: 32, width: "36%" }} />
         <Block style={{ height: 14, width: "24%", marginTop: 12 }} />
@@ -201,8 +205,10 @@ export function RecommendedActionsSkeleton({
 }
 
 export function DashboardSkeleton() {
+  const printNote = useKeepEarlyPrint();
   return (
     <div className="space-y-4 w-full" aria-busy="true" aria-label="Loading dashboard">
+      <PrintNote text={printNote} />
       {/* Horizon bar matching Client Home sticky bar */}
       <div className="spark-sticky-horizon py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">

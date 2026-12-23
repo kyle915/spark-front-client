@@ -15,6 +15,7 @@ import { SetMyPreferencesMutation } from "@/api/mutations/SetMyPreferencesMutati
 import type { SetMyPreferencesMutation as SetMyPreferencesMutationType } from "@api/mutations/__generated__/SetMyPreferencesMutation.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
+import { inChains, storeNameOf, textNamesChain } from "@/shared/chainNames";
 import {
   formatTerritorySummary,
   normalizeTerritoryChains,
@@ -492,6 +493,7 @@ export function territoryFilterArgs(scope: ActiveTerritoryScope): {
 /**
  * Pure client-side predicate mirroring backend territory scope (`states` AND `chains`).
  * Useful on views whose query returns workspace-wide rows before a per-page filter.
+ * The store's name decides its chain; `text` is read only when the row names no store.
  */
 export function matchesTerritoryScope(
   scope: ActiveTerritoryScope,
@@ -500,6 +502,7 @@ export function matchesTerritoryScope(
     market?: string | null;
     retailer?: string | null;
     storeLabel?: string | null;
+    address?: string | null;
     text?: string | null;
   },
 ): boolean {
@@ -509,7 +512,8 @@ export function matchesTerritoryScope(
     const direct = (item.stateCode || "").trim().toUpperCase();
     const market = (item.market || "").trim();
     const store = (item.storeLabel || "").trim();
-    const haystack = `${direct} ${market} ${store} ${item.text || ""}`.toUpperCase();
+    const haystack =
+      `${direct} ${market} ${store} ${item.address || ""} ${item.text || ""}`.toUpperCase();
     const matchedState =
       (direct.length === 2 && stateSet.has(direct)) ||
       Array.from(stateSet).some((code) =>
@@ -518,11 +522,10 @@ export function matchesTerritoryScope(
     if (!matchedState) return false;
   }
   if (scope.chains.length > 0) {
-    const chainHaystack = `${item.retailer || ""} ${item.storeLabel || ""} ${item.text || ""}`.toLowerCase();
-    const matchedChain = scope.chains.some((chain) => {
-      const needle = chain.trim().toLowerCase();
-      return needle.length > 0 && chainHaystack.includes(needle);
-    });
+    const store = storeNameOf([item.retailer, item.storeLabel]);
+    const matchedChain = store
+      ? inChains(store, scope.chains, item.address)
+      : textNamesChain(item.text, scope.chains);
     if (!matchedChain) return false;
   }
   return true;

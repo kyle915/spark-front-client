@@ -190,6 +190,11 @@ export const FIELD_ES: Record<string, string> = {
   "Store": "Tienda",
   "Store name": "Nombre de la tienda",
   "Store #": "Núm. de tienda",
+  "Store number (optional)": "Número de tienda (opcional)",
+  "It's often on the receipt. Skip it if you're not sure.":
+    "Suele estar en el recibo. Omítelo si no estás seguro.",
+  "Spark already has this number. Change it if it's wrong.":
+    "Spark ya tiene este número. Cámbialo si no es correcto.",
   "No store number (independent store)": "Sin número de tienda (independiente)",
   "Products sampled": "Productos degustados",
   "Units sold by product": "Unidades vendidas por producto",

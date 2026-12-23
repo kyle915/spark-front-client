@@ -211,13 +211,13 @@ export interface HoverComparisonCardData {
   priorColumnLabel: string;
   priorFormatted: string;
   varianceFormatted: string;
-  varianceDeltaAbs: string | null;
   direction: "up" | "down" | "flat" | "none";
 }
 
 /**
- * Builds structured Current | Prior | Variance column data for HTML hover cards.
- * Never emits NaN or Infinity.
+ * Current | Prior | Change columns for HTML hover cards. A single week or
+ * month rarely has enough recaps for a fair percent, so the variance is the
+ * plain difference between the two values. Never emits NaN or Infinity.
  */
 export function buildHoverComparisonCardData(opts: {
   label: string;
@@ -247,67 +247,22 @@ export function buildHoverComparisonCardData(opts: {
       priorColumnLabel: priorLabel,
       priorFormatted: "—",
       varianceFormatted: "—",
-      varianceDeltaAbs: null,
       direction: "none",
     };
   }
 
-  const priorFormatted = format(prior) || "0";
   const diff = safeCurrent - prior;
-  const absSign = diff > 0 ? "+" : diff < 0 ? "-" : "";
-  const formattedAbsDiff = format(Math.abs(diff)) || "0";
-  const varianceDeltaAbs = diff === 0 ? "0" : `${absSign}${formattedAbsDiff}`;
-
-  if (prior <= 0) {
-    if (safeCurrent > 0) {
-      return {
-        title: label,
-        isProvisional,
-        currentFormatted,
-        priorColumnLabel: priorLabel,
-        priorFormatted,
-        varianceFormatted: "New",
-        varianceDeltaAbs,
-        direction: "flat",
-      };
-    }
-    return {
-      title: label,
-      isProvisional,
-      currentFormatted,
-      priorColumnLabel: priorLabel,
-      priorFormatted,
-      varianceFormatted: "0%",
-      varianceDeltaAbs: "0",
-      direction: "flat",
-    };
-  }
-
-  const pct = (diff / prior) * 100;
-  const rounded = Math.round(pct * 10) / 10;
-  if (Math.abs(rounded) < 0.5) {
-    return {
-      title: label,
-      isProvisional,
-      currentFormatted,
-      priorColumnLabel: priorLabel,
-      priorFormatted,
-      varianceFormatted: "0%",
-      varianceDeltaAbs,
-      direction: "flat",
-    };
-  }
-  const pctText =
-    Math.abs(rounded) >= 10 ? String(Math.round(rounded)) : rounded.toFixed(1);
+  const sign = diff > 0 ? "+" : diff < 0 ? "-" : "";
   return {
     title: label,
     isProvisional,
     currentFormatted,
     priorColumnLabel: priorLabel,
-    priorFormatted,
-    varianceFormatted: `${rounded > 0 ? "+" : ""}${pctText}%`,
-    varianceDeltaAbs,
-    direction: rounded > 0 ? "up" : "down",
+    priorFormatted: format(prior) || "0",
+    varianceFormatted: diff
+      ? `${sign}${format(Math.abs(diff)) || "0"}`
+      : "No change",
+    direction: diff > 0 ? "up" : diff < 0 ? "down" : "flat",
   };
 }
 
@@ -436,13 +391,9 @@ export function sparkExternalHtmlTooltip(
       ["Current", card.currentFormatted, "var(--spark-text)"],
       [card.priorColumnLabel, card.priorFormatted, "var(--spark-text-secondary)"],
       [
-        "Variance",
+        "Change",
         card.varianceFormatted,
-        card.direction === "up"
-          ? "var(--spark-ok-ink)"
-          : card.direction === "down"
-            ? "var(--spark-orange)"
-            : "var(--spark-text-secondary)",
+        "var(--spark-text-secondary)",
       ],
     ];
     for (const [colTitle, val, valColor] of cols) {

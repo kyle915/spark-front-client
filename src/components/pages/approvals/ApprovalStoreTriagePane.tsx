@@ -37,6 +37,7 @@ import {
   storeHref,
   visitStatusLabel,
 } from "@/lib/storeProfile";
+import { countedForConversion } from "@/lib/resultLabels";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { approvalNumberParts, type ApprovalNumbers } from "./approvalNumbers";
 import { CanEdit } from "@/shared/ViewOnly";
@@ -517,7 +518,11 @@ const ResolvedStoreProfilePanel: React.FC<{
               const metrics = [
                 v.consumers != null ? `${count(v.consumers)} sampled` : null,
                 v.unitsSold != null ? `${count(v.unitsSold)} sold` : null,
-                v.conversion != null ? `${v.conversion}% conv` : null,
+                v.conversion != null
+                  ? [`${v.conversion}% conversion`, countedForConversion(v.conversionBase)]
+                      .filter(Boolean)
+                      .join(" ")
+                  : null,
               ].filter(Boolean);
               return (
                 <li

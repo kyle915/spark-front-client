@@ -146,11 +146,16 @@ describe("Wave 31 — All 8 Clean-Tech Design & Product Workflow Upgrades", () =
     expect(presentSrc).toContain("activeShortcutMounts");
     expect(presentSrc).toContain('data-testid="spark-present-dock"');
 
-    const dashSrc = readRepo(
+    expect(
+      readRepo("src/components/pages/dashboard-event/ProgramDashboard.tsx"),
+    ).toContain("<PresentModeControl");
+    // Decisions and staff results are left out of a presentation
+    for (const rel of [
       "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
-    );
-    expect(dashSrc).toContain("PresentModeControl");
-    expect(dashSrc).toContain('data-present-hide="true"');
+      "src/components/pages/dashboard-event/StaffResults.tsx",
+    ]) {
+      expect(readRepo(rel), rel).toContain('data-present-hide="true"');
+    }
 
     const reportsSrc = readRepo("src/components/pages/reports/SparkReports.tsx");
     expect(reportsSrc).toContain("PresentModeControl");

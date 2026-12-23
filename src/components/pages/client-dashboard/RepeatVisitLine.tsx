@@ -12,12 +12,14 @@ const RepeatVisitLine: React.FC<{
   endDate: string;
   states?: string[];
   chains?: string[];
-}> = (variables) => {
+  /** Above 0, asks the server again after a failure. */
+  attempt?: number;
+}> = ({ attempt = 0, ...variables }) => {
   const { search } = useLocation();
   const data = useLazyLoadQuery<RepeatQueryType>(
     TenantRepeatVisitCurveQuery,
     variables,
-    { fetchPolicy: "store-or-network" },
+    { fetchPolicy: attempt > 0 ? "network-only" : "store-or-network", fetchKey: attempt },
   );
   const sentence = repeatVisitSentence(
     data.tenantRepeatVisitCurve?.byVisitOrdinal ?? [],

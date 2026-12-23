@@ -31,7 +31,7 @@ describe("Wave 20: All 8 Upgrades (Design, Data Views, OpenAI/Ask Spark, Triage 
       "src/pilot/RetailerPosPage.tsx",
       "src/pilot/DemoCostsPage.tsx",
       "src/components/pages/reports/ClientRebatesPage.tsx",
-      "src/components/pages/insights/SparkInsights.tsx",
+      "src/components/pages/dashboard-event/useProgramPeriod.ts",
     ]) {
       expect(readSrc(rel), rel).toContain("useReportingPeriodStore");
     }
@@ -51,9 +51,12 @@ describe("Wave 20: All 8 Upgrades (Design, Data Views, OpenAI/Ask Spark, Triage 
     expect(rebatesSrc).toContain('data-testid="rebates-low-sample-badge"');
     expect(rebatesSrc).toContain("computeMicroBarPct");
 
-    const dashSrc = readSrc("src/components/pages/dashboard-event/DashboardEvent.tsx");
-    expect(dashSrc).toContain('id="ops-staffing"');
-    expect(dashSrc).toContain("startTransition");
+    expect(
+      readSrc("src/components/pages/dashboard-event/StaffToday.tsx"),
+    ).toContain('id="ops-staffing"');
+    expect(
+      readSrc("src/components/pages/dashboard-event/DashboardEvent.tsx"),
+    ).toContain("startTransition");
   });
 
   it("Item 2: fixes RecapCustomView client leaks, adds Photo Gallery territory filtering & dock menu, Approvals Recaps split toggle, and cleans 20px radii", () => {
@@ -86,7 +89,7 @@ describe("Wave 20: All 8 Upgrades (Design, Data Views, OpenAI/Ask Spark, Triage 
     }
   });
 
-  it("Item 3: unlocks non-clocked Timing & Velocity conversion, Repeat-Visit first-time overlay + fatigued doors, and Timing tab in SparkInsights", () => {
+  it("Item 3: unlocks non-clocked Timing & Velocity conversion, and Repeat-Visit first-time overlay + fatigued doors", () => {
     const effSrc = readSrc("src/components/pages/reports/FieldEfficiencySection.tsx");
     expect(effSrc).toContain("conversionPct");
     expect(effSrc).toContain("avgUnitsPerVisit");
@@ -96,10 +99,6 @@ describe("Wave 20: All 8 Upgrades (Design, Data Views, OpenAI/Ask Spark, Triage 
     expect(cohortSrc).toContain('data-testid="repeat-curve-metric-toggle"');
     expect(cohortSrc).toContain('data-testid="repeat-curve-fatigued-stores"');
     expect(cohortSrc).toContain("fatiguedStores");
-
-    const insightsSrc = readSrc("src/components/pages/insights/SparkInsights.tsx");
-    expect(insightsSrc).toContain('id="insights-detail-panel-timing"');
-    expect(insightsSrc).toContain('detailTab === "timing"');
   });
 
   it("Item 4: adds Banner Matrix lens on BuyerReport, Unified Store Timeline, and Ops BA Leaderboard in SparkPeople", () => {
@@ -169,9 +168,12 @@ describe("Wave 20: All 8 Upgrades (Design, Data Views, OpenAI/Ask Spark, Triage 
     expect(brief).toContain("Whole Foods Lamar");
     expect(brief).toContain("Mango 12oz sold out by 2pm");
 
-    const insightsCards = readSrc("src/components/ai/StoreInsightsCards.tsx");
-    expect(insightsCards).toContain('data-testid="where-next-book-wave-btn"');
-    expect(insightsCards).toContain('data-testid="rebook-schedule-request-link"');
+    expect(readSrc("src/components/pages/dashboard-event/WhatToDoNext.tsx")).toContain(
+      'data-testid="where-next-book-wave-btn"',
+    );
+    expect(readSrc("src/components/pages/dashboard-event/StoreDecisionForm.tsx")).toContain(
+      'data-testid="rebook-schedule-request-link"',
+    );
 
     const waveSheet = readSrc("src/components/pages/map/WaveScheduleSheet.tsx");
     expect(waveSheet).toContain('data-testid="wave-stock-pacing-guardrail"');

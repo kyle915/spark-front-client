@@ -38,14 +38,11 @@ describe("Studio Design Wave — Public co-branding, Client Home rhythm, Photo B
     expect(darkPlateDoc).toContain("/brands/luckin-coffee-logo.png");
   });
 
-  it("surfaces unboxed typographic triage above ClientProgramSnapshot without AI alert chrome or uppercase section rules", () => {
+  it("surfaces typographic triage above the results without AI alert chrome or uppercase section rules", () => {
     const dash = read(
       "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
     );
-    const triageIdx = dash.indexOf('aria-label="Needs your decision"');
-    const snapshotIdx = dash.indexOf("<ClientProgramSnapshot");
-    expect(triageIdx).toBeGreaterThan(0);
-    expect(snapshotIdx).toBeGreaterThan(triageIdx);
+    expect(dash).toContain('viewOnly ? "Open items" : "Needs your decision"');
     expect(dash).not.toContain("spark-live-pulse");
     expect(dash).not.toContain("spark-editorial-divider");
     expect(dash).not.toContain("color-mix(in srgb, var(--spark-orange)");

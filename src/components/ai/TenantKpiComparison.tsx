@@ -2,21 +2,23 @@ import { useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { TenantKpiComparisonQuery } from "@/api/queries/TenantKpiComparisonQuery";
 import type { TenantKpiComparisonQuery as TenantKpiComparisonQueryType } from "@api/queries/__generated__/TenantKpiComparisonQuery.graphql";
-import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
-import type { FusedKpiDelta, FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
-import { KpiDeltaBadge, type KpiDirection } from "@/motion/StudioKpiCard";
+import {
+  FusedKpiHeaderBand,
+  type FusedKpiTabItem,
+} from "@/components/charts/FusedKpiHeaderBand";
+import { KpiDeltaBadge } from "@/motion/StudioKpiCard";
 import {
   collapseSamplingKpis,
   previousForSamplingTile,
 } from "@/lib/collapseSamplingKpis";
 import {
-  computePeriodDelta,
-  computeRateDelta,
-  formatRateDeltaLabel,
   audienceGapLabel,
-  periodDeltaNote,
-  type PeriodDelta,
+  changeBadge,
+  percentChange,
+  pointChange,
+  type ChangeBadge,
 } from "@/lib/periodDelta";
+import { CONVERSION_TIP } from "@/lib/resultLabels";
 
 /**
  * "Period comparison" card for the dashboards — each headline KPI this-period
@@ -31,10 +33,8 @@ import {
  * KPIs (events, recaps, first-time, brand-aware, willing to purchase) in a
  * compact grid below.
  *
- * Deltas use {@link computePeriodDelta}: honest up/down/flat chips for normal
- * moves, "New" off a zero base, and suppress/cap when the prior period is
- * sparse or the swing is absurd (collection change / bulk import) so we never
- * print trust-destroying 2000%+ figures.
+ * Changes come from {@link percentChange} and {@link pointChange}. Too few
+ * recaps on either side means no badge, only the prior figure.
  *
  * A compact period toggle (a <select>, styled like the year dropdown in
  * <TenantKpiCharts>) switches between Month / Quarter / Year. It drives the
@@ -54,50 +54,15 @@ import {
 
 const fmt = (n: number) => n.toLocaleString();
 
-/** Every chip when the base period is too thin; the panel says why once. */
-const HIDDEN_DELTA: PeriodDelta = { kind: "sparse", label: "n/a", note: "" };
-
-/* ───────────────────────── delta ───────────────────────── */
-
-const toFusedDelta = (d: PeriodDelta): FusedKpiDelta | null => {
-  switch (d.kind) {
-    case "up":
-      return { direction: "up", label: `+${d.pct}%` };
-    case "down":
-      return { direction: "down", label: `-${Math.abs(d.pct)}%` };
-    case "flat":
-      return { direction: "flat", label: "0%" };
-    case "new":
-      return { direction: "flat", label: "New" };
-    case "none":
-      return null;
-    case "sparse":
-      return { direction: "flat", label: d.label };
-    case "large":
-      return {
-        direction: d.direction === "up" ? "up" : "down",
-        label:
-          d.direction === "up" ? `>+${d.cappedPct}%` : `>-${d.cappedPct}%`,
-      };
-    default: {
-      const _exhaustive: never = d;
-      return _exhaustive;
-    }
-  }
-};
-
 /* ───────────────────────── secondary row ───────────────────────── */
 
 const SecondaryRow: React.FC<{
   label: string;
   current: number;
   previous: number;
-  hidePct?: boolean;
+  badge: ChangeBadge | null;
   index: number;
-}> = ({ label, current, previous, hidePct, index }) => {
-  const delta = hidePct ? HIDDEN_DELTA : computePeriodDelta(current, previous);
-  const badge = toFusedDelta(delta);
-  const note = periodDeltaNote(delta);
+}> = ({ label, current, previous, badge, index }) => {
   return (
     <div
       className="px-4 py-3 min-w-0"
@@ -122,7 +87,7 @@ const SecondaryRow: React.FC<{
           {fmt(current)}
         </p>
         {badge ? (
-          <KpiDeltaBadge direction={badge.direction} label={badge.label} />
+          <KpiDeltaBadge {...badge} />
         ) : null}
       </div>
       <p
@@ -131,14 +96,6 @@ const SecondaryRow: React.FC<{
       >
         prior {fmt(previous)}
       </p>
-      {note ? (
-        <p
-          className="text-xs m-0 mt-1 leading-snug"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          {note}
-        </p>
-      ) : null}
     </div>
   );
 };
@@ -238,7 +195,7 @@ const TenantKpiComparison: React.FC<{
     if (salesProgram) {
       const { c: sc, p: sp } = salesProgram;
       return [
-        { label: "Demos", current: sc.demos, previous: sp.demos },
+        { label: "Recaps counted in conversion", current: sc.demos, previous: sp.demos },
         { label: "Recaps", current: sc.recaps, previous: sp.recaps },
         { label: "First-time", current: sc.firstTimeConsumers, previous: sp.firstTimeConsumers, audience: true },
         { label: "Brand-aware", current: sc.brandAwareConsumers, previous: sp.brandAwareConsumers, audience: true },
@@ -257,47 +214,37 @@ const TenantKpiComparison: React.FC<{
   // No data for this period → render NOTHING (no empty frame).
   if (!comparison) return null;
 
-  const headlineBandItems: FusedKpiTabItem[] = headline.map((t) => {
-    const delta = hidePct
-      ? HIDDEN_DELTA
-      : computePeriodDelta(t.current, t.previous);
-    const note = periodDeltaNote(delta);
-    return {
-      key: t.label,
-      label: t.label,
-      figure: fmt(t.current),
-      delta: toFusedDelta(delta),
-      note: note ? `prior ${fmt(t.previous)} · ${note}` : `prior ${fmt(t.previous)}`,
-    };
-  });
+  const { currentLabel, previousLabel } = comparison;
+  const counts = {
+    currentCount: salesProgram?.c.recaps ?? comparison.current.recaps,
+    previousCount: salesProgram?.p.recaps ?? comparison.previous.recaps,
+    priorLabel: previousLabel,
+  };
+  const totalBadge = (current: number, previous: number): ChangeBadge | null =>
+    hidePct ? null : changeBadge(percentChange({ current, previous, ...counts }));
+
+  const headlineBandItems: FusedKpiTabItem[] = headline.map((t) => ({
+    key: t.label,
+    label: t.label,
+    figure: fmt(t.current),
+    delta: totalBadge(t.current, t.previous),
+    note: `prior ${fmt(t.previous)}`,
+  }));
 
   if (salesProgram) {
-    const rateDelta = computeRateDelta(
-      salesProgram.c.conversionPct,
-      salesProgram.p.conversionPct,
-      comparison.sparseNote,
-    );
-    const rateDir: KpiDirection =
-      rateDelta.kind === "pts" && rateDelta.pts > 0
-        ? "up"
-        : rateDelta.kind === "pts" && rateDelta.pts < 0
-          ? "down"
-          : "flat";
+    const { conversionPct } = salesProgram.c;
+    const prior = salesProgram.p.conversionPct;
     headlineBandItems.push({
       key: "Conversion %",
       label: "Conversion %",
-      figure:
-        salesProgram.c.conversionPct == null
-          ? "—"
-          : `${salesProgram.c.conversionPct.toFixed(1)}%`,
-      delta:
-        rateDelta.kind === "none"
-          ? null
-          : { direction: rateDir, label: formatRateDeltaLabel(rateDelta) },
-      note:
-        salesProgram.p.conversionPct == null
-          ? "prior —"
-          : `prior ${salesProgram.p.conversionPct.toFixed(1)}%`,
+      infoTip: CONVERSION_TIP,
+      figure: conversionPct == null ? "—" : `${conversionPct.toFixed(1)}%`,
+      delta: hidePct
+        ? null
+        : changeBadge(
+            pointChange({ current: conversionPct, previous: prior, ...counts }),
+          ),
+      note: prior == null ? "prior —" : `prior ${prior.toFixed(1)}%`,
     });
   }
 
@@ -310,17 +257,9 @@ const TenantKpiComparison: React.FC<{
         }}
       >
         <div className="min-w-0">
-          <h2
-            className="display text-lg lg:text-xl font-bold m-0"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            Period comparison
-          </h2>
-          <p
-            className="text-xs mt-1 m-0 tab-num"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            {comparison.currentLabel} vs {comparison.previousLabel}
+          <h2 className="spark-section-title">Period comparison</h2>
+          <p className="spark-section-note tab-num">
+            {currentLabel} vs {previousLabel}
             {scopeNote ? ` · ${scopeNote}` : ""}
           </p>
           {comparison.sparseNote && (
@@ -337,7 +276,7 @@ const TenantKpiComparison: React.FC<{
               style={{ color: "var(--spark-text-meta)" }}
             >
               {audienceGap} recaps didn't all ask first-time / brand-aware
-              / willing — those % changes hidden.
+              / willing, so no change is shown for those.
             </p>
           )}
         </div>
@@ -377,7 +316,11 @@ const TenantKpiComparison: React.FC<{
             label={s.label}
             current={s.current}
             previous={s.previous}
-            hidePct={hidePct || ("audience" in s && !!audienceGap)}
+            badge={
+              "audience" in s && audienceGap
+                ? null
+                : totalBadge(s.current, s.previous)
+            }
           />
         ))}
       </div>

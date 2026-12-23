@@ -278,7 +278,7 @@ export function formatActivationPlansPortfolioBrief(
     planned > 0 ? Math.min(100, Math.round((verified / planned) * 100)) : 0;
   const convSuffix =
     consumersSampled > 0 && unitsSold > 0
-      ? ` (${((unitsSold / consumersSampled) * 100).toFixed(1)}% conv.)`
+      ? ` (${((unitsSold / consumersSampled) * 100).toFixed(1)}% of sampled)`
       : "";
 
   const windowBits = [
@@ -494,18 +494,16 @@ const PortfolioInner: React.FC<{
   );
   const plans = useMemo(() => {
     if (!territoryScope.active) return allPlans;
-    return allPlans.filter((p) =>
-      matchesTerritoryScope(territoryScope, {
-        market: (p.markets ?? []).join(", "),
-        retailer: (p.focusRetailers ?? []).join(", "),
-        text: [
-          p.name,
-          p.conceptBrief,
-          ...(p.markets ?? []),
-          ...(p.focusRetailers ?? []),
-        ].join(" "),
-      }),
-    );
+    return allPlans.filter((p) => {
+      const retailers = p.focusRetailers ?? [];
+      return (retailers.length > 0 ? retailers : [null]).some((retailer) =>
+        matchesTerritoryScope(territoryScope, {
+          market: (p.markets ?? []).join(", "),
+          retailer,
+          text: `${p.name} ${p.conceptBrief}`,
+        }),
+      );
+    });
   }, [allPlans, territoryScope]);
 
   const [search, setSearch] = useState(() => searchParams.get("q") ?? "");

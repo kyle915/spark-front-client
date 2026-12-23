@@ -18,7 +18,7 @@ import {
   lineSeries,
   peakIndex,
   percentLabel,
-  seriesColor,
+  chartQuiet,
   valueLabels,
 } from "@/lib/sparkChart";
 import { sparseMonthFlags, splitMonthlyTrend } from "@/lib/chartRows";
@@ -37,6 +37,7 @@ import {
 } from "@/lib/kpiExplain";
 import { collapseSamplingKpis } from "@/lib/collapseSamplingKpis";
 import { CountReel } from "@/motion/CountReel";
+import { EmptySection } from "@/shared/EmptySection";
 import SparkInfoTip from "@/shared/SparkInfoTip";
 import { inkRgba } from "@/theme/chartInk";
 import { useAppearance } from "@/theme/appearance";
@@ -61,8 +62,7 @@ import { useAppearance } from "@/theme/appearance";
  * so it loads the data the app's usual way rather than firing on a click.
  *
  * Empty state: when the tenant has no activity yet (all headline totals zero)
- * we show a quiet "No activity yet" card instead of a wall of zeros and an
- * empty chart.
+ * one line says so instead of a wall of zeros and an empty chart.
  */
 
 type MonthRow = {
@@ -268,9 +268,9 @@ export const MonthlyTrendSection: React.FC<{
             </Suspense>
           </ChartBlock>
         ) : (
-          <div className="spark-chart-empty min-h-[180px]">
-            No monthly {focusedSingle.measureLabel.toLowerCase()} data yet.
-          </div>
+          <p className="spark-section-line">
+            No monthly {focusedSingle.measureLabel.toLowerCase()} yet.
+          </p>
         )}
         {sparseCount > 0 && (
           <p className="text-xs" style={NOTE_STYLE}>
@@ -343,8 +343,8 @@ export const MonthlyTrendSection: React.FC<{
                 barSeries({
                   label: m.label,
                   data: m.data,
-                  // Colour only tells several measures apart; one is ink.
-                  color: several ? seriesColor(i) : undefined,
+                  // Ink for the first, as everywhere else on the page; grey for the rest.
+                  color: i === 0 ? undefined : chartQuiet(),
                 }),
               ),
             }}
@@ -731,6 +731,34 @@ const TenantKpiCharts: React.FC<{
     };
   });
 
+  const yearSelect = hideYearSelect ? null : (
+    <select
+      aria-label="KPI time range"
+      value={yearValue}
+      onChange={(e) => setYearValue(e.target.value)}
+      className="display text-[12px] rounded-[8px] px-2.5 py-1.5 cursor-pointer"
+      style={{
+        background: inkRgba(0.04),
+        border: "1px solid var(--spark-border)",
+        color: "var(--spark-text)",
+      }}
+    >
+      {yearOptions.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+
+  if (!hasActivity) {
+    return (
+      <EmptySection title="Program KPIs" controls={yearSelect}>
+        No activity yet. These fill in as events and recaps come in.
+      </EmptySection>
+    );
+  }
+
   return (
     <div
       className={chromeless ? undefined : "spark-card overflow-hidden"}
@@ -746,9 +774,7 @@ const TenantKpiCharts: React.FC<{
         }
       >
         <div className="flex items-center gap-1.5">
-          <h2 className="display text-lg lg:text-xl font-bold">
-            Program KPIs
-          </h2>
+          <h2 className="spark-section-title">Program KPIs</h2>
           {scopeNote ? (
             <SparkInfoTip note={scopeNote} label="Program KPI scope" />
           ) : null}
@@ -766,37 +792,10 @@ const TenantKpiCharts: React.FC<{
                   : `${selectedYear}`}
             </p>
           ) : null}
-          {!hideYearSelect ? (
-            <select
-              aria-label="KPI time range"
-              value={yearValue}
-              onChange={(e) => setYearValue(e.target.value)}
-              className="display text-[12px] rounded-[8px] px-2.5 py-1.5 cursor-pointer"
-              style={{
-                background: inkRgba(0.04),
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
-            >
-              {yearOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          ) : null}
+          {yearSelect}
         </div>
       </div>
 
-      {!hasActivity ? (
-        <p
-          className="text-sm py-10 text-center"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          No activity yet. KPIs show up here as events and recaps come in.
-        </p>
-      ) : (
-        <>
           <FusedKpiHeaderBand
             items={fusedItems}
             activeKey={resolvedActiveKey}
@@ -807,18 +806,15 @@ const TenantKpiCharts: React.FC<{
           <div className={chromeless ? "pt-5" : "p-5 lg:p-6"}>
             <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
               <div className="flex items-center gap-3 flex-wrap">
-                <p
-                  className="display text-[13px] font-medium m-0"
-                  style={{ color: "var(--spark-text)" }}
-                >
+                <h3 className="spark-section-subtitle">
                   Monthly trend
                   {activeTile ? ` · ${activeTile.label}` : ""}
-                </p>
+                </h3>
                 {activeTile?.metric ? (
                   <KpiExplainTrigger
                     tenantId={tenantId}
                     metric={activeTile.metric}
-                    year={selectedYear}
+                    period={{ year: selectedYear }}
                     label={activeTile.label}
                   >
                     <span
@@ -849,9 +845,7 @@ const TenantKpiCharts: React.FC<{
                 activeSeriesKey={activeTabKey ? activeTile?.seriesKey ?? null : null}
               />
             ) : (
-              <div className="spark-chart-empty min-h-[180px]">
-                No monthly trend data yet.
-              </div>
+              <p className="spark-section-line">No monthly trend yet.</p>
             )}
 
             {audienceTiles.length > 0 ? (
@@ -868,7 +862,7 @@ const TenantKpiCharts: React.FC<{
                       key={t.key}
                       tenantId={tenantId}
                       metric={t.metric}
-                      year={selectedYear}
+                      period={{ year: selectedYear }}
                       label={t.label}
                     >
                       <div className="min-w-0">
@@ -891,8 +885,6 @@ const TenantKpiCharts: React.FC<{
               </div>
             ) : null}
           </div>
-        </>
-      )}
     </div>
   );
 };

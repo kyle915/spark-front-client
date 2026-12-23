@@ -17,6 +17,9 @@ import { RowRevealAction } from "@/components/charts/RowRevealAction";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
+import { useFoldNumber } from "@/shared/foldOnPhone";
+import { ScrollTable } from "@/shared/ScrollTable";
+import { soldOfCounted } from "@/lib/resultLabels";
 import type { FieldEfficiencySectionQuery as QueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import {
   SAMPLES_PER_HOUR_CEILING,
@@ -62,6 +65,9 @@ const Query = graphql`
         hours
         samplesPerHour
         unitsPerHour
+        conversionSold
+        conversionBase
+        conversionPct
       }
       byWeekday {
         label
@@ -71,6 +77,8 @@ const Query = graphql`
         hours
         samplesPerHour
         unitsPerHour
+        conversionSold
+        conversionBase
         conversionPct
         avgUnitsPerVisit
         avgConsumersPerVisit
@@ -83,6 +91,8 @@ const Query = graphql`
         hours
         samplesPerHour
         unitsPerHour
+        conversionSold
+        conversionBase
         conversionPct
         avgUnitsPerVisit
         avgConsumersPerVisit
@@ -95,6 +105,8 @@ const Query = graphql`
         hours
         samplesPerHour
         unitsPerHour
+        conversionSold
+        conversionBase
         conversionPct
         avgUnitsPerVisit
       }
@@ -122,6 +134,9 @@ const Query = graphql`
 const meta = { color: "var(--spark-text-meta)" } as const;
 
 export type ExtendedEfficiencyRow = EfficiencyRow & {
+  /** The program's own conversion: units and people from the recaps it counts. */
+  conversionSold?: number;
+  conversionBase?: number;
   conversionPct?: number | null;
   avgUnitsPerVisit?: number | null;
   avgConsumersPerVisit?: number | null;
@@ -136,13 +151,11 @@ export type EfficiencySortKey =
   | "samplesPerHour"
   | "unitsPerHour";
 
-function resolveRowConversionPct(row: ExtendedEfficiencyRow): number | null {
-  if (row.conversionPct !== undefined) {
-    return typeof row.conversionPct === "number" && Number.isFinite(row.conversionPct)
-      ? row.conversionPct
-      : null;
-  }
-  return row.sampled > 0 ? Math.round((row.sold / row.sampled) * 1000) / 10 : null;
+/** One rate over all the rows, from the same two counts each row's own rate has. */
+function rowsConversionPct(rows: readonly ExtendedEfficiencyRow[]): number | null {
+  const base = rows.reduce((sum, r) => sum + (r.conversionBase ?? 0), 0);
+  const sold = rows.reduce((sum, r) => sum + (r.conversionSold ?? 0), 0);
+  return base > 0 ? Math.round((sold / base) * 1000) / 10 : null;
 }
 
 function resolveRowAvgUnitsPerVisit(row: ExtendedEfficiencyRow): number | null {
@@ -184,6 +197,8 @@ export const EfficiencyTable: React.FC<{
   cleanStoreLabels?: boolean;
   initialSort?: EfficiencySortState | null;
   initialShowRateColors?: boolean;
+  /** What the last row adds up. */
+  totalLabel?: string;
   tenantId?: string;
   startDate?: string;
   endDate?: string;
@@ -198,6 +213,7 @@ export const EfficiencyTable: React.FC<{
   cleanStoreLabels = false,
   initialSort = null,
   initialShowRateColors = true,
+  totalLabel = "All rows",
   tenantId,
   startDate,
   endDate,
@@ -216,7 +232,7 @@ export const EfficiencyTable: React.FC<{
         const cleaned = cleanRates(raw);
         return {
           ...cleaned,
-          conversionPct: resolveRowConversionPct(cleaned),
+          conversionPct: cleaned.conversionPct ?? null,
           avgUnitsPerVisit: resolveRowAvgUnitsPerVisit(cleaned),
         };
       }),
@@ -284,11 +300,6 @@ export const EfficiencyTable: React.FC<{
       }
     }
     const baseFooter = computeEfficiencyTableFooter(normalizedRows);
-    const anyConversion = normalizedRows.some((r) => r.conversionPct != null);
-    const weightedConv =
-      anyConversion && baseFooter.totalSampled > 0
-        ? Math.round((baseFooter.totalSold / baseFooter.totalSampled) * 1000) / 10
-        : null;
     const weightedUnitsPerDemo =
       baseFooter.totalRecaps > 0
         ? Math.round((baseFooter.totalSold / baseFooter.totalRecaps) * 10) / 10
@@ -304,7 +315,7 @@ export const EfficiencyTable: React.FC<{
       uphRange: computeNumericRange(confidentPool.map((r) => r.unitsPerHour)),
       convRange: computeNumericRange(confidentPool.map((r) => r.conversionPct)),
       footer: baseFooter,
-      footerConversionPct: weightedConv,
+      footerConversionPct: rowsConversionPct(normalizedRows),
       footerAvgUnitsPerVisit: weightedUnitsPerDemo,
     };
   }, [normalizedRows]);
@@ -328,10 +339,11 @@ export const EfficiencyTable: React.FC<{
     <th
       scope="col"
       aria-sort={ariaSortFor(key)}
-      className="text-right text-xs font-medium py-2.5 px-3 sm:px-4 whitespace-nowrap"
+      className="text-right text-xs font-medium py-2.5 px-3 whitespace-nowrap"
       style={meta}
     >
       <button
+        data-print-keep
         type="button"
         onClick={() => toggleSort(key)}
         className="inline-flex items-center justify-end gap-1 font-medium cursor-pointer bg-transparent border-0 p-0 transition-colors hover:text-[var(--spark-text)]"
@@ -349,7 +361,7 @@ export const EfficiencyTable: React.FC<{
   return (
     <section className="spark-card p-5 overflow-hidden" aria-label={title}>
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
-        <h4 className="label-mini m-0">{title}</h4>
+        <h3 className="spark-section-subtitle">{title}</h3>
         <button
           type="button"
           aria-pressed={showRateColors}
@@ -374,16 +386,10 @@ export const EfficiencyTable: React.FC<{
           <span>{showRateColors ? "Values & colors" : "Values only"}</span>
         </button>
       </div>
-      <div className="overflow-x-auto -mx-1 px-1 max-h-[420px] overflow-y-auto">
+      <ScrollTable className="-mx-1 px-1">
         <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
           <thead>
-            <tr
-              className="sticky top-0 z-[2]"
-              style={{
-                borderBottom: "1px solid var(--spark-border)",
-                background: "var(--spark-surface)",
-              }}
-            >
+            <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
               <th
                 scope="col"
                 className="text-left text-xs font-medium py-2.5 pr-4 whitespace-nowrap"
@@ -457,8 +463,9 @@ export const EfficiencyTable: React.FC<{
                     title={displayLabel}
                   >
                     {cleanStoreLabels ? (
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-44 sm:min-w-64">
                         <button
+                          data-print-keep
                           type="button"
                           onClick={() =>
                             useStoreSheetStore.getState().openStoreSheet({
@@ -466,7 +473,7 @@ export const EfficiencyTable: React.FC<{
                               fallbackTitle: displayLabel,
                             })
                           }
-                          className="text-left font-medium underline decoration-[var(--spark-border)] hover:decoration-[var(--spark-text)] underline-offset-2 truncate min-w-0 flex-1 transition bg-transparent border-0 p-0 cursor-pointer"
+                          className="text-left font-medium underline decoration-[var(--spark-border)] hover:decoration-[var(--spark-text)] underline-offset-2 min-w-28 sm:min-w-20 flex-1 transition bg-transparent border-0 p-0 cursor-pointer"
                           style={{ color: "var(--spark-text)" }}
                           title={`Open store profile for ${displayLabel}`}
                         >
@@ -499,7 +506,7 @@ export const EfficiencyTable: React.FC<{
                       <span className="truncate block">{displayLabel}</span>
                     )}
                   </td>
-                  <td className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top">
+                  <td className="py-2.5 px-3 text-right tab-num whitespace-nowrap align-top">
                     <div className="inline-flex items-center justify-end gap-1.5">
                       <span>{r.recaps}</span>
                       {isLowSample ? (
@@ -511,9 +518,9 @@ export const EfficiencyTable: React.FC<{
                             color: "var(--spark-text-meta)",
                             border: "1px solid var(--spark-hairline, var(--spark-border))",
                           }}
-                          title="Low sample size (fewer than 3 activations)"
+                          title="Fewer than 3 activations, so read this row with care"
                         >
-                          n={r.recaps}
+                          few demos
                         </span>
                       ) : null}
                     </div>
@@ -534,7 +541,7 @@ export const EfficiencyTable: React.FC<{
                     ) : null}
                   </td>
                   {includeSampled ? (
-                    <td className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top">
+                    <td className="py-2.5 px-3 text-right tab-num whitespace-nowrap align-top">
                       <div>{r.sampled.toLocaleString("en-US")}</div>
                       {sampledBarPct > 0 ? (
                         <div
@@ -554,7 +561,7 @@ export const EfficiencyTable: React.FC<{
                     </td>
                   ) : null}
                   {includeSold ? (
-                    <td className="py-2.5 px-3 sm:px-4 text-right tab-num font-semibold whitespace-nowrap align-top">
+                    <td className="py-2.5 px-3 text-right tab-num font-semibold whitespace-nowrap align-top">
                       <div>{unitsSoldText(r)}</div>
                       {soldBarPct > 0 ? (
                         <div
@@ -575,7 +582,7 @@ export const EfficiencyTable: React.FC<{
                   ) : null}
                   {showVelocityMetrics ? (
                     <td
-                      className="py-2.5 px-3 sm:px-4 text-right tab-num font-semibold whitespace-nowrap align-top"
+                      className="py-2.5 px-3 text-right tab-num font-semibold whitespace-nowrap align-top"
                       style={convTint}
                     >
                       {isConversionLeader && r.conversionPct != null ? (
@@ -600,7 +607,7 @@ export const EfficiencyTable: React.FC<{
                     </td>
                   ) : null}
                   {showVelocityMetrics ? (
-                    <td className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top">
+                    <td className="py-2.5 px-3 text-right tab-num whitespace-nowrap align-top">
                       {r.avgUnitsPerVisit != null ? (
                         <span style={isLowSample ? meta : undefined}>
                           {r.avgUnitsPerVisit.toFixed(1)}
@@ -612,7 +619,7 @@ export const EfficiencyTable: React.FC<{
                   ) : null}
                   {showHourlyRates ? (
                     <td
-                      className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top"
+                      className="py-2.5 px-3 text-right tab-num whitespace-nowrap align-top"
                       style={sphTint}
                     >
                       {isSamplesLeader ? (
@@ -634,7 +641,7 @@ export const EfficiencyTable: React.FC<{
                   ) : null}
                   {showHourlyRates ? (
                     <td
-                      className="py-2.5 px-3 sm:px-4 text-right tab-num font-semibold whitespace-nowrap align-top"
+                      className="py-2.5 px-3 text-right tab-num font-semibold whitespace-nowrap align-top"
                       style={uphTint}
                     >
                       {isUnitsLeader ? (
@@ -661,7 +668,7 @@ export const EfficiencyTable: React.FC<{
           {sortedRows.length > 0 ? (
             <tfoot>
               <tr
-                className="sticky bottom-0 z-[2] tab-num font-semibold text-xs"
+                className="tab-num font-semibold text-xs"
                 style={{
                   background: "var(--spark-surface-2)",
                   borderTop: "1px solid var(--spark-border)",
@@ -669,44 +676,44 @@ export const EfficiencyTable: React.FC<{
                 }}
               >
                 <td className="py-2.5 pr-4 text-left whitespace-nowrap">
-                  Total / Avg
+                  {totalLabel}
                 </td>
-                <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                <td className="py-2.5 px-3 text-right whitespace-nowrap">
                   {footer.totalRecaps.toLocaleString("en-US")}
                 </td>
                 {includeSampled ? (
-                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
                     {footer.totalSampled.toLocaleString("en-US")}
                   </td>
                 ) : null}
                 {includeSold ? (
-                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
                     {footer.totalSold.toLocaleString("en-US")}
                   </td>
                 ) : null}
                 {showVelocityMetrics ? (
-                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
                     {footerConversionPct != null
                       ? `${footerConversionPct.toFixed(1)}%`
                       : "—"}
                   </td>
                 ) : null}
                 {showVelocityMetrics ? (
-                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
                     {footerAvgUnitsPerVisit != null
                       ? footerAvgUnitsPerVisit.toFixed(1)
                       : "—"}
                   </td>
                 ) : null}
                 {showHourlyRates ? (
-                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
                     {footer.avgSamplesPerHour != null
                       ? `${footer.avgSamplesPerHour.toFixed(1)}`
                       : "—"}
                   </td>
                 ) : null}
                 {showHourlyRates ? (
-                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
                     {footer.avgUnitsPerHour != null
                       ? `${footer.avgUnitsPerHour.toFixed(1)}`
                       : "—"}
@@ -716,7 +723,7 @@ export const EfficiencyTable: React.FC<{
             </tfoot>
           ) : null}
         </table>
-      </div>
+      </ScrollTable>
     </section>
   );
 };
@@ -872,7 +879,7 @@ export const DayTimeHeatmap: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="label-mini m-0">Day × time-of-day heatmap</h4>
+            <h3 className="spark-section-subtitle">Day × time-of-day heatmap</h3>
             {bestSlotLabel ? (
               <span
                 className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
@@ -914,7 +921,7 @@ export const DayTimeHeatmap: React.FC<{
           />
           {retailers.length > 1 ? (
             <select
-              aria-label="Filter heatmap by retailer banner"
+              aria-label="Filter heatmap by retailer"
               value={selectedRetailer}
               onChange={(e) => onSelectRetailer(e.target.value)}
               className="rounded-lg px-2 py-1 text-xs"
@@ -924,7 +931,7 @@ export const DayTimeHeatmap: React.FC<{
                 color: "var(--spark-text)",
               }}
             >
-              <option value="">All banners</option>
+              <option value="">All retailers</option>
               {retailers.map((r) => (
                 <option key={r} value={r}>
                   {r}
@@ -969,7 +976,7 @@ export const DayTimeHeatmap: React.FC<{
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <ScrollTable>
         <table className="w-full text-xs border-separate" style={{ borderSpacing: "4px" }}>
           <thead>
             <tr>
@@ -1015,6 +1022,7 @@ export const DayTimeHeatmap: React.FC<{
                     <td key={`${day}-${part}`} className="p-0 align-stretch">
                       {hasData && cell ? (
                         <button
+                          data-print-keep
                           type="button"
                           data-testid="heatmap-cell-btn"
                           data-weekday={day}
@@ -1025,7 +1033,7 @@ export const DayTimeHeatmap: React.FC<{
                           onClick={() =>
                             setSelectedKey((prev) => (prev === cellKey ? null : cellKey))
                           }
-                          className="w-full h-full text-center rounded-lg px-2 py-2 tab-num transition cursor-pointer hover:opacity-90 active:scale-[0.98]"
+                          className="w-full h-full text-center whitespace-nowrap rounded-lg px-2 py-2 tab-num transition cursor-pointer hover:opacity-90 active:scale-[0.98]"
                           style={{
                             background:
                               alpha > 0
@@ -1040,7 +1048,7 @@ export const DayTimeHeatmap: React.FC<{
                               ? "var(--spark-text-secondary)"
                               : "var(--spark-text)",
                           }}
-                          title={`${day} ${part}: ${cell.recaps} ${cell.recaps === 1 ? "demo" : "demos"}${isLowSample ? " (low sample n<3)" : ""} · ${cell.sampled} sampled · ${cell.sold} sold${cell.conversionPct != null ? ` · ${cell.conversionPct}% conv` : ""}${cellSph != null ? ` · ${cellSph.toFixed(1)} samples/hr` : ""}`}
+                          title={`${day} ${part}: ${cell.recaps} ${cell.recaps === 1 ? "demo" : "demos"}${isLowSample ? " (fewer than 3)" : ""} · ${cell.sampled} sampled · ${cell.sold} sold${cell.conversionPct != null ? ` · ${cell.conversionPct}% conv` : ""}${cellSph != null ? ` · ${cellSph.toFixed(1)} samples/hr` : ""}`}
                         >
                           <div className="font-semibold text-[12px] leading-tight">{display}</div>
                           <div
@@ -1052,9 +1060,7 @@ export const DayTimeHeatmap: React.FC<{
                               opacity: isLowSample ? 0.9 : 0.78,
                             }}
                           >
-                            {isLowSample
-                              ? `n=${cell.recaps}`
-                              : `${cell.recaps} demos`}
+                            {cell.recaps} {cell.recaps === 1 ? "demo" : "demos"}
                           </div>
                         </button>
                       ) : (
@@ -1077,7 +1083,7 @@ export const DayTimeHeatmap: React.FC<{
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollTable>
 
       {selectedCell ? (
         <div
@@ -1214,7 +1220,7 @@ export const FieldEfficiencySkeleton: React.FC = () => (
         ))}
       </div>
     </div>
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4">
       {[0, 1].map((col) => (
         <div key={col} className="spark-card p-5 space-y-2.5">
           <div className="flex items-center justify-between">
@@ -1273,6 +1279,18 @@ const Body: React.FC<{
     { fetchPolicy: "store-and-network" },
   );
   const eff = data.tenantFieldEfficiency;
+  const overallConversionPct = eff?.total.conversionPct ?? null;
+  const overallUnitsPerDemo =
+    eff && eff.total.recaps > 0
+      ? Math.round((eff.total.sold / eff.total.recaps) * 10) / 10
+      : null;
+  useFoldNumber(
+    eff && eff.total.hours > 0
+      ? `${samplesPerHourText(eff.total)} samples per staffed hour`
+      : overallUnitsPerDemo != null
+        ? `${overallUnitsPerDemo.toFixed(1)} units sold per activation`
+        : null,
+  );
   const hasAnyTimingData = Boolean(
     eff &&
       (eff.total.recaps > 0 ||
@@ -1294,14 +1312,6 @@ const Body: React.FC<{
   const stores = eff.topStores.map(cleanRates);
   const headline =
     eff.headline.trim() || efficiencyHeadline(weekdays, dayparts) || "";
-  const overallConversionPct =
-    eff.total.sampled > 0
-      ? Math.round((eff.total.sold / eff.total.sampled) * 1000) / 10
-      : null;
-  const overallUnitsPerDemo =
-    eff.total.recaps > 0
-      ? Math.round((eff.total.sold / eff.total.recaps) * 10) / 10
-      : null;
   return (
     <>
       <DayTimeHeatmap
@@ -1318,13 +1328,13 @@ const Body: React.FC<{
             <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
               {samplesPerHourText(eff.total)}
             </p>
-            <p className="label-mini mt-1">Samples per staffed hour</p>
+            <p className="text-xs mt-1 text-spark-meta">Samples per staffed hour</p>
           </div>
           <div>
             <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
               {unitsPerHourText(eff.total)}
             </p>
-            <p className="label-mini mt-1">Units sold per staffed hour</p>
+            <p className="text-xs mt-1 text-spark-meta">Units sold per staffed hour</p>
           </div>
           {headline ? <p className="text-sm max-w-md">{headline}</p> : null}
         </div>
@@ -1336,7 +1346,9 @@ const Body: React.FC<{
                 <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
                   {overallConversionPct.toFixed(1)}%
                 </p>
-                <p className="label-mini mt-1">Overall conversion</p>
+                <p className="text-xs mt-1 text-spark-meta">
+                  Conversion, {soldOfCounted(eff.total.conversionSold, eff.total.conversionBase)}
+                </p>
               </div>
             ) : null}
             {overallUnitsPerDemo != null ? (
@@ -1344,7 +1356,7 @@ const Body: React.FC<{
                 <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
                   {overallUnitsPerDemo.toFixed(1)}
                 </p>
-                <p className="label-mini mt-1">Units sold per activation</p>
+                <p className="text-xs mt-1 text-spark-meta">Units sold per activation</p>
               </div>
             ) : null}
           </div>
@@ -1356,7 +1368,7 @@ const Body: React.FC<{
         </div>
       )}
       {weekdays.length > 0 || dayparts.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4">
           {weekdays.length > 0 ? (
             <EfficiencyTable
               title="By day of week"
@@ -1396,6 +1408,7 @@ const Body: React.FC<{
             soldColumnLabel="Units sold"
             showHourlyRates={hasHours}
             cleanStoreLabels
+            totalLabel={stores.length === 1 ? "This store" : `These ${stores.length} stores`}
             tenantId={props.tenantId}
             startDate={props.startDate}
             endDate={props.endDate}
@@ -1448,11 +1461,10 @@ const FieldEfficiencySection: React.FC<{
   hideRebook?: boolean;
 }> = (props) => (
   <div>
-    <h3 className="display font-bold mb-1" style={{ letterSpacing: "-0.02em" }}>
-      What works best
-    </h3>
-    <p className="text-sm mb-3" style={meta}>
-      Conversion, velocity, and staffed-hour efficiency by day, time, and store.
+    <h2 className="spark-section-title" data-fold-title>What works best</h2>
+    <p className="spark-section-note mb-4">
+      Conversion and units sold by day, time and store. Conversion counts retail and on-premise
+      recaps only, as in the results above.
     </p>
     <Suspense fallback={<FieldEfficiencySkeleton />}>
       <Body {...props} />

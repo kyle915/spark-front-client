@@ -17,8 +17,8 @@ describe("rampColor", () => {
   });
 
   it("puts the top of the ramp on its last stop", () => {
-    expect(rampColor(1, "light")).toBe("#0d366b");
-    expect(rampColor(0, "light")).toBe("#86b6ef");
+    expect(rampColor(1, "light")).toBe("#233a06");
+    expect(rampColor(0, "light")).toBe("#a7ba89");
   });
 
   it("never matches the no-activity fill", () => {
@@ -44,9 +44,9 @@ describe("rampPosition", () => {
 });
 
 describe("labelInk", () => {
-  it("uses white on the darkest blue and ink on the lightest", () => {
-    expect(labelInk("#0d366b")).toBe("#ffffff");
-    expect(labelInk("#b7d3f6")).toBe("#14160f");
+  it("uses white on the darkest step and ink on the lightest", () => {
+    expect(labelInk("#233a06")).toBe("#ffffff");
+    expect(labelInk("#a7ba89")).toBe("#14160f");
   });
 });
 

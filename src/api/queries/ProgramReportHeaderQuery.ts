@@ -28,6 +28,10 @@ export const ProgramReportHeaderQuery = graphql`
         brandAwarenessBase
         purchaseIntentBase
       }
+      performanceInsights {
+        willingToPurchase
+        knewAboutBrand
+      }
     }
     priorDashboard: eventDashboard(filters: $priorFilters)
       @include(if: $comparePrior) {
@@ -38,6 +42,10 @@ export const ProgramReportHeaderQuery = graphql`
         purchaseIntent
         brandAwarenessBase
         purchaseIntentBase
+      }
+      performanceInsights {
+        willingToPurchase
+        knewAboutBrand
       }
     }
     tenantChannelSplit(
@@ -52,6 +60,7 @@ export const ProgramReportHeaderQuery = graphql`
       onpremRecaps
       fieldRecaps
       totalRecaps
+      totalEvents
       storeEvents
       storeSampled
       storeUnitsSold

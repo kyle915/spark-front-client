@@ -1,4 +1,5 @@
 /** Pure helpers for the program report's "From the field" photos. */
+import { spellingKey } from "@/lib/placeNames";
 
 export type FieldPhotoView = "best" | "all";
 
@@ -31,11 +32,12 @@ export const bestPhotoCaption = (p: BestPhoto): string => {
 export type StopPhoto = {
   url: string;
   store: string;
+  state: string;
   eventDate: string;
 };
 
 /**
- * One frame per store and date for Best photos. Later frames of the same
+ * One frame per store, state and date for Best photos. Later frames of the same
  * stop are returned separately so All photos can show them.
  * A photo with no store is its own stop.
  */
@@ -46,9 +48,11 @@ export function onePhotoPerStop<T extends StopPhoto>(
   const best: T[] = [];
   const rest: T[] = [];
   photos.forEach((photo, index) => {
-    const store = cleanStore(photo.store).toLowerCase();
+    const store = spellingKey(cleanStore(photo.store));
     const day = (photo.eventDate || "").slice(0, 10);
-    const key = store ? `${store}|${day}` : `nostore:${photo.url || index}`;
+    const key = store
+      ? `${store}|${photo.state.trim().toUpperCase()}|${day}`
+      : `nostore:${photo.url || index}`;
     if (seen.has(key)) rest.push(photo);
     else {
       seen.add(key);

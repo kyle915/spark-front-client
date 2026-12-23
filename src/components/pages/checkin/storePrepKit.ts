@@ -50,6 +50,9 @@ export type StorePrepKit = {
   storePlaybook?: StorePlaybook | null;
   idealSetupImageUrl?: string | null;
   idealSetupNote?: string;
+  /** False once Spark can no longer make the spoken brief. Older servers
+   * don't send it, which means the button still works. */
+  audioAvailable?: boolean;
 };
 
 function asString(value: unknown): string {

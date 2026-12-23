@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { programLinkUrl, programStats, shareStatusLine } from "./programShare";
+import {
+  programLinkUrl,
+  programMarketCounts,
+  programStats,
+  shareStatusLine,
+} from "./programShare";
 
 const totals = {
-  activations: 42,
-  events: 60,
+  activations: 60,
+  events: 42,
   consumersReached: 12400,
   samplesDistributed: 0,
   productsSold: 980,
@@ -13,7 +18,7 @@ const totals = {
 describe("public program page", () => {
   it("formats the tiles and leaves out figures that were never recorded", () => {
     expect(programStats(totals)).toEqual([
-      { label: "Activations", value: "42" },
+      { label: "Events", value: "42" },
       { label: "Consumers reached", value: "12,400" },
       { label: "Products sold", value: "980" },
       { label: "State", value: "1" },
@@ -23,6 +28,26 @@ describe("public program page", () => {
   it("pluralises states", () => {
     const stats = programStats({ ...totals, states: 7 });
     expect(stats.at(-1)).toEqual({ label: "States", value: "7" });
+  });
+
+  it("counts events per state, and says so when only recaps are known", () => {
+    const markets = [
+      { state: "TX", activations: 40, events: 28 },
+      { state: "CA", activations: 20, events: 14 },
+    ];
+    expect(programMarketCounts({ totals, markets })).toEqual({
+      unit: "events",
+      markets: [
+        { state: "TX", count: 28, recaps: 40 },
+        { state: "CA", count: 14, recaps: 20 },
+      ],
+      total: 42,
+    });
+    const recapsOnly = markets.map(({ state, activations }) => ({ state, activations }));
+    const counted = programMarketCounts({ totals, markets: recapsOnly });
+    expect(counted.unit).toBe("approved recaps");
+    expect(counted.markets[0].count).toBe(40);
+    expect(counted.total).toBe(60);
   });
 
   it("builds the public link", () => {

@@ -108,14 +108,12 @@ function StorePlaybookCheatSheet({
       >
         <span
           style={{
-            fontSize: 12,
-            fontWeight: 800,
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
+            fontSize: 13,
+            fontWeight: 700,
             color: "#1c1917",
           }}
         >
-          Store Cheat Sheet
+          Store cheat sheet
         </span>
         {playbook && playbook.priorVisits > 0 ? (
           <span
@@ -174,6 +172,7 @@ function StorePlaybookCheatSheet({
           style={{
             margin: 0,
             paddingLeft: 18,
+            listStyle: "disc",
             display: "flex",
             flexDirection: "column",
             gap: 5,
@@ -233,6 +232,7 @@ export function StorePrepKitCard({
   const [audioSrc, setAudioSrc] = useState<string | null>(null);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioErr, setAudioErr] = useState("");
+  const [audioUnavailable, setAudioUnavailable] = useState(false);
   // Kit often arrives after identify (store chosen) while this card stays
   // mounted — open once when watch/high risk first shows up.
   const autoOpenedForRisk = useRef(riskWantsOpen);
@@ -281,7 +281,8 @@ export function StorePrepKitCard({
   }, [precacheSetupUrl]);
   if (!storePrepKitHasContent(kit) || !kit) return null;
 
-  const canPlayAudio = Boolean(origin && code && session);
+  const canPlayAudio =
+    Boolean(origin && code && session) && kit.audioAvailable !== false;
   const handlePlayPrepAudio = async () => {
     if (!origin || !code || !session || audioLoading) return;
     setAudioLoading(true);
@@ -302,7 +303,10 @@ export function StorePrepKitCard({
         message?: string;
       };
       const src = data.audioUrl || data.audioBase64 || null;
-      if (!res.ok || !data.available || !src) {
+      if (data.available === false) {
+        // Pressing again won't help, and the written brief is on this card.
+        setAudioUnavailable(true);
+      } else if (!res.ok || !data.available || !src) {
         setAudioErr(data.message || "Audio brief is unavailable right now.");
       } else {
         setAudioSrc(src);
@@ -342,7 +346,13 @@ export function StorePrepKitCard({
 
   return (
     <section style={{ ...card, marginBottom: 12 }} aria-label="Store prep kit">
-      {canPlayAudio ? (
+      {canPlayAudio && audioUnavailable ? (
+        <p style={{ ...helperText, margin: "0 0 10px" }}>
+          {lang === "es"
+            ? "El resumen en audio no está disponible en este momento. Los mismos detalles están escritos abajo."
+            : "The audio brief isn't available right now. The same details are written below."}
+        </p>
+      ) : canPlayAudio ? (
         <div style={{ marginBottom: 10, display: "flex", flexDirection: "column", gap: 6 }}>
           <button
             type="button"
@@ -350,8 +360,8 @@ export function StorePrepKitCard({
             onClick={() => void handlePlayPrepAudio()}
             style={{
               width: "100%",
-              minHeight: 40,
-              borderRadius: 10,
+              minHeight: 44,
+              borderRadius: 8,
               border: "1px solid rgba(28, 25, 23, 0.16)",
               background: "#fafaf8",
               color: "#1c1917",
@@ -371,8 +381,8 @@ export function StorePrepKitCard({
                   ? "Preparando audio…"
                   : "Preparing audio brief…"
                 : lang === "es"
-                  ? "🔊 Escuchar resumen de la tienda (45s)"
-                  : "🔊 Listen to Store Prep Brief (45s)"}
+                  ? "Escuchar resumen de la tienda (45s)"
+                  : "Listen to the store prep brief (45s)"}
             </span>
           </button>
           {audioSrc ? (
@@ -411,7 +421,7 @@ export function StorePrepKitCard({
         >
           <div style={{ minWidth: 0 }}>
             <p style={title}>
-              {showPinnedPlaybook ? "Store Playbook" : "Store Prep Kit"}
+              {showPinnedPlaybook ? "Store playbook" : "Store prep kit"}
             </p>
             {!open ? (
               <p style={{ ...helperText, margin: "2px 0 0", color: "#57534e" }}>
@@ -441,7 +451,7 @@ export function StorePrepKitCard({
       ) : (
         <div style={{ minWidth: 0 }}>
           <p style={title}>
-            {showPinnedPlaybook ? "Store Playbook" : "Store Prep Kit"}
+            {showPinnedPlaybook ? "Store playbook" : "Store prep kit"}
           </p>
         </div>
       )}
@@ -521,14 +531,12 @@ export function StorePrepKitCard({
               >
                 <span
                   style={{
-                    fontSize: 12,
-                    fontWeight: 800,
-                    letterSpacing: "0.07em",
-                    textTransform: "uppercase",
+                    fontSize: 13,
+                    fontWeight: 700,
                     color: "#1c1917",
                   }}
                 >
-                  {lang === "es" ? "Montaje ideal de mesa" : "Ideal Table Setup"}
+                  {lang === "es" ? "Montaje ideal de mesa" : "Ideal table setup"}
                 </span>
                 <span
                   style={{
@@ -606,7 +614,7 @@ export function StorePrepKitCard({
               }}
             >
               <strong style={{ fontSize: 14 }}>
-                {lang === "es" ? "Montaje ideal de la mesa" : "Ideal Tasting Table Setup"}
+                {lang === "es" ? "Montaje ideal de la mesa" : "Ideal tasting table setup"}
               </strong>
               <button
                 type="button"

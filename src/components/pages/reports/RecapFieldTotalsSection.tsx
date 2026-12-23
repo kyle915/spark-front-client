@@ -5,6 +5,7 @@ import { TenantRecapFieldTotalsQuery } from "@/api/queries/TenantRecapFieldTotal
 import type { TenantRecapFieldTotalsQuery as QueryType } from "@api/queries/__generated__/TenantRecapFieldTotalsQuery.graphql";
 import { SetBoothDayCountingMutation } from "@/api/mutations/SetBoothDayCountingMutation";
 import type { SetBoothDayCountingMutation as MutationType } from "@api/mutations/__generated__/SetBoothDayCountingMutation.graphql";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
 import {
@@ -19,6 +20,7 @@ import {
   sampledPartsIntro,
 } from "./recapFieldTotals";
 import { useConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
+import ProgramTotals, { TotalsNotLoaded } from "./ProgramTotals";
 
 const SHOW_FIRST = 8;
 
@@ -143,7 +145,7 @@ const Body: React.FC<Props> = ({ tenantId, startDate, endDate, states, chains })
 
   return (
     <>
-      <p className="text-sm mb-3" style={{ color: "var(--spark-text-meta)" }}>
+      <p className="spark-section-note mb-3">
         {countingBasisLine(perStoreDay)}
       </p>
       {isAdmin ? (
@@ -160,13 +162,13 @@ const Body: React.FC<Props> = ({ tenantId, startDate, endDate, states, chains })
           </p>
         )
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           {sections.map((sec) => {
             const all = open[sec.section];
             const shown = all ? sec.fields : sec.fields.slice(0, SHOW_FIRST);
             return (
               <section key={sec.section} className="spark-card p-5" aria-label={sec.section}>
-                <h4 className="label-mini mb-3">{sec.section}</h4>
+                <h3 className="spark-section-subtitle mb-3">{sec.section}</h3>
                 <dl className="m-0">
                   {shown.map((f) => (
                     <div
@@ -266,11 +268,34 @@ export const SampledQuestionNote: React.FC<Props> = (props) => {
   );
 };
 
+/** The totals, or a line that says they did not load with a way to ask again. */
+export const ProgramTotalsWithRetry: React.FC<Props> = (props) => {
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt((n) => n + 1);
+  return (
+    <ErrorBoundary
+      key={`${props.tenantId}|${props.startDate}|${props.endDate}|${attempt}`}
+      fallback={<TotalsNotLoaded onRetry={retry} />}
+    >
+      <Suspense
+        fallback={
+          attempt > 0 ? (
+            <p role="status" className="text-sm m-0 mb-4 text-spark-secondary">
+              Loading program totals…
+            </p>
+          ) : null
+        }
+      >
+        <ProgramTotals {...props} attempt={attempt} onRetry={retry} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+};
+
 const RecapFieldTotalsSection: React.FC<Props> = (props) => (
   <div>
-    <h3 className="display font-bold mb-1" style={{ letterSpacing: "-0.02em" }}>
-      All recap metrics
-    </h3>
+    <h2 className="spark-section-title mb-3" data-fold-title>All recap metrics</h2>
+    <ProgramTotalsWithRetry {...props} />
     <Suspense
       fallback={
         <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>

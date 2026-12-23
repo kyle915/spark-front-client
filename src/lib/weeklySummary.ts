@@ -117,7 +117,7 @@ const shortDate = (iso: string | null | undefined): string => {
     : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 };
 
-/** "Draft", "Reviewed by Sam…", or "Sent by Sam… on Nov 16". */
+/** "Draft", "Reviewed by Sam…", "Published automatically…", or "Sent by Sam… on Nov 16". */
 export function statusLine(summary: {
   status: string;
   reviewedByName?: string | null;
@@ -137,9 +137,22 @@ export function statusLine(summary: {
     return `Sent${who}${to}${when ? ` on ${when}` : ""}`;
   }
   if (summary.status !== "reviewed") return "Draft";
-  const who = summary.reviewedByName ? ` by ${summary.reviewedByName}` : "";
+  // Reviewed with no reviewer means the scheduled run published it.
+  const who = summary.reviewedByName
+    ? `Reviewed by ${summary.reviewedByName}`
+    : "Published automatically";
   const when = shortDate(summary.reviewedAt);
-  return `Reviewed${who}${when ? ` on ${when}` : ""}`;
+  return `${who}${when ? ` on ${when}` : ""}`;
+}
+
+/** A summary as the brand reads it: the text without the notes meant for staff. */
+export function withoutStaffNotes(text: string, notes: ReadonlyArray<string>): string {
+  return notes
+    .reduce((rest, note) => (note.trim() ? rest.replace(note.trim(), "") : rest), text)
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.replace(/ {2,}/g, " ").trim())
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /** "Compiled from approved recaps on Nov 16. Edited since." */

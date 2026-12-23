@@ -83,12 +83,12 @@ function isSafeHttpUrl(url: string | null | undefined): boolean {
 
 type QueueFilter = "pending" | "expiring" | "expired" | "all";
 
+// Spark no longer accepts government IDs or driver's licenses, so they are not
+// offered as a filter. Any filed before that still show under all types.
 const DOC_TYPES: Array<{ value: string; label: string }> = [
   { value: "", label: "All credential types" },
   { value: "alcohol_cert", label: "Alcohol Server Cert" },
   { value: "food_handler", label: "Food Handler Card" },
-  { value: "government_id", label: "Government ID" },
-  { value: "drivers_license", label: "Driver's License" },
   { value: "certification", label: "Certification" },
   { value: "other", label: "Other" },
 ];

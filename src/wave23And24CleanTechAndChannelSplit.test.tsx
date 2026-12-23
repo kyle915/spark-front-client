@@ -11,7 +11,7 @@ import {
   resolveApprovalListKey,
   resolveQuickReasonShortcut,
 } from "./components/pages/approvals/clientApprovalTriage";
-import { hasLiveProgramSignals } from "./components/pages/client-dashboard/SparkClientDashboard";
+import { hasLiveProgramSignals } from "./components/pages/dashboard-event/programSummary";
 import { formatAskSparkForSlack } from "./components/ai/AskSparkGroundingBar";
 import { buildPortfolioExecutiveBrief } from "./components/pages/portfolio/SparkPortfolio";
 import {
@@ -140,6 +140,7 @@ describe("Wave 23 — Clean-Tech Shell, Layouts & Fast Workflows", () => {
       startDate: "2026-11-01",
       endDate: "2026-12-01",
       totalRecapsApproved: 10,
+      totalConversionBase: 1000,
       totalConsumersSampled: 1000,
       totalUnitsSold: 264,
       overallConversionPct: 26.4,
@@ -154,9 +155,12 @@ describe("Wave 23 — Clean-Tech Shell, Layouts & Fast Workflows", () => {
           tenantUuid: "u-1",
           tenantName: "Liquid Death",
           recapsApproved: 10,
+          eventsApproved: 9,
           consumersSampled: 1000,
           unitsSold: 264,
           conversionPct: 26.4,
+          conversionSold: 264,
+          conversionBase: 1000,
           spendAmount: 4000,
           budgetTarget: 5000,
           pacingPct: 80,
@@ -168,6 +172,10 @@ describe("Wave 23 — Clean-Tech Shell, Layouts & Fast Workflows", () => {
     });
     expect(brief).toContain("*Portfolio Executive Brief · 2026-11-01 → 2026-12-01*");
     expect(brief).toContain("Liquid Death");
+    expect(brief).toContain("9 events · 1,000 sampled · 264 units sold");
+    expect(brief).toContain(
+      "26.4% retail and on-premise conversion, of 1,000 counted for conversion",
+    );
   });
 });
 
@@ -185,6 +193,7 @@ describe("Wave 24 — Field Events vs. In-Store & On-Premise Channel Split", () 
       onpremRecaps: 6,
       fieldRecaps: 5,
       totalRecaps: 25,
+      totalEvents: 25,
       storeEvents: 20,
       storeSampled: 1400,
       storeUnitsSold: 380,

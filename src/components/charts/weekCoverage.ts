@@ -1,7 +1,9 @@
+import type { StageUnit } from "./weeklyStageSeries";
+
 export interface WeekCoverage {
   from: string;
   to: string;
-  /** Fewer than seven days of this week fall inside the range so far. */
+  /** Not every day of this week or month falls inside the range so far. */
   partial: boolean;
 }
 
@@ -12,16 +14,25 @@ const parse = (ymd: string) => {
   return new Date(y, m - 1, d);
 };
 
-/** Which days of a Monday-to-Sunday bar are inside the selected range, up to today. */
+/** The Sunday of a week, or the last day of a month. */
+export function periodEnd(start: string, unit: StageUnit): string {
+  const day = parse(start);
+  return toYmd(
+    unit === "month"
+      ? new Date(day.getFullYear(), day.getMonth() + 1, 0)
+      : new Date(day.getFullYear(), day.getMonth(), day.getDate() + 6),
+  );
+}
+
+/** Which days of a bar's week or month are inside the selected range, up to today. */
 export function weekCoverage(
   weekStart: string,
   rangeStart: string,
   rangeEnd: string,
   today: Date = new Date(),
+  unit: StageUnit = "week",
 ): WeekCoverage {
-  const sunday = parse(weekStart);
-  sunday.setDate(sunday.getDate() + 6);
-  const weekEnd = toYmd(sunday);
+  const weekEnd = periodEnd(weekStart, unit);
   // YYYY-MM-DD strings compare in date order.
   const from = rangeStart > weekStart && rangeStart <= weekEnd ? rangeStart : weekStart;
   const last = [weekEnd, rangeEnd, toYmd(today)].filter((day) => day >= from).sort()[0];

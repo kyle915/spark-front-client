@@ -12,6 +12,30 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-22s118o",
+    date: "December 22, 2026",
+    title: "Long Drink shifts, photos and brand logos",
+    staffOnly: true,
+    items: [
+      "On the dashboard, a confirmed Long Drink shift now says \"Confirmed, waiting for check-in\" until it starts. It is flagged only if nobody has checked in by then.",
+      "Uploading a brand logo on the Theme page works again, and saved logos no longer disappear after a while.",
+      "A photo you add to a recap shows right away and still opens after you save.",
+    ],
+  },
+  {
+    id: "2026-12-22s117o",
+    date: "December 22, 2026",
+    title: "AI spending limits, and newer AI models",
+    staffOnly: true,
+    items: [
+      "AI spending is now broken down by feature, model and brand in Settings. At $5 in 24 hours, staff get an email and background jobs pause. At $10, every AI feature pauses until spending drops.",
+      "Spark moved off the OpenAI models that close in January and February.",
+      "Ambassador logins can change only their own work: their profile, shifts, clock times and recaps. They can no longer change a brand's jobs, plans or forms, or download its data.",
+      "Comments from web check-in recaps are read again, starting with recaps filed from December 22.",
+      "The spoken store brief on the check-in page goes away when its voice model closes in January. The written brief stays.",
+    ],
+  },
+  {
     id: "2026-12-22s116o",
     date: "December 22, 2026",
     title: "What clients and distributors see",
@@ -314,6 +338,10 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-22s118",
+  "2026-12-22s118o",
+  "2026-12-22s117o",
+  "2026-12-22s117",
   "2026-12-22s116o",
   "2026-12-22s116",
   "2026-12-21s115o",

@@ -11,7 +11,7 @@ import { OnShelfSummaryView } from "./OnShelfSummary";
 import { MonthlyTrendSection } from "@/components/ai/TenantKpiCharts";
 import { EfficiencyTable } from "@/components/pages/reports/FieldEfficiencySection";
 import { EventPnlView, type PnlRow } from "@/components/pages/pnl/SparkPnl";
-import { ActivationBreakdownView } from "@/components/pages/insights/SparkInsights";
+import { ActivationBreakdownView } from "@/components/pages/dashboard-event/ActivationBreakdown";
 import {
   analyzeChartTableTotals,
   buildChartTableCsv,
@@ -176,8 +176,8 @@ describe("sparkChart hover crosshair plugin & horizontal bar tooltip shares", ()
     ).toBe("240");
   });
 
-  it("wires hoverCrosshairPlugin into ConsumerCharts and TenantKpiCharts line charts", () => {
-    expect(readSrc("components/charts/ConsumerCharts.tsx")).toContain("hoverCrosshairPlugin");
+  it("wires hoverCrosshairPlugin into the weekly chart and TenantKpiCharts", () => {
+    expect(readSrc("components/charts/WeeklyPlot.tsx")).toContain("hoverCrosshairPlugin");
     expect(readSrc("components/ai/TenantKpiCharts.tsx")).toContain("hoverCrosshairPlugin");
   });
 });
@@ -537,8 +537,9 @@ describe("TenantKpiCharts, CommentInsights, OnShelfSummary & SparkInsights QoL u
     expect(html).toContain('role="progressbar"');
     expect(html).toContain('aria-valuenow="80"');
     expect(html).toContain('aria-valuenow="55"');
-    expect(html).toContain("var(--spark-lime)");
-    expect(html).toContain("var(--spark-orange)");
+    // A share is a reading, not a task, so neither bar is coloured.
+    expect(html).not.toContain("var(--spark-lime)");
+    expect(html).not.toContain("var(--spark-orange)");
   });
 
   it("renders percentage share labels and proportional hairline fill bars in ActivationBreakdown", () => {

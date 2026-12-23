@@ -25,15 +25,15 @@ vi.mock("@/hooks/useSparkRole", () => ({
 }));
 
 import {
-  formatConversionBaseNote,
   ProgramPerformanceStage,
   resolveDistinctEventCount,
 } from "@/components/charts/ProgramPerformanceStage";
+import { conversionBasePhrase } from "@/components/charts/programPerformanceHelpers";
 import { computeSnapshotHorizon } from "@/components/pages/client-dashboard/clientSnapshotHelpers";
 import {
-  computePerformanceDateWindow,
-  mapHorizonToInsightsRange,
-} from "@/components/pages/insights/SparkInsights";
+  computeProgramWindow,
+  periodFromKey,
+} from "@/components/pages/dashboard-event/programPeriod";
 import {
   buildReportsRange,
   mapHorizonToReportRangeKey,
@@ -62,8 +62,8 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
     mockUseLazyLoadQuery.mockReset();
   });
 
-  describe("1. Distinct events (`breakdown.events`) in ProgramPerformanceStage", () => {
-    it("queries events on both currentBreakdown and priorBreakdown in ProgramPerformanceStageQuery", () => {
+  describe("1. Distinct events with an approved recap in ProgramPerformanceStage", () => {
+    it("queries both event counts on this period and the prior one", () => {
       const querySrc = readSrc("src/api/queries/ProgramPerformanceStageQuery.ts");
       const currentIdx = querySrc.indexOf("currentBreakdown:");
       const priorIdx = querySrc.indexOf("priorBreakdown:");
@@ -74,48 +74,60 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
 
       const currentBlock = querySrc.slice(currentIdx, priorIdx);
       const priorBlock = querySrc.slice(priorIdx, convIdx);
-      expect(currentBlock).toContain("events");
-      expect(priorBlock).toContain("events");
+      for (const block of [currentBlock, priorBlock]) {
+        expect(block).toMatch(/\bevents\b/);
+        expect(block).toMatch(/\bapprovedEvents\b/);
+        expect(block).toMatch(/\bapprovedRecaps\b/);
+      }
     });
 
     it("resolves distinct event counts without letting multiple recaps inflate Events run", () => {
-      expect(resolveDistinctEventCount({ events: 10, recaps: 12 })).toBe(10);
-      expect(resolveDistinctEventCount({ events: 0, recaps: 0 })).toBe(0);
-      expect(resolveDistinctEventCount({ events: null, recaps: 14 })).toBe(14);
-      expect(resolveDistinctEventCount({ recaps: 9 })).toBe(9);
+      expect(resolveDistinctEventCount({ approvedEvents: 12 })).toBe(12);
+      expect(resolveDistinctEventCount({ approvedEvents: 0 })).toBe(0);
+      // Never falls back to recaps: those are a different count.
+      expect(resolveDistinctEventCount({ approvedEvents: null })).toBe(0);
       expect(resolveDistinctEventCount(null)).toBe(0);
     });
 
-    it("renders distinct Events run, across-recaps sub-note, units per demo, and Purchase Intent badge", () => {
+    it("prints events with an approved recap, and divides by the ones with a count", () => {
       mockUseLazyLoadQuery.mockReturnValue({
         currentBreakdown: {
           total: 835,
           recaps: 12,
-          events: 10,
+          events: 9,
+          approvedRecaps: 13,
+          approvedEvents: 10,
           storeCount: 8,
           stateCount: 3,
           byWeek: [
-            { weekStart: "2026-11-02", consumers: 410, recaps: 6 },
-            { weekStart: "2026-11-09", consumers: 425, recaps: 6 },
+            { weekStart: "2026-11-02", consumers: 410, recaps: 6, events: 6, approvedRecaps: 6, approvedEvents: 6 },
+            { weekStart: "2026-11-09", consumers: 425, recaps: 6, events: 6, approvedRecaps: 6, approvedEvents: 6 },
           ],
-          byStore: [{ label: "H-E-B #12", kind: "named", consumers: 320, recaps: 4 }],
-          byState: [{ label: "TX", kind: "named", consumers: 835, recaps: 12 }],
+          byStore: [{ label: "H-E-B #12", kind: "named", consumers: 320, recaps: 4, events: 3, approvedRecaps: 4, approvedEvents: 3 }],
+          byRetailer: [],
+          byState: [{ label: "TX", kind: "named", consumers: 835, recaps: 12, events: 9, approvedRecaps: 13, approvedEvents: 10 }],
         },
         priorBreakdown: {
           total: 600,
           recaps: 10,
-          events: 8,
+          events: 7,
+          approvedRecaps: 11,
+          approvedEvents: 8,
           storeCount: 6,
           stateCount: 2,
           byWeek: [
-            { weekStart: "2026-10-05", consumers: 300, recaps: 5 },
-            { weekStart: "2026-10-12", consumers: 300, recaps: 5 },
+            { weekStart: "2026-10-05", consumers: 300, recaps: 5, events: 5, approvedRecaps: 5, approvedEvents: 5 },
+            { weekStart: "2026-10-12", consumers: 300, recaps: 5, events: 5, approvedRecaps: 5, approvedEvents: 5 },
           ],
           byStore: [],
+          byRetailer: [],
           byState: [],
         },
         tenantConversionKpis: {
           sold: 674,
+          events: 9,
+          byWeek: [],
+          previousByWeek: [],
           engagements: 785,
           pct: 85.9,
           previousSold: 500,
@@ -144,30 +156,31 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
             sectionTitle="Program performance"
             purchaseIntent={{
               rate: "82%",
-              asked: "1,000",
+              asked: "of 1,000 people sampled where an answer was recorded",
               priorText: "prior 76% prior 30d",
             }}
           />
         </MemoryRouter>,
       );
 
-      // Events run uses distinct events (10), not recaps (12), and clarifies across 12 recaps
-      expect(html).toContain("across 12 recaps");
-      expect(html).toContain("12 approved recaps");
-      // Events run delta: 10 vs 8 = +25% (would be +20% if using recaps 12 vs 10)
+      // Events run is the 10 events with an approved recap, not the 9 with a sampled count
+      expect(html).toContain("across 13 approved recaps");
+      expect(html).toContain("from 12 of 13 approved recaps");
+      // 10 against 8 is +25%; the sampled base (9 against 7) would say +29%
       expect(html).toContain("+25%");
-      // With sales, units per demo replaces avg per event: 674 / 11 recaps
-      expect(html).toContain("61.3 per demo");
+      expect(html).not.toContain("+29%");
+      // Units per demo divides by the 9 events counted for sales: 674 / 9
+      expect(html).toContain("75 per demo");
       expect(html).not.toContain("Avg / event");
-      // Eligible conversion denominator note beside Conversion %
+      // The percent stands beside the two counts it is made from
       expect(html).toContain('data-testid="conversion-eligible-base-note"');
-      expect(html).toContain("674 sold / 785 samples");
-      expect(html).toContain("Retail &amp; on-premise demos only");
+      expect(html).toContain("674 sold of 785 counted for conversion");
       // Purchase Intent surfaced cleanly in the top header strip without altering the 4 KPI tabs
       expect(html).toContain('data-testid="stage-purchase-intent-badge"');
       expect(html).toContain("Purchase intent");
       expect(html).toContain("82%");
-      expect(html).toContain("1,000 asked");
+      expect(html).toContain("of 1,000 people sampled where an answer was recorded");
+      expect(html).not.toContain("asked");
       expect(html.match(/data-testid="fused-kpi-explainer-slot"/g)?.length).toBe(4);
       expect(html.match(/data-testid="fused-kpi-info-trigger"/g)?.length).toBe(1);
     });
@@ -179,7 +192,7 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
 
       // 30d -> 2026-10-30 through 2026-11-28 (30 inclusive dates)
       const home30 = computeSnapshotHorizon("30d", ref);
-      const perf30 = computePerformanceDateWindow("30d", ref);
+      const perf30 = computeProgramWindow(periodFromKey("30d"), ref);
       const report30 = buildReportsRange("30", "", "", ref);
       const helper30 = computeInclusiveTrailingWindow(30, ref);
       const prefetchStage30 = programPerformanceStageVariables("t-1", 30, undefined, ref);
@@ -204,7 +217,7 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
 
       // 90d -> 2026-08-31 through 2026-11-28 (90 inclusive dates)
       const home90 = computeSnapshotHorizon("90d", ref);
-      const perf90 = computePerformanceDateWindow("qtd", ref);
+      const perf90 = computeProgramWindow(periodFromKey("90d"), ref);
       const report90 = buildReportsRange("90", "", "", ref);
       const helper90 = computeInclusiveTrailingWindow(90, ref);
       const prefetchStage90 = programPerformanceStageVariables("t-1", 90, undefined, ref);
@@ -232,7 +245,7 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(prefetchConv90.endDate).toBe(home90.endDate);
 
       // 7d inclusive = 7 calendar dates (Nov 22..Nov 28)
-      const perf7 = computePerformanceDateWindow("7d", ref);
+      const perf7 = computeProgramWindow(periodFromKey("7d"), ref);
       expect(perf7.startDate).toBe("2026-11-22");
       expect(perf7.endDate).toBe("2026-11-28");
     });
@@ -247,32 +260,21 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
   });
 
   describe("3. Preserve selected reporting period across Overview → Performance & Program Report", () => {
-    it("maps shared Client Home horizons cleanly to InsightsBody and ProgramReportBody ranges", () => {
-      expect(mapHorizonToInsightsRange("30d")).toBe("30d");
-      expect(mapHorizonToInsightsRange("90d")).toBe("qtd");
-      expect(mapHorizonToInsightsRange("ytd")).toBe("ytd");
-      expect(mapHorizonToInsightsRange(undefined)).toBe("30d");
-
+    it("maps shared Client Home horizons cleanly to ProgramReportBody ranges", () => {
       expect(mapHorizonToReportRangeKey("30d")).toBe("30");
       expect(mapHorizonToReportRangeKey("90d")).toBe("90");
       expect(mapHorizonToReportRangeKey("ytd")).toBe("ytd");
       expect(mapHorizonToReportRangeKey(undefined)).toBeNull();
     });
 
-    it("passes initialRange={horizon} from SparkClientDashboard into both InsightsBody and ProgramReportBody", () => {
+    it("passes the picked dates from the shared page into ProgramReportBody", () => {
       const dash = readSrc(
-        "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
+        "src/components/pages/dashboard-event/ProgramDashboard.tsx",
       );
-      expect(dash).not.toContain("<InsightsBody");
-      expect(dash).toContain("initialRange={horizon}");
       expect(dash).not.toContain('label: "Performance"');
-      expect(dash).toContain(
-        "<ProgramReportBody embedded initialRange={horizon} fixedWindow={reportWindow} />",
+      expect(dash).toMatch(
+        /<ProgramReportBody\s+embedded\s+initialRange=\{period\.horizon\}\s+fixedWindow=\{reportWindow\}/,
       );
-
-      const insights = readSrc("src/components/pages/insights/SparkInsights.tsx");
-      expect(insights).toContain("initialRange?: SharedInsightsHorizon");
-      expect(insights).toContain("mapHorizonToInsightsRange(initialRange)");
 
       const reports = readSrc("src/components/pages/reports/SparkReports.tsx");
       expect(reports).toContain("initialRange?: SharedReportHorizon");
@@ -282,71 +284,17 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
   });
 
   describe("4. Eligible conversion population clarity beside Conversion %", () => {
-    it("says the base is samples, which can be more than people sampled", () => {
-      expect(
-        formatConversionBaseNote({
-          sold: 674,
-          convEngagements: 785,
-          totalSampled: 835,
-        }),
-      ).toEqual({
-        tileNote: "674 sold / 785 samples",
-        exclusionNote: "Retail & on-premise demos only",
-      });
-
-      expect(
-        formatConversionBaseNote({
-          sold: 100,
-          convEngagements: 200,
-          totalSampled: 201,
-        }),
-      ).toEqual({
-        tileNote: "100 sold / 200 samples",
-        exclusionNote: "Retail & on-premise demos only",
-      });
-
-      expect(
-        formatConversionBaseNote({
-          sold: 458,
-          convEngagements: 2049,
-          totalSampled: 1794,
-        }),
-      ).toEqual({
-        tileNote: "458 sold / 2,049 samples",
-        exclusionNote: "Counts samples, and one person can take several",
-      });
-
-      expect(
-        formatConversionBaseNote({
-          sold: 674,
-          convEngagements: 785,
-          totalSampled: 785,
-        }),
-      ).toEqual({
-        tileNote: "674 ÷ 785",
-        exclusionNote: null,
-      });
-
-      expect(
-        formatConversionBaseNote({
-          sold: 0,
-          convEngagements: 0,
-          totalSampled: 500,
-        }),
-      ).toEqual({
-        tileNote: "retail & on-premise",
-        exclusionNote: null,
-      });
+    it("says what the percent is made from, in one phrase", () => {
+      expect(conversionBasePhrase(701, 3393)).toBe("701 sold of 3,393 counted for conversion");
     });
 
-    it("wires eligible tastings population banner in ProgramPerformanceStage and PeriodConversionSupport in SparkReports", () => {
+    it("keeps the base beside the percent on the stage, and in SparkReports", () => {
       const stageSrc = readSrc("src/components/charts/ProgramPerformanceStage.tsx");
-      expect(stageSrc).toContain('data-testid="conversion-eligible-population-banner"');
       expect(stageSrc).toContain('data-testid="conversion-eligible-base-note"');
 
       const reportsSrc = readSrc("src/components/pages/reports/SparkReports.tsx");
-      expect(reportsSrc).toContain("Counts samples, and one person can take several");
-      expect(reportsSrc).toContain("Retail & on-premise demos only");
+      expect(reportsSrc).toContain("soldOfCounted(sold, sampled)");
+      expect(reportsSrc).toContain("infoTip={CONVERSION_TIP}");
     });
   });
 
@@ -474,38 +422,50 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       expect(fullHtml).toContain("Next week adds 8 scheduled demos");
     });
 
-    it("orders Client Home Overview in the exact 6-section executive hierarchy", () => {
+    it("runs one page in one order: dates, needs you, today, summary, chart, goal, repeat visits, photos, coming up, report, staff only", () => {
       const dash = readSrc(
+        "src/components/pages/dashboard-event/ProgramDashboard.tsx",
+      );
+      const results = dash.slice(
+        dash.indexOf("const stage = ("),
+        dash.indexOf("const presentRange = ("),
+      );
+      const page = dash.slice(dash.lastIndexOf("return ("));
+      const inOrder = (src: string, marks: string[]) => {
+        const at = marks.map((mark) => src.indexOf(mark));
+        expect(at.every((i) => i > 0), marks[at.indexOf(-1)]).toBe(true);
+        expect([...at].sort((a, b) => a - b)).toEqual(at);
+      };
+
+      inOrder(results, [
+        'data-testid="client-home-plain-summary"',
+        "<ProgramPerformanceStage",
+        "<PaceToGoalHero",
+        "<RepeatVisitLine",
+        "<ClientFieldProofStrip",
+        "<WeekAheadPanel",
+      ]);
+      inOrder(page, [
+        'aria-label="Overview date horizon"',
+        "{needsYou(context)}",
+        "{today?.(context)}",
+        "{stage}",
+        'id="client-program-report"',
+        "staffOnly(context)",
+      ]);
+
+      const client = readSrc(
         "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
       );
-
-      const overviewStart = dash.indexOf("const overviewContent = (");
-      const reportTabStart = dash.indexOf('id="client-program-report"');
-      expect(overviewStart).toBeGreaterThan(0);
-      expect(reportTabStart).toBeGreaterThan(overviewStart);
-
-      const overviewBlock = dash.slice(overviewStart, reportTabStart);
-
-      const idxTopBar = overviewBlock.indexOf('aria-label="Overview date horizon"');
-      const idxSummary = overviewBlock.indexOf('data-testid="client-home-plain-summary"');
-      const idxDecision = overviewBlock.indexOf('data-testid="client-home-needs-decision"');
-      const idxProof = overviewBlock.indexOf("<ClientFieldProofStrip");
-      const idxStage = overviewBlock.indexOf("<ProgramPerformanceStage");
-      const idxWeekAhead = overviewBlock.indexOf("<WeekAheadPanel");
-
-      expect(idxTopBar).toBeGreaterThan(0);
-      expect(idxSummary).toBeGreaterThan(idxTopBar);
-      expect(idxDecision).toBeGreaterThan(idxSummary);
-      expect(idxStage).toBeGreaterThan(idxDecision);
-      expect(idxProof).toBeGreaterThan(idxStage);
-      expect(idxWeekAhead).toBeGreaterThan(idxProof);
-      expect(overviewBlock).not.toContain("ClientRecommendedActionsWorkbench");
-      expect(overviewBlock).not.toContain("BrandOnboardingProgressCard");
-      expect(overviewBlock).not.toContain("WeeklySummaryCard");
-      expect(overviewBlock).not.toContain("ProgramPacingBar");
-      expect(overviewBlock).not.toContain("HappeningTodayBanner");
-      expect(overviewBlock).not.toContain("counts.recapsDue");
-      expect(dash).not.toContain("BrandOnboardingProgressCard");
+      expect(client).toContain('data-testid="client-home-needs-decision"');
+      for (const src of [dash, client]) {
+        expect(src).not.toContain("ClientRecommendedActionsWorkbench");
+        expect(src).not.toContain("BrandOnboardingProgressCard");
+        expect(src).not.toContain("<WeeklySummaryCard");
+        expect(src).not.toContain("ProgramPacingBar");
+        expect(src).not.toContain("HappeningTodayBanner");
+      }
+      expect(client).not.toContain("counts.recapsDue");
     });
   });
 });

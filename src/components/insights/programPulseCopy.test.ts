@@ -25,8 +25,8 @@ describe("Program pulse copy helpers", () => {
       topSkus,
       totalSamples: 70,
     });
-    expect(line).toContain("53% conversion");
-    expect(line).toContain("46 sold ÷ 87 sampled");
+    expect(line).toContain("52.9% conversion");
+    expect(line).toContain("46 sold of 87 counted for conversion");
     expect(line).toContain("12 Retail demos");
     expect(line).toContain("5MG — Berry Blast");
     expect(line).not.toMatch(/%\s*ROI|invented/i);
@@ -67,5 +67,6 @@ describe("Program pulse copy helpers", () => {
       "Products purchased (Retail + On-Prem aggregate, not per SKU): 46",
     );
     expect(text).toContain("5MG — Berry Blast 60");
+    expect(text).toContain("52.9% · 46 sold of 87 counted for conversion");
   });
 });

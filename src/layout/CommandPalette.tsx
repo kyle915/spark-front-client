@@ -117,7 +117,7 @@ import {
 // eslint-disable-next-line react-refresh/only-export-components
 export { isNaturalLanguageQuestion };
 import { tenantMatchesQuery } from "./tenantPickerPrefs";
-import { useViewOnly } from "@/hooks/useViewOnly";
+import { useViewOnly, useViewOnlyPending } from "@/hooks/useViewOnly";
 import { viewOnlyPageKind } from "./viewOnlyPages";
 import { switchWorkspace } from "./workspaceSwitch";
 import { AMBASSADOR_APP_TOOLS_ENABLED } from "@/shared/ambassadorAppTools";
@@ -560,11 +560,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     tenantMeta?.requestUrlName,
   );
   const viewOnly = useViewOnly();
+  const viewOnlyPending = useViewOnlyPending();
   const [open, setOpen] = useState(initialOpen);
 
   useEffect(() => {
-    if (!open || !isClient || !token) {
-      if (!isClient) setCapabilities(null);
+    // A view-only login has no agency links, and the server turns its question down.
+    if (!open || !isClient || !token || viewOnly || viewOnlyPending) {
+      if (!isClient || viewOnly) setCapabilities(null);
       return;
     }
     let cancelled = false;
@@ -588,7 +590,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, isClient, token, tenantId, tenantUuid]);
+  }, [open, isClient, token, tenantId, tenantUuid, viewOnly, viewOnlyPending]);
 
   const showMultiAgencyLinks = shouldShowMultiAgencySidebarLinks({
     isClient,
@@ -708,6 +710,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
 
     setSavedViewEntries(localEntries);
+    if (viewOnlyPending) return;
     let cancelled = false;
 
     const loadRemote = async () => {
@@ -721,7 +724,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         )
           .toPromise()
           .catch(() => null),
-        tenantId
+        // The server turns this question down for a view-only login too.
+        tenantId && !viewOnly
           ? fetchQuery<SavedReportViewsQueryType>(
               environment,
               SavedReportViewsQuery,
@@ -793,7 +797,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, tenantId, user?.uuid, isClient]);
+  }, [open, tenantId, user?.uuid, isClient, viewOnly, viewOnlyPending]);
 
   // Single composite GraphQL search replacing 6 parallel queries per keystroke.
   const [searchBuckets, setSearchBuckets] = useState<SearchBuckets>(EMPTY_BUCKETS);

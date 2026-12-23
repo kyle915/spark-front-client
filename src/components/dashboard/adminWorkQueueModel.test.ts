@@ -3,12 +3,15 @@ import {
   buildAdminWorkQueue,
   discardableVisibleItems,
   extractBrandOptions,
-  extractTypeFilterOptions,
+  failedQueueStages,
   filterQueueItems,
   formatQueueAge,
   groupProblemLabel,
   groupQueueItems,
+  QUEUE_STAGES,
+  queueScopeLabel,
   splitNotice,
+  summarizeQueueStages,
 } from "./adminWorkQueueModel";
 import type { BoardAssignee, BoardShift } from "./todayAttention";
 import type {
@@ -404,65 +407,138 @@ describe("sorting, wording, filtering, and discardableVisibleItems", () => {
     }
   });
 
-  it("filters by brand and type, hides 0-count type chips, and isolates discardable visible items", () => {
+  it("filters by brand and stage, counts work rather than rows, and isolates discardable visible items", () => {
     const items = buildAdminWorkQueue({
-      today: [
-        shift({
-          eventUuid: "ev-1",
-          brandName: "Torch THC",
-          assigned: [],
-        }),
-      ],
+      today: [shift({ eventUuid: "ev-1", brandName: "Torch THC", assigned: [] })],
       yesterday: [],
       attentionNotices: [
         notice({ bucket: "missing_recaps", refId: "mr-1", title: "Recap 1" }),
         notice({ bucket: "receipt_checks", refId: "rc-1", title: "Receipt 1" }),
       ],
       opsTriage: triagePayload([
-        triageBrand({
-          uuid: "uuid-ld",
-          name: "Liquid Death",
-          pendingReceipts: 2,
-        }),
+        triageBrand({ uuid: "uuid-ld", name: "Liquid Death", pendingReceipts: 2 }),
       ]),
       activeTenantUuid: "uuid-torch",
       activeBrandName: "Torch THC",
       now: NOW,
     });
 
-    const brands = extractBrandOptions(items);
-    expect(brands.map((b) => [b.label, b.count])).toEqual([
-      ["Liquid Death", 1],
+    expect(extractBrandOptions(items).map((b) => [b.label, b.count])).toEqual([
+      ["Liquid Death", 2],
       ["Torch THC", 3],
     ]);
 
-    const allTypes = extractTypeFilterOptions(items, "all");
-    expect(allTypes.every((t) => t.count > 0)).toBe(true);
-    expect(allTypes.map((t) => t.type)).toEqual([
-      "unbooked",
-      "missing_recap",
-      "receipt_check",
-      "receipt",
-    ]);
-
-    const ldTypes = extractTypeFilterOptions(items, "id:uuid-ld");
-    expect(ldTypes.map((t) => t.type)).toEqual(["receipt"]);
-
     const torchVisible = filterQueueItems(items, {
       brandFilter: "id:uuid-torch",
-      typeFilter: "all",
+      stage: "all",
     });
     expect(torchVisible).toHaveLength(3);
     expect(discardableVisibleItems(torchVisible).map((i) => i.key)).toEqual([
       "notice:missing_recaps:mr-1",
       "notice:receipt_checks:rc-1",
     ]);
+    expect(
+      filterQueueItems(items, { brandFilter: "all", stage: "receipts" }).map((i) => i.type),
+    ).toEqual(["receipt_check", "receipt"]);
 
     const ldVisible = filterQueueItems(items, {
       brandFilter: "id:uuid-ld",
-      typeFilter: "all",
+      stage: "all",
     });
     expect(discardableVisibleItems(ldVisible)).toHaveLength(0);
+  });
+});
+
+describe("queue stages", () => {
+  const base = {
+    today: [],
+    yesterday: [],
+    activeTenantUuid: "uuid-torch",
+    activeBrandName: "Torch THC",
+    now: NOW,
+  };
+
+  it("keeps every stage in the row, says Clear at zero, and flags only what is past its limit", () => {
+    const stages = summarizeQueueStages(
+      buildAdminWorkQueue({
+        ...base,
+        opsTriage: triagePayload([
+          triageBrand({ pendingApprovals: 4, overdueApprovals72h: 1, recapsNeedsReview: 3 }),
+        ]),
+      }),
+    );
+    expect(stages.map((s) => s.label)).toEqual([
+      "Requests",
+      "Staffing",
+      "On shift",
+      "Missing recaps",
+      "Recap review",
+      "Receipts",
+      "Rebooks",
+    ]);
+    const by = new Map(stages.map((s) => [s.key, s]));
+    expect(by.get("requests")).toMatchObject({ count: 4, overdue: true, line: "1 over 72 hours" });
+    expect(by.get("recap_review")).toMatchObject({ count: 3, overdue: false, line: "To approve" });
+    expect(by.get("rebooks")).toMatchObject({ count: 0, overdue: false, line: "Clear" });
+  });
+
+  it("puts every kind of work in exactly one stage", () => {
+    const types = QUEUE_STAGES.flatMap((s) => s.types);
+    expect(new Set(types).size).toBe(types.length);
+  });
+
+  it("counts everything the server knows about, not only the five notices it sends", () => {
+    const items = buildAdminWorkQueue({
+      ...base,
+      attentionNotices: [notice({ refId: "mr-1" }), notice({ refId: "mr-2" })],
+      noticeTotals: { missing_recaps: 9 },
+    });
+    expect(summarizeQueueStages(items).find((s) => s.key === "missing_recaps")?.count).toBe(9);
+    expect(items.find((i) => i.key === "notice:missing_recaps:rest")?.issue).toBe(
+      "7 more missing recaps",
+    );
+  });
+
+  it("says a stage did not load instead of calling it clear", () => {
+    const failed = failedQueueStages({ live: true, requests: false, notices: false, ops: false });
+    const stages = summarizeQueueStages([], failed);
+    expect(stages.filter((s) => s.count === null).map((s) => s.key)).toEqual([
+      "staffing",
+      "on_shift",
+    ]);
+    expect(stages.find((s) => s.key === "on_shift")?.line).toBe("Did not load");
+    expect(stages.find((s) => s.key === "rebooks")?.line).toBe("Clear");
+  });
+});
+
+describe("queueScopeLabel", () => {
+  const ops = (returned: number, withWork: number) =>
+    triagePayload(
+      Array.from({ length: returned }, (_, i) => triageBrand({ uuid: `b-${i}` })),
+      { brandsWithWork: withWork },
+    );
+
+  it("says which part covers every brand and which covers the open one", () => {
+    expect(
+      queueScopeLabel({ isAdmin: true, brandName: "Torch THC", opsTriage: ops(2, 2), opsFailed: false }),
+    ).toBe(
+      "Requests, walk-ups, recap review and rebate receipts: every brand. Everything else: Torch THC only.",
+    );
+    expect(
+      queueScopeLabel({ isAdmin: true, brandName: "", opsTriage: ops(2, 2), opsFailed: false }),
+    ).toBe("Every brand");
+  });
+
+  it("does not claim every brand when some were cut off or did not load", () => {
+    expect(
+      queueScopeLabel({ isAdmin: true, brandName: "", opsTriage: ops(3, 8), opsFailed: false }),
+    ).toBe("The 3 most urgent of 8 brands with work");
+    expect(
+      queueScopeLabel({ isAdmin: true, brandName: "Torch THC", opsTriage: null, opsFailed: true }),
+    ).toBe("Torch THC only. The other brands did not load.");
+    expect(
+      queueScopeLabel({ isAdmin: false, brandName: "Torch THC", opsTriage: null, opsFailed: false }),
+    ).toBe("Torch THC only");
   });
 });
 

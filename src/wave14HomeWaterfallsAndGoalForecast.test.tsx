@@ -22,10 +22,10 @@ vi.mock("@/hooks/useSparkRole", () => ({
 }));
 
 import {
-  buildSalesRowDrilldownHref,
   ProgramPerformanceStage,
   STAGE_KPI_INFO_TIPS,
 } from "@/components/charts/ProgramPerformanceStage";
+import { buildSalesRowDrilldownHref } from "@/components/charts/programPerformanceHelpers";
 import { ClientProgramSnapshot } from "@/components/pages/client-dashboard/ClientProgramSnapshot";
 import {
   formatForecastHitDate,
@@ -75,20 +75,19 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
       // Eliminates 2nd Relay waterfall on velocity view for non-7d ranges
       expect(stageSrc).toContain("default: m.WeeklyPlot");
       expect(stageSrc).toContain("<WeeklyPlot");
-      expect(stageSrc).toContain("breakdown={breakdown}");
-      expect(stageSrc).toContain("priorBreakdown={comparePrior ? priorBreakdown : null}");
+      expect(stageSrc).toContain("breakdown={breakdown ? { byWeek: trend.current } : null}");
+      expect(stageSrc).toContain("priorBreakdown={comparePrior && priorBreakdown ? { byWeek: trend.prior } : null}");
 
-      // Bar drill-downs on RankedBarList in SalesAndConversionStageBody
-      expect(stageSrc).toContain("onRowSelect={(row) =>");
-      expect(stageSrc).toContain("buildSalesRowDrilldownHref");
-      expect(stageSrc).toContain("/reports/sku-scorecard?sku=");
-      expect(stageSrc).toContain("/reports?chain=");
+      // Rows in the ranked lists open the store, the retailer or the product
+      const listsSrc = readSrc("src/components/charts/StageRankedLists.tsx");
+      expect(listsSrc).toContain("onRowSelect={(row) =>");
+      expect(listsSrc).toContain("buildSalesRowDrilldownHref");
 
-      // Explicit vs prior toggle pill defaulting to range !== "7d"
-      expect(stageSrc).toContain('data-testid="stage-compare-prior-toggle"');
+      // Comparing with the prior period sits in the chart's menu, on except for 7 days
+      expect(stageSrc).toContain('testId: "stage-compare-prior-toggle"');
       expect(stageSrc).toContain('range !== "7d"');
 
-      // Plain-English formula infoTips on all 5 KPI tabs + dry/festival note on Conversion %
+      // One plain formula per number
       expect(Object.keys(STAGE_KPI_INFO_TIPS)).toEqual([
         "sampled",
         "sold",
@@ -96,14 +95,15 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
         "activations",
         "avg",
       ]);
-      expect(STAGE_KPI_INFO_TIPS.conversion.toLowerCase()).toContain("dry");
-      expect(STAGE_KPI_INFO_TIPS.conversion.toLowerCase()).toContain("festival");
+      expect(STAGE_KPI_INFO_TIPS.conversion).toBe(
+        "Units sold ÷ people or samples counted for conversion on retail and on-premise recaps. Each recap uses the count it recorded. Field events are left out.",
+      );
 
       // KpiExplainTrigger wired for Consumers sampled, Units sold, and Events run
       expect(stageSrc).toContain("KpiExplainTrigger");
-      expect(stageSrc).toContain('metric="consumers_reached"');
-      expect(stageSrc).toContain('metric="products_sold"');
-      expect(stageSrc).toContain('metric="total_engagements"');
+      expect(stageSrc).toContain('source("consumers_reached"');
+      expect(stageSrc).toContain('source("products_sold"');
+      expect(stageSrc).toContain('source("total_engagements"');
     });
 
     it("builds clean drill-down hrefs for product and retailer bar rows", () => {
@@ -119,7 +119,7 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
       expect(
         buildSalesRowDrilldownHref(
           "retailers",
-          "H-E-B — South Congress",
+          "H-E-B",
           "2026-11-01",
           "2026-11-30",
         ),
@@ -139,34 +139,45 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
       ).toBeNull();
     });
 
-    it("renders vs prior toggle (pressed for 30d, unpressed for 7d), all 5 info triggers, and 3 KpiExplainTriggers", () => {
+    it("explains every number, and draws six weeks and this one when the page covers 7 days", () => {
       mockUseLazyLoadQuery.mockReturnValue({
         currentBreakdown: {
           total: 2400,
           recaps: 16,
+          events: 15,
+          approvedRecaps: 16,
+          approvedEvents: 15,
           storeCount: 8,
           stateCount: 3,
           byWeek: [
-            { weekStart: "2026-11-02", consumers: 1100, recaps: 7 },
-            { weekStart: "2026-11-09", consumers: 1300, recaps: 9 },
+            { weekStart: "2026-11-02", consumers: 1100, recaps: 7, events: 7, approvedRecaps: 7, approvedEvents: 7 },
+            { weekStart: "2026-11-09", consumers: 1300, recaps: 9, events: 9, approvedRecaps: 9, approvedEvents: 9 },
           ],
-          byStore: [{ label: "H-E-B #12", kind: "named", consumers: 600, recaps: 4 }],
-          byState: [{ label: "TX", kind: "named", consumers: 1800, recaps: 12 }],
+          byStore: [{ label: "H-E-B #12", kind: "named", consumers: 600, recaps: 4, events: 4, approvedRecaps: 4, approvedEvents: 4 }],
+          byRetailer: [],
+          byState: [{ label: "TX", kind: "named", consumers: 1800, recaps: 12, events: 12, approvedRecaps: 12, approvedEvents: 12 }],
         },
         priorBreakdown: {
           total: 2000,
           recaps: 14,
+          events: 13,
+          approvedRecaps: 14,
+          approvedEvents: 13,
           storeCount: 7,
           stateCount: 3,
           byWeek: [
-            { weekStart: "2026-10-05", consumers: 950, recaps: 6 },
-            { weekStart: "2026-10-12", consumers: 1050, recaps: 8 },
+            { weekStart: "2026-10-05", consumers: 950, recaps: 6, events: 6, approvedRecaps: 6, approvedEvents: 6 },
+            { weekStart: "2026-10-12", consumers: 1050, recaps: 8, events: 8, approvedRecaps: 8, approvedEvents: 8 },
           ],
           byStore: [],
+          byRetailer: [],
           byState: [],
         },
         tenantConversionKpis: {
           sold: 520,
+          events: 13,
+          byWeek: [],
+          previousByWeek: [],
           engagements: 2200,
           pct: 23.6,
           previousSold: 410,
@@ -196,10 +207,9 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
         </MemoryRouter>,
       );
 
-      expect(html30d).toContain('data-testid="stage-compare-prior-toggle"');
-      expect(html30d).toContain('aria-pressed="true"');
-      expect(html30d).toContain("vs prior");
-      // 5 KPI explainer slots (1 clean icon per tile: 3 KpiExplainTriggers + 2 info popovers)
+      expect(html30d).toContain("Consumers sampled per week");
+      expect(html30d).toContain('aria-label="Chart values"');
+      // One explainer per tile: 3 KpiExplainTriggers and 1 info popover
       expect(html30d.match(/data-testid="fused-kpi-explainer-slot"/g)?.length).toBe(4);
       expect(html30d.match(/data-testid="fused-kpi-info-trigger"/g)?.length).toBe(1);
       // 3 KpiExplainTrigger buttons for Consumers sampled, Units sold, Events run
@@ -218,8 +228,7 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
           />
         </MemoryRouter>,
       );
-      expect(html7d).toContain('data-testid="stage-compare-prior-toggle"');
-      expect(html7d).toContain('aria-pressed="false"');
+      expect(html7d).toContain("Last 6 weeks and this week");
     });
   });
 
@@ -377,7 +386,7 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
           requiredMonthlyRate: 1600,
           scheduledDemosRemaining: 0,
         }),
-      ).toBe("On track for 100% by Nov 18");
+      ).toBe("On track to hit target by Nov 18");
 
       expect(
         formatGoalForecastSummary({
@@ -393,7 +402,7 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
           estimatedDemosNeeded: 14,
           scheduledDemosRemaining: 9,
         }),
-      ).toBe("At 148/demo, need ~14 demos to hit target · 9 scheduled");
+      ).toBe("At 148/demo, need ~14 demos to hit target · 9 events scheduled through Dec 31");
     });
 
     it("renders expected-pace tick mark, calm status badge, forecast summary & compact pills in TenantGoalsPanel PaceRow", () => {
@@ -425,7 +434,7 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
       expect(onTrackHtml).toContain('data-testid="goal-expected-pace-marker"');
       expect(onTrackHtml).toContain("left:64%");
       expect(onTrackHtml).toContain('data-testid="goal-forecast-summary"');
-      expect(onTrackHtml).toContain("On track for 100% by Nov 18 · 12 scheduled");
+      expect(onTrackHtml).toContain("On track to hit target by Nov 18 · 12 events scheduled through Dec 31");
       expect(onTrackHtml).toContain('data-testid="goal-projected-pill"');
       expect(onTrackHtml).toContain("Projected: 18,400");
       expect(onTrackHtml).toContain('data-testid="goal-monthly-rate-pill"');
@@ -458,7 +467,7 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
 
       expect(behindHtml).toContain("Behind");
       expect(behindHtml).toContain(
-        "At 148/demo, need ~19 demos to hit target · 9 scheduled",
+        "At 148/demo, need ~19 demos to hit target · 9 events scheduled through Dec 31",
       );
       expect(behindHtml).toContain("Projected: 3,400");
       expect(behindHtml).toContain("Need: 700/mo");
@@ -492,7 +501,7 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
       expect(heroHtml).toContain('data-testid="goal-pace-status-badge"');
       expect(heroHtml).toContain("On track");
       expect(heroHtml).toContain('data-testid="goal-forecast-summary"');
-      expect(heroHtml).toContain("On track for 100% by Nov 18 · 9 scheduled");
+      expect(heroHtml).toContain("On track to hit target by Nov 18 · 9 events scheduled through Dec 31");
       expect(heroHtml).toContain("Projected: 18,400");
       expect(heroHtml).toContain("Need: 1,600/mo");
 
@@ -517,7 +526,7 @@ describe("Wave 14 Phase 2 — Track F3: Client Home Waterfalls, Stage Controls &
 
       expect(riskHeroHtml).toContain("At risk");
       expect(riskHeroHtml).toContain(
-        "At 148/demo, need ~65 demos to hit target · 9 scheduled",
+        "At 148/demo, need ~65 demos to hit target · 9 events scheduled through Dec 31",
       );
       expect(riskHeroHtml).toContain("Projected: 13,500");
       expect(riskHeroHtml).toContain("Need: 2,400/mo");

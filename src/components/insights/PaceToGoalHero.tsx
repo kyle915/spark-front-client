@@ -6,11 +6,14 @@ import type { TenantGoalsQuery as TenantGoalsQueryType } from "@api/queries/__ge
 import { SetTenantGoalsMutation } from "@/api/mutations/SetTenantGoalsMutation";
 import type { SetTenantGoalsMutation as SetTenantGoalsMutationType } from "@api/mutations/__generated__/SetTenantGoalsMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import { EmptySection } from "@/shared/EmptySection";
+import { useFoldNumber } from "@/shared/foldOnPhone";
+import { RetryOnFailure } from "@/shared/RetryOnFailure";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
-import { computeBulletGoalMetrics } from "./pacingAndFunnelMath";
+import { computeBulletGoalMetrics, goalPctShown } from "./pacingAndFunnelMath";
 import { useViewOnly } from "@/hooks/useViewOnly";
 
 /**
@@ -228,8 +231,11 @@ export function formatGoalForecastSummary(
     Number.isFinite(scheduledDemosRemaining)
       ? Math.max(0, Math.round(scheduledDemosRemaining))
       : null;
+  // Not the next 30 days that "Coming up" counts, so it says which days it is.
+  const scheduledText = (count: number) =>
+    `${fmt(count)} ${count === 1 ? "event" : "events"} scheduled through Dec 31`;
   const scheduledIfAny =
-    scheduled !== null && scheduled > 0 ? ` · ${fmt(scheduled)} scheduled` : "";
+    scheduled !== null && scheduled > 0 ? ` · ${scheduledText(scheduled)}` : "";
 
   if (status === "met" || current >= target) {
     const pctLabel = `${Math.round(pacePct)}%`;
@@ -246,8 +252,8 @@ export function formatGoalForecastSummary(
   if ((status === "ahead" || status === "on_track") && hitDate) {
     const lead =
       status === "ahead"
-        ? "Ahead of pace — 100% by"
-        : "On track for 100% by";
+        ? "Ahead of pace, to hit target by"
+        : "On track to hit target by";
     return `${lead} ${hitDate}${scheduledIfAny}`;
   }
 
@@ -264,12 +270,12 @@ export function formatGoalForecastSummary(
     const demos = Math.round(estimatedDemosNeeded);
     const demoWord = demos === 1 ? "demo" : "demos";
     const schedSuffix =
-      scheduled !== null ? ` · ${fmt(scheduled)} scheduled` : "";
+      scheduled !== null ? ` · ${scheduledText(scheduled)}` : "";
     return `At ${avgText}/demo, need ~${fmt(demos)} ${demoWord} to hit target${schedSuffix}`;
   }
 
   if (hitDate) {
-    return `At current pace, projected to hit 100% by ${hitDate}${scheduledIfAny}`;
+    return `At current pace, projected to hit target by ${hitDate}${scheduledIfAny}`;
   }
 
   if (
@@ -348,9 +354,6 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
     met: metrics.target > 0 && metrics.current >= metrics.target,
     ahead: metrics.status === "ahead",
   });
-  const behind = statusMeta.key === "behind" || statusMeta.key === "at_risk";
-  const barTone =
-    metrics.target > 0 ? statusMeta.barColor : "rgba(var(--spark-ink-rgb), 0.45)";
 
   const effectiveGapPts =
     typeof paceGapPts === "number" && Number.isFinite(paceGapPts)
@@ -388,12 +391,10 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
   );
 
   const hasProjectedPill =
-    metrics.target > 0 &&
     typeof projectedYearEnd === "number" &&
     Number.isFinite(projectedYearEnd) &&
     projectedYearEnd > 0;
   const hasMonthlyNeedPill =
-    metrics.target > 0 &&
     effectiveGap > 0 &&
     typeof requiredMonthlyRate === "number" &&
     Number.isFinite(requiredMonthlyRate) &&
@@ -406,94 +407,86 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
         ? "0%"
         : "-50%";
 
+  const editButton = onEditTarget ? (
+    <button
+      type="button"
+      onClick={onEditTarget}
+      className="px-3 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer bg-transparent"
+      style={{
+        color: "var(--spark-text-secondary)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      {metrics.target > 0 ? "Edit target" : "Set a target"}
+    </button>
+  ) : null;
+
+  const shownPct = goalPctShown(metrics.current, metrics.target);
+  useFoldNumber(
+    metrics.target > 0
+      ? `${shownPct}% of target · ${label}, ${year}`
+      : null,
+  );
+
+  if (metrics.target <= 0) {
+    return (
+      <div>
+        <EmptySection title="Pace to goal" controls={editButton}>
+          No goal is set for {year}.
+          {metrics.current > 0 ? ` ${label} so far: ${fmt(metrics.current)}.` : ""}
+        </EmptySection>
+        {editor}
+      </div>
+    );
+  }
+
   const summaryCols = [
     {
       key: "current",
       label: "Current",
       value: fmt(metrics.current),
-      hint:
-        metrics.target > 0
-          ? `${Math.round(metrics.pacePct)}% of target${last7 > 0 ? ` · +${fmt(last7)} last 7d` : ""}`
-          : last7 > 0
-            ? `+${fmt(last7)} in last 7d`
-            : "Year to date",
-      accent: metrics.target > 0 ? barTone : undefined,
+      hint: `${shownPct}% of target${last7 > 0 ? ` · +${fmt(last7)} last 7d` : ""}`,
     },
     {
       key: "target",
       label: "Target",
-      value: metrics.target > 0 ? fmt(metrics.target) : "Not set",
+      value: fmt(metrics.target),
       hint: `${year} annual goal`,
     },
     {
       key: "gap",
       label: "Gap",
-      value:
-        metrics.target <= 0
-          ? "—"
-          : effectiveGap > 0
-            ? fmt(effectiveGap)
-            : "Goal met",
+      value: effectiveGap > 0 ? fmt(effectiveGap) : "Goal met",
       hint:
-        metrics.target <= 0
-          ? "Set a target to track gap"
-          : effectiveGap > 0
-            ? "remaining to goal"
-            : `+${fmt(metrics.overTarget)} above target`,
-      accent:
-        metrics.target <= 0
-          ? undefined
-          : effectiveGap > 0
-            ? behind
-              ? statusMeta.barColor
-              : undefined
-            : "var(--spark-ok-ink)",
+        effectiveGap > 0
+          ? "remaining to goal"
+          : `+${fmt(metrics.overTarget)} above target`,
     },
     {
       key: "weekly",
       label: "Weekly need",
-      value:
-        metrics.weeklyNeed == null ? "—" : `${fmt(metrics.weeklyNeed)} / wk`,
-      hint:
-        metrics.weeklyNeed == null
-          ? "No target set"
-          : `${metrics.weeksLeft} ${metrics.weeksLeft === 1 ? "week" : "weeks"} left in ${year}`,
-      accent:
-        metrics.weeklyNeed == null
-          ? undefined
-          : metrics.weeklyNeed > 0 && behind
-            ? statusMeta.barColor
-            : metrics.weeklyNeed === 0
-              ? "var(--spark-ok-ink)"
-              : undefined,
+      value: `${fmt(metrics.weeklyNeed ?? 0)} / wk`,
+      hint: `${metrics.weeksLeft} ${metrics.weeksLeft === 1 ? "week" : "weeks"} left in ${year}`,
     },
   ];
 
   return (
     <div
       data-pace-bullet-hero="true"
-      className={chromeless ? undefined : "spark-card p-5 lg:p-6"}
+      className={chromeless ? undefined : "spark-card p-5 sm:p-6"}
     >
       <div className="flex items-start justify-between mb-4 flex-wrap gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <p
-              className="text-xs font-medium m-0 tab-num"
-              style={{ color: "var(--spark-text-meta)" }}
+            <h2 className="spark-section-title" data-fold-title>Pace to goal</h2>
+            <span
+              data-testid="goal-pace-status-badge"
+              className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
+              style={statusMeta.badgeStyle}
             >
-              Pace to goal · {year}
-            </p>
-            {metrics.target > 0 ? (
-              <span
-                data-testid="goal-pace-status-badge"
-                className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
-                style={statusMeta.badgeStyle}
-              >
-                {statusMeta.label}
-              </span>
-            ) : null}
-            {metrics.target > 0 &&
-            statusMeta.key !== "met" &&
+              {statusMeta.label}
+            </span>
+            {statusMeta.key !== "met" &&
             effectiveGapPts != null &&
             effectiveGapPts !== 0 ? (
               <span
@@ -504,12 +497,9 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
               </span>
             ) : null}
           </div>
-          <h2
-            className="display text-lg lg:text-xl font-bold mt-1 m-0"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            {label}
-          </h2>
+          <p className="spark-section-note tab-num">
+            {label}, {year}
+          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -526,19 +516,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
               Reports →
             </button>
           ) : null}
-          {onEditTarget ? (
-            <button
-              type="button"
-              onClick={onEditTarget}
-              className="px-3 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer bg-transparent"
-              style={{
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              Edit target
-            </button>
-          ) : null}
+          {editButton}
         </div>
       </div>
 
@@ -563,7 +541,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
             role="progressbar"
             aria-label={`${label} progress toward ${year} target`}
-            aria-valuenow={Math.round(metrics.pacePct)}
+            aria-valuenow={shownPct}
             aria-valuemin={0}
             aria-valuemax={100}
           >
@@ -576,16 +554,14 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
                 background: "rgba(var(--spark-ink-rgb), 0.06)",
               }}
             />
-            {/* Actual progress fill */}
-            {metrics.target > 0 ? (
-              <div
-                className="relative z-[1] h-full rounded-full transition-[width] duration-300"
-                style={{
-                  width: `${metrics.fillWidthPct}%`,
-                  background: barTone,
-                }}
-              />
-            ) : null}
+            {/* Ink, whatever the pace: the status pill alone says when someone must act. */}
+            <div
+              className="relative z-[1] h-full rounded-full transition-[width] duration-300"
+              style={{
+                width: `${metrics.fillWidthPct}%`,
+                background: "var(--spark-text)",
+              }}
+            />
           </div>
 
           {/* Vertical expected-pace / Year elapsed marker across the bullet track */}
@@ -607,12 +583,8 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
           style={{ color: "var(--spark-text-meta)" }}
         >
           <span>0</span>
-          <span>
-            {metrics.target > 0
-              ? `${Math.round(metrics.pacePct)}% reached`
-              : "Set an annual target to enable pace bar"}
-          </span>
-          <span>{metrics.target > 0 ? fmt(metrics.target) : "Target"}</span>
+          <span>{shownPct}% of target</span>
+          <span>{fmt(metrics.target)}</span>
         </div>
       </div>
 
@@ -680,7 +652,9 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             key={col.key}
             className={`min-w-0 py-1.5 ${
               idx % 2 === 1 ? "pl-4" : "pr-4"
-            } ${idx > 0 ? "lg:pl-4" : "lg:pl-0"} ${idx < 3 ? "lg:pr-4" : "lg:pr-0"}`}
+            } ${idx > 0 ? "lg:pl-4" : "lg:pl-0"} ${idx < 3 ? "lg:pr-4" : "lg:pr-0"} ${
+              idx === 2 ? "max-lg:border-l-0!" : "" /* starts the second row when there are two */
+            }`}
             style={{
               borderLeft:
                 idx > 0
@@ -697,7 +671,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             <p
               className="display tab-num font-semibold text-lg sm:text-xl mt-1 m-0 truncate leading-tight"
               style={{
-                color: col.accent ?? "var(--spark-text)",
+                color: "var(--spark-text)",
                 letterSpacing: "-0.025em",
               }}
               title={col.value}
@@ -705,7 +679,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
               {col.value}
             </p>
             <p
-              className="text-xs tab-num mt-0.5 m-0 truncate"
+              className="text-xs tab-num mt-0.5 m-0"
               style={{ color: "var(--spark-text-meta)" }}
               title={col.hint}
             >
@@ -724,7 +698,8 @@ const Inner: React.FC<{
   tenantId: string;
   chromeless?: boolean;
   onlyWithTarget?: boolean;
-}> = ({ tenantId, chromeless = false, onlyWithTarget = false }) => {
+  attempt: number;
+}> = ({ tenantId, chromeless = false, onlyWithTarget = false, attempt }) => {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
   const scope = useActiveTerritoryScope();
@@ -739,8 +714,8 @@ const Inner: React.FC<{
     TenantGoalsQuery,
     { tenantId, year: null, ...territoryArgs },
     {
-      fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network",
-      fetchKey,
+      fetchPolicy: fetchKey + attempt > 0 ? "network-only" : "store-or-network",
+      fetchKey: `${fetchKey}:${attempt}`,
     },
   );
 
@@ -904,13 +879,23 @@ export default function PaceToGoalHero({
   /** Read-only, and nothing at all until somebody has set a target. */
   onlyWithTarget?: boolean;
 }) {
+  const scope = useActiveTerritoryScope();
   return (
-    <Suspense fallback={null}>
-      <Inner
-        tenantId={tenantId}
-        chromeless={chromeless}
-        onlyWithTarget={onlyWithTarget}
-      />
-    </Suspense>
+    <RetryOnFailure
+      what="Pace to goal"
+      resetKey={JSON.stringify([tenantId, territoryFilterArgs(scope)])}
+      className={chromeless ? "" : "spark-card px-5 py-4"}
+    >
+      {(attempt, waiting) => (
+        <Suspense fallback={waiting}>
+          <Inner
+            tenantId={tenantId}
+            chromeless={chromeless}
+            onlyWithTarget={onlyWithTarget}
+            attempt={attempt}
+          />
+        </Suspense>
+      )}
+    </RetryOnFailure>
   );
 }

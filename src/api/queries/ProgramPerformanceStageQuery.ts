@@ -30,18 +30,34 @@ export const ProgramPerformanceStageQuery = graphql`
       total
       recaps
       events
+      approvedRecaps
+      approvedEvents
       storeCount
       stateCount
       byWeek {
         weekStart
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
+      }
+      byMonth {
+        monthStart
+        consumers
+        recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byStore {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
         storeKey
       }
       retailerCount
@@ -50,12 +66,18 @@ export const ProgramPerformanceStageQuery = graphql`
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byState {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
     }
     priorBreakdown: tenantConsumerBreakdown(
@@ -69,18 +91,34 @@ export const ProgramPerformanceStageQuery = graphql`
       total
       recaps
       events
+      approvedRecaps
+      approvedEvents
       storeCount
       stateCount
       byWeek {
         weekStart
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
+      }
+      byMonth {
+        monthStart
+        consumers
+        recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byStore {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
         storeKey
       }
       retailerCount
@@ -89,12 +127,18 @@ export const ProgramPerformanceStageQuery = graphql`
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byState {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
     }
     tenantConversionKpis(
@@ -117,9 +161,43 @@ export const ProgramPerformanceStageQuery = graphql`
       unpairedDryRecaps
       recaps
       previousRecaps
+      events
+      previousEvents
       sparseNote
       currentLabel
       previousLabel
+      byWeek {
+        weekStart
+        sold
+        base
+        recaps
+        events
+        pct
+      }
+      byMonth {
+        monthStart
+        sold
+        base
+        recaps
+        events
+        pct
+      }
+      previousByWeek {
+        weekStart
+        sold
+        base
+        recaps
+        events
+        pct
+      }
+      previousByMonth {
+        monthStart
+        sold
+        base
+        recaps
+        events
+        pct
+      }
     }
     tenantChannelSplit(
       tenantId: $tenantId
@@ -133,6 +211,7 @@ export const ProgramPerformanceStageQuery = graphql`
       onpremRecaps
       fieldRecaps
       totalRecaps
+      totalEvents
       storeEvents
       storeSampled
       storeUnitsSold

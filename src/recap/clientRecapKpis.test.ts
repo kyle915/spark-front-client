@@ -52,8 +52,8 @@ describe("clientRecapKpis", () => {
         unitsSampled: 0,
         photoCount: 4,
         activationType: "Torch THC-Retail Sampling",
-      }).find((k) => k.label === "Conv"),
-    ).toEqual({ label: "Conv", value: "25%" });
+      }).find((k) => k.label.startsWith("Conv")),
+    ).toEqual({ label: "Conv of 80 sampled", value: "25%" });
   });
 
   it("never shows conv on an Event activation recap", () => {
@@ -83,7 +83,7 @@ describe("clientRecapKpis", () => {
     ).toEqual([
       { label: "Engagements", value: "40" },
       { label: "Sold", value: "4" },
-      { label: "Conv", value: "18%" },
+      { label: "Conv of 22 engaged", value: "18%" },
       { label: "Photos", value: "5" },
     ]);
   });

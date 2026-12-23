@@ -217,6 +217,7 @@ const RecapQualityPanel = lazy(() => import("./RecapQualityPanel"));
 const RecapReviewChecks = lazy(() => import("./RecapReviewChecks"));
 const RecapPhotoTrust = lazy(() => import("./RecapPhotoTrust"));
 const RecapReceiptsPanel = lazy(() => import("./RecapReceiptsPanel"));
+const RecapStoreNumber = lazy(() => import("./RecapStoreNumber"));
 const RecapAiQaCard = lazy(() =>
   import("@/recap/RecapAiQaCard").then((m) => ({ default: m.RecapAiQaCard })),
 );
@@ -2922,6 +2923,11 @@ const RecapCustomViewInner = ({
                       </span>
                     </div>
                   ))}
+                {!isClient && !isEditingValues ? (
+                  <Suspense fallback={null}>
+                    <RecapStoreNumber recapId={recap.id} />
+                  </Suspense>
+                ) : null}
               </div>
             </KpiCardContainer>
 

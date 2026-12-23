@@ -13,7 +13,6 @@ describe("Wave 22 — All 8 Front-End Design System & Visual Craft Upgrades", ()
     expect(css).toContain("--spark-selected-row: rgba(242, 243, 238, 0.08)");
     expect(css).toContain("--spark-selected-row: rgba(20, 22, 15, 0.06)");
     expect(css).toContain(".spark-subbar-sticky");
-    expect(css).toMatch(/@media \(min-width: 1280px\)[\s\S]*\.spark-dash/);
 
     const pickerSrc = readSrc("layout/TenantPicker.tsx");
     expect(pickerSrc).toContain("var(--spark-selected-bg");

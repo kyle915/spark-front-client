@@ -17,6 +17,7 @@ import type { ProgramBriefMutationsReviewedMutation } from "@api/mutations/__gen
 import { briefFooter, bulletsToText, textToBullets } from "@/lib/programBrief";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
+import { EmptySection } from "@/shared/EmptySection";
 import SparkConfirm from "@/shared/SparkConfirm";
 
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -230,14 +231,9 @@ const ProgramBriefCard: React.FC<{
     if (!request) return null;
     if (view.enough === false) {
       return (
-        <section className="spark-card spark-data-card rounded-xl" aria-label={TITLE}>
-          <h2 className="display text-lg font-bold" style={{ letterSpacing: "-0.02em" }}>
-            {TITLE}
-          </h2>
-          <p className="text-sm mt-2" style={META}>
-            Not enough approved recaps in these dates to write a brief.
-          </p>
-        </section>
+        <EmptySection title={TITLE}>
+          Not enough approved recaps in these dates to write a brief.
+        </EmptySection>
       );
     }
 
@@ -284,13 +280,8 @@ const ProgramBriefCard: React.FC<{
               <FileText size={14.5} strokeWidth={1.85} />
             </span>
             <div className="min-w-0">
-              <h2
-                className="display text-base sm:text-lg font-bold m-0"
-                style={{ letterSpacing: "-0.02em", color: "var(--spark-text)" }}
-              >
-                Executive readout
-              </h2>
-              <p className="text-xs mt-0.5 m-0 tab-num" style={META}>
+              <h2 className="spark-section-title">Executive readout</h2>
+              <p className="spark-section-note tab-num">
                 {aiBrief
                   ? `Grounded in approved recaps · ${startDate} → ${endDate}`
                   : `On-demand synthesis from approved recaps · ${startDate} → ${endDate}`}
@@ -470,9 +461,7 @@ const ProgramBriefCard: React.FC<{
       aria-label={TITLE}
       id="program-brief"
     >
-      <h2 className="display text-lg font-bold" style={{ letterSpacing: "-0.02em" }}>
-        {TITLE}
-      </h2>
+      <h2 className="spark-section-title" data-fold-title>{TITLE}</h2>
       {editing ? (
         <div className="mt-3 flex flex-col gap-2 max-w-3xl print:hidden">
           <textarea

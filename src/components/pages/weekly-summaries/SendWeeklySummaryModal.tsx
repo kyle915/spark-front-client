@@ -126,10 +126,18 @@ export default function SendWeeklySummaryModal({
               Prefills this brand's recap recipients and client users. Edit
               before sending.
             </p>
+            <label
+              htmlFor="weekly-summary-message"
+              className="block pt-2 text-sm font-medium"
+              style={{ color: "var(--spark-text)" }}
+            >
+              Message to the brand
+            </label>
             <textarea
+              id="weekly-summary-message"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Add a short note (optional)"
+              placeholder="Optional. Printed at the top of the email."
               rows={2}
               className="w-full rounded-xl text-sm resize-none"
               style={{

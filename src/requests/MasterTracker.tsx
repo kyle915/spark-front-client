@@ -116,6 +116,7 @@ import {
   buildTrackerCountsFilters,
   buildTrackerCsvContent,
   buildTrackerListFilters,
+  trackerTerritoryArgs,
   commitApproveRequest,
   fmtDateLabel,
   fmtGroupHeading,
@@ -2105,6 +2106,7 @@ const MasterTrackerOverviewHydrator: React.FC<{
   marketFilter: string;
   schedulingFilter: string;
   planId: string | null;
+  chain: string | null;
   territoryScope: ActiveTerritoryScope;
   refreshKey: number;
   children: React.ReactNode;
@@ -2119,14 +2121,15 @@ const MasterTrackerOverviewHydrator: React.FC<{
   marketFilter,
   schedulingFilter,
   planId,
+  chain,
   territoryScope,
   refreshKey,
   children,
 }) => {
   const reqNeedle = useMemo(() => parseReqNeedle(search), [search]);
   const territoryArgs = useMemo(
-    () => territoryFilterArgs(territoryScope),
-    [territoryScope],
+    () => trackerTerritoryArgs(territoryScope, reqNeedle ? null : chain),
+    [territoryScope, chain, reqNeedle],
   );
   const territoryKey = useMemo(
     () => trackerTerritoryKey(territoryArgs.states, territoryArgs.chains),
@@ -2253,6 +2256,7 @@ const TrackerStatusCountsLoader: React.FC<{
   marketFilter: string;
   schedulingFilter: string;
   planId: string | null;
+  chain: string | null;
   territoryScope: ActiveTerritoryScope;
   refreshKey?: number;
   onCounts: (counts: Record<string, number>, total: number) => void;
@@ -2266,6 +2270,7 @@ const TrackerStatusCountsLoader: React.FC<{
   marketFilter,
   schedulingFilter,
   planId,
+  chain,
   territoryScope,
   refreshKey = 0,
   onCounts,
@@ -2274,8 +2279,8 @@ const TrackerStatusCountsLoader: React.FC<{
   const reqNeedle = useMemo(() => parseReqNeedle(search), [search]);
 
   const territoryArgs = useMemo(
-    () => territoryFilterArgs(territoryScope),
-    [territoryScope],
+    () => trackerTerritoryArgs(territoryScope, reqNeedle ? null : chain),
+    [territoryScope, chain, reqNeedle],
   );
   const territoryKey = useMemo(
     () => trackerTerritoryKey(territoryArgs.states, territoryArgs.chains),
@@ -2382,6 +2387,7 @@ const MasterTrackerInner: React.FC<{
   schedulingFilter: string;
   recapFilter: TrackerRecapFilter;
   planId: string | null;
+  chain: string | null;
   territoryScope: ActiveTerritoryScope;
   mentionables: Mentionable[];
   listRefreshKey: number;
@@ -2415,6 +2421,7 @@ const MasterTrackerInner: React.FC<{
   schedulingFilter,
   recapFilter,
   planId,
+  chain,
   territoryScope,
   mentionables,
   listRefreshKey,
@@ -2441,8 +2448,8 @@ const MasterTrackerInner: React.FC<{
   const reqNeedle = useMemo(() => parseReqNeedle(search), [search]);
 
   const territoryArgs = useMemo(
-    () => territoryFilterArgs(territoryScope),
-    [territoryScope],
+    () => trackerTerritoryArgs(territoryScope, reqNeedle ? null : chain),
+    [territoryScope, chain, reqNeedle],
   );
   const territoryKey = useMemo(
     () => trackerTerritoryKey(territoryArgs.states, territoryArgs.chains),
@@ -2698,7 +2705,7 @@ const MasterTrackerInner: React.FC<{
         emptyState={
           <TrackerEmptyState
             tenantId={tenantId ?? null}
-            territoryArgs={territoryArgs}
+            territoryArgs={territoryFilterArgs(territoryScope)}
             territoryActive={territoryScope.active}
             moreToLoad={hasMore}
             onClearFilters={onClearFilters}
@@ -2803,6 +2810,7 @@ export default function MasterTracker() {
   const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialUrlState = parseTrackerUrlParams(searchParams);
+  const { chain } = initialUrlState;
   const initialQ = (searchParams.get("q") ?? "").trim();
   const [activeStatus, setActiveStatus] = useState<string>(
     initialUrlState.status,
@@ -2961,6 +2969,12 @@ export default function MasterTracker() {
     );
   };
 
+  const clearChainFilter = () => {
+    setSearchParams(buildTrackerUrlParams(searchParams, { chain: null }), {
+      replace: true,
+    });
+  };
+
   // Global `/` shortcut focuses the Tracker search input unless typing in an input/modal.
   useEffect(() => {
     const onSlashFocus = (e: KeyboardEvent) => {
@@ -3093,6 +3107,7 @@ export default function MasterTracker() {
     setSelectedIds(new Set());
   }, [
     planId,
+    chain,
     activeStatus,
     search,
     rmmFilter,
@@ -3307,6 +3322,7 @@ export default function MasterTracker() {
       rmmLabel: activeRmmName,
       typeFilter,
       planName: activePlanName,
+      chain,
       search,
       isClient,
     });
@@ -3354,6 +3370,7 @@ export default function MasterTracker() {
     activeRmmName,
     typeFilter,
     activePlanName,
+    chain,
     search,
     isClient,
     trackerBrandName,
@@ -3468,6 +3485,7 @@ export default function MasterTracker() {
     recapFilter !== "all",
     sortMode !== "date-desc",
     Boolean(planId),
+    Boolean(chain),
     rmmFilter !== "all",
     typeFilter !== "all",
     groupBy !== "none",
@@ -3495,6 +3513,7 @@ export default function MasterTracker() {
         dateRange: "all",
         market: "all",
         planId: null,
+        chain: null,
       }),
       { replace: true },
     );
@@ -3991,6 +4010,19 @@ export default function MasterTracker() {
                   ...markets.map((m) => ({ value: m, label: m })),
                 ]}
               />
+              {chain ? (
+                <TrackerFilterPopover
+                  label="Retailer"
+                  value={chain}
+                  onChange={(v) => {
+                    if (v === "all") clearChainFilter();
+                  }}
+                  options={[
+                    { value: "all", label: "All retailers" },
+                    { value: chain, label: chain },
+                  ]}
+                />
+              ) : null}
               {tenantId ? (
                 <div
                   onPointerDown={() => setNeedPlanRoster(true)}
@@ -4246,6 +4278,7 @@ export default function MasterTracker() {
                     marketFilter={marketFilter}
                     schedulingFilter={schedulingFilter}
                     planId={planId}
+                    chain={chain}
                     territoryScope={territoryScope}
                     refreshKey={refetchTick}
                     onCounts={handleCounts}
@@ -4445,6 +4478,7 @@ export default function MasterTracker() {
                   schedulingFilter={schedulingFilter}
                   recapFilter={recapFilter}
                   planId={planId}
+                  chain={chain}
                   territoryScope={territoryScope}
                   selectedIds={selectedIds}
                   onToggleSelect={toggleSelect}
@@ -4473,6 +4507,7 @@ export default function MasterTracker() {
                         dateRange: "all",
                         market: "all",
                         planId: null,
+                        chain: null,
                       }),
                       { replace: true },
                     );
@@ -4544,6 +4579,7 @@ export default function MasterTracker() {
                   marketFilter={marketFilter}
                   schedulingFilter={schedulingFilter}
                   planId={planId}
+                  chain={chain}
                   territoryScope={territoryScope}
                   refreshKey={refetchTick}
                 >

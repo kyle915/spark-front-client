@@ -4,28 +4,18 @@ import { TenantMetroBreakdownQuery } from "@/api/queries/TenantMetroBreakdownQue
 import type { TenantMetroBreakdownQuery as TenantMetroBreakdownQueryType } from "@api/queries/__generated__/TenantMetroBreakdownQuery.graphql";
 import { EventTypeQuery } from "@/api/queries/EventTypeQuery";
 import type { EventTypeQuery as EventTypeQueryType } from "@api/queries/__generated__/EventTypeQuery.graphql";
-import { inputColorScheme } from "@/theme/inputColorScheme";
+import { useFoldNumber } from "@/shared/foldOnPhone";
+import { useActiveTerritoryScope } from "@/store/territoryStore";
+import { ScrollTable } from "@/shared/ScrollTable";
 
 /**
- * Week-by-metro-market breakdown table for tenants whose events follow the
- * "<Market> — <Corridor> · <date>" naming convention — Feel Free's
- * Guerrilla Field Sampling program (Miami, Ft. Lauderdale, Tampa/St. Pete,
- * Austin, San Antonio), which has no structured city/market field to
- * group by (see `tenantMetroBreakdown` / `recaps/tenant_overview.py` on
- * the backend). Kyle's ask: "pull a date range from week to week broken
- * down by each individual market" — the YTD range pill up top has no way
- * to slice by market, so this is a dedicated card with its own date-range
- * control.
+ * Week by market, for brands whose events are named
+ * "<Market> — <Corridor> · <date>" and have no city field to group by (see
+ * `tenantMetroBreakdown` in spark-api's recaps/tenant_overview.py). It covers
+ * the page's dates.
  *
- * Renders NOTHING when the backend returns zero metros — i.e. tenants
- * whose events don't follow the naming convention never see this section
- * (Girl Beer, Liquid Death, etc. are unaffected). That emptiness check
- * doubles as "does this feature apply to this tenant," so there's no
- * separate per-tenant feature flag to maintain.
- *
- * Mounted on the admin DashboardEvent page (same pattern as
- * <TenantGeoHeatmap> / <TenantBaLeaderboard>), scoped to the active tenant
- * via `useAuthStore().tenantId`.
+ * Draws nothing with fewer than two markets, so brands that name their events
+ * another way never see it.
  */
 
 type MetricKey =
@@ -43,25 +33,7 @@ const METRICS: { key: MetricKey; label: string }[] = [
   { key: "eventCount", label: "Events" },
 ];
 
-const PRESETS: { key: string; label: string; weeks: number }[] = [
-  { key: "4w", label: "4 weeks", weeks: 4 },
-  { key: "8w", label: "8 weeks", weeks: 8 },
-  { key: "12w", label: "12 weeks", weeks: 12 },
-];
-
-const toIsoDate = (d: Date): string => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-};
-
-const weeksAgoRange = (weeks: number): { start: string; end: string } => {
-  const end = new Date();
-  const start = new Date();
-  start.setDate(start.getDate() - (weeks * 7 - 1));
-  return { start: toIsoDate(start), end: toIsoDate(end) };
-};
+const WEEKS_FIRST = 12;
 
 // "2026-07-02" -> "Jul 2" (local, no UTC shift — see wallDate in
 // ImportConnecteamPdfModal.tsx for the same construction rationale).
@@ -76,12 +48,11 @@ const shortDate = (iso: string): string => {
 
 const fmtNum = (v: number) => v.toLocaleString();
 
-type Props = { tenantId: string };
+type Props = { tenantId: string; startDate: string; endDate: string };
 
-const MetroBreakdownCard: React.FC<Props> = ({ tenantId }) => {
-  const initial = weeksAgoRange(8);
-  const [startDate, setStartDate] = useState(initial.start);
-  const [endDate, setEndDate] = useState(initial.end);
+const MetroBreakdownCard: React.FC<Props> = ({ tenantId, startDate, endDate }) => {
+  const territory = useActiveTerritoryScope();
+  const [showAll, setShowAll] = useState(false);
   // undefined = "no explicit choice yet, use the smart default (first metric
   // with data)"; set = the user picked this metric and it sticks.
   const [metricOverride, setMetricOverride] = useState<MetricKey | undefined>(
@@ -154,127 +125,71 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId }) => {
   }, [weeks]);
   const metric = metricOverride ?? smartDefaultMetric;
 
-  // No metros / a single market / no activity → hide the card. One
-  // market plus 4/8/12-week controls is empty chrome, not a breakdown.
+  // One market, or nothing recorded, is not a breakdown.
   const hasAnyValue = weeks.some((week) =>
     week.cells.some((c) =>
       METRICS.some((m) => Number(c[m.key] ?? 0) > 0),
     ),
   );
-  if (metros.length < 2 || !hasAnyValue) return null;
-
-  const applyPreset = (n: number) => {
-    const r = weeksAgoRange(n);
-    setStartDate(r.start);
-    setEndDate(r.end);
-  };
+  const markets = `${metros.length} ${metros.length === 1 ? "market" : "markets"}`;
+  useFoldNumber(metros.length > 0 ? markets : null);
+  // Keep the card up after a choice of event type, or there is no way back.
+  if ((metros.length < 2 || !hasAnyValue) && eventTypeOverride === undefined) return null;
+  const hiddenWeeks = showAll ? 0 : Math.max(0, weeks.length - WEEKS_FIRST);
 
   return (
-    <div className="spark-card p-5">
+    <div className="spark-card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-          <h3 className="font-bold text-sm">Metro Market Breakdown</h3>
-          <p
-            className="mono text-xs mt-1"
-            style={{ letterSpacing: "0.08em", color: "var(--spark-text-meta)" }}
-          >
-            WEEK-BY-WEEK · {metros.length} MARKET{metros.length === 1 ? "" : "S"}
+          <h2 className="spark-section-title" data-fold-title>By metro area</h2>
+          <p className="spark-section-note">
+            Week by week, {markets}
+            {territory.active ? ". Every territory: the territory filter does not apply here." : ""}
           </p>
         </div>
-        <select
-          value={metric}
-          onChange={(e) => setMetricOverride(e.target.value as MetricKey)}
-          className="text-xs"
-          style={{
-            padding: "6px 8px",
-            borderRadius: 8,
-            background: "rgba(var(--spark-ink-rgb),0.04)",
-            border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
-            color: "var(--spark-text)",
-          }}
-        >
-          {METRICS.map((m) => (
-            <option key={m.key} value={m.key}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        {PRESETS.map((p) => (
-          <button
-            key={p.key}
-            type="button"
-            onClick={() => applyPreset(p.weeks)}
-            className="text-xs px-2.5 py-1 rounded-full transition spark-row-hover"
-            style={{
-              border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
-              color: "var(--spark-text-secondary)",
-              background: "transparent",
-            }}
-          >
-            {p.label}
-          </button>
-        ))}
-        <span
-          className="mono text-xs mx-1"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          OR
-        </span>
-        <input
-          type="date"
-          value={startDate}
-          max={endDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          className="text-xs"
-          style={{
-            padding: "5px 8px",
-            borderRadius: 8,
-            background: "rgba(var(--spark-ink-rgb),0.04)",
-            border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
-            color: "var(--spark-text)",
-            colorScheme: inputColorScheme(),
-          }}
-        />
-        <span style={{ color: "var(--spark-text-meta)" }}>–</span>
-        <input
-          type="date"
-          value={endDate}
-          min={startDate}
-          onChange={(e) => setEndDate(e.target.value)}
-          className="text-xs"
-          style={{
-            padding: "5px 8px",
-            borderRadius: 8,
-            background: "rgba(var(--spark-ink-rgb),0.04)",
-            border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
-            color: "var(--spark-text)",
-            colorScheme: inputColorScheme(),
-          }}
-        />
-        {eventTypes.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {eventTypes.length > 1 && (
+            <select
+              value={effectiveEventTypeId ?? ""}
+              onChange={(e) => setEventTypeOverride(e.target.value || null)}
+              aria-label="Event type"
+              className="text-xs"
+              style={{
+                padding: "6px 8px",
+                borderRadius: 8,
+                background: "rgba(var(--spark-ink-rgb),0.04)",
+                border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
+                color: "var(--spark-text)",
+              }}
+            >
+              <option value="">All event types</option>
+              {eventTypes.map((t) => (
+                <option key={String(t.id)} value={String(t.id)}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
-            value={effectiveEventTypeId ?? ""}
-            onChange={(e) => setEventTypeOverride(e.target.value || null)}
-            className="text-xs ml-auto"
+            value={metric}
+            onChange={(e) => setMetricOverride(e.target.value as MetricKey)}
+            aria-label="Number shown"
+            className="text-xs"
             style={{
-              padding: "5px 8px",
+              padding: "6px 8px",
               borderRadius: 8,
               background: "rgba(var(--spark-ink-rgb),0.04)",
               border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
               color: "var(--spark-text)",
             }}
           >
-            <option value="">All event types</option>
-            {eventTypes.map((t) => (
-              <option key={String(t.id)} value={String(t.id)}>
-                {t.name}
+            {METRICS.map((m) => (
+              <option key={m.key} value={m.key}>
+                {m.label}
               </option>
             ))}
           </select>
-        )}
+        </div>
       </div>
 
       {weeks.length === 0 ? (
@@ -285,15 +200,14 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId }) => {
           No activity in this date range.
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollTable>
           <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ borderBottom: "1px solid var(--spark-border, #1f2418)" }}>
                 <th
-                  className="text-left py-2 pr-3 font-normal mono"
-                  style={{ color: "var(--spark-text-meta)", letterSpacing: "0.06em" }}
+                  className="text-left py-2 pr-3 font-normal text-spark-meta"
                 >
-                  WEEK OF
+                  Week of
                 </th>
                 {metros.map((metro) => (
                   <th
@@ -306,14 +220,14 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId }) => {
                 ))}
                 <th
                   className="text-right py-2 pl-3 font-semibold"
-                  style={{ color: "var(--spark-lime, #f2f3ee)" }}
+                  style={{ color: "var(--spark-text)" }}
                 >
                   All markets
                 </th>
               </tr>
             </thead>
             <tbody>
-              {weeks.map((week) => {
+              {weeks.slice(hiddenWeeks).map((week) => {
                 const total = week.cells.reduce(
                   (sum, c) => sum + (c[metric] ?? 0),
                   0,
@@ -344,7 +258,7 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId }) => {
                     })}
                     <td
                       className="text-right py-2 pl-3 tabular-nums font-semibold"
-                      style={{ color: "var(--spark-lime, #f2f3ee)" }}
+                      style={{ color: "var(--spark-text)" }}
                     >
                       {fmtNum(total)}
                     </td>
@@ -353,7 +267,17 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId }) => {
               })}
             </tbody>
           </table>
-        </div>
+          {weeks.length > WEEKS_FIRST ? (
+            <button
+              type="button"
+              className="mt-3 text-sm underline print:hidden"
+              style={{ color: "var(--spark-text-secondary)" }}
+              onClick={() => setShowAll((v) => !v)}
+            >
+              {showAll ? `Show the last ${WEEKS_FIRST} weeks` : `Show all ${weeks.length} weeks`}
+            </button>
+          ) : null}
+        </ScrollTable>
       )}
     </div>
   );

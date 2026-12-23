@@ -97,6 +97,13 @@ export function computeBulletGoalMetrics({
   };
 }
 
+/** The share of the target to print. It reads 100% only once nothing remains. */
+export function goalPctShown(current: number, target: number): number {
+  if (!(target > 0)) return 0;
+  const pct = Math.max(0, Math.round((current / target) * 100));
+  return current < target ? Math.min(99, pct) : pct;
+}
+
 export interface ActivationBucketInput {
   key: string;
   label: string;
@@ -119,12 +126,9 @@ export function computeStackedMixSegments(
 ): {
   segments: StackedMixSegment[];
   total: number;
-  demoted: boolean;
 } {
   const display = buckets.filter((b) => b.key !== "other" || b.count > 0);
   const total = display.reduce((sum, b) => sum + Math.max(0, b.count), 0);
-  const zeroCount = display.filter((b) => b.count <= 0).length;
-  const demoted = total === 0 || zeroCount >= Math.max(1, display.length - 1);
 
   const segments = display.map((b) => {
     const count = Math.max(0, b.count);
@@ -138,103 +142,32 @@ export function computeStackedMixSegments(
     };
   });
 
-  return { segments, total, demoted };
+  return { segments, total };
 }
 
-export interface FunnelStepView {
-  key: "engaged" | "sampled" | "sold";
-  label: string;
-  count: number;
-  barPct: number;
-  note?: string;
+export interface ConversionSteps {
+  /** People or samples counted for conversion. */
+  counted: number;
+  sold: number;
+  /** The server's own rate for those two counts, or null when it gave none. */
+  pct: string | null;
 }
-
-export interface FunnelConversionData {
-  steps: [FunnelStepView, FunnelStepView, FunnelStepView];
-  /** Conversion badge from Engaged -> Sampled (e.g. "78.4%" or "100%"). */
-  engagedToSampledBadge: string | null;
-  /** Conversion badge from Sampled -> Sold (e.g. "24.5%"). */
-  sampledToSoldBadge: string | null;
-  /** True when we have at least one non-zero step to show. */
-  hasData: boolean;
-}
-
-const formatStepPct = (num: number, denom: number): string | null => {
-  if (!Number.isFinite(num) || !Number.isFinite(denom) || denom <= 0 || num < 0) {
-    return null;
-  }
-  const raw = Math.min(100, (num / denom) * 100);
-  const rounded = Math.round(raw * 10) / 10;
-  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}%`;
-};
 
 /**
- * Builds the 3-stage Engaged -> Sampled -> Sold funnel with honest step-to-step
- * conversion badges and zero division-by-zero risks.
+ * The two counts behind the conversion rate. Consumers sampled is a different
+ * total (it includes field events), so it is never a step here.
  */
-export function computeFunnelSteps(opts: {
-  engaged?: number | null;
-  sampled?: number | null;
+export function conversionSteps(opts: {
+  counted?: number | null;
   sold?: number | null;
-  explicitConvPct?: number | null;
-}): FunnelConversionData {
-  const safeSampled = Math.max(0, Math.round(opts.sampled ?? 0));
-  const safeSold = Math.max(0, Math.round(opts.sold ?? 0));
-  const rawEngaged = Math.max(0, Math.round(opts.engaged ?? 0));
-  const effectiveEngaged = Math.max(rawEngaged, safeSampled);
-  const distinctEngaged = rawEngaged > safeSampled;
-
-  const base = Math.max(effectiveEngaged, safeSampled, safeSold, 1);
-  const engagedToSampledBadge =
-    effectiveEngaged > 0 && safeSampled > 0
-      ? formatStepPct(safeSampled, effectiveEngaged)
-      : null;
-
-  let sampledToSoldBadge: string | null = null;
-  if (
-    typeof opts.explicitConvPct === "number" &&
-    Number.isFinite(opts.explicitConvPct) &&
-    opts.explicitConvPct > 0 &&
-    safeSold > 0
-  ) {
-    const r = Math.round(opts.explicitConvPct * 10) / 10;
-    sampledToSoldBadge = `${Number.isInteger(r) ? r.toFixed(0) : r.toFixed(1)}%`;
-  } else if (safeSampled > 0 && safeSold > 0) {
-    sampledToSoldBadge = formatStepPct(safeSold, safeSampled);
-  }
-
+  pct?: number | null;
+}): ConversionSteps | null {
+  const counted = Math.round(opts.counted ?? 0);
+  const sold = Math.round(opts.sold ?? 0);
+  if (!(counted > 0) || !(sold > 0)) return null;
   return {
-    steps: [
-      {
-        key: "engaged",
-        label: "Engaged",
-        count: effectiveEngaged,
-        barPct: effectiveEngaged > 0 ? 100 : 0,
-        note: distinctEngaged ? "shoppers reached" : "incl. sampled",
-      },
-      {
-        key: "sampled",
-        label: "Sampled",
-        count: safeSampled,
-        barPct:
-          safeSampled > 0
-            ? Math.max(6, Math.min(100, Math.round((safeSampled / base) * 100)))
-            : 0,
-        note: "tasted product",
-      },
-      {
-        key: "sold",
-        label: "Sold",
-        count: safeSold,
-        barPct:
-          safeSold > 0
-            ? Math.max(4, Math.min(100, Math.round((safeSold / base) * 100)))
-            : 0,
-        note: "units purchased",
-      },
-    ],
-    engagedToSampledBadge,
-    sampledToSoldBadge,
-    hasData: effectiveEngaged > 0 || safeSampled > 0 || safeSold > 0,
+    counted,
+    sold,
+    pct: opts.pct != null && Number.isFinite(opts.pct) ? `${opts.pct.toFixed(1)}%` : null,
   };
 }

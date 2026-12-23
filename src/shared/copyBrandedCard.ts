@@ -223,8 +223,6 @@ const PALETTE = {
   accent: "#C4D82E",
   upInk: "#2B4C08",
   upBg: "#E7F2D4",
-  downInk: "#A8340F",
-  downBg: "#FCECE6",
   flatInk: "#4F5447",
   flatBg: "#EFEFE9",
   photoStage: "#14160F",
@@ -759,18 +757,9 @@ function renderKpiSnapshot(
     ctx.fillText(tile.value || "—", tx + 20, gridY + 112, tileW - 40);
 
     if (tile.delta) {
-      const badgeBg =
-        tile.direction === "up"
-          ? PALETTE.upBg
-          : tile.direction === "down"
-            ? PALETTE.downBg
-            : PALETTE.flatBg;
-      const badgeInk =
-        tile.direction === "up"
-          ? PALETTE.upInk
-          : tile.direction === "down"
-            ? PALETTE.downInk
-            : PALETTE.flatInk;
+      const up = tile.direction === "up";
+      const badgeBg = up ? PALETTE.upBg : PALETTE.flatBg;
+      const badgeInk = up ? PALETTE.upInk : PALETTE.flatInk;
       const arrow =
         tile.direction === "up" ? "↑ " : tile.direction === "down" ? "↓ " : "";
       const deltaLabel = `${arrow}${tile.delta}`;
@@ -786,7 +775,7 @@ function renderKpiSnapshot(
       ctx.font = `500 13px ${MONO_FONT}`;
       ctx.fillStyle = PALETTE.meta;
       ctx.textBaseline = "top";
-      drawWrappedText(ctx, tile.sublabel, tx + 20, gridY + 266, tileW - 40, 18, 3);
+      drawWrappedText(ctx, tile.sublabel, tx + 20, gridY + 252, tileW - 40, 18, 5);
     }
   });
 
@@ -1451,10 +1440,10 @@ function renderSkuQuadrant(
   ctx.font = `600 12px ${MONO_FONT}`;
   ctx.fillStyle = PALETTE.meta;
   ctx.textBaseline = "top";
-  ctx.fillText("HIDDEN GEMS", plotX + 18, plotY + 16);
-  ctx.fillText("WORKHORSE WINNERS", midX + 14, plotY + 16);
-  ctx.fillText("SLOW MOVERS", plotX + 18, plotY + plotH - 28);
-  ctx.fillText("TRAFFIC DRIVERS", midX + 14, plotY + plotH - 28);
+  ctx.fillText("Hidden gems", plotX + 18, plotY + 16);
+  ctx.fillText("Top performers", midX + 14, plotY + 16);
+  ctx.fillText("Slow movers", plotX + 18, plotY + plotH - 28);
+  ctx.fillText("Traffic drivers", midX + 14, plotY + plotH - 28);
 
   items.forEach((item) => {
     const px = plotX + 40 + (item.samplesCount / maxSamples) * (plotW - 80);
@@ -1465,12 +1454,12 @@ function renderSkuQuadrant(
       ((item.conversionPct ?? 0) / maxConv) * (plotH - 72);
     const dotFill =
       item.quadrant === "workhorse_winner"
-        ? "#65A30D"
+        ? PALETTE.upInk
         : item.quadrant === "hidden_gem"
-          ? "#0284C7"
+          ? PALETTE.accent
           : item.quadrant === "traffic_driver"
-            ? "#D97706"
-            : "#78716C";
+            ? PALETTE.meta
+            : PALETTE.borderStrong;
     fillRoundedRect(ctx, px - 8, py - 8, 16, 16, 8, dotFill, PALETTE.surface, 2);
     ctx.font = `600 13px ${DISPLAY_FONT}`;
     ctx.fillStyle = PALETTE.ink;
@@ -1483,7 +1472,7 @@ function renderSkuQuadrant(
     ctx,
     width,
     height,
-    spec.footerNote || "SAMPLES POURED VS. TRIAL-TO-SALE CONVERSION",
+    spec.footerNote || "SAMPLES HANDED OUT VS. CONVERSION",
     spec.brandName,
   );
 }

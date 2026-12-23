@@ -1,4 +1,6 @@
 import type { Page, Route } from "@playwright/test";
+import { withCountFields } from "./countFields";
+import { REPORT_PANELS } from "./reportPanels";
 
 export type MockPersona = "admin-multi" | "client-single";
 
@@ -626,8 +628,8 @@ function buildGraphqlData(
           },
         ],
         byState: [
-          { label: "TX", kind: "state", consumers: 420, recaps: 10 },
-          { label: "CO", kind: "state", consumers: 390, recaps: 8 },
+          { label: "TX", kind: "named", consumers: 420, recaps: 10 },
+          { label: "CO", kind: "named", consumers: 390, recaps: 8 },
         ],
       },
       priorBreakdown: {
@@ -749,276 +751,11 @@ function buildGraphqlData(
         ],
         byRequestType: [{ name: "Retail Sampling", count: scoped ? 2 : 6 }],
         topRetailers: scoped
-          ? [{ name: "Whole Foods #104", count: 2 }]
+          ? [{ name: "Whole Foods Market", count: 2 }]
           : [
-              { name: "Whole Foods #104", count: 4 },
-              { name: "Sprouts #218", count: 2 },
+              { name: "Whole Foods Market", count: 4 },
+              { name: "Sprouts Farmers Market", count: 2 },
             ],
-      },
-    };
-  }
-
-  if (op === "AdminInsightsOverviewQuery") {
-    return {
-      currentBreakdown: {
-        total: 810,
-        recaps: 18,
-        events: 18,
-        storeCount: 2,
-        stateCount: 2,
-        byWeek: [],
-        byStore: [
-          {
-            label: "Whole Foods #104 — Austin, TX",
-            kind: "named",
-            consumers: 420,
-            recaps: 10,
-          },
-          {
-            label: "Sprouts #218 — Denver, CO",
-            kind: "named",
-            consumers: 390,
-            recaps: 8,
-          },
-        ],
-        byState: [
-          { label: "TX", kind: "state", consumers: 420, recaps: 10 },
-          { label: "CO", kind: "state", consumers: 390, recaps: 8 },
-        ],
-      },
-      priorBreakdown: {
-        total: 690,
-        recaps: 14,
-        events: 14,
-        storeCount: 2,
-        stateCount: 2,
-        byWeek: [],
-        byStore: [],
-        byState: [],
-      },
-      tenantConversionKpis: {
-        sold: 312,
-        engagements: 810,
-        pct: 38.5,
-        previousSold: 260,
-        previousEngagements: 760,
-        previousPct: 34.1,
-        previousLabel: "prior 30d",
-        currentLabel: "This period",
-        sparseNote: null,
-        drySold: 0,
-        dryEngagements: 0,
-        dryRecaps: 0,
-        unpairedDryRecaps: 0,
-        recaps: 18,
-        previousRecaps: 14,
-      },
-      tenantChannelSplit: {
-        hasMultipleChannels: false,
-        retailRecaps: 18,
-        onpremRecaps: 0,
-        fieldRecaps: 0,
-        totalRecaps: 18,
-        storeEvents: 18,
-        storeSampled: 810,
-        storeUnitsSold: 312,
-        storeConversionBase: 810,
-        storeConversionPct: 38.5,
-        storeDoorsHit: 2,
-        retailEvents: 18,
-        retailSampled: 810,
-        retailUnitsSold: 312,
-        retailConversionPct: 38.5,
-        retailDoorsHit: 2,
-        onpremEvents: 0,
-        onpremSampled: 0,
-        onpremUnitsSold: 0,
-        onpremConversionPct: null,
-        onpremAccountSpend: 0,
-        onpremAccountsHit: 0,
-        fieldEvents: 0,
-        fieldSampled: 0,
-        fieldPeopleEngaged: 0,
-        fieldHours: 0,
-        fieldSamplesPerHour: null,
-        fieldAvgPerEvent: null,
-        fieldPurchaseIntentPct: null,
-        fieldVenuesHit: 0,
-      },
-      tenantActivationBreakdown: {
-        startDate: "2026-11-01",
-        endDate: "2026-11-30",
-        buckets: [
-          { key: "retail", label: "Retail", count: 18 },
-          { key: "onprem", label: "On-Premise", count: 4 },
-          { key: "event", label: "Event", count: 3 },
-        ],
-      },
-      tenantFieldCadence: {
-        scheduledNext7: 9,
-        approvedRecapsLast7: 14,
-        scheduleStart: "2026-12-01",
-        scheduleEnd: "2026-12-07",
-        approvedStart: "2026-11-24",
-        approvedEnd: "2026-11-30",
-      },
-      tenantKpiComparison: {
-        period: "month",
-        currentLabel: "This month",
-        previousLabel: "Last month",
-        sparseNote: null,
-        current: {
-          events: 18,
-          recaps: 18,
-          consumersReached: 810,
-          samplesDistributed: 940,
-          productsSold: 312,
-          cansSold: 312,
-          packsSold: 0,
-          totalEngagements: 810,
-          firstTimeConsumers: 520,
-          brandAwareConsumers: 290,
-          willingToPurchase: 600,
-          program: {
-            recaps: 18,
-            demos: 18,
-            consumersSampled: 810,
-            unitsSold: 312,
-            cansSold: 312,
-            packsSold: 0,
-            conversionPct: 38.5,
-            dryDemos: 0,
-            dryPeopleEngaged: 0,
-            firstTimeConsumers: 520,
-            firstTimeBase: 810,
-            brandAwareConsumers: 290,
-            willingToPurchase: 600,
-          },
-        },
-        previous: {
-          events: 14,
-          recaps: 14,
-          consumersReached: 690,
-          samplesDistributed: 790,
-          productsSold: 260,
-          cansSold: 260,
-          packsSold: 0,
-          totalEngagements: 690,
-          firstTimeConsumers: 410,
-          brandAwareConsumers: 280,
-          willingToPurchase: 480,
-          program: {
-            recaps: 14,
-            demos: 14,
-            consumersSampled: 690,
-            unitsSold: 260,
-            cansSold: 260,
-            packsSold: 0,
-            conversionPct: 34.1,
-            dryDemos: 0,
-            dryPeopleEngaged: 0,
-            firstTimeConsumers: 410,
-            firstTimeBase: 690,
-            brandAwareConsumers: 280,
-            willingToPurchase: 480,
-          },
-        },
-      },
-      tenantSkuPulse: {
-        mode: "samples",
-        totalSamples: 940,
-        items: [
-          { product: "Citrus Spark 12oz", samples: 560 },
-          { product: "Berry Reserve 12oz", samples: 380 },
-        ],
-      },
-      tenantWhatChanged: {
-        text: "Consumers sampled rose 17% against the prior window, led by Austin and Denver weekend demos.",
-        source: "deterministic",
-        previousStartDate: "2026-10-01",
-        previousEndDate: "2026-10-30",
-        conversionDeltaPts: 4.4,
-        drivers: [],
-      },
-      tenantCallouts: [],
-      monthHighlight: null,
-      tenantStoreInsights: {
-        recommendations: [
-          {
-            id: "rec-1",
-            kind: "store",
-            code: "top_store",
-            subject: "Whole Foods #104 — Austin, TX",
-            text: "Strong 44% sample-to-purchase conversion over 4 weekend demos. Schedule a repeat demo before holiday display reset.",
-            periodStart: "2026-08-24",
-            periodEnd: "2026-11-22",
-            isDraft: false,
-            scopeKey: "store:wfm-104",
-            visitCount: 4,
-            comparisonPeriod: "vs 28% chain avg",
-            supportedCost: "920.00",
-            adjustedPosUnits: 148,
-            eligibleStores: [
-              {
-                storeKey: "wfm-104",
-                storeLabel: "Whole Foods #104 — Austin, TX",
-              },
-            ],
-            currentActionUuid: null,
-            currentActionType: null,
-            currentActionStatus: null,
-            currentActionOwner: null,
-            currentActionProvider: null,
-          },
-          {
-            id: "rec-2",
-            kind: "store",
-            code: "repeat_no_product",
-            subject: "Sprouts #218 — Denver, CO",
-            text: "Citrus Spark 12oz sold out mid-shift on 2 consecutive visits. Confirm backroom restock before booking another crew.",
-            periodStart: "2026-08-24",
-            periodEnd: "2026-11-22",
-            isDraft: false,
-            scopeKey: "store:spr-218",
-            visitCount: 3,
-            comparisonPeriod: "2 OOS flags",
-            supportedCost: "675.00",
-            adjustedPosUnits: 64,
-            eligibleStores: [
-              {
-                storeKey: "spr-218",
-                storeLabel: "Sprouts #218 — Denver, CO",
-              },
-            ],
-            currentActionUuid: null,
-            currentActionType: null,
-            currentActionStatus: null,
-            currentActionOwner: null,
-            currentActionProvider: null,
-          },
-        ],
-        alerts: [
-          {
-            id: "alert-1",
-            kind: "store",
-            code: "oos_alert",
-            subject: "Central Market #09 — Dallas, TX",
-            text: "Zero facings of Berry Reserve 12oz reported on Saturday afternoon check-in.",
-            periodStart: "2026-11-15",
-            periodEnd: "2026-11-22",
-            isDraft: false,
-            scopeKey: "store:cm-09",
-            visitCount: 2,
-            comparisonPeriod: "Last 7d",
-          },
-        ],
-      },
-      tenantWeeklySummary: {
-        weekStart: "2026-11-15",
-        weekEnd: "2026-11-21",
-        isDraft: false,
-        reviewedAt: "2026-11-22T10:00:00Z",
-        text: "18 retail demos ran across Austin and Denver last week with 39% conversion and strong repeat velocity on Citrus Spark 12oz.",
       },
     };
   }
@@ -1036,6 +773,7 @@ function buildGraphqlData(
           brandAwarenessBase: 640,
           purchaseIntentBase: 640,
         },
+        performanceInsights: { willingToPurchase: 475, knewAboutBrand: 394 },
       },
       ...(comparePrior
         ? {
@@ -1048,6 +786,7 @@ function buildGraphqlData(
                 brandAwarenessBase: 540,
                 purchaseIntentBase: 540,
               },
+              performanceInsights: { willingToPurchase: 375, knewAboutBrand: 313 },
             },
           }
         : {}),
@@ -1073,8 +812,8 @@ function buildGraphqlData(
           },
         ],
         byState: [
-          { label: "TX", kind: "state", consumers: 420, recaps: 10 },
-          { label: "CO", kind: "state", consumers: 390, recaps: 8 },
+          { label: "TX", kind: "named", consumers: 420, recaps: 10 },
+          { label: "CO", kind: "named", consumers: 390, recaps: 8 },
         ],
       },
       ...(hasPrior
@@ -1124,8 +863,8 @@ function buildGraphqlData(
         ],
         byRequestType: [{ name: "In-Store Sampling", count: 6 }],
         topRetailers: [
-          { name: "Whole Foods #104", count: 4 },
-          { name: "Sprouts #218", count: 2 },
+          { name: "Whole Foods Market", count: 4 },
+          { name: "Sprouts Farmers Market", count: 2 },
         ],
       },
       tenantPhotoGallery: {
@@ -1540,30 +1279,6 @@ function buildGraphqlData(
       tenantFieldCadence: {
         scheduledNext7: 9,
         approvedRecapsLast7: 14,
-      },
-    };
-  }
-
-  if (queryText.includes("tenantKpiComparison")) {
-    return {
-      tenantKpiComparison: {
-        currentLabel: "This month",
-        previousLabel: "Last month",
-        sparseNote: null,
-        current: {
-          consumersReached: 810,
-          samplesDistributed: 940,
-          totalEngagements: 810,
-          firstTimeConsumers: 520,
-          program: { firstTimeBase: 810, firstTimeConsumers: 520 },
-        },
-        previous: {
-          consumersReached: 690,
-          samplesDistributed: 790,
-          totalEngagements: 690,
-          firstTimeConsumers: 410,
-          program: { firstTimeBase: 690, firstTimeConsumers: 410 },
-        },
       },
     };
   }
@@ -2264,7 +1979,6 @@ function buildGraphqlData(
   }
   if (
     op === "ConsumerBreakdownQuery" ||
-    op === "ConsumersPerEventQuery" ||
     queryText.includes("tenantConsumerBreakdown")
   ) {
     return {
@@ -2998,10 +2712,10 @@ function buildGraphqlData(
         ],
         byRequestType: [{ name: "Retail Sampling", count: scoped ? 2 : 6 }],
         topRetailers: scoped
-          ? [{ name: "Whole Foods #104", count: 2 }]
+          ? [{ name: "Whole Foods Market", count: 2 }]
           : [
-              { name: "Whole Foods #104", count: 4 },
-              { name: "Sprouts #218", count: 2 },
+              { name: "Whole Foods Market", count: 4 },
+              { name: "Sprouts Farmers Market", count: 2 },
             ],
       },
     };
@@ -3239,8 +2953,8 @@ function buildGraphqlData(
           mixed: 0,
           unlikely: 0,
           unknown: 0,
-          likelyPct: null,
         },
+        commentTone: null,
         topObjections: [],
         topCompetitors: [],
         topThemes: [],
@@ -3259,8 +2973,6 @@ function buildGraphqlData(
   ) {
     return {
       tenantSentiment: {
-        overallSentiment: "positive",
-        positivePct: 86,
         summary: "Shoppers highlighted the crisp citrus finish and zero-sugar profile.",
         sampleSize: 42,
         themes: [{ label: "Citrus flavor", tone: "positive" }],
@@ -3827,7 +3539,7 @@ function buildGraphqlData(
   }
 
   // Fallback for non-critical dashboard/background queries (charts, prefetch, etc.)
-  return {};
+  return REPORT_PANELS[op] ?? {};
 }
 
 /**
@@ -4008,7 +3720,7 @@ export async function installMockGraphql(
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ data }),
+      body: JSON.stringify({ data: withCountFields(data) }),
     });
   };
 

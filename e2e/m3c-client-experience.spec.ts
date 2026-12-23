@@ -29,7 +29,7 @@ test.describe("M3c Client Experience (R7–R11)", () => {
 
     // Navigate to Client Home
     await page.goto("/client-dashboard", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Home").first()).toBeVisible({
+    await expect(page.getByText("Dashboard").first()).toBeVisible({
       timeout: 20_000,
     });
 

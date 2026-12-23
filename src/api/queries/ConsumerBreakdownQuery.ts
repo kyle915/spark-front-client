@@ -18,6 +18,10 @@ import { graphql } from "react-relay";
  * stores by consumers. `byState` has the same `missing` row for events with no state.
  * `storeCount` / `stateCount` are how many named ones exist in all.
  *
+ * `approvedEvents` is how many events ran (what an "Events" label prints).
+ * `events` is only the ones whose recap has a sampled number: the divisor
+ * for "per demo", never a count to print as events.
+ *
  * Resolves to null when the client is out of scope or the rollup fails, so
  * a chart shows nothing rather than a partial number.
  */
@@ -38,18 +42,27 @@ export const ConsumerBreakdownQuery = graphql`
     ) {
       total
       recaps
+      events
+      approvedRecaps
+      approvedEvents
       storeCount
       stateCount
       byWeek {
         weekStart
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byStore {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
         storeKey
       }
       retailerCount
@@ -58,12 +71,18 @@ export const ConsumerBreakdownQuery = graphql`
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byState {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
     }
   }

@@ -13,6 +13,8 @@ import {
   parseCoverageClass,
   type CoverageClass,
 } from "@/shared/map/accountCoverage";
+import { bestSpelling, cityCase, labelCounts, spellingKey } from "@/lib/placeNames";
+import { inChains } from "@/shared/chainNames";
 import { isPlottable, type LatLng } from "@/shared/map/mapFit";
 
 /** One `accountMapPins` row (a request), as the query returns it. */
@@ -260,14 +262,14 @@ export function buildStores(
     }
     const parsed = marketFromAddress(row.address);
     const state = stateCode(row.stateCode || parsed.state);
-    const city = row.locationName || parsed.city;
+    const city = cityCase((row.locationName || parsed.city).trim());
     const label = storeName(row);
     byKey.set(key, {
       key,
       name: label.name,
       unnamed: label.fromStreet,
       market: [city, state].filter(Boolean).join(", "),
-      city: city.trim(),
+      city,
       state,
       address: row.address ?? "",
       // Trust the visit count over the label if the two ever disagree.
@@ -329,11 +331,12 @@ export function buildStores(
       continue;
     }
     const state = stateCode(e.state);
+    const city = cityCase(e.city.trim());
     listOnly.push({
       key: `list:${e.uuid}`,
       name,
-      market: [e.city.trim(), state || e.state.trim()].filter(Boolean).join(", "),
-      city: e.city.trim(),
+      market: [city, state || e.state.trim()].filter(Boolean).join(", "),
+      city,
       state,
       address,
       coverage: "never_visited",
@@ -397,10 +400,6 @@ export function filterStores(
 ): Store[] {
   const stateSet =
     f.states && f.states.length > 0 ? new Set(f.states.map((x) => x.toUpperCase())) : null;
-  const chainNeedles =
-    f.chains && f.chains.length > 0
-      ? f.chains.map((c) => c.trim().toLowerCase()).filter(Boolean)
-      : null;
   return stores.filter((s) => {
     if (f.coverage === "planned" ? !s.planned : f.coverage !== "all" && s.coverage !== f.coverage) {
       return false;
@@ -410,14 +409,11 @@ export function filterStores(
     } else if (f.state !== "all" && s.state !== f.state) {
       return false;
     }
-    if (chainNeedles && chainNeedles.length > 0) {
-      const hay = s.name.trim().toLowerCase();
-      if (!chainNeedles.some((needle) => hay.includes(needle))) return false;
-    }
+    if (!inChains(s.name, f.chains ?? [], s.address)) return false;
     if (f.market && f.market !== "all" && marketKey(s) !== f.market) return false;
     if (
       f.retailer !== "all" &&
-      retailerChainKey(s.name) !== retailerChainKey(f.retailer)
+      spellingKey(s.name) !== spellingKey(f.retailer)
     ) {
       return false;
     }
@@ -446,18 +442,21 @@ export function marketOptions(
   stores: ReadonlyArray<Store>,
   state: string = "all",
 ): Array<{ key: string; name: string; count: number }> {
-  const markets = new Map<string, { name: string; count: number }>();
+  const markets = new Map<string, { state: string; cities: Map<string, number>; count: number }>();
   for (const s of stores) {
     if (state !== "all" && s.state !== state) continue;
     const key = marketKey(s);
     if (!key) continue;
-    const held = markets.get(key);
-    if (held) held.count += 1;
-    else markets.set(key, { name: [s.city.trim(), s.state].filter(Boolean).join(", "), count: 1 });
+    const held = markets.get(key) ?? { state: s.state, cities: new Map(), count: 0 };
+    held.cities.set(s.city, (held.cities.get(s.city) ?? 0) + 1);
+    held.count += 1;
+    markets.set(key, held);
   }
-  return Array.from(markets.entries())
-    .map(([key, m]) => ({ key, ...m }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return Array.from(markets, ([key, m]) => ({
+    key,
+    name: [bestSpelling(m.cities), m.state].filter(Boolean).join(", "),
+    count: m.count,
+  })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 export type StoreCounts = {
@@ -489,68 +488,23 @@ export function storeCounts(stores: ReadonlyArray<Store>): StoreCounts {
   return c;
 }
 
-/**
- * Fold a banner so Kroger and KROGER, and 7-Eleven and 7 ELEVEN, are one chain.
- * Store numbers stay, so Kroger 123 and Kroger 456 do not merge.
- */
-export function retailerChainKey(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/['\u2018\u2019.]/g, "")
-    .replace(/[-/]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 /** A date is not a retailer. The menu count is added by the UI, not the name. */
 export function isDateRetailerName(name: string): boolean {
   const trimmed = name.trim();
   return /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})$/.test(trimmed);
 }
 
-function retailerDisplayName(spellings: ReadonlyArray<[string, number]>): string {
-  const ranked = [...spellings].sort((a, b) => {
-    const mixed = (name: string) => /[a-z]/.test(name) && /[A-Z]/.test(name);
-    const aMixed = mixed(a[0]);
-    const bMixed = mixed(b[0]);
-    if (aMixed !== bMixed) return aMixed ? -1 : 1;
-    const aLower = /[a-z]/.test(a[0]);
-    const bLower = /[a-z]/.test(b[0]);
-    if (aLower !== bLower) return aLower ? -1 : 1;
-    if (b[1] !== a[1]) return b[1] - a[1];
-    return a[0].localeCompare(b[0]);
-  });
-  return ranked[0]?.[0] ?? "";
-}
-
 /** Chains with how many stores carry each, biggest banner first. Dates are omitted. */
 export function retailerOptions(
   stores: ReadonlyArray<Store>,
 ): Array<{ key: string; name: string; count: number }> {
-  const chains = new Map<string, { spellings: Map<string, number>; total: number }>();
-  for (const s of stores) {
-    if (s.unnamed) continue;
-    const name = cleanStoreLabel(s.name);
-    if (!name || isDateRetailerName(name) || isDateOnlyLabel(name)) continue;
-    const key = retailerChainKey(name);
-    if (!key) continue;
-    let chain = chains.get(key);
-    if (!chain) {
-      chain = { spellings: new Map(), total: 0 };
-      chains.set(key, chain);
-    }
-    chain.spellings.set(name, (chain.spellings.get(name) ?? 0) + 1);
-    chain.total += 1;
-  }
-  return Array.from(chains.entries())
-    .map(([key, chain]) => ({
-      key,
-      name: retailerDisplayName(Array.from(chain.spellings.entries())),
-      count: chain.total,
-    }))
-    .filter((row) => row.name.length > 0)
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const names = stores
+    .filter((s) => !s.unnamed)
+    .map((s) => cleanStoreLabel(s.name))
+    .filter((name) => name && !isDateRetailerName(name) && !isDateOnlyLabel(name));
+  return labelCounts(names, spellingKey).sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+  );
 }
 
 export function stateOptions(stores: ReadonlyArray<Store>): string[] {

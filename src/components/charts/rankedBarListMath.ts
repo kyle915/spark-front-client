@@ -8,6 +8,8 @@ export interface RankedBarListInputRow {
   venue?: boolean;
   sublabel?: string;
   href?: string | null;
+  /** Second figure to show instead of the row's share ("41 per demo"). */
+  secondaryText?: string | null;
 }
 
 export interface ComputedRankedBarItem extends RankedBarListInputRow {
@@ -88,9 +90,11 @@ export function computeRankedBarItems(
     const primaryText =
       effectiveMode === "relative" && shareText != null ? shareText : countText;
     const secondaryText =
-      effectiveMode === "relative"
-        ? countText
-        : shareText;
+      row.secondaryText !== undefined
+        ? row.secondaryText
+        : effectiveMode === "relative"
+          ? countText
+          : shareText;
     const isLeader = !row.quiet && topRankedVal > 0 && val === topRankedVal;
 
     return {

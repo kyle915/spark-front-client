@@ -49,7 +49,7 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
   return (
     <div
       data-testid="rebook-top-stores-bar"
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-[12px] ${
+      className={`print:hidden flex flex-wrap items-center justify-between gap-3 rounded-[12px] ${
         compact ? "px-3.5 py-2.5" : "px-4 py-3"
       }`}
       style={{
@@ -57,7 +57,7 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
         border: "1px solid var(--spark-border)",
       }}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-60">
         <p
           className="text-xs font-semibold m-0"
           style={{ color: "var(--spark-text)" }}
@@ -70,17 +70,17 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
         </p>
         {cleanNames.length > 1 ? (
           <p
-            className="text-xs m-0 mt-0.5 truncate"
+            className="text-xs m-0 mt-0.5 break-words"
             style={{ color: "var(--spark-text-meta)" }}
             title={cleanNames.join(", ")}
           >
             {cleanNames.slice(0, 4).join(" · ")}
-            {cleanNames.length > 4 ? ` +${cleanNames.length - 4} more` : ""}
+            {cleanNames.length > 4 ? ` and ${cleanNames.length - 4} more` : ""}
           </p>
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
         <Link
           to={planHref}
           className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 no-underline whitespace-nowrap"

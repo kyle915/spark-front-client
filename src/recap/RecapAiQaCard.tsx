@@ -56,6 +56,9 @@ function formatQaProse(
   return trimMidWordSlice(reconciled);
 }
 
+/** Staff note from the server: a product on the recap that no photo shows. */
+const NOT_SEEN_IN_PHOTOS = "not_seen_in_photos";
+
 export type QaData = {
   whatHappened: string;
   followUpQuestion: string;
@@ -66,6 +69,14 @@ export type QaData = {
   moderationFlags?: ReadonlyArray<string>;
   safetyWarning?: string;
 };
+
+/** What to tell staff after "Run AI QA", or null when a note came back. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function problemAfterRun(summary: Pick<QaData, "cached"> | null | undefined): string | null {
+  if (!summary) return "Could not generate AI QA check for this recap.";
+  if (summary.cached) return null;
+  return "The AI note isn't available right now. The card shows what was filed.";
+}
 
 const RecapAiQaView: React.FC<{
   recapId: string;
@@ -94,6 +105,7 @@ const RecapAiQaView: React.FC<{
     (generated && generated.forRecapId === recapId ? generated.data : null) ??
     initialSummary ??
     null;
+  const photoNote = qa?.looksOff.find((flag) => flag.code === NOT_SEEN_IN_PHOTOS)?.label;
 
   const handleRun = () => {
     commitSummarize({
@@ -101,9 +113,9 @@ const RecapAiQaView: React.FC<{
       onCompleted: (res) => {
         if (res.summarizeRecap) {
           setGenerated({ forRecapId: recapId, data: res.summarizeRecap });
-        } else {
-          showAlert("Could not generate AI QA check for this recap.", "warning");
         }
+        const problem = problemAfterRun(res.summarizeRecap);
+        if (problem) showAlert(problem, "warning");
       },
       onError: () => showAlert("Could not run AI QA check right now.", "error"),
     });
@@ -135,7 +147,7 @@ const RecapAiQaView: React.FC<{
           style={{ color: "var(--spark-text)" }}
         >
           <MessageSquare size={14} strokeWidth={1.75} style={{ color: "var(--spark-text-meta)" }} />
-          <span>AI QA Check</span>
+          <span>AI QA check</span>
           {qa ? (
             <span className="chip chip-sm chip-muted">
               {qa.source === "model" ? "AI" : "Rules"}
@@ -143,7 +155,8 @@ const RecapAiQaView: React.FC<{
           ) : null}
         </span>
 
-        {!qa ? (
+        {/* Not cached: no AI note yet, or the recap changed after it was written. */}
+        {!qa?.cached ? (
           <button
             type="button"
             disabled={summarizing}
@@ -157,7 +170,7 @@ const RecapAiQaView: React.FC<{
       </div>
 
       {qa ? (
-        <div className="space-y-2.5 text-xs">
+        <div className="flex flex-col gap-2.5 text-xs">
           {(qa.safetyWarning || (qa.moderationFlags && qa.moderationFlags.length > 0)) ? (
             <div
               role="alert"
@@ -198,6 +211,7 @@ const RecapAiQaView: React.FC<{
 
           {(() => {
             const visibleLooksOff = qa.looksOff
+              .filter((flag) => flag.code !== NOT_SEEN_IN_PHOTOS)
               .map((flag) => {
                 const rawLabel = humanizeSnakeKeys(flag.label || humanizeFlagCode(flag.code));
                 const reconciled =
@@ -250,12 +264,19 @@ const RecapAiQaView: React.FC<{
                 </p>
               );
             }
+            if (photoNote) return null;
             return (
               <p className="m-0 font-medium" style={{ color: "var(--spark-ok-ink)" }}>
                 No AI anomalies flagged.
               </p>
             );
           })()}
+
+          {photoNote ? (
+            <p className="m-0" style={{ color: "var(--spark-text-secondary)" }}>
+              {photoNote}. It may still have been there.
+            </p>
+          ) : null}
 
           {(() => {
             const visibleNotes = (qa.visualQaNotes ?? [])
@@ -269,9 +290,9 @@ const RecapAiQaView: React.FC<{
                 }}
               >
                 <p className="m-0 mono text-xs font-semibold" style={{ color: "var(--spark-text-meta)" }}>
-                  VISUAL QA ACROSS PHOTOS
+                  Visual QA across photos
                 </p>
-                <ul className="m-0 pl-4 space-y-0.5" style={{ color: "var(--spark-text-secondary)" }}>
+                <ul className="m-0 pl-4 list-disc space-y-0.5" style={{ color: "var(--spark-text-secondary)" }}>
                   {visibleNotes.map((note, idx) => (
                     <li key={idx}>{note}</li>
                   ))}

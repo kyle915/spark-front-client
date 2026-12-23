@@ -3,7 +3,7 @@ import { ApproveRequestMutation } from "@/api/mutations/ApproveRequestMutation";
 import type { ApproveRequestMutation as ApproveRequestMutationType } from "@api/mutations/__generated__/ApproveRequestMutation.graphql";
 import type { TrackerListQuery as TrackerListQueryType } from "@api/queries/__generated__/TrackerListQuery.graphql";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
-import { territoryFilterArgs } from "@/store/territoryStore";
+import { territoryFilterArgs, type ActiveTerritoryScope } from "@/store/territoryStore";
 import { pickHourMinute } from "@/utils/venueTimezone";
 import { isRecapDue } from "../lib/recapDue";
 import {
@@ -296,6 +296,15 @@ export const parseReqNeedle = (search: string): string | null => {
   const m = search.trim().match(/^req[-\s]*([a-z0-9]{1,4})$/i);
   return m ? m[1].toUpperCase() : null;
 };
+
+/** The pinned territory, narrowed to the one retailer in the address when there is one. */
+export const trackerTerritoryArgs = (
+  scope: ActiveTerritoryScope,
+  chain: string | null,
+): ReturnType<typeof territoryFilterArgs> => ({
+  ...territoryFilterArgs(scope),
+  ...(chain ? { chains: [chain] } : {}),
+});
 
 export const buildTrackerCountsFilters = ({
   tenantId,

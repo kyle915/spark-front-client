@@ -139,7 +139,7 @@ describe("recapListKpis", () => {
         conversionSold: 16,
         conversionDryDemos: 1,
       }).find((k) => k.label === "Conv")?.hint,
-    ).toBe("Retail + on-prem · incl. 1 dry demo vs people engaged");
+    ).toBe("16 of 80, retail and on-premise · incl. 1 dry demo vs people engaged");
   });
 
   it("builds in-view / eng / sold / conv from loaded numbers", () => {
@@ -160,7 +160,7 @@ describe("recapListKpis", () => {
       {
         label: "Conv",
         value: "20%",
-        hint: "Retail + on-prem",
+        hint: "40 of 200, retail and on-premise",
         tone: "lime",
       },
     ]);
@@ -183,7 +183,7 @@ describe("recapListKpis", () => {
     expect(kpis.find((k) => k.label === "Conv")).toEqual({
       label: "Conv",
       value: "20%",
-      hint: "Retail + on-prem",
+      hint: "200 of 1,000, retail and on-premise",
       tone: "lime",
     });
   });
@@ -201,7 +201,7 @@ describe("recapListKpis", () => {
     expect(conv).toEqual({
       label: "Conv",
       value: "—",
-      hint: "Retail + on-prem",
+      hint: "Retail and on-premise",
       tone: "default",
     });
   });
@@ -244,7 +244,7 @@ describe("recap type on the list strip", () => {
       expect(kpis.find((k) => k.label === "Conv")).toEqual({
         label: "Conv",
         value: "—",
-        hint: "n/a · Retail + on-prem only",
+        hint: "n/a · Retail and on-premise only",
         tone: "default",
       });
       expect(kpis.find((k) => k.label === "Engagements")?.value).toBe("400");
@@ -277,7 +277,7 @@ describe("recap type on the list strip", () => {
       conversionSold: 30,
       recapType: "retail",
     }).find((k) => k.label === "Conv");
-    expect(conv).toMatchObject({ value: "15%", hint: "Retail + on-prem" });
+    expect(conv).toMatchObject({ value: "15%", hint: "30 of 200, retail and on-premise" });
   });
 });
 
@@ -314,7 +314,7 @@ describe("3rd-party recaps stay out of totals", () => {
     });
     expect(kpis.find((k) => k.label === "Engagements")?.hint).toBe("excl. 1 3rd-party");
     expect(kpis.find((k) => k.label === "Sold")?.hint).toBe("excl. 1 3rd-party");
-    expect(kpis.find((k) => k.label === "Conv")?.hint).toBe("Retail + on-prem · excl. 1 3rd-party");
+    expect(kpis.find((k) => k.label === "Conv")?.hint).toBe("20 of 100, retail and on-premise · excl. 1 3rd-party");
   });
 });
 

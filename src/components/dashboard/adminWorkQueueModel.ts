@@ -58,6 +58,10 @@ export interface AdminWorkQueueItem {
   typeLabel: string;
   tier: QueueUrgencyTier;
   overdue: boolean;
+  /** Pieces of work behind this row: 1, or the total a summary row stands for. */
+  count: number;
+  /** How many of `count` are past the time limit, for summary rows. */
+  overdueCount: number;
   tenantUuid: string | null;
   brandName: string;
   brandFilterKey: string;
@@ -91,18 +95,14 @@ export interface QueueBrandOption {
   count: number;
 }
 
-export interface QueueTypeOption {
-  type: QueueItemType;
-  label: string;
-  count: number;
-}
-
 export interface BuildAdminWorkQueueInput {
   today: ReadonlyArray<BoardShift>;
   yesterday: ReadonlyArray<BoardShift>;
   staleRequests?: number;
   unscheduledRequests?: number;
   attentionNotices?: ReadonlyArray<AttentionStripItem>;
+  /** Server totals by notice bucket. The rows themselves stop at five a bucket. */
+  noticeTotals?: Readonly<Record<string, number>>;
   opsTriage?: OpsTriagePayload | null;
   activeTenantUuid?: string | null;
   activeBrandName?: string | null;
@@ -127,21 +127,74 @@ export const QUEUE_TYPE_LABELS: Record<QueueItemType, string> = {
   request: "Request",
 };
 
-const QUEUE_TYPE_ORDER: ReadonlyArray<QueueItemType> = [
-  "open_punch",
-  "not_clocked_in",
-  "no_show",
-  "unbooked",
-  "walkup",
-  "approval",
-  "recap_review",
-  "missing_recap",
-  "receipt_check",
-  "receipt",
-  "payout",
-  "rebook",
-  "request",
+export type QueueStageKey =
+  | "requests"
+  | "staffing"
+  | "on_shift"
+  | "missing_recaps"
+  | "recap_review"
+  | "receipts"
+  | "rebooks";
+
+/** The work in the order it happens: ask, staff, run, recap, approve, pay, book again. */
+export const QUEUE_STAGES: ReadonlyArray<{
+  key: QueueStageKey;
+  label: string;
+  types: ReadonlyArray<QueueItemType>;
+  /** One short line under the count. */
+  line: string;
+  /** Replaces the line when some of it is past the time limit. */
+  overdueLine?: string;
+}> = [
+  {
+    key: "requests",
+    label: "Requests",
+    types: ["approval", "request"],
+    line: "To approve",
+    overdueLine: "over 72 hours",
+  },
+  {
+    key: "staffing",
+    label: "Staffing",
+    types: ["unbooked", "walkup"],
+    line: "To staff",
+  },
+  {
+    key: "on_shift",
+    label: "On shift",
+    types: ["open_punch", "not_clocked_in", "no_show"],
+    line: "Attendance",
+  },
+  {
+    key: "missing_recaps",
+    label: "Missing recaps",
+    types: ["missing_recap"],
+    line: "Not filed",
+  },
+  {
+    key: "recap_review",
+    label: "Recap review",
+    types: ["recap_review"],
+    line: "To approve",
+    overdueLine: "over 24 hours",
+  },
+  {
+    key: "receipts",
+    label: "Receipts",
+    types: ["receipt_check", "receipt", "payout"],
+    line: "To check or pay",
+  },
+  {
+    key: "rebooks",
+    label: "Rebooks",
+    types: ["rebook"],
+    line: "To book again",
+  },
 ];
+
+const STAGE_BY_TYPE = new Map<QueueItemType, QueueStageKey>(
+  QUEUE_STAGES.flatMap((stage) => stage.types.map((type) => [type, stage.key] as const)),
+);
 
 const HOUR_MS = 3_600_000;
 
@@ -211,6 +264,35 @@ function mapNoticeBucketType(bucket: string): QueueItemType {
       return "request";
   }
 }
+
+const NOTICE_REST: Readonly<
+  Record<string, { type: QueueItemType; one: string; many: string; to: string }>
+> = {
+  missing_recaps: {
+    type: "missing_recap",
+    one: "missing recap",
+    many: "missing recaps",
+    to: "/recaps/missing",
+  },
+  receipt_checks: {
+    type: "receipt_check",
+    one: "receipt check",
+    many: "receipt checks",
+    to: "/receipt-checks",
+  },
+  unstaffed: {
+    type: "unbooked",
+    one: "unstaffed shift in the next 48 hours",
+    many: "unstaffed shifts in the next 48 hours",
+    to: "/schedule?filter=unstaffed",
+  },
+  rebooks: {
+    type: "rebook",
+    one: "store to book again",
+    many: "stores to book again",
+    to: "/buyer-report",
+  },
+};
 
 function mapNoticeSeverityTier(severity: string): QueueUrgencyTier {
   switch (normalize(severity)) {
@@ -414,6 +496,14 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS[type],
         tier: 3,
         overdue: false,
+        // The same request can sit in both rows, so the larger row counts for both.
+        count:
+          kind === "stale_requests"
+            ? Math.max(staleRequests, unscheduledRequests)
+            : staleRequests > 0
+              ? 0
+              : unscheduledRequests,
+        overdueCount: 0,
         tenantUuid: activeTenantUuid,
         brandName: activeBrandName,
         brandFilterKey: brandKey(activeTenantUuid, activeBrandName),
@@ -455,6 +545,8 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS.open_punch,
         tier: 0,
         overdue: true,
+        count: 1,
+        overdueCount: 0,
         tenantUuid: activeTenantUuid,
         brandName: shiftBrand,
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
@@ -490,6 +582,8 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS.not_clocked_in,
         tier: 0,
         overdue: true,
+        count: 1,
+        overdueCount: 0,
         tenantUuid: activeTenantUuid,
         brandName: shiftBrand,
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
@@ -524,6 +618,8 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS.no_show,
         tier: 0,
         overdue: true,
+        count: 1,
+        overdueCount: 0,
         tenantUuid: activeTenantUuid,
         brandName: shiftBrand,
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
@@ -563,6 +659,8 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS.unbooked,
         tier: 1,
         overdue: false,
+        count: 1,
+        overdueCount: 0,
         tenantUuid: activeTenantUuid,
         brandName: shiftBrand,
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
@@ -597,6 +695,8 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS.walkup,
         tier: 1,
         overdue: false,
+        count: 1,
+        overdueCount: 0,
         tenantUuid: activeTenantUuid,
         brandName: shiftBrand,
         brandFilterKey: brandKey(activeTenantUuid, shiftBrand),
@@ -642,6 +742,8 @@ export function buildAdminWorkQueue(
       typeLabel: QUEUE_TYPE_LABELS[type],
       tier,
       overdue: tier === 0,
+      count: 1,
+      overdueCount: 0,
       tenantUuid: activeTenantUuid,
       brandName: activeBrandName,
       brandFilterKey: brandKey(activeTenantUuid, activeBrandName),
@@ -660,10 +762,55 @@ export function buildAdminWorkQueue(
     });
   }
 
-  // 3) Cross-brand ops-triage queues.
   const pushRollup = (
     item: Omit<AdminWorkQueueItem, "problem" | "person" | "dateLabel">,
   ) => items.push({ ...item, problem: item.issue, person: null, dateLabel: null });
+
+  // The server sends at most five rows a bucket with the real total beside
+  // them. One row stands for the rest, so no count here reads low.
+  for (const [bucket, total] of Object.entries(input.noticeTotals ?? {})) {
+    const more = NOTICE_REST[normalize(bucket)];
+    if (!more) continue;
+    const listed = (input.attentionNotices ?? []).filter(
+      (notice) => normalize(notice.bucket) === normalize(bucket),
+    );
+    let rest = total - listed.length;
+    if (more.type === "unbooked") {
+      // Today's unstaffed shifts from the live board are inside that total too.
+      const listedRefs = new Set(listed.map((notice) => normalize(notice.refId)));
+      rest -= input.today.filter(
+        (shift) =>
+          unbookedEventUuids.has(normalize(shift.eventUuid)) &&
+          !listedRefs.has(normalize(shift.eventUuid)) &&
+          Date.parse(shift.startInstant ?? "") >= nowMs,
+      ).length;
+    }
+    if (rest <= 0) continue;
+    pushRollup({
+      key: `notice:${bucket}:rest`,
+      source: "attention_notice",
+      type: more.type,
+      typeLabel: QUEUE_TYPE_LABELS[more.type],
+      tier: 3,
+      overdue: false,
+      count: rest,
+      overdueCount: 0,
+      tenantUuid: activeTenantUuid,
+      brandName: activeBrandName,
+      brandFilterKey: brandKey(activeTenantUuid, activeBrandName),
+      isActiveBrand: true,
+      issue: `${rest.toLocaleString("en-US")} more ${plural(rest, more.one, more.many)}`,
+      store: "",
+      ageMs: null,
+      ageLabel: null,
+      actionKind: "navigate",
+      actionLabel: "Open",
+      to: more.to,
+      discardable: false,
+    });
+  }
+
+  // 3) Cross-brand ops-triage queues.
   for (const brand of opsBrands) {
     const bUuid = (brand.uuid ?? "").trim();
     const bName = (brand.name ?? "").trim() || "Brand";
@@ -681,12 +828,14 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS.approval,
         tier: hasOverdue ? 0 : 3,
         overdue: hasOverdue,
+        count: brand.pendingApprovals,
+        overdueCount: brand.overdueApprovals72h,
         tenantUuid: bUuid || null,
         brandName: bName,
         brandFilterKey: bFilterKey,
         isActiveBrand: isCurrent,
         issue: hasOverdue
-          ? `${brand.pendingApprovals} pending ${plural(brand.pendingApprovals, "approval", "approvals")} (${brand.overdueApprovals72h} >72h)`
+          ? `${brand.pendingApprovals} pending ${plural(brand.pendingApprovals, "approval", "approvals")}, ${brand.overdueApprovals72h} over 72 hours`
           : `${brand.pendingApprovals} pending ${plural(brand.pendingApprovals, "approval", "approvals")}`,
         store: "",
         ageMs: age.ageMs,
@@ -709,12 +858,14 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS.recap_review,
         tier: hasOverdue ? 0 : 3,
         overdue: hasOverdue,
+        count: brand.recapsNeedsReview,
+        overdueCount: brand.overdueRecaps24h,
         tenantUuid: bUuid || null,
         brandName: bName,
         brandFilterKey: bFilterKey,
         isActiveBrand: isCurrent,
         issue: hasOverdue
-          ? `${brand.recapsNeedsReview} ${plural(brand.recapsNeedsReview, "recap needs", "recaps need")} review (${brand.overdueRecaps24h} >24h)`
+          ? `${brand.recapsNeedsReview} ${plural(brand.recapsNeedsReview, "recap needs", "recaps need")} review, ${brand.overdueRecaps24h} over 24 hours`
           : `${brand.recapsNeedsReview} ${plural(brand.recapsNeedsReview, "recap needs", "recaps need")} review`,
         store: "",
         ageMs: age.ageMs,
@@ -743,6 +894,8 @@ export function buildAdminWorkQueue(
           typeLabel: QUEUE_TYPE_LABELS.walkup,
           tier: 3,
           overdue: false,
+          count: remainingWalkups,
+          overdueCount: 0,
           tenantUuid: bUuid || null,
           brandName: bName,
           brandFilterKey: bFilterKey,
@@ -769,6 +922,8 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS.receipt,
         tier: 3,
         overdue: false,
+        count: brand.pendingReceipts,
+        overdueCount: 0,
         tenantUuid: bUuid || null,
         brandName: bName,
         brandFilterKey: bFilterKey,
@@ -793,6 +948,8 @@ export function buildAdminWorkQueue(
         typeLabel: QUEUE_TYPE_LABELS.payout,
         tier: 3,
         overdue: false,
+        count: brand.awaitingPayoutReceipts,
+        overdueCount: 0,
         tenantUuid: bUuid || null,
         brandName: bName,
         brandFilterKey: bFilterKey,
@@ -877,43 +1034,115 @@ export function extractBrandOptions(
     const label = item.brandName.trim() || "This brand";
     const existing = byKey.get(item.brandFilterKey);
     if (existing) {
-      existing.count += 1;
+      existing.count += item.count;
     } else {
       byKey.set(item.brandFilterKey, {
         key: item.brandFilterKey,
         label,
-        count: 1,
+        count: item.count,
       });
     }
   }
   return [...byKey.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
-export function extractTypeFilterOptions(
+/** Pieces of work behind a set of rows. */
+export const countWork = (items: ReadonlyArray<AdminWorkQueueItem>): number =>
+  items.reduce((sum, item) => sum + item.count, 0);
+
+export interface QueueStageSummary {
+  key: QueueStageKey;
+  label: string;
+  /** Null when nothing is known, because the source did not load. */
+  count: number | null;
+  overdue: boolean;
+  line: string;
+}
+
+/**
+ * Every stage with its count, zeros included, so the row never changes shape.
+ * A stage whose source did not load says so instead of reading as clear.
+ */
+export function summarizeQueueStages(
   items: ReadonlyArray<AdminWorkQueueItem>,
-  brandFilter: string = "all",
-): QueueTypeOption[] {
-  const scoped =
-    brandFilter === "all"
-      ? items
-      : items.filter((item) => item.brandFilterKey === brandFilter);
-  const counts = new Map<QueueItemType, number>();
-  for (const item of scoped) {
-    counts.set(item.type, (counts.get(item.type) ?? 0) + 1);
-  }
-  const result: QueueTypeOption[] = [];
-  for (const type of QUEUE_TYPE_ORDER) {
-    const count = counts.get(type) ?? 0;
-    if (count > 0) {
-      result.push({ type, label: QUEUE_TYPE_LABELS[type], count });
+  failed: ReadonlySet<QueueStageKey> = new Set(),
+): QueueStageSummary[] {
+  return QUEUE_STAGES.map((stage) => {
+    const own = items.filter((item) => STAGE_BY_TYPE.get(item.type) === stage.key);
+    const count = countWork(own);
+    const overdue = stage.overdueLine
+      ? own.reduce((sum, item) => sum + item.overdueCount, 0)
+      : 0;
+    if (count === 0 && failed.has(stage.key)) {
+      return {
+        key: stage.key,
+        label: stage.label,
+        count: null,
+        overdue: false,
+        line: "Did not load",
+      };
     }
+    return {
+      key: stage.key,
+      label: stage.label,
+      count,
+      overdue: overdue > 0,
+      line:
+        overdue > 0
+          ? `${overdue.toLocaleString("en-US")} ${stage.overdueLine}`
+          : count > 0
+            ? stage.line
+            : "Clear",
+    };
+  });
+}
+
+/** The stages each source feeds, for telling "clear" apart from "did not load". */
+export function failedQueueStages(source: {
+  live: boolean;
+  requests: boolean;
+  notices: boolean;
+  ops: boolean;
+}): Set<QueueStageKey> {
+  const failed = new Set<QueueStageKey>();
+  if (source.requests || source.ops) failed.add("requests");
+  if (source.live || source.notices || source.ops) failed.add("staffing");
+  if (source.live) failed.add("on_shift");
+  if (source.notices) failed.add("missing_recaps").add("rebooks");
+  if (source.ops) failed.add("recap_review");
+  if (source.notices || source.ops) failed.add("receipts");
+  return failed;
+}
+
+/**
+ * What the queue covers, in one sentence. Requests, walk-ups, recap review and
+ * rebate receipts are counted for every brand; the rest only for the open one.
+ */
+export function queueScopeLabel(input: {
+  isAdmin: boolean;
+  brandName: string;
+  opsTriage: Pick<OpsTriagePayload, "totals" | "brands"> | null;
+  opsFailed: boolean;
+}): string {
+  const brand = input.brandName.trim();
+  const oneBrand = brand ? `${brand} only` : "";
+  if (!input.isAdmin) return oneBrand;
+  if (input.opsFailed && !input.opsTriage) {
+    return oneBrand ? `${oneBrand}. The other brands did not load.` : "";
   }
-  return result;
+  const returned = input.opsTriage?.brands.length ?? 0;
+  const withWork = input.opsTriage?.totals.brandsWithWork ?? 0;
+  const everyBrand =
+    withWork > returned
+      ? `the ${returned} most urgent of ${withWork} brands with work`
+      : "every brand";
+  if (!brand) return everyBrand.charAt(0).toUpperCase() + everyBrand.slice(1);
+  return `Requests, walk-ups, recap review and rebate receipts: ${everyBrand}. Everything else: ${brand} only.`;
 }
 
 export function filterQueueItems(
   items: ReadonlyArray<AdminWorkQueueItem>,
-  filters: { brandFilter: string; typeFilter: QueueItemType | "all" },
+  filters: { brandFilter: string; stage: QueueStageKey | "all" },
 ): AdminWorkQueueItem[] {
   return items.filter((item) => {
     if (
@@ -922,7 +1151,7 @@ export function filterQueueItems(
     ) {
       return false;
     }
-    if (filters.typeFilter !== "all" && item.type !== filters.typeFilter) {
+    if (filters.stage !== "all" && STAGE_BY_TYPE.get(item.type) !== filters.stage) {
       return false;
     }
     return true;

@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
+import { TenantPhotoGalleryQuery } from "@/api/queries/TenantPhotoGalleryQuery";
+import type { TenantPhotoGalleryQuery as TenantPhotoGalleryQueryType } from "@api/queries/__generated__/TenantPhotoGalleryQuery.graphql";
 import { PinnedPhotoRefsQuery } from "@/api/queries/PinnedPhotoRefsQuery";
 import type { PinnedPhotoRefsQuery as PinnedPhotoRefsQueryType } from "@api/queries/__generated__/PinnedPhotoRefsQuery.graphql";
 import environment, { executeAuthenticatedGraphQL } from "@/api/relay/environment";
@@ -46,11 +48,16 @@ import {
 } from "@/store/territoryStore";
 import { formatEventDate } from "@/utils/eventLabel";
 import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
-import { pickFieldPhoto } from "@/utils/fieldPhoto";
+import {
+  FIELD_PHOTO_PAGE,
+  leadLastToEnd,
+  pickFieldPhoto,
+} from "@/utils/fieldPhoto";
 import { directThumbUrl, thumbSources } from "@/utils/thumb";
 import {
   buildClientProofQuickPeekItem,
   loadLocalPinnedUrls,
+  photosByRecap,
   saveLocalPinnedUrls,
   type ProofRecapMetrics,
 } from "./clientProofHelpers";
@@ -59,6 +66,7 @@ import {
   type ClientSnapshotHorizon,
 } from "./clientSnapshotHelpers";
 import { CanEdit } from "@/shared/ViewOnly";
+import { useViewOnly, useViewOnlyPending } from "@/hooks/useViewOnly";
 
 type ProofFrame = {
   recapId: string;
@@ -73,6 +81,7 @@ type ProofFrame = {
   dateLabel: string;
   categoryLabel: string;
   fileCount: number;
+  leadLast: boolean;
 };
 
 const TOGGLE_PIN_MUTATION = `
@@ -109,6 +118,8 @@ export interface ClientFieldProofStripProps {
   horizon?: ClientSnapshotHorizon;
   /** Compact 2x2 grid, full-width 4-up strip, or compact horizontal carousel on Client Home. */
   layout?: "strip4" | "grid2x2" | "showcase";
+  /** Above 0, asks the server again after a failure. */
+  attempt?: number;
 }
 
 /**
@@ -123,7 +134,12 @@ export function ClientFieldProofStrip({
   endDate: propEndDate,
   horizon = "30d",
   layout = "strip4",
+  attempt = 0,
 }: ClientFieldProofStripProps) {
+  const freshness = {
+    fetchPolicy: attempt > 0 ? "network-only" : "store-or-network",
+    fetchKey: attempt,
+  } as const;
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
   const scope = useActiveTerritoryScope();
@@ -137,7 +153,22 @@ export function ClientFieldProofStrip({
     return { startDate: w.startDate, endDate: w.endDate };
   }, [propStartDate, propEndDate, horizon]);
 
-  const photoData = useLazyLoadQuery<ReportsFieldPhotosQueryType>(
+  // The same photos as the report's Photos section, so the two always agree.
+  const gallery = useLazyLoadQuery<TenantPhotoGalleryQueryType>(
+    TenantPhotoGalleryQuery,
+    {
+      tenantId,
+      startDate,
+      endDate,
+      picksOnly: false,
+      first: FIELD_PHOTO_PAGE,
+      offset: 0,
+      ...territoryArgs,
+    },
+    freshness,
+  );
+  // Only for what the gallery does not carry: the address and the file count.
+  const recapData = useLazyLoadQuery<ReportsFieldPhotosQueryType>(
     ReportsFieldPhotosQuery,
     {
       first: 10,
@@ -149,15 +180,19 @@ export function ClientFieldProofStrip({
         ...territoryArgs,
       },
     },
-    { fetchPolicy: "store-or-network" },
+    freshness,
   );
 
   const frames = useMemo(() => {
     const candidates: ProofFrame[] = [];
-    for (const edge of photoData?.customRecaps?.edges ?? []) {
-      const node = edge?.node;
-      if (!node) continue;
-      const files = node.customRecapFiles ?? [];
+    const recaps = new Map(
+      (recapData.customRecaps?.edges ?? []).map((edge) => [String(edge.node.uuid), edge.node]),
+    );
+    for (const shot of photosByRecap(gallery.tenantPhotoGallery.photos)) {
+      const { files } = shot;
+      const node = recaps.get(shot.uuid);
+      const store = node?.eventRetailer || shot.store;
+      const state = node?.eventState || shot.state || null;
       const src = pickFieldPhoto(files);
       if (!src) continue;
       const matchedFile = files.find(
@@ -165,10 +200,10 @@ export function ClientFieldProofStrip({
       );
       const rawCat = matchedFile?.fileRecapCategory?.name?.trim() ?? "";
       const display = formatEventDisplayTitle({
-        rawName: node.eventRetailer,
-        retailerName: node.eventRetailer,
-        address: node.eventAddress,
-        state: node.eventState,
+        rawName: store,
+        retailerName: store,
+        address: node?.eventAddress,
+        state,
         forClient: true,
       });
       const cleanStore = display.title || "";
@@ -176,25 +211,26 @@ export function ClientFieldProofStrip({
         [cleanStore, display.subtitle].filter(Boolean).join(" · ") ||
         "Field activation";
       candidates.push({
-        recapId: String(node.id),
-        uuid: String(node.uuid),
+        recapId: node ? String(node.id) : "",
+        uuid: shot.uuid,
         url: directThumbUrl(src, 800) || src,
         original: src,
         retailerName: cleanStore || "Field activation",
-        stateCode: node.eventState ?? null,
+        stateCode: state,
         storeLabel,
         cityState: display.subtitle || null,
-        rawDate: node.eventDate ?? "",
-        dateLabel: formatEventDate(node.eventDate),
+        rawDate: shot.eventDate,
+        dateLabel: formatEventDate(shot.eventDate),
         categoryLabel: rawCat && !/receipt|expense/i.test(rawCat) ? rawCat : "",
-        fileCount: files.length,
+        fileCount: node?.customRecapFiles?.length ?? files.length,
+        leadLast: Boolean(matchedFile?.leadLast),
       });
     }
 
     const distinct: ProofFrame[] = [];
     const overflow: ProofFrame[] = [];
     const seenStores = new Set<string>();
-    for (const item of candidates) {
+    for (const item of leadLastToEnd(candidates)) {
       const key = item.storeLabel.toLowerCase();
       if (seenStores.has(key)) {
         overflow.push(item);
@@ -203,8 +239,8 @@ export function ClientFieldProofStrip({
         distinct.push(item);
       }
     }
-    return [...distinct, ...overflow].slice(0, layout === "showcase" ? 10 : 4);
-  }, [photoData, layout]);
+    return leadLastToEnd([...distinct, ...overflow]).slice(0, layout === "showcase" ? 10 : 4);
+  }, [gallery, recapData, layout]);
 
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const [scrollState, setScrollState] = useState({
@@ -273,8 +309,12 @@ export function ClientFieldProofStrip({
   }, [startDate, endDate]);
 
   // Single indexed lookup of pinned Photo Wall refs so Pin to Deck badges sync without hydrating 600 rows.
+  // A view-only login cannot pin, and the server turns its question down.
+  const viewOnly = useViewOnly();
+  const viewOnlyPending = useViewOnlyPending();
+  const canPin = !viewOnly && !viewOnlyPending;
   useEffect(() => {
-    if (frames.length === 0) return;
+    if (frames.length === 0 || !canPin) return;
     let cancelled = false;
     fetchQuery<PinnedPhotoRefsQueryType>(
       environment,
@@ -302,7 +342,7 @@ export function ClientFieldProofStrip({
     return () => {
       cancelled = true;
     };
-  }, [frames.length, tenantId]);
+  }, [frames.length, tenantId, canPin]);
 
   const isFramePinned = useCallback(
     (frame: ProofFrame): boolean => {
@@ -471,10 +511,7 @@ export function ClientFieldProofStrip({
       >
         <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3.5">
           <div className="flex items-baseline gap-2.5 flex-wrap">
-            <h2
-              className="text-base font-semibold m-0"
-              style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
-            >
+            <h2 className="spark-section-title">
               {layout === "showcase" ? "Recent photos" : "Recent field proof"}
             </h2>
             {hasLocalOnlyPin ? (
@@ -542,7 +579,7 @@ export function ClientFieldProofStrip({
           onScroll={layout === "showcase" ? syncScrollState : undefined}
           className={
             layout === "showcase"
-              ? "flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              ? "flex gap-3 overflow-x-auto print:flex-wrap print:overflow-visible snap-x snap-mandatory scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               : layout === "grid2x2"
                 ? "grid grid-cols-2 gap-2.5 sm:gap-3"
                 : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
@@ -574,6 +611,7 @@ export function ClientFieldProofStrip({
                   }}
                 >
                   <button
+                    data-print-keep
                     type="button"
                     onClick={() => setPeekIndex(idx)}
                     aria-label={`Quick peek recap from ${frame.storeLabel}`}
@@ -735,12 +773,13 @@ export function ClientFieldProofStrip({
                 {isShowcase ? (
                   <button
                     type="button"
+                    data-print-keep
                     onClick={() => setPeekIndex(idx)}
                     className="flex flex-col gap-0.5 min-w-0 w-full text-left bg-transparent border-0 p-0 cursor-pointer"
                   >
                     <span className="flex items-baseline justify-between gap-2 min-w-0 w-full">
                       <span
-                        className="block text-[13px] font-medium truncate hover:underline min-w-0 flex-1"
+                        className="block text-[13px] font-medium break-words hover:underline min-w-0 flex-1"
                         style={{
                           color: "var(--spark-text)",
                           textUnderlineOffset: "3px",
@@ -757,7 +796,7 @@ export function ClientFieldProofStrip({
                     </span>
                     {frame.cityState ? (
                       <span
-                        className="block text-xs truncate"
+                        className="block text-xs"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         {frame.cityState}
@@ -779,7 +818,7 @@ export function ClientFieldProofStrip({
                       title={`Quick peek recap · ${frame.storeLabel}`}
                     >
                       <span
-                        className="text-xs font-medium truncate min-w-0 hover:underline"
+                        className="text-xs font-medium break-words min-w-0 hover:underline"
                         style={{
                           color: "var(--spark-text)",
                           textUnderlineOffset: "3px",
@@ -864,7 +903,7 @@ export function ClientFieldProofStrip({
                       title={`Quick peek recap · ${frame.storeLabel}`}
                     >
                       <p
-                        className="text-[13px] font-medium truncate hover:underline m-0"
+                        className="text-[13px] font-medium break-words hover:underline m-0"
                         style={{
                           color: "var(--spark-text)",
                           textUnderlineOffset: "3px",
@@ -873,7 +912,7 @@ export function ClientFieldProofStrip({
                         {frame.storeLabel}
                       </p>
                       <p
-                        className="text-xs truncate tab-num mt-0.5 mb-0"
+                        className="text-xs tab-num mt-0.5 mb-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
                         {[frame.dateLabel, frame.categoryLabel]

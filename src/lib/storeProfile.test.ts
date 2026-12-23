@@ -45,6 +45,19 @@ describe("store links", () => {
       { name: "costco", href: "/store/s7" },
     ]);
     expect(linksForLabels([], links)).toEqual([]);
+    expect(
+      linksForLabels(["Trader Joe's"], [{ name: "TRADER JOES", storeKey: "s9" }]),
+    ).toEqual([{ name: "Trader Joe's", href: "/store/s9" }]);
+    // One spelling, two stores: a banner, so no link.
+    expect(
+      linksForLabels(
+        ["Trader Joe's"],
+        [
+          { name: "Trader Joes", storeKey: "s8" },
+          { name: "Trader Joe's", storeKey: "s9" },
+        ],
+      ),
+    ).toEqual([]);
   });
 });
 

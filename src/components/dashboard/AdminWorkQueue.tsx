@@ -13,6 +13,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   ArrowUpRight,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   MoreHorizontal,
   X,
@@ -33,6 +34,7 @@ import { apiOrigin, authHeader } from "@/api/httpClient";
 import { switchWorkspace } from "@/layout/workspaceSwitch";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import SparkConfirm from "@/shared/SparkConfirm";
+import { useFoldNumber, useInPhoneFold } from "@/shared/foldOnPhone";
 import type { OpsTriagePayload } from "./CrossTenantOpsTriageStrip";
 import { fetchEventPeekDetail, type EventPeekDetail } from "./eventPeekClient";
 import type { BoardShift } from "./todayAttention";
@@ -42,15 +44,18 @@ import {
 } from "./todayAttentionStripHelpers";
 import {
   buildAdminWorkQueue,
+  countWork,
   discardableVisibleItems,
   extractBrandOptions,
-  extractTypeFilterOptions,
+  failedQueueStages,
   filterQueueItems,
   groupProblemLabel,
   groupQueueItems,
   oldestAge,
+  queueScopeLabel,
+  summarizeQueueStages,
   type AdminWorkQueueItem,
-  type QueueItemType,
+  type QueueStageKey,
 } from "./adminWorkQueueModel";
 
 const BAProfileModal = lazy(
@@ -59,7 +64,8 @@ const BAProfileModal = lazy(
 const InviteBAModal = lazy(() => import("@/requests/InviteBAModal"));
 const EventQuickPeekSheet = lazy(() => import("./EventQuickPeekSheet"));
 
-const INITIAL_VISIBLE_ROWS = 15;
+const INBOX_ROWS = 15;
+const COLLAPSED_KEY = "@spark.adminDash.needsYouCollapsed.v1";
 // The queue waits for every source, so a stuck one must not hold it back.
 const OPS_TRIAGE_TIMEOUT_MS = 15_000;
 
@@ -79,6 +85,8 @@ interface RequestCountsState {
 
 interface AttentionNoticesState {
   items: AttentionStripItem[];
+  /** Server totals by bucket; the rows stop at five each. */
+  totals: Record<string, number>;
   loaded: boolean;
   failed?: boolean;
 }
@@ -97,6 +105,7 @@ const EMPTY_REQUEST_COUNTS: RequestCountsState = {
 
 const EMPTY_NOTICES: AttentionNoticesState = {
   items: [],
+  totals: {},
   loaded: false,
 };
 
@@ -153,6 +162,29 @@ const toNoticeItems = (
     }
   }
   return items;
+};
+
+const toNoticeTotals = (
+  queue: QueueQueryType["response"]["todayAttentionQueue"],
+): Record<string, number> =>
+  Object.fromEntries(
+    (queue?.buckets ?? []).map((bucket) => [bucket.key, bucket.count]),
+  );
+
+const readCollapsed = (): boolean => {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const writeCollapsed = (collapsed: boolean) => {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch {
+    // Storage is off. The choice lasts until the page reloads.
+  }
 };
 
 async function fetchOpsTriage(): Promise<OpsTriagePayload | null> {
@@ -242,6 +274,7 @@ const AttentionNoticesLoader: React.FC<{
   useEffect(() => {
     onChange({
       items: toNoticeItems(data?.todayAttentionQueue ?? null),
+      totals: toNoticeTotals(data?.todayAttentionQueue ?? null),
       loaded: true,
     });
   }, [data, onChange]);
@@ -404,12 +437,62 @@ const GroupRow: React.FC<{
   );
 };
 
+/** One stage: its name, how much is waiting, and one short line. */
+const StageButton: React.FC<{
+  label: string;
+  count: number | null;
+  line: string;
+  overdue?: boolean;
+  active: boolean;
+  onSelect: () => void;
+}> = ({ label, count, line, overdue = false, active, onSelect }) => (
+  <button
+    type="button"
+    aria-pressed={active}
+    disabled={!count}
+    onClick={onSelect}
+    className={`grow basis-[45%] sm:basis-[22%] xl:basis-0 min-w-0 text-left px-3 py-2.5 border-0 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--spark-lime)] ${
+      active ? "bg-spark-surface-2" : "bg-spark-surface"
+    } ${count ? "cursor-pointer hover:bg-spark-surface-2" : "cursor-default"}`}
+    style={active ? { boxShadow: "inset 0 -2px 0 var(--spark-text)" } : undefined}
+  >
+    <span
+      className={`block text-xs font-medium truncate ${count ? "text-spark-text" : "text-spark-meta"}`}
+    >
+      {label}
+    </span>
+    <span
+      className={`block tab-num text-2xl leading-tight mt-1 tracking-[-0.02em] ${
+        count ? "font-semibold text-spark-text" : "font-normal text-spark-meta"
+      }`}
+    >
+      {count === null ? "—" : count.toLocaleString("en-US")}
+    </span>
+    <span
+      className="block text-xs mt-0.5 tabular-nums"
+      style={{
+        color: overdue ? "var(--spark-flag-ink)" : "var(--spark-text-meta)",
+      }}
+    >
+      {line}
+    </span>
+  </button>
+);
+
 export interface AdminWorkQueueProps {
   refreshTick?: number;
+  title?: string;
+  /** Rows shown before "Show all". */
+  initialRows?: number;
+  /** Adds a Hide control that this browser remembers. */
+  collapsible?: boolean;
 }
 
 const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   refreshTick = 0,
+  title = "Work queue",
+  initialRows = INBOX_ROWS,
+  collapsible = false,
 }) => {
   const user = useAuthStore((s) => s.user);
   const tenantId = useAuthStore((s) => s.tenantId);
@@ -435,7 +518,10 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   const [localNoticeKey, setLocalNoticeKey] = useState(0);
 
   const [brandFilter, setBrandFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<QueueItemType | "all">("all");
+  const [stage, setStage] = useState<QueueStageKey | "all">("all");
+  const inFold = useInPhoneFold();
+  const [hidden, setHidden] = useState(() => collapsible && readCollapsed());
+  const collapsed = hidden && !inFold;
   const [expanded, setExpanded] = useState(false);
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
   const [focusIndex, setFocusIndex] = useState(0);
@@ -527,6 +613,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
         staleRequests: requestCounts.stale,
         unscheduledRequests: requestCounts.unscheduled,
         attentionNotices: notices.items,
+        noticeTotals: notices.totals,
         opsTriage: isAdmin ? opsTriage : null,
         activeTenantUuid: tenantUuid || null,
         fallbackBrandName,
@@ -537,6 +624,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
       requestCounts.stale,
       requestCounts.unscheduled,
       notices.items,
+      notices.totals,
       isAdmin,
       opsTriage,
       tenantUuid,
@@ -553,31 +641,54 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
     [brandFilter, brandOptions],
   );
 
-  const typeOptions = useMemo(
-    () => extractTypeFilterOptions(allItems, effectiveBrandFilter),
+  const brandItems = useMemo(
+    () =>
+      filterQueueItems(allItems, { brandFilter: effectiveBrandFilter, stage: "all" }),
     [allItems, effectiveBrandFilter],
   );
-  const effectiveTypeFilter = useMemo(
+  const opsMissing = isAdmin && opsFailed && !opsTriage;
+  const stages = useMemo(
     () =>
-      typeFilter !== "all" && typeOptions.some((t) => t.type === typeFilter)
-        ? typeFilter
-        : "all",
-    [typeFilter, typeOptions],
+      summarizeQueueStages(
+        brandItems,
+        failedQueueStages({
+          live: Boolean(liveShifts.failed),
+          requests: Boolean(requestCounts.failed),
+          notices: Boolean(notices.failed),
+          ops: opsMissing,
+        }),
+        // Only admins review recaps, so nobody else is told that stage is clear.
+      ).filter((s) => isAdmin || s.key !== "recap_review"),
+    [
+      brandItems,
+      liveShifts.failed,
+      requestCounts.failed,
+      notices.failed,
+      opsMissing,
+      isAdmin,
+    ],
   );
+  const effectiveStage = stages.some((s) => s.key === stage && s.count)
+    ? stage
+    : "all";
+  const total = countWork(allItems);
+  const scope = queueScopeLabel({
+    isAdmin,
+    brandName: fallbackBrandName,
+    opsTriage: isAdmin ? opsTriage : null,
+    opsFailed,
+  });
 
   const filteredItems = useMemo(
     () =>
-      filterQueueItems(allItems, {
-        brandFilter: effectiveBrandFilter,
-        typeFilter: effectiveTypeFilter,
-      }),
-    [allItems, effectiveBrandFilter, effectiveTypeFilter],
+      filterQueueItems(brandItems, { brandFilter: "all", stage: effectiveStage }),
+    [brandItems, effectiveStage],
   );
 
   const entries = useMemo(() => groupQueueItems(filteredItems), [filteredItems]);
   const visibleEntries = useMemo(
-    () => (expanded ? entries : entries.slice(0, INITIAL_VISIBLE_ROWS)),
-    [expanded, entries],
+    () => (expanded ? entries : entries.slice(0, initialRows)),
+    [expanded, entries, initialRows],
   );
   /** What is on screen, in order: single items, groups, and an open group's items. */
   const rows = useMemo<QueueRowModel[]>(
@@ -624,6 +735,15 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   const someSourceFailed =
     Boolean(liveShifts.failed || requestCounts.failed || notices.failed) ||
     (isAdmin && opsFailed);
+  useFoldNumber(
+    !allSourcesLoaded
+      ? null
+      : total > 0
+        ? `${total.toLocaleString("en-US")} waiting`
+        : someSourceFailed
+          ? null
+          : "All queues clear",
+  );
 
   useEffect(() => {
     setFocusIndex((prev) =>
@@ -837,29 +957,38 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
         <section
           data-testid="admin-work-queue-skeleton"
           aria-busy="true"
-          aria-label="Loading work queue"
+          aria-label={`Loading ${title.toLowerCase()}`}
           className="spark-card p-4 sm:p-5 space-y-3 rounded-[14px]"
         >
           <div className="skeleton-block" style={{ height: 18, width: 140 }} />
-          <div className="skeleton-block" style={{ height: 34, width: "100%" }} />
-          <div className="skeleton-block" style={{ height: 34, width: "100%" }} />
+          {collapsed ? null : (
+            <>
+              <div className="skeleton-block" style={{ height: 84, width: "100%" }} />
+              {Array.from({ length: Math.min(initialRows, 5) }, (_, i) => (
+                <div
+                  key={i}
+                  className="skeleton-block"
+                  style={{ height: 40, width: "100%" }}
+                />
+              ))}
+            </>
+          )}
         </section>
       ) : allItems.length === 0 && !someSourceFailed ? (
         <section
           data-testid="work-queue-clear"
-          aria-label="Work queue"
-          className="spark-card px-4 py-3 rounded-[14px] flex flex-wrap items-center justify-between gap-2"
+          aria-label={title}
+          className="spark-card px-4 sm:px-5 py-3 rounded-[14px] flex flex-wrap items-center justify-between gap-2"
         >
-          <div className="flex items-center gap-2 text-xs min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs min-w-0">
             <CheckCircle2
               size={15}
               strokeWidth={1.85}
               style={{ color: "var(--spark-ok-ink)" }}
               aria-hidden="true"
             />
-            <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
-              All queues clear
-            </span>
+            <span className="font-semibold text-spark-text">All queues clear</span>
+            {scope ? <span className="text-spark-meta">{scope}</span> : null}
           </div>
           <ErrorBoundary fallback={null}>
             <Suspense fallback={null}>
@@ -870,205 +999,165 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
       ) : (
         <section
           data-testid="admin-work-queue"
-          aria-label="Work queue"
-          className="spark-card p-4 sm:p-5 space-y-3 rounded-[14px]"
+          aria-label={title}
+          className="spark-card p-0 rounded-[14px]"
         >
-          {/* Header: title + count + quiet Active requests link */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2 min-w-0">
-              <h2
-                className="text-base font-semibold m-0 leading-tight"
-                style={{ color: "var(--spark-text)" }}
-              >
-                Work queue
-              </h2>
-              {someSourceFailed ? (
-                <span
-                  role="status"
-                  className="text-xs"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  Part of the queue did not load. Trying again shortly.
-                </span>
-              ) : (
-                <span
-                  className="text-sm font-medium tabular-nums"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {allItems.length}
-                </span>
-              )}
-            </div>
-            <ErrorBoundary fallback={null}>
-              <Suspense fallback={null}>
-                <ActiveRequestsMetaLink />
-              </Suspense>
-            </ErrorBoundary>
-          </div>
-
-          {/* Controls: Brand select + Queue actions menu + Type filter chips */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <label className="sr-only" htmlFor="work-queue-brand-filter">
-                  Filter by brand
-                </label>
-                <select
-                  id="work-queue-brand-filter"
-                  data-testid="work-queue-brand-filter"
-                  value={effectiveBrandFilter}
-                  onChange={(e) => {
-                    setBrandFilter(e.target.value);
-                    setExpanded(false);
-                  }}
-                  className="h-8 rounded-[8px] px-2.5 text-xs font-medium cursor-pointer max-w-[220px]"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    color: "var(--spark-text)",
-                    border: "1px solid var(--spark-border)",
-                  }}
-                >
-                  <option value="all">
-                    All brands ({allItems.length})
-                  </option>
-                  {brandOptions.map((option) => (
-                    <option key={option.key} value={option.key}>
-                      {option.label} ({option.count})
-                    </option>
-                  ))}
-                </select>
-
-                <div ref={menuWrapRef} className="relative">
-                  <button
-                    type="button"
-                    data-testid="work-queue-actions-btn"
-                    aria-label="Queue actions"
-                    aria-haspopup="menu"
-                    aria-expanded={menuOpen}
-                    onClick={() => setMenuOpen((prev) => !prev)}
-                    className="h-8 w-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.06)]"
-                    style={{
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text-secondary)",
-                      border: "1px solid var(--spark-border)",
-                    }}
-                    title="Queue actions"
-                  >
-                    <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden="true" />
-                  </button>
-
-                  {menuOpen ? (
-                    <div
-                      role="menu"
-                      aria-label="Queue actions"
-                      className="absolute left-0 top-9 z-30 min-w-[240px] rounded-[8px] p-1"
-                      style={{
-                        background: "var(--spark-surface)",
-                        border: "1px solid var(--spark-border)",
-                        boxShadow: "var(--spark-card-shadow)",
-                      }}
-                    >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        data-testid="work-queue-discard-visible"
-                        disabled={discarding || discardCount === 0}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setConfirmDiscardOpen(true);
-                        }}
-                        className="w-full text-left px-2.5 py-2 rounded-[6px] text-xs font-medium cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[rgba(var(--spark-ink-rgb),0.06)]"
-                        style={{
-                          background: "transparent",
-                          border: "none",
-                          color: "var(--spark-text)",
-                        }}
-                      >
-                        Discard {discardCount} visible{" "}
-                        {discardCount === 1 ? "notice" : "notices"}…
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-
-              <span
-                className="hidden sm:inline text-xs"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                ↑↓ / j k move · Enter open or expand · d discard
-              </span>
-            </div>
-
-            {typeOptions.length > 0 ? (
-              <div
-                role="group"
-                aria-label="Filter queue by type"
-                className="flex flex-wrap items-center gap-1.5"
-              >
-                <button
-                  type="button"
-                  aria-pressed={effectiveTypeFilter === "all"}
-                  onClick={() => {
-                    setTypeFilter("all");
-                    setExpanded(false);
-                  }}
-                  className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors"
-                  style={{
-                    background:
-                      effectiveTypeFilter === "all"
-                        ? "var(--spark-surface-2)"
-                        : "transparent",
-                    color:
-                      effectiveTypeFilter === "all"
-                        ? "var(--spark-text)"
-                        : "var(--spark-text-meta)",
-                    border:
-                      effectiveTypeFilter === "all"
-                        ? "1px solid var(--spark-text-secondary)"
-                        : "1px solid var(--spark-border)",
-                  }}
-                >
-                  All
-                  <span className="ml-1 tabular-nums opacity-80">
-                    {typeOptions.reduce((sum, t) => sum + t.count, 0)}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-5 py-3">
+            <div className="min-w-0 flex-1 basis-72">
+              <h2 className="spark-section-title" data-fold-title>
+                {title}
+                {collapsed ? (
+                  <span className="ml-2 text-sm font-medium tab-num text-spark-meta">
+                    {total.toLocaleString("en-US")}
                   </span>
-                </button>
-                {typeOptions.map((option) => {
-                  const active = effectiveTypeFilter === option.type;
-                  return (
-                    <button
-                      key={option.type}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setTypeFilter(option.type);
+                ) : null}
+              </h2>
+              {scope ? (
+                <p
+                  data-testid="work-queue-scope"
+                  className="spark-section-note"
+                >
+                  {scope}
+                </p>
+              ) : null}
+              {someSourceFailed ? (
+                <p role="status" className="text-xs m-0 mt-0.5 text-spark-secondary">
+                  Part of this did not load. Trying again shortly.
+                </p>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+              <div className="max-sm:basis-full empty:hidden">
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <ActiveRequestsMetaLink />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
+              {collapsed ? null : (
+                <>
+                  {brandOptions.length > 1 ? (
+                    <select
+                      aria-label="Filter by brand"
+                      data-testid="work-queue-brand-filter"
+                      value={effectiveBrandFilter}
+                      onChange={(e) => {
+                        setBrandFilter(e.target.value);
                         setExpanded(false);
                       }}
-                      className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors"
-                      style={{
-                        background: active
-                          ? "var(--spark-surface-2)"
-                          : "transparent",
-                        color: active
-                          ? "var(--spark-text)"
-                          : "var(--spark-text-meta)",
-                        border: active
-                          ? "1px solid var(--spark-text-secondary)"
-                          : "1px solid var(--spark-border)",
-                      }}
+                      className="h-8 rounded-[8px] px-2.5 text-xs font-medium cursor-pointer min-w-0 max-sm:grow max-sm:basis-36 sm:max-w-[220px] bg-spark-surface-2 text-spark-text border border-spark-border"
                     >
-                      {option.label}
-                      <span className="ml-1 tabular-nums opacity-80">
-                        {option.count}
-                      </span>
+                      <option value="all">All brands ({total})</option>
+                      {brandOptions.map((option) => (
+                        <option key={option.key} value={option.key}>
+                          {option.label} ({option.count})
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+
+                  <div ref={menuWrapRef} className="relative">
+                    <button
+                      type="button"
+                      data-testid="work-queue-actions-btn"
+                      aria-label="Queue actions"
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen}
+                      onClick={() => setMenuOpen((prev) => !prev)}
+                      className="h-8 w-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer transition-colors bg-spark-surface-2 text-spark-secondary border border-spark-border hover:bg-[rgba(var(--spark-ink-rgb),0.06)]"
+                      title="Queue actions"
+                    >
+                      <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden="true" />
                     </button>
-                  );
-                })}
-              </div>
-            ) : null}
+
+                    {menuOpen ? (
+                      <div
+                        role="menu"
+                        aria-label="Queue actions"
+                        className="absolute left-0 sm:left-auto sm:right-0 top-9 z-30 min-w-[240px] rounded-[8px] p-1 bg-spark-surface border border-spark-border"
+                        style={{ boxShadow: "var(--spark-card-shadow)" }}
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="work-queue-discard-visible"
+                          disabled={discarding || discardCount === 0}
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setConfirmDiscardOpen(true);
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded-[6px] text-xs font-medium cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[rgba(var(--spark-ink-rgb),0.06)] bg-transparent border-0 text-spark-text"
+                        >
+                          Discard {discardCount} visible{" "}
+                          {discardCount === 1 ? "notice" : "notices"}…
+                        </button>
+                        <p className="hidden sm:block text-xs m-0 px-2.5 py-2 text-spark-meta">
+                          In the list: arrow keys move, Enter opens, D discards.
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+                </>
+              )}
+              {collapsible && !inFold ? (
+                <button
+                  type="button"
+                  data-testid="work-queue-collapse"
+                  aria-expanded={!collapsed}
+                  onClick={() => {
+                    setHidden(!collapsed);
+                    writeCollapsed(!collapsed);
+                  }}
+                  className="h-8 max-sm:h-11 px-2.5 rounded-[8px] inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors bg-spark-surface-2 text-spark-text border border-spark-border hover:bg-[rgba(var(--spark-ink-rgb),0.06)]"
+                >
+                  {collapsed ? "Show" : "Hide"}
+                  <ChevronDown
+                    size={13}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className={`transition-transform motion-reduce:transition-none ${collapsed ? "" : "rotate-180"}`}
+                  />
+                </button>
+              ) : null}
+            </div>
           </div>
 
+          {collapsed ? null : (
+          <>
+          <div
+            role="group"
+            aria-label="Work by stage"
+            data-testid="work-queue-stages"
+            className="flex flex-wrap gap-px border-y border-spark-border bg-[var(--spark-border)]"
+          >
+            <StageButton
+              label="All"
+              count={countWork(brandItems)}
+              line="Most urgent first"
+              active={effectiveStage === "all"}
+              onSelect={() => {
+                setStage("all");
+                setExpanded(false);
+              }}
+            />
+            {stages.map((s) => (
+              <StageButton
+                key={s.key}
+                label={s.label}
+                count={s.count}
+                line={s.line}
+                overdue={s.overdue}
+                active={effectiveStage === s.key}
+                onSelect={() => {
+                  setStage(s.key);
+                  setExpanded(false);
+                }}
+              />
+            ))}
+          </div>
+
+          <div className="px-4 sm:px-5 py-2 space-y-2">
           {banner ? (
             <div
               role="status"
@@ -1115,7 +1204,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                 type="button"
                 onClick={() => {
                   setBrandFilter("all");
-                  setTypeFilter("all");
+                  setStage("all");
                 }}
                 className="px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer"
                 style={{
@@ -1134,9 +1223,6 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                 aria-label="Work queue items"
                 onKeyDown={onListKeyDown}
                 className="divide-y m-0 p-0 list-none"
-                style={{
-                  borderTop: "1px solid var(--spark-border)",
-                }}
               >
                 {rows.map((row, index) => (
                   <li
@@ -1173,24 +1259,19 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
             </div>
           )}
 
-          {hiddenCount > 0 || (expanded && entries.length > INITIAL_VISIBLE_ROWS) ? (
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={() => setExpanded((prev) => !prev)}
-                className="px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.06)]"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text-secondary)",
-                  border: "1px solid var(--spark-border)",
-                }}
-              >
-                {expanded
-                  ? `Show first ${INITIAL_VISIBLE_ROWS}`
-                  : `Show all ${filteredItems.length} items`}
-              </button>
-            </div>
+          {hiddenCount > 0 || (expanded && entries.length > initialRows) ? (
+            <button
+              type="button"
+              data-testid="work-queue-show-all"
+              onClick={() => setExpanded((prev) => !prev)}
+              className="px-2.5 py-1 mb-1 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.06)] bg-transparent text-spark-secondary border border-spark-border"
+            >
+              {expanded ? `Show first ${initialRows}` : `Show all ${entries.length}`}
+            </button>
           ) : null}
+          </div>
+          </>
+          )}
         </section>
       )}
 
@@ -1252,16 +1333,14 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   );
 };
 
-export const AdminWorkQueue: React.FC<AdminWorkQueueProps> = ({
-  refreshTick = 0,
-}) => {
+export const AdminWorkQueue: React.FC<AdminWorkQueueProps> = (props) => {
   const user = useAuthStore((s) => s.user);
   const tenantUuid = useAuthStore((s) => s.tenantUuid);
   const { isClient } = useSparkRole();
   if (!user || isClient) return null;
   return (
     <ErrorBoundary fallback={null}>
-      <AdminWorkQueueInner key={tenantUuid ?? ""} refreshTick={refreshTick} />
+      <AdminWorkQueueInner key={tenantUuid ?? ""} {...props} />
     </ErrorBoundary>
   );
 };

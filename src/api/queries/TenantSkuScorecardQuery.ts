@@ -52,8 +52,6 @@ export const TenantSkuScorecardQuery = graphql`
         priorSamplesCount
         priorUnitsSold
         priorConversionPct
-        unitsDeltaPct
-        conversionDeltaPp
         weeklyTrend {
           weekStart
           demos

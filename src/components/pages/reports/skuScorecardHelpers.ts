@@ -53,8 +53,6 @@ export interface SkuScorecardItemLike {
   readonly priorSamplesCount?: number | null | undefined;
   readonly priorUnitsSold?: number | null | undefined;
   readonly priorConversionPct?: number | null | undefined;
-  readonly unitsDeltaPct?: number | null | undefined;
-  readonly conversionDeltaPp?: number | null | undefined;
   readonly weeklyTrend?: readonly SkuTrendPointLike[] | null | undefined;
   readonly topRetailers: readonly SkuRetailerPerformanceLike[];
   readonly feedbackThemes: readonly SkuFeedbackThemeLike[];
@@ -182,6 +180,12 @@ function uniqueWinnerId<T extends Pick<SkuScorecardItemLike, "productId">>(
   return tie ? null : winnerId;
 }
 
+/** Whether any product has a first-time share of its own. Most recaps ask it
+ * once for the whole demo, and then there is nothing to show per product. */
+export const hasFirstTimeShare = (
+  items: ReadonlyArray<Pick<SkuScorecardItemLike, "firstTimePct">>,
+): boolean => items.some((i) => i.firstTimePct != null);
+
 export function computeDeckWinners(
   selectedItems: readonly SkuScorecardItemLike[],
 ): DeckWinners {
@@ -297,6 +301,7 @@ export function buildSkuScorecardCsv(
   );
   lines.push("");
 
+  const withFirstTime = hasFirstTimeShare(items);
   row(
     "SKU",
     "Category",
@@ -305,7 +310,7 @@ export function buildSkuScorecardCsv(
     "Units Sold",
     "Units / Demo",
     "Conversion %",
-    "First-Time Buyer %",
+    ...(withFirstTime ? ["First-Time Buyer %"] : []),
     "Top Retailers",
     "Top Feedback Themes",
   );
@@ -327,7 +332,9 @@ export function buildSkuScorecardCsv(
       item.unitsSold,
       item.unitsPerDemo != null ? item.unitsPerDemo.toFixed(1) : "",
       item.conversionPct != null ? `${item.conversionPct.toFixed(1)}%` : "",
-      item.firstTimePct != null ? `${item.firstTimePct.toFixed(1)}%` : "",
+      ...(withFirstTime
+        ? [item.firstTimePct != null ? `${item.firstTimePct.toFixed(1)}%` : ""]
+        : []),
       retailers,
       themes,
     );

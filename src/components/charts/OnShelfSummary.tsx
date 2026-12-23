@@ -14,6 +14,7 @@ import {
   shelfNotes,
   shelfVisitDay,
 } from "@/lib/shelfSummary";
+import { useFoldNumber } from "@/shared/foldOnPhone";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
@@ -31,6 +32,11 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
   const figures = shelfFigures(summary);
   const notes = shelfNotes(summary);
 
+  const first = figures[0];
+  useFoldNumber(
+    first && summary.status !== "unavailable" ? `${first.label}: ${first.share}` : null,
+  );
+
   // A brand with no shelf photos in these dates gets no empty card.
   if (summary.status === "unavailable") return null;
   if (figures.length === 0 && notes.length === 0) return null;
@@ -38,10 +44,8 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
   return (
     <section aria-label={TITLE} className="spark-card p-5 sm:p-6 flex flex-col gap-4">
       <div>
-        <h3 className="display font-bold mb-1" style={{ letterSpacing: "-0.02em" }}>
-          {TITLE}
-        </h3>
-        <p className="text-xs" style={META}>
+        <h2 className="spark-section-title" data-fold-title>{TITLE}</h2>
+        <p className="spark-section-note">
           Read from shelf photos on approved retail recaps. Where staff corrected a reading,
           the correction is used.
         </p>
@@ -51,7 +55,6 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 m-0">
           {figures.map((figure) => {
             const pct = Math.min(100, Math.max(0, Number.parseFloat(figure.share) || 0));
-            const barFill = pct >= 70 ? "var(--spark-lime)" : "var(--spark-orange)";
             return (
               <div key={figure.key} className="min-w-0">
                 <dt className="text-[13px] font-medium" style={SECONDARY}>
@@ -74,7 +77,7 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
                       className="h-full rounded-full transition-[width] duration-300"
                       style={{
                         width: `${pct}%`,
-                        background: barFill,
+                        background: "var(--spark-text)",
                       }}
                     />
                   </div>
@@ -90,9 +93,9 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
 
       {summary.notFound > 0 ? (
         <div className="min-w-0">
-          <h4 className="text-[13px] font-medium mb-1.5" style={SECONDARY}>
+          <h3 className="spark-section-subtitle mb-1.5">
             {notFoundHeading(summary.notFound)}
-          </h4>
+          </h3>
           <ul className="m-0 p-0 list-none flex flex-col gap-1">
             {summary.notFoundStores.map((store, i) => (
               <li
@@ -100,6 +103,7 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
                 className="text-sm flex items-baseline justify-between gap-3"
               >
                 <button
+                  data-print-keep
                   type="button"
                   onClick={() =>
                     useStoreSheetStore.getState().openStoreSheet({

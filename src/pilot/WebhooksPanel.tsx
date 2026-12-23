@@ -359,13 +359,14 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
             </h2>
           </div>
           <p className="text-xs mt-1" style={META}>
-            Push real-time HMAC-SHA256 signed events ({ws.supportedEvents.length} event
+            Push HMAC-SHA256 signed events ({ws.supportedEvents.length} event
             types including <code>recap.approved</code>, <code>request.created</code>,{" "}
             <code>shelf.oos_detected</code>, <code>invoice.sent</code>, and{" "}
             <code>pos.import_completed</code>) with automatic exponential retries and
             auto-pause protection into HubSpot, Klaviyo, Airtable, Zapier, Slack, or MS Teams.
             Slack &amp; Teams webhook URLs automatically receive rich native Block Kit / Adaptive Cards.
-            Never includes BA pay or internal staff notes.
+            Shelf alerts are sent when the recap is approved. Never includes BA pay or internal
+            staff notes.
           </p>
         </div>
         {ws.canManage ? (
@@ -598,7 +599,8 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
           <p className="font-semibold">No outbound webhooks configured yet.</p>
           <p style={META}>
             Connect Zapier, HubSpot, Klaviyo, or Airtable to trigger automations when recaps
-            are approved, new demo requests arrive, POS imports finish, or shelf OOS gaps are flagged.
+            are approved, new demo requests arrive, POS imports finish, or an approved recap shows
+            an out-of-stock shelf.
           </p>
         </div>
       ) : (

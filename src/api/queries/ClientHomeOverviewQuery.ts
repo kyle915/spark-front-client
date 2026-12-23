@@ -7,8 +7,9 @@ import { graphql } from "react-relay";
  *   - `tenantConversionKpis`
  *   - `tenantChannelSplit`
  *
- * Mirrors `ProgramPerformanceStageQuery` variable-for-variable so the summary
- * sentence, applicable KPIs, and weekly chart render without waiting on
+ * Mirrors `ProgramPerformanceStageQuery` variable-for-variable and field-for-field
+ * (overviewCoverage.test.ts checks it), so the summary sentence, applicable KPIs,
+ * and weekly chart render without a second request and without waiting on
  * deleted PR 2 widgets (`tenantWeeklySummary`, `clientSignalCounts`,
  * `programPacing`, `activationPlans`, `priorDashboard`) or below-the-fold
  * `customRecaps` photos and `tenantRequestsRollup` (which stream in their own
@@ -37,18 +38,34 @@ export const ClientHomeOverviewQuery = graphql`
       total
       recaps
       events
+      approvedRecaps
+      approvedEvents
       storeCount
       stateCount
       byWeek {
         weekStart
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
+      }
+      byMonth {
+        monthStart
+        consumers
+        recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byStore {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
         storeKey
       }
       retailerCount
@@ -57,12 +74,18 @@ export const ClientHomeOverviewQuery = graphql`
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byState {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
     }
     priorBreakdown: tenantConsumerBreakdown(
@@ -76,18 +99,34 @@ export const ClientHomeOverviewQuery = graphql`
       total
       recaps
       events
+      approvedRecaps
+      approvedEvents
       storeCount
       stateCount
       byWeek {
         weekStart
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
+      }
+      byMonth {
+        monthStart
+        consumers
+        recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byStore {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
         storeKey
       }
       retailerCount
@@ -96,12 +135,18 @@ export const ClientHomeOverviewQuery = graphql`
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
       byState {
         label
         kind
         consumers
         recaps
+        events
+        approvedRecaps
+        approvedEvents
       }
     }
     tenantConversionKpis(
@@ -124,9 +169,43 @@ export const ClientHomeOverviewQuery = graphql`
       unpairedDryRecaps
       recaps
       previousRecaps
+      events
+      previousEvents
       sparseNote
       currentLabel
       previousLabel
+      byWeek {
+        weekStart
+        sold
+        base
+        recaps
+        events
+        pct
+      }
+      byMonth {
+        monthStart
+        sold
+        base
+        recaps
+        events
+        pct
+      }
+      previousByWeek {
+        weekStart
+        sold
+        base
+        recaps
+        events
+        pct
+      }
+      previousByMonth {
+        monthStart
+        sold
+        base
+        recaps
+        events
+        pct
+      }
     }
     tenantChannelSplit(
       tenantId: $tenantId
@@ -140,6 +219,7 @@ export const ClientHomeOverviewQuery = graphql`
       onpremRecaps
       fieldRecaps
       totalRecaps
+      totalEvents
       storeEvents
       storeSampled
       storeUnitsSold

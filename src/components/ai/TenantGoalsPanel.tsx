@@ -15,6 +15,7 @@ import {
   resolveGoalPaceStatusMeta,
   type GoalForecastFields,
 } from "@/components/insights/PaceToGoalHero";
+import { goalPctShown } from "@/components/insights/pacingAndFunnelMath";
 
 /**
  * Goals & pace-to-target panel for the dashboards.
@@ -101,7 +102,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
 }) => {
   const hasTarget = item.target > 0;
   const fillPct = clampPct(item.pacePct);
-  const shownPct = Math.max(0, Math.round(item.pacePct));
+  const shownPct = goalPctShown(item.current, item.target);
   const expectedPct =
     typeof item.expectedPacePct === "number" &&
     Number.isFinite(item.expectedPacePct)

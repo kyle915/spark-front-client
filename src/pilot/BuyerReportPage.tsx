@@ -93,7 +93,6 @@ import {
   type BuyerReportQuickFilter,
 } from "./buyerReportBriefHelpers";
 import {
-  matchesTerritoryScope,
   territoryFilterArgs,
   useActiveTerritoryScope,
   useTerritoryStore,
@@ -443,17 +442,8 @@ const BuyerReportBody: React.FC<{
     wasDigestOpenRef.current = digestSheetOpen;
   }, [digestSheetOpen, ws?.buyerWeeklyDigestEnabled, ws?.buyerDigestRecipientEmails]);
 
-  const reportRows = useMemo(() => {
-    const raw = report?.rows ?? [];
-    if (!scope.active) return raw;
-    return raw.filter((r) =>
-      matchesTerritoryScope(scope, {
-        market: r.market,
-        retailer: r.retailerBanner,
-        storeLabel: r.storeLabel,
-      }),
-    );
-  }, [report?.rows, scope]);
+  // The server applies the territory, names staff joined by hand included.
+  const reportRows = useMemo(() => report?.rows ?? [], [report?.rows]);
   const retailerBanners = useMemo(() => {
     const seen = new Set<string>();
     for (const r of reportRows ?? []) {
@@ -1403,7 +1393,7 @@ const BuyerReportBody: React.FC<{
         </h2>
         {actions.length === 0 ? (
           <p className="text-xs" style={META}>
-            Act on a published store recommendation from Dashboard ("Where to go next") to create a tracked Rebook, Hold, or Restock decision.
+            Act on a published store recommendation from Dashboard ("What to do next") to create a tracked Rebook, Hold, or Restock decision.
           </p>
         ) : (
           <div className="space-y-3">

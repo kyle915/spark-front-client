@@ -12,6 +12,7 @@ import {
   summaryIsStale,
   summaryParagraphs,
   weekLabel,
+  withoutStaffNotes,
   writtenLine,
 } from "./weeklySummary";
 
@@ -110,7 +111,10 @@ describe("draft lines", () => {
         reviewedAt: "2026-11-16T15:00:00+00:00",
       }),
     ).toBe("Reviewed by Sam Staff on Nov 16");
-    expect(statusLine({ status: "reviewed" })).toBe("Reviewed");
+    expect(statusLine({ status: "reviewed" })).toBe("Published automatically");
+    expect(
+      statusLine({ status: "reviewed", reviewedAt: "2026-11-16T15:00:00+00:00" }),
+    ).toBe("Published automatically on Nov 16");
     expect(
       statusLine({
         status: "reviewed",
@@ -119,6 +123,18 @@ describe("draft lines", () => {
         sentTo: ["a@brand.test", "b@brand.test"],
       }),
     ).toBe("Sent by Sam Staff to 2 recipients on Nov 17");
+  });
+
+  it("leaves staff notes out of what the brand reads", () => {
+    const text =
+      "12 events ran. Internal note: check the Omaha count before sending. Shoppers liked lemon.\n\nNote to staff: resend Friday.";
+    expect(
+      withoutStaffNotes(text, [
+        "Internal note: check the Omaha count before sending.",
+        "Note to staff: resend Friday.",
+      ]),
+    ).toBe("12 events ran. Shoppers liked lemon.");
+    expect(withoutStaffNotes("One.\n\nTwo.", [])).toBe("One.\n\nTwo.");
   });
 
   it("says it was compiled from approved recaps, and when it has been edited", () => {

@@ -483,8 +483,7 @@ const Inner: React.FC<{
       matchesTerritoryScope(territoryScope, {
         storeLabel: e.name,
         retailer: e.place,
-        market: e.address,
-        text: e.address,
+        address: e.address,
       }),
     );
   }, [listed, board, now, today, territoryScope]);

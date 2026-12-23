@@ -190,6 +190,8 @@ export interface PitchWinningSku {
   unitsSold: number;
   unitsPerDemo?: number | null;
   conversionPct?: number | null;
+  /** What conversionPct divides by; older saved decks do not carry it. */
+  conversionBase?: number | null;
   firstTimePct?: number | null;
   sharePct?: number | null;
   topQuote?: string | null;

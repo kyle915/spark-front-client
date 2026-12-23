@@ -76,7 +76,6 @@ import {
   periodToScorecardRangeKey,
   useReportingPeriodStore,
 } from "@/store/reportingPeriodStore";
-import { InsightsBody } from "@/components/pages/insights/SparkInsights";
 import SkuScorecardPage from "@/components/pages/reports/SkuScorecardPage";
 import { ShelfVoicePage } from "@/components/pages/reports/ShelfVoicePage";
 import { BuyerReportPage } from "@/pilot/BuyerReportPage";
@@ -88,110 +87,6 @@ describe("Wave 17 Track B — Tabbed Insights Deep Dive, Shared Period Sync & Da
   beforeEach(() => {
     mockUseLazyLoadQuery.mockReset();
     useReportingPeriodStore.getState().clearPeriod();
-  });
-
-  describe("1. SparkInsights merged drivers bar, Ask Spark trigger & 3-tab deep-dive switcher", () => {
-    it("renders compact merged drivers bar with WhatChangedLine, clickable driver chips, Ask Spark button, and collapsed toggle when omitStage is true", () => {
-      mockUseLazyLoadQuery.mockReturnValue({
-        tenantWhatChanged: {
-          text: "Samples rose 18% vs prior 30 days, led by Texas Whole Foods demos.",
-          source: "recaps",
-          previousStartDate: "2026-10-01",
-          previousEndDate: "2026-10-30",
-          conversionDeltaPts: 3.4,
-          drivers: [
-            {
-              dimension: "state",
-              key: "TX",
-              label: "TX",
-              metric: "sampled",
-              delta: 240,
-              priorValue: 500,
-              currentValue: 740,
-              direction: "up",
-              shareOfChangePct: 62,
-            },
-          ],
-        },
-      });
-
-      const html = renderToStaticMarkup(
-        <MemoryRouter>
-          <InsightsBody embedded omitNarration omitStage initialRange="30d" />
-        </MemoryRouter>,
-      );
-
-      expect(html).toContain('data-testid="insights-merged-drivers-bar"');
-      expect(html).toContain("Performance Drivers &amp; Deep Dive");
-      expect(html).toContain(
-        "Samples rose 18% vs prior 30 days, led by Texas Whole Foods demos.",
-      );
-      expect(html).toContain('data-testid="what-changed-driver-chip"');
-      expect(html).toContain('data-testid="insights-ask-spark-btn"');
-      expect(html).toContain("Ask Spark");
-      expect(html).toContain('aria-expanded="false"');
-      expect(html).toContain("Explore deeper analytics");
-      // Deep-dive tabs stay collapsed until expanded so heavy queries remain lazy
-      expect(html).not.toContain('data-testid="insights-detail-tabs"');
-    });
-
-    it("wires 3-tab deep-dive switcher (Voice, Markets, Goals & Timeline), Ask Spark date context, and layout-matched skeletons", () => {
-      const src = readSrc("src/components/pages/insights/SparkInsights.tsx");
-
-      expect(src).toContain('data-testid="insights-merged-drivers-bar"');
-      expect(src).toContain('data-testid="insights-ask-spark-btn"');
-      expect(src).toContain("dispatchOpenAskSpark(");
-      expect(src).toContain("Explore deeper analytics");
-      expect(src).toContain("Hide deep dive");
-
-      // 3-tab switcher with accessible tablist semantics
-      expect(src).toContain('data-testid="insights-detail-tabs"');
-      expect(src).toContain('role="tablist"');
-      expect(src).toContain('aria-label="Deep dive analytics sections"');
-      expect(src).toContain("Shopper & Shelf Voice");
-      expect(src).toContain("Geo & Markets");
-      expect(src).toContain("Goals & Timeline");
-
-      // Each tab gates its own panels lazily
-      const voiceIdx = src.indexOf('detailTab === "voice"');
-      const marketsIdx = src.indexOf('detailTab === "markets"');
-      const goalsIdx = src.indexOf('detailTab === "goals"');
-      expect(voiceIdx).toBeGreaterThan(0);
-      expect(marketsIdx).toBeGreaterThan(voiceIdx);
-      expect(goalsIdx).toBeGreaterThan(marketsIdx);
-
-      const voiceBlock = src.slice(voiceIdx, marketsIdx);
-      expect(voiceBlock).toContain("<FeedbackThemes");
-      expect(voiceBlock).toContain("<CompetitorMentions");
-      expect(voiceBlock).toContain("<MentionTrends");
-      expect(voiceBlock).toContain("<ProductRegions");
-      expect(voiceBlock).toContain("<OnShelfSummary");
-      expect(voiceBlock).toContain("<PanelSkeleton");
-      expect(voiceBlock).not.toContain("fallback={null}");
-
-      const marketsBlock = src.slice(marketsIdx, goalsIdx);
-      expect(marketsBlock).toContain("<MarketConcentrationStrip");
-      expect(marketsBlock).toContain("<TenantGeoHeatmap");
-      expect(marketsBlock).toContain("<MetroBreakdownCard");
-      expect(marketsBlock).toContain("<ActivationBreakdown");
-      expect(marketsBlock).toContain("<GeoAndMetroSkeleton");
-
-      const goalsBlock = src.slice(goalsIdx);
-      expect(goalsBlock).toContain("{omitStage ? (");
-      expect(goalsBlock).toContain("<ExecutiveInsightsStrip");
-      expect(goalsBlock).toContain("<Callouts");
-      expect(goalsBlock).toContain("<LatestMonthHighlight");
-      expect(goalsBlock).toContain("<PaceToGoalHero");
-      expect(goalsBlock).toContain("<TenantKpiCharts");
-      expect(goalsBlock).toContain("<TenantKpiComparison");
-      expect(goalsBlock).toContain("<TenantInsightsPanel");
-      expect(goalsBlock).toContain("<InsightsTimeline");
-
-      // Harmonized padding (no p-6 lg:p-8) and zero Sparkles icon
-      expect(src).not.toContain("p-6 lg:p-8");
-      expect(src).toContain("p-5 sm:p-6");
-      expect(src).not.toMatch(/\bSparkles\b/);
-    });
   });
 
   describe("2. Shared reporting period sync & Ask Spark triggers across sub-reports", () => {

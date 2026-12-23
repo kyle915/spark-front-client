@@ -5,6 +5,8 @@ export interface FusedKpiDelta {
   direction: KpiDirection;
   label: string;
   sublabel?: string;
+  /** The change as a sentence ("Up 22% from 4,632 in the prior 30 days"), for the tooltip and screen readers. */
+  explanation?: string;
 }
 
 export interface FusedKpiTabItem {

@@ -13,9 +13,10 @@ import {
   Presentation,
   Repeat,
   Search,
-  TrendingDown,
   X,
 } from "lucide-react";
+import { useFoldNumber } from "@/shared/foldOnPhone";
+import { ScrollTable } from "@/shared/ScrollTable";
 import { buildRebookOneVisitWinnersUrl } from "./repeatWinnersUrl";
 import { computeMicroBarPct } from "./tableMagnitudeMath";
 import { useAlertStore } from "@/store/alertStore";
@@ -24,6 +25,7 @@ import {
   buildRepeatCurveCsv,
   computeCohortBenchmarkSummary,
   escapeCsvFormulaCell,
+  cohortNoun,
   formatCohortAndCadenceBrief,
   normalizeCrossFilterStateCode,
   sortAndFilterCohortRows,
@@ -56,8 +58,17 @@ import {
   percentLabel,
   valueLabels,
 } from "@/lib/sparkChart";
+import { CanEdit } from "@/shared/ViewOnly";
 import { useAppearance } from "@/theme/appearance";
 import ErrorBoundary from "@/components/ErrorBoundary";
+
+type CohortOptionalKey =
+  | "conversionPct"
+  | "avgUnitsPerDemo"
+  | "osaRatePct"
+  | "avgShelfPrice"
+  | "posLiftPct"
+  | "costPerUnit";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
@@ -189,7 +200,7 @@ export function computeCohortHeadToHead(
     },
     {
       key: "osaRatePct",
-      label: "OSA %",
+      label: "On shelf",
       valA: rowA.osaRatePct,
       valB: rowB.osaRatePct,
       formatVal: (v) => `${v.toFixed(1).replace(/\.0$/, "")}%`,
@@ -207,7 +218,7 @@ export function computeCohortHeadToHead(
     },
     {
       key: "posLiftPct",
-      label: "POS Lift %",
+      label: "Register lift",
       valA: rowA.posLiftPct,
       valB: rowB.posLiftPct,
       formatVal: (v) => `${v > 0 ? "+" : ""}${v.toFixed(1).replace(/\.0$/, "")}%`,
@@ -302,7 +313,7 @@ export function buildHeadToHeadBriefText(
   windowLabel?: string,
 ): string {
   const cmp = computeCohortHeadToHead(rowA, rowB);
-  const noun = dimension === "market" ? "Market" : "Banner";
+  const noun = dimension === "market" ? "Market" : "Retailer";
   const header = `Head-to-Head ${noun} Comparison: ${rowA.label} vs. ${rowB.label}${
     windowLabel ? ` (${windowLabel})` : ""
   }`;
@@ -428,6 +439,11 @@ const CohortMatrixBody: React.FC<{
         : null,
     [matrix, allRows],
   );
+  useFoldNumber(
+    benchmark && benchmark.visits > 0
+      ? `${benchmark.visits.toLocaleString("en-US")} ${benchmark.visits === 1 ? "visit" : "visits"} compared`
+      : null,
+  );
   const { maxConsumers, maxUnitsSold, storesAwaitingBaseline } = useMemo(() => {
     let maxC = 0;
     let maxU = 0;
@@ -474,7 +490,7 @@ const CohortMatrixBody: React.FC<{
       await navigator.clipboard.writeText(text);
       setBriefCopied(true);
       window.setTimeout(() => setBriefCopied(false), 2000);
-      showAlert("Cohort & Cadence brief copied.", "success");
+      showAlert("Summary copied.", "success");
     } catch {
       showAlert("Could not copy brief to clipboard.", "warning");
     }
@@ -555,8 +571,8 @@ const CohortMatrixBody: React.FC<{
 
   if (!matrix || allRows.length === 0) {
     return (
-      <p className="text-sm" style={META}>
-        No approved recaps in this date window to compare cohorts yet.
+      <p className="spark-section-line" data-section-empty>
+        No approved recaps in these dates to compare.
       </p>
     );
   }
@@ -565,17 +581,17 @@ const CohortMatrixBody: React.FC<{
     downloadCsv(
       `spark-cohort-${groupBy}-${startDate}-to-${endDate}.csv`,
       [
-        groupBy === "market" ? "Market" : "Retailer Banner",
+        groupBy === "market" ? "Market" : "Retailer",
         "Demos",
         "Unique Stores",
         "Consumers Sampled",
         "Units Sold",
         "Conversion %",
         "Units / Demo",
-        "OSA %",
+        "On shelf %",
         "Avg Shelf Price ($)",
         "Price vs Target %",
-        "POS Lift %",
+        "Register lift %",
         "Cost / Unit ($)",
       ],
       rows.map((r) => [
@@ -595,27 +611,39 @@ const CohortMatrixBody: React.FC<{
     );
   };
 
-  const columns: ReadonlyArray<{
-    key: CohortSortKey;
-    label: string;
-    align: "left" | "right";
-  }> = [
-    {
-      key: "label",
-      label: groupBy === "market" ? "Market" : "Retailer banner",
-      align: "left",
-    },
-    { key: "visits", label: "Demos", align: "right" },
-    { key: "uniqueStores", label: "Stores", align: "right" },
-    { key: "consumers", label: "Sampled", align: "right" },
-    { key: "unitsSold", label: "Units sold", align: "right" },
-    { key: "conversionPct", label: "Conv %", align: "right" },
-    { key: "avgUnitsPerDemo", label: "Units/demo", align: "right" },
-    { key: "osaRatePct", label: "OSA %", align: "right" },
-    { key: "avgShelfPrice", label: "Avg price", align: "right" },
-    { key: "posLiftPct", label: "POS lift", align: "right" },
-    { key: "costPerUnit", label: "Cost/unit", align: "right" },
-  ];
+  /** A column with nothing in any row is left out. */
+  const has = (key: CohortOptionalKey) => allRows.some((r) => r[key] != null);
+  const shown: Record<CohortOptionalKey, boolean> = {
+    conversionPct: has("conversionPct"),
+    avgUnitsPerDemo: has("avgUnitsPerDemo"),
+    osaRatePct: has("osaRatePct"),
+    avgShelfPrice: has("avgShelfPrice"),
+    posLiftPct: has("posLiftPct"),
+    costPerUnit: has("costPerUnit"),
+  };
+  const columns = (
+    [
+      { key: "label", label: groupBy === "market" ? "Market" : "Retailer", align: "left" },
+      { key: "visits", label: "Demos", align: "right" },
+      { key: "uniqueStores", label: "Stores", align: "right" },
+      { key: "consumers", label: "Sampled", align: "right" },
+      { key: "unitsSold", label: "Units sold", align: "right" },
+      { key: "conversionPct", label: "Conversion", align: "right" },
+      { key: "avgUnitsPerDemo", label: "Units/demo", align: "right" },
+      { key: "osaRatePct", label: "On shelf", align: "right" },
+      { key: "avgShelfPrice", label: "Avg price", align: "right" },
+      { key: "posLiftPct", label: "Register lift", align: "right" },
+      { key: "costPerUnit", label: "Cost/unit", align: "right" },
+    ] as ReadonlyArray<{ key: CohortSortKey; label: string; align: "left" | "right" }>
+  ).filter((col) => !(col.key in shown) || shown[col.key as CohortOptionalKey]);
+  const explained = [
+    shown.osaRatePct
+      ? "On shelf is the share of visits with a shelf photo where the product was on the shelf."
+      : null,
+    shown.posLiftPct
+      ? "Register lift is how far the store's own register sales were above or below its usual level."
+      : null,
+  ].filter(Boolean);
 
   return (
     <div className="space-y-3">
@@ -624,29 +652,29 @@ const CohortMatrixBody: React.FC<{
           {search.trim()
             ? `${rows.length} of ${allRows.length}`
             : allRows.length}{" "}
-          {groupBy === "market" ? "markets" : "retailer banners"} ·{" "}
+          {cohortNoun(groupBy, allRows.length)} ·{" "}
           {matrix.totalVisits.toLocaleString("en-US")} demos ·{" "}
           {matrix.totalUnitsSold.toLocaleString("en-US")} units sold
           {matrix.overallConversionPct != null
-            ? ` · ${matrix.overallConversionPct}% overall conversion`
+            ? ` · ${matrix.overallConversionPct}% of everyone counted for conversion`
             : ""}
           {matrix.targetMsrp != null
             ? ` · Target MSRP $${matrix.targetMsrp.toFixed(2)}`
             : ""}
           {storesAwaitingBaseline > 0 ? (
-            <>
+            <CanEdit>
               {" · "}
               <Link
                 to="/retailer-pos"
                 data-testid="cohort-pos-baseline-link"
                 className="underline underline-offset-2 hover:opacity-80 font-medium"
                 style={{ color: "var(--spark-text-secondary)" }}
-                title="Add missing baseline units in Retailer POS to unlock POS lift %"
+                title="Add missing baseline units in Retailer POS to show register lift"
               >
                 {storesAwaitingBaseline.toLocaleString("en-US")}{" "}
                 {storesAwaitingBaseline === 1 ? "store" : "stores"} awaiting baseline
               </Link>
-            </>
+            </CanEdit>
           ) : null}
         </p>
         <div className="flex items-center gap-2 flex-wrap">
@@ -662,9 +690,9 @@ const CohortMatrixBody: React.FC<{
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={
-                groupBy === "market" ? "Filter markets…" : "Filter banners…"
+                groupBy === "market" ? "Filter markets…" : "Filter retailers…"
               }
-              aria-label={`Filter ${groupBy === "market" ? "markets" : "retailer banners"}`}
+              aria-label={`Filter ${cohortNoun(groupBy, 2)}`}
               className="rounded-lg pl-7 pr-6 py-1 text-xs w-40 sm:w-48 outline-none"
               style={{
                 border: "1px solid var(--spark-border)",
@@ -719,7 +747,7 @@ const CohortMatrixBody: React.FC<{
             ) : (
               <>
                 <Copy size={12.5} aria-hidden="true" />
-                <span>Copy Cohort &amp; Cadence Brief</span>
+                <span>Copy summary</span>
               </>
             )}
           </button>
@@ -744,7 +772,7 @@ const CohortMatrixBody: React.FC<{
         >
           <span style={META}>
             Comparing <strong style={TEXT}>{selectedCompareRows[0].label}</strong> — select 1 more{" "}
-            {groupBy === "market" ? "market" : "banner"} to open the Head-to-Head Scorecard.
+            {cohortNoun(groupBy, 1)} to open the Head-to-Head Scorecard.
           </span>
           <button
             type="button"
@@ -769,11 +797,8 @@ const CohortMatrixBody: React.FC<{
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-2 flex-wrap">
-                <span
-                  className="mono text-xs font-semibold uppercase tracking-wider"
-                  style={META}
-                >
-                  Head-to-Head {groupBy === "market" ? "Market" : "Banner"} Scorecard
+                <span className="text-xs font-semibold" style={META}>
+                  Head to head, {cohortNoun(groupBy, 2)}
                 </span>
                 <span
                   className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
@@ -984,28 +1009,17 @@ const CohortMatrixBody: React.FC<{
         </div>
       ) : null}
 
-      <div className="overflow-x-auto max-h-[440px] overflow-y-auto spark-table-scroll">
+      <ScrollTable>
         <table
           className="w-full text-xs sm:text-sm"
           style={{ borderCollapse: "collapse" }}
         >
           <thead>
-            <tr
-              className="sticky top-0 z-[2]"
-              style={{
-                borderBottom: "1px solid var(--spark-border)",
-                background: "var(--spark-surface)",
-              }}
-            >
+            <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
               {columns.map((col, idx) => {
                 const active = sortKey === col.key;
                 const isFirstCol = idx === 0;
-                const pad =
-                  isFirstCol
-                    ? "pr-3"
-                    : idx === columns.length - 1
-                      ? "pl-2.5"
-                      : "px-2.5";
+                const pad = isFirstCol ? "pr-3" : "px-2.5";
                 return (
                   <th
                     key={col.key}
@@ -1034,6 +1048,7 @@ const CohortMatrixBody: React.FC<{
                     }
                   >
                     <button
+                      data-print-keep
                       type="button"
                       onClick={() => handleSort(col.key)}
                       className={`inline-flex items-center gap-1 cursor-pointer hover:underline bg-transparent border-0 p-0 text-xs font-semibold ${
@@ -1057,11 +1072,11 @@ const CohortMatrixBody: React.FC<{
             {rows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={11}
+                  colSpan={columns.length}
                   className="py-6 text-center text-xs"
                   style={META}
                 >
-                  No {groupBy === "market" ? "markets" : "retailer banners"} match “
+                  No {cohortNoun(groupBy, 2)} match “
                   {search.trim()}”.{" "}
                   <button
                     type="button"
@@ -1123,6 +1138,7 @@ const CohortMatrixBody: React.FC<{
                         />
                         {groupBy === "retailer" && onCrossFilterChain ? (
                           <button
+                            data-print-keep
                             type="button"
                             onClick={() => onCrossFilterChain(r.label)}
                             className="text-left font-medium truncate hover:underline bg-transparent border-0 p-0 cursor-pointer min-w-0"
@@ -1136,6 +1152,7 @@ const CohortMatrixBody: React.FC<{
                           marketStateCode ? (
                           <>
                             <button
+                              data-print-keep
                               type="button"
                               onClick={() =>
                                 onCrossFilterState(marketStateCode)
@@ -1166,12 +1183,12 @@ const CohortMatrixBody: React.FC<{
                         <span
                           className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium"
                           style={{
-                            background: "var(--spark-warn-soft, rgba(245,158,11,0.12))",
-                            color: "var(--spark-warn-ink, var(--spark-text-meta))",
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text-meta)",
                           }}
-                          title="Low sample size (fewer than 3 visits)"
+                          title="Fewer than 3 demos, so read this row with care"
                         >
-                          n={r.visits}
+                          few demos
                         </span>
                       ) : null}
                     </td>
@@ -1224,84 +1241,96 @@ const CohortMatrixBody: React.FC<{
                         ) : null}
                       </div>
                     </td>
-                    <td
-                      className="py-2.5 px-2.5 text-right tab-num font-semibold"
-                      style={{
-                        color:
-                          hasConfidentSample &&
-                          r.conversionPct != null &&
-                          (benchmark?.conversionPct == null ||
-                            r.conversionPct >= benchmark.conversionPct)
-                            ? "var(--spark-ok-ink)"
-                            : "var(--spark-text)",
-                      }}
-                    >
-                      {r.conversionPct != null ? `${r.conversionPct}%` : "—"}
-                    </td>
-                    <td className="py-2.5 px-2.5 text-right tab-num">
-                      {r.avgUnitsPerDemo != null
-                        ? r.avgUnitsPerDemo.toFixed(1)
-                        : "—"}
-                    </td>
-                    <td
-                      className="py-2.5 px-2.5 text-right tab-num"
-                      style={{
-                        color:
-                          hasConfidentSample &&
-                          r.osaRatePct != null &&
-                          benchmark?.osaRatePct != null &&
-                          r.osaRatePct >= benchmark.osaRatePct
-                            ? "var(--spark-ok-ink)"
-                            : "var(--spark-text)",
-                      }}
-                    >
-                      {r.osaRatePct != null ? `${r.osaRatePct}%` : "—"}
-                    </td>
-                    <td className="py-2.5 px-2.5 text-right tab-num whitespace-nowrap">
-                      {r.avgShelfPrice != null ? (
-                        <>
-                          <span>${r.avgShelfPrice.toFixed(2)}</span>
-                          {r.priceVariancePct != null &&
-                          Math.abs(r.priceVariancePct) >= 1 ? (
-                            <span className="ml-1 text-xs" style={META}>
-                              ({r.priceVariancePct > 0 ? "+" : ""}
-                              {r.priceVariancePct}%)
-                            </span>
-                          ) : null}
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td
-                      className="py-2.5 px-2.5 text-right tab-num"
-                      style={{
-                        color:
-                          r.posLiftPct != null && r.posLiftPct > 0
-                            ? "var(--spark-ok-ink)"
-                            : "var(--spark-text-meta)",
-                      }}
-                    >
-                      {r.posLiftPct != null
-                        ? `${r.posLiftPct > 0 ? "+" : ""}${r.posLiftPct}%`
-                        : "—"}
-                    </td>
-                    <td
-                      className="py-2.5 pl-2.5 text-right tab-num"
-                      style={{
-                        color:
-                          hasConfidentSample &&
-                          r.costPerUnit != null &&
-                          benchmark?.costPerUnit != null &&
-                          r.costPerUnit <= benchmark.costPerUnit
-                            ? "var(--spark-ok-ink)"
-                            : "var(--spark-text)",
-                      }}
-                    >
-                      {r.costPerUnit != null
-                        ? `$${r.costPerUnit.toFixed(2)}`
-                        : "—"}
-                    </td>
+                    {shown.conversionPct ? (
+                      <td
+                        className="py-2.5 px-2.5 text-right tab-num font-semibold"
+                        style={{
+                          color:
+                            hasConfidentSample &&
+                            r.conversionPct != null &&
+                            (benchmark?.conversionPct == null ||
+                              r.conversionPct >= benchmark.conversionPct)
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-text)",
+                        }}
+                      >
+                        {r.conversionPct != null ? `${r.conversionPct}%` : "—"}
+                      </td>
+                    ) : null}
+                    {shown.avgUnitsPerDemo ? (
+                      <td className="py-2.5 px-2.5 text-right tab-num">
+                        {r.avgUnitsPerDemo != null
+                          ? r.avgUnitsPerDemo.toFixed(1)
+                          : "—"}
+                      </td>
+                    ) : null}
+                    {shown.osaRatePct ? (
+                      <td
+                        className="py-2.5 px-2.5 text-right tab-num"
+                        style={{
+                          color:
+                            hasConfidentSample &&
+                            r.osaRatePct != null &&
+                            benchmark?.osaRatePct != null &&
+                            r.osaRatePct >= benchmark.osaRatePct
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-text)",
+                        }}
+                      >
+                        {r.osaRatePct != null ? `${r.osaRatePct}%` : "—"}
+                      </td>
+                    ) : null}
+                    {shown.avgShelfPrice ? (
+                      <td className="py-2.5 px-2.5 text-right tab-num whitespace-nowrap">
+                        {r.avgShelfPrice != null ? (
+                          <>
+                            <span>${r.avgShelfPrice.toFixed(2)}</span>
+                            {r.priceVariancePct != null &&
+                            Math.abs(r.priceVariancePct) >= 1 ? (
+                              <span className="ml-1 text-xs" style={META}>
+                                ({r.priceVariancePct > 0 ? "+" : ""}
+                                {r.priceVariancePct}%)
+                              </span>
+                            ) : null}
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    ) : null}
+                    {shown.posLiftPct ? (
+                      <td
+                        className="py-2.5 px-2.5 text-right tab-num"
+                        style={{
+                          color:
+                            r.posLiftPct != null && r.posLiftPct > 0
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-text-meta)",
+                        }}
+                      >
+                        {r.posLiftPct != null
+                          ? `${r.posLiftPct > 0 ? "+" : ""}${r.posLiftPct}%`
+                          : "—"}
+                      </td>
+                    ) : null}
+                    {shown.costPerUnit ? (
+                      <td
+                        className="py-2.5 px-2.5 text-right tab-num"
+                        style={{
+                          color:
+                            hasConfidentSample &&
+                            r.costPerUnit != null &&
+                            benchmark?.costPerUnit != null &&
+                            r.costPerUnit <= benchmark.costPerUnit
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-text)",
+                        }}
+                      >
+                        {r.costPerUnit != null
+                          ? `$${r.costPerUnit.toFixed(2)}`
+                          : "—"}
+                      </td>
+                    ) : null}
                   </tr>
                 );
               })
@@ -1310,7 +1339,7 @@ const CohortMatrixBody: React.FC<{
           {benchmark ? (
             <tfoot data-testid="cohort-benchmark-footer">
               <tr
-                className="sticky bottom-0 z-[2] font-semibold"
+                className="font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   borderTop: "2px solid var(--spark-border)",
@@ -1342,52 +1371,69 @@ const CohortMatrixBody: React.FC<{
                 <td className="py-2.5 px-2.5 text-right tab-num">
                   {benchmark.unitsSold.toLocaleString("en-US")}
                 </td>
-                <td className="py-2.5 px-2.5 text-right tab-num">
-                  {benchmark.conversionPct != null
-                    ? `${benchmark.conversionPct}%`
-                    : "—"}
-                </td>
-                <td className="py-2.5 px-2.5 text-right tab-num">
-                  {benchmark.avgUnitsPerDemo != null
-                    ? benchmark.avgUnitsPerDemo.toFixed(1)
-                    : "—"}
-                </td>
-                <td className="py-2.5 px-2.5 text-right tab-num">
-                  {benchmark.osaRatePct != null
-                    ? `${benchmark.osaRatePct}%`
-                    : "—"}
-                </td>
-                <td className="py-2.5 px-2.5 text-right tab-num whitespace-nowrap">
-                  {benchmark.avgShelfPrice != null ? (
-                    <>
-                      <span>${benchmark.avgShelfPrice.toFixed(2)}</span>
-                      {benchmark.priceVariancePct != null &&
-                      Math.abs(benchmark.priceVariancePct) >= 1 ? (
-                        <span className="ml-1 text-xs font-normal" style={META}>
-                          ({benchmark.priceVariancePct > 0 ? "+" : ""}
-                          {benchmark.priceVariancePct}%)
-                        </span>
-                      ) : null}
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="py-2.5 px-2.5 text-right tab-num">
-                  {benchmark.posLiftPct != null
-                    ? `${benchmark.posLiftPct > 0 ? "+" : ""}${benchmark.posLiftPct}%`
-                    : "—"}
-                </td>
-                <td className="py-2.5 pl-2.5 text-right tab-num">
-                  {benchmark.costPerUnit != null
-                    ? `$${benchmark.costPerUnit.toFixed(2)}`
-                    : "—"}
-                </td>
+                {shown.conversionPct ? (
+                  <td className="py-2.5 px-2.5 text-right tab-num">
+                    {benchmark.conversionPct != null
+                      ? `${benchmark.conversionPct}%`
+                      : "—"}
+                  </td>
+                ) : null}
+                {shown.avgUnitsPerDemo ? (
+                  <td className="py-2.5 px-2.5 text-right tab-num">
+                    {benchmark.avgUnitsPerDemo != null
+                      ? benchmark.avgUnitsPerDemo.toFixed(1)
+                      : "—"}
+                  </td>
+                ) : null}
+                {shown.osaRatePct ? (
+                  <td className="py-2.5 px-2.5 text-right tab-num">
+                    {benchmark.osaRatePct != null
+                      ? `${benchmark.osaRatePct}%`
+                      : "—"}
+                  </td>
+                ) : null}
+                {shown.avgShelfPrice ? (
+                  <td className="py-2.5 px-2.5 text-right tab-num whitespace-nowrap">
+                    {benchmark.avgShelfPrice != null ? (
+                      <>
+                        <span>${benchmark.avgShelfPrice.toFixed(2)}</span>
+                        {benchmark.priceVariancePct != null &&
+                        Math.abs(benchmark.priceVariancePct) >= 1 ? (
+                          <span className="ml-1 text-xs font-normal" style={META}>
+                            ({benchmark.priceVariancePct > 0 ? "+" : ""}
+                            {benchmark.priceVariancePct}%)
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                ) : null}
+                {shown.posLiftPct ? (
+                  <td className="py-2.5 px-2.5 text-right tab-num">
+                    {benchmark.posLiftPct != null
+                      ? `${benchmark.posLiftPct > 0 ? "+" : ""}${benchmark.posLiftPct}%`
+                      : "—"}
+                  </td>
+                ) : null}
+                {shown.costPerUnit ? (
+                  <td className="py-2.5 px-2.5 text-right tab-num">
+                    {benchmark.costPerUnit != null
+                      ? `$${benchmark.costPerUnit.toFixed(2)}`
+                      : "—"}
+                  </td>
+                ) : null}
               </tr>
             </tfoot>
           ) : null}
         </table>
-      </div>
+      </ScrollTable>
+      {explained.length > 0 ? (
+        <p className="text-xs m-0" style={META}>
+          {explained.join(" ")}
+        </p>
+      ) : null}
     </div>
   );
 };
@@ -1437,7 +1483,7 @@ const RepeatVisitBody: React.FC<{
       await navigator.clipboard.writeText(text);
       setBriefCopied(true);
       window.setTimeout(() => setBriefCopied(false), 2000);
-      showAlert("Cohort & Cadence brief copied.", "success");
+      showAlert("Summary copied.", "success");
     } catch {
       showAlert("Could not copy brief to clipboard.", "warning");
     }
@@ -1555,7 +1601,7 @@ const RepeatVisitBody: React.FC<{
             ) : (
               <>
                 <Copy size={12.5} aria-hidden="true" />
-                <span>Copy Cohort &amp; Cadence Brief</span>
+                <span>Copy summary</span>
               </>
             )}
           </button>
@@ -1591,10 +1637,10 @@ const RepeatVisitBody: React.FC<{
                 <div className="flex flex-wrap items-start justify-between gap-2.5">
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <p
-                      className="text-xs font-semibold uppercase tracking-wider m-0"
+                      className="text-xs font-semibold m-0"
                       style={{ color: "var(--spark-ok-ink)" }}
                     >
-                      Scale Up · 1-Visit Winners
+                      Strong after one visit
                     </p>
                     <p
                       className="text-xs sm:text-sm font-medium m-0 leading-snug"
@@ -1628,6 +1674,7 @@ const RepeatVisitBody: React.FC<{
                   <div className="flex flex-wrap gap-1.5">
                     {visibleWinners.map((w) => (
                       <button
+                        data-print-keep
                         key={w.storeKey}
                         type="button"
                         data-winner-pill="true"
@@ -1685,19 +1732,13 @@ const RepeatVisitBody: React.FC<{
               data-testid="repeat-curve-fatigued-stores"
               className="rounded-xl p-3.5 space-y-2.5"
               style={{
-                background:
-                  "color-mix(in srgb, var(--spark-orange) 7%, var(--spark-surface))",
-                border:
-                  "1px solid color-mix(in srgb, var(--spark-orange) 28%, var(--spark-border))",
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
               }}
             >
               <div className="space-y-0.5">
-                <p
-                  className="text-xs font-semibold uppercase tracking-wider m-0 inline-flex items-center gap-1.5"
-                  style={{ color: "var(--spark-orange)" }}
-                >
-                  <TrendingDown size={13} strokeWidth={2} aria-hidden="true" />
-                  <span>Rest / Rotate · Over-Rotated Door Fatigue</span>
+                <p className="text-xs font-semibold m-0" style={TEXT}>
+                  Stores to rest
                 </p>
                 <p
                   className="text-xs sm:text-sm font-medium m-0 leading-snug"
@@ -1739,6 +1780,7 @@ const RepeatVisitBody: React.FC<{
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <button
+                            data-print-keep
                             type="button"
                             onClick={() =>
                               useStoreSheetStore.getState().openStoreSheet({
@@ -1783,10 +1825,7 @@ const RepeatVisitBody: React.FC<{
                                 {Math.round(s.recentConversionPct ?? 0)}% conv
                               </span>
                               {dropPp != null && dropPp > 0 ? (
-                                <span
-                                  className="font-semibold"
-                                  style={{ color: "var(--spark-orange)" }}
-                                >
+                                <span className="font-semibold" style={TEXT}>
                                   -{dropPp}pp
                                 </span>
                               ) : null}
@@ -1929,8 +1968,8 @@ const RepeatVisitBody: React.FC<{
         </ChartBlock>
 
         <div className="space-y-3">
-          <div className="overflow-x-auto">
-            <h4 className="label-mini m-0 mb-2">Performance by visit ordinal</h4>
+          <ScrollTable>
+            <h3 className="spark-section-subtitle mb-2">Performance by visit ordinal</h3>
             <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
               <thead>
                 <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
@@ -1962,11 +2001,12 @@ const RepeatVisitBody: React.FC<{
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollTable>
 
           {cadences.length > 0 ? (
-            <div className="overflow-x-auto pt-2" style={{ borderTop: "1px solid var(--spark-hairline)" }}>
-              <h4 className="label-mini m-0 mb-2">Optimal rebook cadence (weeks since prior demo)</h4>
+            <div className="pt-2" style={{ borderTop: "1px solid var(--spark-hairline)" }}>
+            <ScrollTable>
+              <h3 className="spark-section-subtitle mb-2">Weeks between demos at the same store</h3>
               <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
@@ -1994,6 +2034,7 @@ const RepeatVisitBody: React.FC<{
                   ))}
                 </tbody>
               </table>
+            </ScrollTable>
             </div>
           ) : null}
         </div>
@@ -2030,17 +2071,16 @@ export const CohortAndRepeatSection: React.FC<{
 
   return (
     <section
-      id="report-cohorts"
       aria-label="Cohort matrix and repeat-visit curve"
       className="spark-card p-5 sm:p-6 space-y-4 spark-print-keep"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="display font-bold text-base m-0" style={{ letterSpacing: "-0.02em" }}>
+          <h2 className="spark-section-title" data-fold-title>
             Cohort comparison &amp; repeat-visit lift
-          </h3>
-          <p className="text-xs mt-0.5 m-0" style={META}>
-            Compare retailer banners or markets side-by-side, and track how stores perform across Visit #1 → #4+.
+          </h2>
+          <p className="spark-section-note">
+            Compare retailers or markets side by side, and track how stores perform across Visit #1 → #4+.
           </p>
         </div>
 
@@ -2092,7 +2132,7 @@ export const CohortAndRepeatSection: React.FC<{
                     : { color: "var(--spark-text-meta)" }
                 }
               >
-                By banner
+                By retailer
               </button>
               <button
                 type="button"
@@ -2183,15 +2223,15 @@ export const SalesConversionVelocityView: React.FC<{
     return (
       <p className="text-sm py-4" style={META}>
         {isConversion
-          ? "No conversion data available for retailer banners in this window yet."
+          ? "No conversion data available for retailers in this window yet."
           : "No unit sales recorded in this window yet."}
       </p>
     );
   }
 
   const blockTitle = isConversion
-    ? "Conversion % by retailer banner"
-    : "Units sold by retailer banner";
+    ? "Conversion % by retailer"
+    : "Units sold by retailer";
 
   const rankedRows = rows.map((r) => ({
     key: r.cohortKey || r.label,
@@ -2212,16 +2252,16 @@ export const SalesConversionVelocityView: React.FC<{
         headline={
           <p className="text-xs m-0 tab-num" style={META}>
             {isConversion
-              ? `${rows.length} banners ranked by retail conversion rate${
+              ? `${rows.length} ${cohortNoun("retailer", rows.length)} ranked by retail conversion rate${
                   overallConversionPct != null
                     ? ` · ${overallConversionPct.toFixed(1)}% overall`
                     : ""
                 }`
-              : `${totalUnitsSold.toLocaleString("en-US")} total units sold across ${rows.length} top banners`}
-            {onCrossFilterChain ? " · Click any banner to cross-filter" : ""}
+              : `${totalUnitsSold.toLocaleString("en-US")} total units sold across ${rows.length} top ${cohortNoun("retailer", rows.length)}`}
+            {onCrossFilterChain ? " · Click a retailer to filter the report" : ""}
           </p>
         }
-        categoryHeader="Retailer banner"
+        categoryHeader="Retailer"
         valueHeader={isConversion ? "Conversion %" : "Units sold"}
         secondaryHeader="Demos"
         tableRows={rows.map((r) => ({

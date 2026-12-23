@@ -134,7 +134,7 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
       />,
     );
     expect(aiQaHtml).toContain("Strong tasting turnout at Sprouts.");
-    expect(aiQaHtml).toContain("VISUAL QA ACROSS PHOTOS");
+    expect(aiQaHtml).toContain("Visual QA across photos");
     expect(aiQaHtml).toContain("Suggested BA follow-up:");
     expect(aiQaHtml).toContain("border-t pt-2.5");
   });
@@ -167,7 +167,7 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
 
   it("5. Client Home eliminates duplicate KPI wall above ProgramPerformanceStage while keeping standalone ClientProgramSnapshot intact", () => {
     const dash = read(
-      "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
+      "src/components/pages/dashboard-event/ProgramDashboard.tsx",
     );
     expect(dash).toContain("hideDuplicateKpis");
 
@@ -181,7 +181,7 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
     expect(snap).toContain("lg:grid-cols-5");
   });
 
-  it("6. SparkReports unifies single sticky bar, compact Overlay popover, .spark-hub-tabs sub-tabs, and ConsumerCharts uses seriesColor(0) instead of warning-orange", () => {
+  it("6. SparkReports unifies single sticky bar, compact Overlay popover, .spark-hub-tabs sub-tabs, and the second weekly chart uses seriesColor(0) instead of warning-orange", () => {
     const reports = read("src/components/pages/reports/SparkReports.tsx");
 
     // One slim sticky bar whose links scroll the one long report
@@ -208,8 +208,8 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
     expect(velocitySlice).toContain('className="spark-hub-tabs"');
     expect(velocitySlice).toContain("spark-hub-tab");
 
-    // ConsumerCharts secondary overlay uses calm seriesColor(0) instead of warning-orange #ef5a2a
-    const charts = read("src/components/charts/ConsumerCharts.tsx");
+    // The second weekly chart uses calm seriesColor(0) instead of warning-orange #ef5a2a
+    const charts = read("src/components/charts/WeeklyPlot.tsx");
     expect(charts).toContain("seriesColor(0)");
     expect(charts).not.toContain("#ef5a2a");
     expect(charts).not.toContain("rgba(239, 90, 42");

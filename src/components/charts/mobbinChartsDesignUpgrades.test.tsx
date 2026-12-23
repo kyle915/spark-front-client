@@ -10,7 +10,6 @@ import {
   aggregateSkuSalesBreakdown,
   formatFriendlyDateRange,
   formatPriorLegendLabel,
-  normalizeDeltaSublabel,
 } from "./programPerformanceHelpers";
 import { ChartHoverCard } from "./ChartHoverCard";
 import { RankedBarList, RankedBarModeToggle } from "./RankedBarList";
@@ -20,10 +19,10 @@ import { PaceToGoalHeroView } from "@/components/insights/PaceToGoalHero";
 import { FunnelConversionStrip } from "@/components/insights/FunnelConversionStrip";
 import {
   computeBulletGoalMetrics,
-  computeFunnelSteps,
+  conversionSteps,
   computeStackedMixSegments,
 } from "@/components/insights/pacingAndFunnelMath";
-import { ActivationBreakdownView } from "@/components/pages/insights/SparkInsights";
+import { ActivationBreakdownView } from "@/components/pages/dashboard-event/ActivationBreakdown";
 import {
   SkuComparisonMatrix,
   SkuScorecardTable,
@@ -120,7 +119,7 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
     expect(bandSrc).not.toContain('data-testid="fused-kpi-sparkline"');
   });
 
-  it("derives monthly conversion series safely and mounts full-width ProgramPerformanceStage on Admin & Client dashboards", () => {
+  it("derives monthly conversion series safely and mounts one ProgramPerformanceStage for the Admin & Client dashboards", () => {
     const conv = computeMonthlyConversionSeries([
       { month: "Jan", consumersSampled: 200, unitsSold: 50 },
       { month: "Feb", consumersSampled: 0, unitsSold: 0 },
@@ -131,24 +130,23 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
 
     const stageSrc = readSrc("components/charts/ProgramPerformanceStage.tsx");
     expect(stageSrc).toContain("FusedKpiHeaderBand");
-    expect(stageSrc).toContain("TenantSkuScorecardQuery");
-    expect(stageSrc).toContain("collapseEqualEngaged");
-
-    const insightsSrc = readSrc("components/pages/insights/SparkInsights.tsx");
-    expect(insightsSrc).toContain("ProgramPerformanceStage");
-    expect(insightsSrc).toContain("hideYearSelect");
-    expect(insightsSrc).toContain("insights-store-slot");
-
-    const clientDashSrc = readSrc(
-      "components/pages/client-dashboard/SparkClientDashboard.tsx",
+    expect(stageSrc).toContain("<StageRankedLists");
+    expect(readSrc("components/charts/StageRankedLists.tsx")).toContain(
+      "TenantSkuScorecardQuery",
     );
-    expect(clientDashSrc).toContain("<ProgramPerformanceStage");
 
-    const cssSrc = readSrc("index.css");
-    expect(cssSrc).toContain('"rest rest"');
+    const dashSrc = readSrc("components/pages/dashboard-event/ProgramDashboard.tsx");
+    expect(dashSrc.match(/<ProgramPerformanceStage/g)).toHaveLength(1);
+    for (const rel of [
+      "components/pages/dashboard-event/DashboardEvent.tsx",
+      "components/pages/client-dashboard/SparkClientDashboard.tsx",
+    ]) {
+      expect(readSrc(rel), rel).toContain("<ProgramDashboard");
+      expect(readSrc(rel), rel).not.toContain("<ProgramPerformanceStage");
+    }
   });
 
-  it("formats human-friendly dates, non-stuttering prior legends, uniform delta sublabels, and SKU/retailer sales splits", () => {
+  it("formats human-friendly dates, non-stuttering prior legends, and SKU/retailer sales splits", () => {
     expect(formatFriendlyDateRange("2026-11-05", "2026-11-30")).toBe(
       "Nov 5 – 30, 2026",
     );
@@ -163,11 +161,6 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
     expect(formatPriorLegendLabel("Oct 5 – Nov 4")).toBe(
       "Prior (Oct 5 – Nov 4)",
     );
-
-    expect(normalizeDeltaSublabel("30d", "Oct 5 – Nov 4, 2026")).toBe(
-      "vs prior 30d",
-    );
-    expect(normalizeDeltaSublabel("ytd", "prior year")).toBe("vs prior YTD");
 
     const agg = aggregateSkuSalesBreakdown([
       {
@@ -263,7 +256,7 @@ describe("2. Vertical area gradients, rich HTML hover cards & dashed provisional
     expect(borderDash?.({ p1DataIndex: 2 })).toEqual([5, 4]);
   });
 
-  it("renders rich HTML hover card with aligned Current | Prior | Variance columns & In progress pill", () => {
+  it("renders rich HTML hover card with the two weeks' own numbers, no percent, and an In progress pill", () => {
     const data = buildHoverComparisonCardData({
       label: "This week",
       current: 420,
@@ -271,8 +264,7 @@ describe("2. Vertical area gradients, rich HTML hover cards & dashed provisional
       priorLabel: "Prior",
       isProvisional: true,
     });
-    expect(data.varianceFormatted).toBe("+20%");
-    expect(data.varianceDeltaAbs).toBe("+70");
+    expect(data.varianceFormatted).toBe("+70");
     expect(data.direction).toBe("up");
 
     const html = renderToStaticMarkup(<ChartHoverCard data={data} xPct={65} />);
@@ -281,10 +273,11 @@ describe("2. Vertical area gradients, rich HTML hover cards & dashed provisional
     expect(html).toContain("In progress");
     expect(html).toContain("Current");
     expect(html).toContain("Prior");
-    expect(html).toContain("Variance");
     expect(html).toContain("420");
     expect(html).toContain("350");
-    expect(html).toContain("+20%");
+    // One week against another says little, so the card gives no percent.
+    expect(html).not.toContain("Variance");
+    expect(html).not.toContain("+20%");
     expect(html).not.toMatch(/\bNaN\b|\bInfinity\b/);
   });
 });
@@ -325,7 +318,6 @@ describe("3. HTML ranked bar lists replacing truncated canvas bars", () => {
     const consumerSrc = readSrc("components/charts/ConsumerCharts.tsx");
     expect(consumerSrc).not.toContain("<StoreChartLinks");
     expect(consumerSrc).toContain("<RankedBarList");
-    expect(consumerSrc).toContain("weeksWindowWithCurrent");
   });
 
   it("renders CompetitorMentionsView chart mode with full HTML ranked bars (no canvas truncation)", () => {
@@ -428,49 +420,38 @@ describe("4. Goal pacing bullet bar, 100% stacked activation mix & funnel badges
     expect(html).toContain("spark-dot");
   });
 
-  it("computes and renders Engaged -> Sampled -> Sold step-to-step conversion badges", () => {
-    const funnel = computeFunnelSteps({
-      engaged: 2000,
-      sampled: 1500,
-      sold: 375,
+  it("shows conversion as the two counts it is made from, never consumers sampled", () => {
+    expect(conversionSteps({ counted: 3393, sold: 701, pct: 20.66 })).toEqual({
+      counted: 3393,
+      sold: 701,
+      pct: "20.7%",
     });
-    expect(funnel.engagedToSampledBadge).toBe("75%");
-    expect(funnel.sampledToSoldBadge).toBe("25%");
+    // The rate is the server's. Without one, none is worked out here.
+    expect(conversionSteps({ counted: 3393, sold: 701, pct: null })?.pct).toBeNull();
+    expect(conversionSteps({ counted: 0, sold: 701, pct: 20 })).toBeNull();
+    expect(conversionSteps({ counted: 3393, sold: 0, pct: 0 })).toBeNull();
 
     const html = renderToStaticMarkup(
       <FunnelConversionStrip
-        engaged={2000}
-        sampled={1500}
-        sold={375}
+        counted={3393}
+        sold={701}
+        pct={20.66}
+        sampled={5653}
         rangeLabel="30d"
       />,
     );
     expect(html).toContain('data-funnel-conversion-strip="true"');
-    expect(html).toContain("Engaged");
-    expect(html).toContain("Sampled");
-    expect(html).toContain("Sold");
-    expect(html).toContain("75%");
-    expect(html).toContain("25%");
-    expect(html).toContain("2,000");
-    expect(html).toContain("1,500");
-    expect(html).toContain("375");
+    expect(html).toContain("Counted for conversion");
+    expect(html).toContain("3,393");
+    expect(html).toContain("20.7%");
+    expect(html).toContain("701");
+    expect(html).toContain("All demos together sampled 5,653.");
+    // 701 of 5,653 is 12.4%: a rate nobody should be shown.
+    expect(html).not.toContain("12.4%");
 
-    // When collapseEqualEngaged is enabled and engaged === sampled, avoid redundant "814 -> 100% -> 814"
-    const collapsed = renderToStaticMarkup(
-      <FunnelConversionStrip
-        engaged={814}
-        sampled={814}
-        sold={168}
-        explicitConvPct={20.6}
-        rangeLabel="30d"
-        collapseEqualEngaged
-      />,
-    );
-    expect(collapsed).toContain("Consumers sampled");
-    expect(collapsed).toContain("Units sold");
-    expect(collapsed).toContain("20.6% converted");
-    expect(collapsed).not.toContain("Engaged");
-    expect(collapsed).not.toContain(">100%<");
+    expect(
+      renderToStaticMarkup(<FunnelConversionStrip counted={null} sold={701} pct={null} />),
+    ).toBe("");
   });
 });
 
@@ -612,15 +593,20 @@ describe("5. Rate cell tint ramp, volume micro-bars, Total/Avg footer & shared-r
         first="Store"
         showSold
         rows={[
-          { label: "Whole Foods", recaps: 4, sampled: 240, sold: 60, hours: 8, samplesPerHour: 30, unitsPerHour: 7.5 },
-          { label: "Sprouts", recaps: 2, sampled: 80, sold: 20, hours: 4, samplesPerHour: 20, unitsPerHour: 5 },
+          { label: "Whole Foods", recaps: 4, sampled: 240, sold: 60, conversionSold: 60, conversionBase: 240, conversionPct: 25, hours: 8, samplesPerHour: 30, unitsPerHour: 7.5 },
+          { label: "Sprouts", recaps: 2, sampled: 80, sold: 20, conversionSold: 0, conversionBase: 0, conversionPct: null, hours: 4, samplesPerHour: 20, unitsPerHour: 5 },
         ]}
+        showVelocityMetrics
+        totalLabel="These 2 stores"
       />,
     );
     expect(effHtml).toContain("Values &amp; colors");
     expect(effHtml).toContain("rgba(var(--spark-ok-rgb),");
     expect(effHtml).toContain("<tfoot>");
-    expect(effHtml).toContain("Total / Avg");
+    // Only the store with people counted for conversion is in the total's rate.
+    const total = effHtml.slice(effHtml.indexOf("<tfoot>"));
+    expect(total).toContain("These 2 stores");
+    expect(total).toContain("25.0%");
 
     // Ensure zero forbidden hexes in new magnitude helper
     const mathSrc = readSrc("components/pages/reports/tableMagnitudeMath.ts");
@@ -709,6 +695,7 @@ describe("Wave 28 charts, tooltips, cross-filtering & Client Home / P&L / Galler
       onpremRecaps: 2,
       fieldRecaps: 4,
       totalRecaps: 16,
+      totalEvents: 16,
       storeEvents: 12,
       storeSampled: 2400,
       storeUnitsSold: 480,
@@ -754,9 +741,6 @@ describe("Wave 28 charts, tooltips, cross-filtering & Client Home / P&L / Galler
     const sparkChartSrc = readSrc("lib/sparkChart.ts");
     expect(sparkChartSrc).toContain("caretY < tooltipHeight + 16");
     expect(sparkChartSrc).toContain('el.dataset.placement = flipBelow ? "below" : "above"');
-
-    const insightsSrc = readSrc("components/pages/insights/SparkInsights.tsx");
-    expect(insightsSrc).toContain("TerritoryScopeOverrideProvider");
 
     const reportsSrc = readSrc("components/pages/reports/SparkReports.tsx");
     expect(reportsSrc).toContain("ChannelComparisonStrip");

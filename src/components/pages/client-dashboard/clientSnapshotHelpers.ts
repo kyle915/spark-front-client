@@ -1,8 +1,7 @@
 import { computePriorDateWindow } from "@/components/pages/reports/programReportHelpers";
+import { surveyRate } from "@/lib/consumerBreakdown";
 
 export type ClientSnapshotHorizon = "30d" | "90d" | "ytd";
-
-export type ClientHomePeriodKey = "30d" | "90d" | "qtd" | "ytd" | "full";
 
 export type ClientAheadHorizon = 30 | 90;
 
@@ -13,17 +12,6 @@ export const SNAPSHOT_HORIZON_OPTIONS: ReadonlyArray<{
   { key: "30d", label: "30d" },
   { key: "90d", label: "90d" },
   { key: "ytd", label: "YTD" },
-];
-
-export const CLIENT_HOME_PERIOD_OPTIONS: ReadonlyArray<{
-  key: ClientHomePeriodKey;
-  label: string;
-}> = [
-  { key: "30d", label: "30 days" },
-  { key: "90d", label: "90 days" },
-  { key: "qtd", label: "Quarter to date" },
-  { key: "ytd", label: "Year to date" },
-  { key: "full", label: "Full program" },
 ];
 
 /**
@@ -101,7 +89,7 @@ export function computeSnapshotHorizon(
 
   if (horizon === "ytd") {
     start = new Date(end.getFullYear(), 0, 1);
-    heading = "Year to date";
+    heading = "This year";
   } else {
     const days = horizon === "90d" ? 90 : 30;
     start = new Date(end);
@@ -109,10 +97,19 @@ export function computeSnapshotHorizon(
     heading = `Last ${days} days`;
   }
 
-  const startDate = fmtYmd(start);
-  const endDate = fmtYmd(end);
+  return snapshotWindow({ startDate: fmtYmd(start), endDate: fmtYmd(end), heading });
+}
+
+/** Any dates, with the ones they are compared with. */
+export function snapshotWindow({
+  startDate,
+  endDate,
+  heading,
+}: Pick<SnapshotHorizonWindow, "startDate" | "endDate" | "heading">): SnapshotHorizonWindow {
   const prior = computePriorDateWindow(startDate, endDate);
 
+  const [year, month, day] = endDate.split("-").map(Number);
+  const end = new Date(year, month - 1, day);
   const upcomingEnd = new Date(end);
   upcomingEnd.setDate(end.getDate() + 90);
 
@@ -137,8 +134,7 @@ export function computeSnapshotHorizon(
     priorEnd: prior.endDate,
     spanDays: prior.spanDays,
     heading,
-    priorLabel:
-      horizon === "ytd" ? `prior ${prior.spanDays}d` : `prior ${horizon}`,
+    priorLabel: prior.shortLabel,
     priorRangeDisplay: fmtShortCalendarSpan(prior.startDate, prior.endDate),
     upcomingEndDate: fmtYmd(upcomingEnd),
   };
@@ -183,22 +179,16 @@ export function computePurchaseIntentRatePct(
 }
 
 /**
- * Guards an already-computed 0..100 percentage from `eventDashboard.metrics`
- * (`purchaseIntent` / `brandAwareness`) against empty denominators without
- * re-dividing by `base`.
+ * A 0..100 rate from `eventDashboard.metrics` (`purchaseIntent` /
+ * `brandAwareness`) to compare with another, or null when nobody was asked.
+ * Not rounded here: the caller rounds what it prints.
  */
 export function normalizeDashboardRatePct(
   ratePct: number | null | undefined,
   baseCount: number | null | undefined,
+  count?: number | null,
 ): number | null {
-  if (
-    typeof ratePct !== "number" ||
-    !Number.isFinite(ratePct) ||
-    typeof baseCount !== "number" ||
-    !Number.isFinite(baseCount) ||
-    baseCount <= 0
-  ) {
-    return null;
-  }
-  return Math.max(0, Math.min(100, Math.round(ratePct * 10) / 10));
+  if (typeof baseCount !== "number" || !Number.isFinite(baseCount) || baseCount <= 0) return null;
+  const rate = surveyRate(ratePct, baseCount, count);
+  return rate === null ? null : Math.max(0, Math.min(100, rate));
 }

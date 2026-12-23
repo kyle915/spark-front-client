@@ -5,6 +5,8 @@
  * run in CI before `relay-compiler` generates GraphQL artifacts.
  */
 
+import { conversionBasePhrase } from "@/components/charts/programPerformanceHelpers";
+
 const fmt = (n: number) => n.toLocaleString();
 
 /** Compact Program-pulse badge labels (distinct from the big activation card). */
@@ -23,6 +25,7 @@ export function buildProgramPulseOneLiner(opts: {
   rangeLabel: string;
   convPct: number | null;
   sold: number;
+  /** People or samples counted for conversion. */
   sampled: number;
   mix: MixBucket[];
   topSkus: SkuRow[];
@@ -31,11 +34,11 @@ export function buildProgramPulseOneLiner(opts: {
   const parts: string[] = [];
   if (opts.convPct != null && opts.sold > 0 && opts.sampled > 0) {
     parts.push(
-      `${Math.round(opts.convPct)}% conversion (${fmt(opts.sold)} sold ÷ ${fmt(opts.sampled)} sampled, Retail + On-Prem)`,
+      `${opts.convPct.toFixed(1)}% conversion on retail and on-premise recaps (${conversionBasePhrase(opts.sold, opts.sampled)})`,
     );
   } else if (opts.sold > 0 || opts.sampled > 0) {
     parts.push(
-      `${fmt(opts.sold)} sold and ${fmt(opts.sampled)} sampled on Retail + On-Prem`,
+      `${fmt(opts.sold)} sold and ${fmt(opts.sampled)} counted for conversion on retail and on-premise recaps`,
     );
   }
 
@@ -65,6 +68,7 @@ export function buildProgramPulseCopy(opts: {
   endDate: string;
   convPct: number | null;
   sold: number;
+  /** People or samples counted for conversion. */
   sampled: number;
   mix: MixBucket[];
   topSkus: SkuRow[];
@@ -78,15 +82,13 @@ export function buildProgramPulseCopy(opts: {
     "",
   ];
 
-  if (opts.convPct != null && opts.sold > 0 && opts.sampled > 0) {
-    lines.push(
-      `• Conversion (Retail + On-Prem): ${Math.round(opts.convPct)}% · ${fmt(opts.sold)} sold ÷ ${fmt(opts.sampled)} sampled`,
-    );
-  } else {
-    lines.push(
-      `• Conversion (Retail + On-Prem): — · ${fmt(opts.sold)} sold ÷ ${fmt(opts.sampled)} sampled`,
-    );
-  }
+  const rate =
+    opts.convPct != null && opts.sold > 0 && opts.sampled > 0
+      ? `${opts.convPct.toFixed(1)}%`
+      : "—";
+  lines.push(
+    `• Conversion (retail + on-premise): ${rate} · ${conversionBasePhrase(opts.sold, opts.sampled)}`,
+  );
 
   const mixLine = opts.mix
     .filter((b) => ACTIVATION_BADGE_LABEL[b.key])

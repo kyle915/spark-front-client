@@ -1,4 +1,5 @@
 import type { RecapQuickPeekItem } from "@/recap/RecapQuickPeekSheet";
+import type { FieldPhotoFile } from "@/utils/fieldPhoto";
 
 const PIN_STORAGE_PREFIX = "@spark.clientProof.pinnedUrls.v1/";
 
@@ -49,6 +50,50 @@ export interface ProofRecapMetrics {
   customRecapFilesCount?: number | null;
   shareToken?: string | null;
   sharedAt?: string | null;
+}
+
+type GalleryPhoto = {
+  url: string;
+  category: string;
+  recapUuid: string;
+  store: string;
+  state: string;
+  eventDate: string;
+  leadLast: boolean;
+};
+
+export type RecapPhotos = {
+  uuid: string;
+  store: string;
+  state: string;
+  eventDate: string;
+  files: FieldPhotoFile[];
+};
+
+/** The gallery's photos, newest demo first, gathered under the recap each came from. */
+export function photosByRecap(photos: readonly GalleryPhoto[]): RecapPhotos[] {
+  const recaps = new Map<string, RecapPhotos>();
+  for (const photo of photos) {
+    let recap = recaps.get(photo.recapUuid);
+    if (!recap) {
+      recap = {
+        uuid: photo.recapUuid,
+        store: photo.store,
+        state: photo.state,
+        eventDate: photo.eventDate,
+        files: [],
+      };
+      recaps.set(photo.recapUuid, recap);
+    }
+    recap.files.push({
+      url: photo.url,
+      displayUrl: photo.url,
+      fileType: { name: "image" },
+      fileRecapCategory: { name: photo.category },
+      leadLast: photo.leadLast,
+    });
+  }
+  return [...recaps.values()];
 }
 
 export function buildClientProofQuickPeekItem(

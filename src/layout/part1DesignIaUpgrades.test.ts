@@ -148,15 +148,15 @@ describe("Part 1 — Design, Look/Feel & IA Craft", () => {
     const welcomeBanner = read(
       "src/components/pages/client-dashboard/ClientWelcomeBanner.tsx",
     );
-    const insights = read("src/components/pages/insights/SparkInsights.tsx");
+    const results = read(
+      "src/components/pages/dashboard-event/ProgramDashboard.tsx",
+    );
 
-    expect(clientDash).toContain("space-y-4 w-full");
+    expect(results).not.toContain("max-w-[");
     expect(clientDash).not.toContain("max-w-[1600px]");
     expect(clientDash).not.toContain("BrandOnboardingProgressCard");
     expect(clientDash).not.toContain("hover:bg-base-300/40");
     expect(welcomeBanner).toContain("if (!isClient || dismissed || hasLiveProgram) return null;");
-    expect(insights).toContain("space-y-4 lg:space-y-5 w-full");
-    expect(insights).not.toContain("max-w-[1600px]");
   });
 
   it("enriches RequestQuickPeekSheet with BA staffing, store history, linked recaps, and tactile table CSS", () => {

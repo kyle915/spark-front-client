@@ -8,9 +8,11 @@ import {
   isCutOff,
   lastWeeksWindow,
   mondayOf,
-  ofAsked,
+  ofSampled,
+  averagePerEvent,
   perEvent,
   perEventSentence,
+  surveyRate,
   productSplit,
   rankedSplit,
   shortLabel,
@@ -218,19 +220,39 @@ describe("weekly trend", () => {
   });
 });
 
-describe("ofAsked", () => {
-  it("prints the rate with the consumers it is out of", () => {
-    expect(ofAsked(61.6, 1240)).toEqual({ rate: "62%", asked: "of 1,240 asked" });
+describe("ofSampled", () => {
+  it("prints the rate with the people it is out of", () => {
+    expect(ofSampled(61.6, 1240)).toEqual({
+      rate: "62%",
+      basis: "of 1,240 people sampled where an answer was recorded",
+    });
   });
 
   it("prints the rate alone when the base is unknown, never an invented one", () => {
-    expect(ofAsked(40, null)).toEqual({ rate: "40%", asked: null });
-    expect(ofAsked(40, 0)).toEqual({ rate: "40%", asked: null });
+    expect(ofSampled(40, null)).toEqual({ rate: "40%", basis: null });
+    expect(ofSampled(40, 0)).toEqual({ rate: "40%", basis: null });
+  });
+
+  it("rounds once, from the count behind the rate", () => {
+    // 1,262 of 2,406 is 52.45%. The API sends 52.5, which would round to 53%.
+    expect(ofSampled(52.5, 2406, 1262)?.rate).toBe("52%");
+    expect(ofSampled(52.5, 400, 210)?.rate).toBe("53%");
+    expect(surveyRate(52.5, 2406, 1262)).toBeCloseTo(52.452, 3);
+  });
+
+  it("prints the rate as sent when only the exact count could say how it rounds", () => {
+    expect(ofSampled(52.5, 2406)?.rate).toBe("52.5%");
+    expect(ofSampled(52.4, 2406)?.rate).toBe("52%");
+  });
+
+  it("leaves a count alone when it does not give that rate", () => {
+    expect(ofSampled(52.5, 2406, 900)?.rate).toBe("52.5%");
+    expect(surveyRate(61.6, 1240, 0)).toBe(61.6);
   });
 
   it("prints nothing when there is no rate", () => {
-    expect(ofAsked(null, 500)).toBeNull();
-    expect(ofAsked(undefined, undefined)).toBeNull();
+    expect(ofSampled(null, 500)).toBeNull();
+    expect(ofSampled(undefined, undefined)).toBeNull();
   });
 });
 
@@ -269,6 +291,7 @@ describe("perEvent", () => {
     expect(perEvent(1440, 30)).toBe(48);
     expect(perEvent(1450, 30)).toBe(48);
     expect(perEvent(25, 4)).toBe(6.3);
+    expect(averagePerEvent(25, 4)).toBe(6.25);
   });
 
   it("is null when there is nothing to divide", () => {

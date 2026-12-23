@@ -149,15 +149,18 @@ describe("Spark performance upgrades", () => {
     expect(fakeImg.src).toBe(jpg);
   });
 
-  it("lazy-splits InsightsBody on DashboardEvent and RecapForm on SparkCheckin", () => {
+  it("lazy-splits staff results and the report on the dashboard, and RecapForm on SparkCheckin", () => {
     const dashSrc = readSrc(
       "src/components/pages/dashboard-event/DashboardEvent.tsx",
     );
-    expect(dashSrc).toContain("IntersectionObserver");
-    expect(dashSrc).toContain("LazyInsightsBody");
-    expect(dashSrc).not.toMatch(
-      /^import\s+\{\s*InsightsBody\s*\}\s+from/m,
+    expect(dashSrc).toContain('lazy(() => import("./StaffResults"))');
+    expect(dashSrc).not.toMatch(/^import\s+StaffResults\s+from/m);
+    const pageSrc = readSrc(
+      "src/components/pages/dashboard-event/ProgramDashboard.tsx",
     );
+    expect(pageSrc).toContain("<DeferredReportBand");
+    expect(pageSrc).toContain('import("@/components/pages/reports/SparkReports")');
+    expect(pageSrc).not.toMatch(/^import\s.*reports\/SparkReports/m);
 
     const checkinSrc = readSrc(
       "src/components/pages/checkin/SparkCheckin.tsx",

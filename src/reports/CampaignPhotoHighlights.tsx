@@ -114,6 +114,7 @@ const CampaignPhotoHighlights: React.FC<{
           className="group editorial-photo-frame max-w-[560px] w-full"
         >
           <button
+            data-print-keep
             type="button"
             onClick={() => setOpenIndex(0)}
             aria-label={
@@ -151,6 +152,7 @@ const CampaignPhotoHighlights: React.FC<{
               className="group flex flex-col editorial-photo-frame"
             >
               <button
+                data-print-keep
                 type="button"
                 onClick={() => setOpenIndex(idx)}
                 aria-label={
@@ -168,7 +170,7 @@ const CampaignPhotoHighlights: React.FC<{
               </button>
               {p.caption ? (
                 <figcaption
-                  className="truncate shrink-0"
+                  className="shrink-0 break-words"
                   style={{
                     padding: "0.55rem 0.8rem",
                     fontSize: 12,
@@ -192,6 +194,7 @@ const CampaignPhotoHighlights: React.FC<{
             className="group flex flex-col editorial-photo-frame"
           >
             <button
+              data-print-keep
               type="button"
               onClick={() => setOpenIndex(0)}
               aria-label={
@@ -211,7 +214,7 @@ const CampaignPhotoHighlights: React.FC<{
             </button>
             {hero.caption ? (
               <figcaption
-                className="truncate shrink-0"
+                className="shrink-0 break-words"
                 style={{
                   padding: "0.6rem 0.85rem",
                   fontSize: 12,
@@ -250,6 +253,7 @@ const CampaignPhotoHighlights: React.FC<{
                   className="group flex flex-col editorial-photo-frame"
                 >
                   <button
+                    data-print-keep
                     type="button"
                     onClick={() =>
                       isLastBentoSlot
@@ -290,7 +294,7 @@ const CampaignPhotoHighlights: React.FC<{
                   </button>
                   {p.caption && !isLastBentoSlot ? (
                     <figcaption
-                      className="truncate shrink-0"
+                      className="shrink-0 break-words"
                       style={{
                         padding: "0.45rem 0.65rem",
                         fontSize: 12.5,

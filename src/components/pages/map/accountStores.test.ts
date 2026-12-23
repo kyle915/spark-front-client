@@ -17,7 +17,6 @@ import {
   isDateOnlyLabel,
   marketOptions,
   storeLabel,
-  retailerChainKey,
   retailerOptions,
   stateOptions,
   storeCounts,
@@ -307,7 +306,7 @@ describe("search and filters", () => {
   it("offers states and retailers found in the stores, biggest banner first", () => {
     expect(stateOptions(stores)).toEqual(["AZ", "CA"]);
     expect(retailerOptions(stores)).toEqual([
-      { key: "total wine", name: "Total Wine", count: 2 },
+      { key: "total wine and more", name: "Total Wine", count: 2 },
       { key: "albertsons 524", name: "Albertsons 524", count: 1 },
       { key: "frys food", name: "Fry's Food", count: 1 },
     ]);
@@ -323,7 +322,6 @@ describe("search and filters", () => {
     ]);
     expect(isDateRetailerName("04/01/2026")).toBe(true);
     expect(isDateRetailerName("Kroger")).toBe(false);
-    expect(retailerChainKey("7-Eleven")).toBe(retailerChainKey("7 ELEVEN"));
     expect(retailerOptions(mixed)).toEqual([
       { key: "7 eleven", name: "7-Eleven", count: 2 },
       { key: "kroger", name: "Kroger", count: 2 },
@@ -332,6 +330,22 @@ describe("search and filters", () => {
       "KROGER",
       "Kroger",
     ]);
+  });
+
+  it("lists Total Wine once, and an old link still selects it", () => {
+    const wine = buildStores([
+      pin({ storeKey: "w1", retailerName: "Total Wine & More", name: "x" }),
+      pin({ storeKey: "w2", retailerName: "Total Wine and More", name: "x", lat: 33.4, lng: -111.9 }),
+      pin({ storeKey: "w3", retailerName: "TOTAL WINE", name: "x", lat: 33.5, lng: -111.8 }),
+      pin({ storeKey: "w4", retailerName: "Total Wine Bar", name: "x", lat: 33.6, lng: -111.7 }),
+    ]);
+    expect(retailerOptions(wine)).toEqual([
+      { key: "total wine and more", name: "Total Wine & More", count: 3 },
+      { key: "total wine bar", name: "Total Wine Bar", count: 1 },
+    ]);
+    for (const link of ["total wine & more", "total wine and more", "total wine"]) {
+      expect(filterStores(wine, { ...NO_FILTERS, retailer: link })).toHaveLength(3);
+    }
   });
 
   it("re-fits the camera only when the number of pins in a scope changes", () => {
@@ -494,6 +508,15 @@ describe("markets and last demo", () => {
       ["Austin, TX", 1],
     ]);
     expect(marketOptions(stores, "TX").map((m) => m.name)).toEqual(["Austin, TX"]);
+  });
+
+  it("writes an all-capitals city once, in ordinary case", () => {
+    const pomona = buildStores([
+      pin({ storeKey: "p1", locationName: "POMONA", stateCode: "CA", lat: 34.05, lng: -117.75 }),
+      pin({ storeKey: "p2", locationName: "Pomona", stateCode: "CA", lat: 34.06, lng: -117.76 }),
+    ]);
+    expect(pomona.map((s) => s.market)).toEqual(["Pomona, CA", "Pomona, CA"]);
+    expect(marketOptions(pomona)).toEqual([{ key: "pomona|CA", name: "Pomona, CA", count: 2 }]);
   });
 
   it("filters by market and by multi-state AI filter", () => {

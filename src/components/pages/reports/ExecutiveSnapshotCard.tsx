@@ -623,12 +623,19 @@ export const ExecutiveSnapshotCard: React.FC<{
                     >
                       {kpi.formattedValue}
                     </p>
-                    <KpiDeltaBadge direction={dir} label={kpi.deltaLabel} />
+                    {kpi.deltaLabel ? (
+                      <KpiDeltaBadge direction={dir} label={kpi.deltaLabel} />
+                    ) : null}
                   </dd>
                 </div>
               );
             })}
           </dl>
+          {snap.changeNote ? (
+            <p className="text-xs m-0" style={META}>
+              {snap.changeNote}
+            </p>
+          ) : null}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Top 5 Converting Doors */}
             <div className="space-y-2.5">

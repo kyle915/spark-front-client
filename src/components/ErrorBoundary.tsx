@@ -10,6 +10,9 @@ interface Props {
   // full-page card. Used e.g. to keep the sidebar nav usable (without
   // badge counts) if the counts query fails, rather than blanking it.
   fallback?: ReactNode;
+  // A change here clears an error, so new dates get a fresh try. Unlike a
+  // changed `key`, it leaves content that did load in place.
+  resetKey?: string;
 }
 
 interface State {
@@ -57,6 +60,17 @@ class ErrorBoundary extends Component<Props, State> {
     // The page no longer black-screens, so the console is the only signal
     // we'd otherwise keep. Log it for debugging.
     console.error("[ErrorBoundary] caught render error:", error, info);
+  }
+
+  componentDidUpdate(prevProps: Props, prevState: State) {
+    // Only an error from before the change: one the change itself caused stays.
+    if (
+      this.state.error &&
+      prevState.error &&
+      prevProps.resetKey !== this.props.resetKey
+    ) {
+      this.setState({ error: null });
+    }
   }
 
   private handleRetry = () => this.setState({ error: null });

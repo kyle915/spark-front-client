@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("Wave 26 — All 8 Clean-Tech Upgrades", () => {
-  it("Item 1: compiles & wires composite ClientHomeOverviewQuery and AdminInsightsOverviewQuery with top-of-chain E2E dual mocks", () => {
+  it("Item 1: reads the results of both dashboards in one ClientHomeOverviewQuery with top-of-chain E2E mocks", () => {
     const clientQuery = readRepo("src/api/queries/ClientHomeOverviewQuery.ts");
     expect(clientQuery).toContain("query ClientHomeOverviewQuery");
     expect(clientQuery).toContain("tenantChannelSplit(");
@@ -51,52 +51,30 @@ describe("Wave 26 — All 8 Clean-Tech Upgrades", () => {
     expect(clientQuery).not.toContain("programPacing(");
     expect(clientQuery).not.toContain("activationPlans(");
 
-    const adminQuery = readRepo("src/api/queries/AdminInsightsOverviewQuery.ts");
-    expect(adminQuery).toContain("query AdminInsightsOverviewQuery");
-    expect(adminQuery).toContain("tenantActivationBreakdown(");
-    expect(adminQuery).toContain("tenantFieldCadence(");
-    expect(adminQuery).toContain("tenantKpiComparison(");
-    expect(adminQuery).toContain("tenantSkuPulse(");
-    expect(adminQuery).toContain("tenantWhatChanged(");
-    expect(adminQuery).toContain("tenantCallouts(");
-    expect(adminQuery).toContain("monthHighlight(");
-
-    const clientDash = readRepo(
-      "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
+    const dash = readRepo(
+      "src/components/pages/dashboard-event/ProgramDashboard.tsx",
     );
-    expect(clientDash).toContain("ClientHomeOverviewQuery");
-    expect(clientDash).toContain("ClientOverviewHydrator");
+    expect(dash).toContain("ClientHomeOverviewQuery");
+    expect(dash).toContain("ResultsHydrator");
 
-    const insights = readRepo(
-      "src/components/pages/insights/SparkInsights.tsx",
-    );
-    expect(insights).toContain("AdminInsightsOverviewQuery");
-    expect(insights).toContain("AdminInsightsHydrator");
-
-    // Both Playwright E2E fixtures must handle both composite queries BEFORE substring fallbacks
+    // Both Playwright E2E fixtures must handle the composite query BEFORE substring fallbacks
     const mockGraphql = readRepo("e2e/fixtures/mockGraphql.ts");
     const idxClientMock = mockGraphql.indexOf('op === "ClientHomeOverviewQuery"');
-    const idxAdminMock = mockGraphql.indexOf('op === "AdminInsightsOverviewQuery"');
     const idxStoreInsightsFallback = mockGraphql.indexOf(
       'op === "TenantStoreInsightsQuery"',
     );
     expect(idxClientMock).toBeGreaterThan(0);
-    expect(idxAdminMock).toBeGreaterThan(idxClientMock);
-    expect(idxAdminMock).toBeLessThan(idxStoreInsightsFallback);
+    expect(idxClientMock).toBeLessThan(idxStoreInsightsFallback);
 
     const sprintMocks = readRepo("e2e/fixtures/sprintR2Mocks.ts");
     const idxSprintClient = sprintMocks.indexOf(
       'operationName === "ClientHomeOverviewQuery"',
     );
-    const idxSprintAdmin = sprintMocks.indexOf(
-      'operationName === "AdminInsightsOverviewQuery"',
-    );
     const idxSprintSnapshot = sprintMocks.indexOf(
       'operationName === "ClientProgramSnapshotQuery"',
     );
     expect(idxSprintClient).toBeGreaterThan(0);
-    expect(idxSprintAdmin).toBeGreaterThan(idxSprintClient);
-    expect(idxSprintAdmin).toBeLessThan(idxSprintSnapshot);
+    expect(idxSprintClient).toBeLessThan(idxSprintSnapshot);
   });
 
   it("Item 2: supports localStorage Done/Snooze triage, +Wave links, RMM mailto drafts, and unified 5-tab Recommended Actions Workbench", () => {
@@ -158,7 +136,7 @@ describe("Wave 26 — All 8 Clean-Tech Upgrades", () => {
     expect(wb).toContain("+ Wave");
   });
 
-  it("Item 3: brings Admin /today and /insights cockpits onto hairline KPI bands, status pills, and LeafTabs", () => {
+  it("Item 3: brings Admin /today onto hairline KPI bands, status pills, and LeafTabs", () => {
     const today = readRepo("src/components/pages/today/SparkToday.tsx");
     expect(today).toContain('data-testid="today-ops-queue-pills"');
     expect(today).toContain('data-testid="today-kpi-band"');
@@ -168,13 +146,6 @@ describe("Wave 26 — All 8 Clean-Tech Upgrades", () => {
     expect(today).toContain("space-y-5 w-full");
     expect(today).toContain("Today, on the ground");
     expect(today).toContain("lg:h-[calc(100dvh-290px)]");
-
-    const insights = readRepo(
-      "src/components/pages/insights/SparkInsights.tsx",
-    );
-    expect(insights).toContain("<LeafTabs");
-    expect(insights).not.toContain("pill-group");
-    expect(insights).toContain("space-y-4 lg:space-y-5 w-full");
 
     const execStrip = readRepo(
       "src/components/insights/ExecutiveInsightsStrip.tsx",

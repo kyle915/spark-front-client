@@ -8,14 +8,29 @@ import { recapDisplayUrl, recapGallerySlot } from "@/utils/recapFileUrl";
  * receipt or product-spend photo. Those must never be shown as a program
  * highlight, so this looks at each file's CATEGORY and returns the first
  * real field photo — preferring sampling / booth / setup shots — or null
- * when the recap only has receipts (the recap is then left out).
+ * when the recap only has receipts (the recap is then left out). A blurry
+ * or dark photo is used only when the recap has nothing clearer.
  */
 export type FieldPhotoFile = {
   url?: string | null;
   displayUrl?: string | null;
   fileType?: { name?: string | null } | null;
   fileRecapCategory?: { name?: string | null } | null;
+  leadLast?: boolean | null;
 };
+
+/** How many photos the two photo sections ask for. The most the server gives at once. */
+export const FIELD_PHOTO_PAGE = 120;
+
+/** The same photos in the same order, with blurry, dark and very small ones moved to the end. */
+export function leadLastToEnd<T extends { leadLast?: boolean | null }>(
+  photos: readonly T[],
+): T[] {
+  return [
+    ...photos.filter((photo) => !photo.leadLast),
+    ...photos.filter((photo) => photo.leadLast),
+  ];
+}
 
 // Money / paperwork buckets: never a program photo.
 const NOT_A_FIELD_PHOTO_RE =
@@ -46,9 +61,11 @@ export function pickFieldPhoto(
     );
   });
   if (images.length === 0) return null;
+  const clear = images.filter((f) => !f.leadLast);
+  const pool = clear.length > 0 ? clear : images;
   const best =
-    images.find((f) => PREFERRED_RE.test(f.fileRecapCategory?.name ?? "")) ??
-    images[0];
+    pool.find((f) => PREFERRED_RE.test(f.fileRecapCategory?.name ?? "")) ??
+    pool[0];
   const src = recapDisplayUrl(best.displayUrl || best.url || "");
   return src || null;
 }

@@ -23,6 +23,7 @@ import {
   stanceWords,
   topBrands,
 } from "@/lib/commentInsights";
+import { useFoldNumber } from "@/shared/foldOnPhone";
 
 const TEXT = { color: "var(--spark-text)" } as const;
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -37,16 +38,14 @@ const ROW_HEIGHT = 34;
 type Window = { tenantId: string; startDate: string; endDate: string };
 
 const Heading: React.FC<{ title: string }> = ({ title }) => (
-  <h3 className="display font-bold mb-1" style={{ letterSpacing: "-0.02em" }}>
-    {title}
-  </h3>
+  <h2 className="spark-section-title" data-fold-title>{title}</h2>
 );
 
 /** The heading and one short sentence, when there is nothing to draw. */
 const Quiet: React.FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
   <section aria-label={title}>
     <Heading title={title} />
-    <p className="text-sm py-2" style={META}>
+    <p className="spark-section-line" data-section-empty>
       {children}
     </p>
   </section>
@@ -112,6 +111,14 @@ export const CompetitorMentionsView: React.FC<{
     });
   }, [bars, brands]);
 
+  useFoldNumber(
+    result.status === "ready" && brands.length > 0
+      ? `${result.mentionCommentCount.toLocaleString("en-US")} ${
+          result.mentionCommentCount === 1 ? "comment names" : "comments name"
+        } another brand`
+      : null,
+  );
+
   if (result.status === "too_few") {
     return (
       <Quiet title={BRANDS_TITLE}>
@@ -128,7 +135,7 @@ export const CompetitorMentionsView: React.FC<{
     <section aria-label={BRANDS_TITLE} className="flex flex-col gap-5">
       <div>
         <Heading title={BRANDS_TITLE} />
-        <p className="text-xs" style={META}>
+        <p className="spark-section-note">
           {mentionsBasis(
             result.mentionCommentCount,
             result.commentCount,
@@ -236,6 +243,11 @@ const RegionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
     () => regionColumns(result.hasSold, result.hasSampled, result.commentsStatus),
     [result],
   );
+  useFoldNumber(
+    result.status === "ready" && columns.length > 0 && result.states.length > 0
+      ? `${result.states.length} ${result.states.length === 1 ? "state" : "states"}`
+      : null,
+  );
 
   if (result.status === "unavailable") {
     return <Quiet title={REGIONS_TITLE}>This is not available right now.</Quiet>;
@@ -257,7 +269,7 @@ const RegionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
     <section aria-label={REGIONS_TITLE} className="flex flex-col gap-4">
       <div>
         <Heading title={REGIONS_TITLE} />
-        <p className="text-xs" style={META}>
+        <p className="spark-section-note">
           {regionsBasis(result.minStateRecaps, columns)}
           {result.commentsStatus === "unavailable"
             ? " What people said about each product is not available right now."

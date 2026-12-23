@@ -18,6 +18,7 @@ export const SheetShiftsQuery = graphql`
       match
       bookedNames
       agrees
+      awaitingCheckin
     }
   }
 `;

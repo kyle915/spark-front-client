@@ -65,6 +65,7 @@ import type {
   Photo,
   PhotoBucket,
   StoreIdentity,
+  StoreNumberAsk,
   Template,
   TemplateField,
   TemplateProduct,
@@ -326,6 +327,7 @@ export default function RecapForm({
   coBrands = null,
   photoBuckets,
   storeIdentity = null,
+  storeNumberAsk = null,
   accent,
   brandName,
   eventDate,
@@ -349,6 +351,7 @@ export default function RecapForm({
   coBrands?: CoBrandOptions | null;
   photoBuckets?: PhotoBucket[];
   storeIdentity?: StoreIdentity | null;
+  storeNumberAsk?: StoreNumberAsk | null;
   accent: string;
   brandName: string;
   eventDate?: string | null;
@@ -474,7 +477,7 @@ export default function RecapForm({
     () =>
       restored.current?.store ?? {
         name: storeIdentity?.name ?? "",
-        number: storeIdentity?.number ?? "",
+        number: storeIdentity?.number ?? storeNumberAsk?.number ?? "",
         noNumber: false,
       },
   );
@@ -886,7 +889,10 @@ export default function RecapForm({
         ...(Object.keys(productSales).length > 0 ? { productSales } : {}),
         engagements,
         usedCorpoCard,
-        ...(storeIdentity ? { store } : {}),
+        // A number Spark filled in is not an answer yet.
+        ...(storeIdentity || (storeNumberAsk && store.number !== storeNumberAsk.number)
+          ? { store }
+          : {}),
         ...(coBrands
           ? {
               coBrands: {
@@ -939,6 +945,7 @@ export default function RecapForm({
       engagements,
       usedCorpoCard,
       storeIdentity,
+      storeNumberAsk,
       store,
       coBrands,
       coBrand.enabled,
@@ -1860,7 +1867,11 @@ export default function RecapForm({
         return failValidation('Enter the store number, or tick "No store number".', "store");
       }
     }
-    const storeFields = storeIdentity ? { storeName, storeNumber } : {};
+    const storeFields = storeIdentity
+      ? { storeName, storeNumber }
+      : storeNumberAsk
+        ? { storeNumber, storeNumberShown: storeNumberAsk.number }
+        : {};
     // Ensure itinerary miles are in values before required-field checks
     // (covers any race where the mileage step → recap handoff lagged).
     const valuesForSubmit = { ...values };
@@ -2918,6 +2929,35 @@ export default function RecapForm({
             />
             {tf(lang, "No store number (independent store)")}
           </label>
+        </div>
+      ) : null}
+      {!isPhotosOnly && !storeIdentity && storeNumberAsk ? (
+        <div style={card}>
+          <label htmlFor="recap-store-number" style={h2}>
+            {tf(lang, "Store number (optional)")}
+          </label>
+          <input
+            id="recap-store-number"
+            style={input}
+            placeholder="e.g. 1234"
+            autoComplete="off"
+            inputMode="numeric"
+            maxLength={6}
+            aria-describedby="recap-store-number-hint"
+            value={store.number}
+            onChange={(e) => {
+              const number = e.target.value.replace(/\D/g, "");
+              setStore((s) => ({ ...s, number }));
+            }}
+          />
+          <p id="recap-store-number-hint" style={{ ...helperText, margin: "6px 0 0" }}>
+            {tf(
+              lang,
+              storeNumberAsk.number
+                ? "Spark already has this number. Change it if it's wrong."
+                : "It's often on the receipt. Skip it if you're not sure.",
+            )}
+          </p>
         </div>
       ) : null}
       {!isPhotosOnly ? (

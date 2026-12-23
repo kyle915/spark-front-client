@@ -1811,7 +1811,11 @@ async function buildSlideXml(
       fmtPitchNum(sku.samplesCount),
       fmtPitchNum(sku.unitsSold),
       sku.unitsPerDemo != null ? `${sku.unitsPerDemo}` : "—",
-      fmtPitchPct(sku.conversionPct),
+      sku.conversionPct != null &&
+      sku.conversionBase &&
+      sku.conversionBase !== sku.samplesCount
+        ? `${fmtPitchPct(sku.conversionPct)} of ${fmtPitchNum(sku.conversionBase)}`
+        : fmtPitchPct(sku.conversionPct),
       fmtPitchPct(sku.sharePct),
     ]);
     parts.push(

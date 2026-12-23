@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFieldPhotoCategory, pickFieldPhoto } from "./fieldPhoto";
+import { isFieldPhotoCategory, leadLastToEnd, pickFieldPhoto } from "./fieldPhoto";
 
 const img = (name: string, category: string | null) => ({
   url: `https://storage.googleapis.com/b/${name}.jpg`,
@@ -35,8 +35,27 @@ describe("pickFieldPhoto", () => {
     expect(pickFieldPhoto([])).toBeNull();
     expect(pickFieldPhoto(null)).toBeNull();
   });
+  it("uses a blurry photo only when there is nothing clearer", () => {
+    const blurry = { ...img("booth", "Table setup"), leadLast: true };
+    expect(pickFieldPhoto([blurry, img("misc", null)])).toContain("misc.jpg");
+    expect(pickFieldPhoto([blurry])).toContain("booth.jpg");
+  });
   it("ignores PDFs", () => {
     const pdf = { url: "https://storage.googleapis.com/b/recap.pdf", fileType: { name: "pdf" }, fileRecapCategory: null };
     expect(pickFieldPhoto([pdf])).toBeNull();
+  });
+});
+
+describe("leadLastToEnd", () => {
+  it("moves flagged photos to the end, keeps the order and drops none", () => {
+    const photos = [
+      { id: 1, leadLast: true },
+      { id: 2 },
+      { id: 3, leadLast: false },
+      { id: 4, leadLast: true },
+      { id: 5, leadLast: null },
+    ];
+    expect(leadLastToEnd(photos).map((p) => p.id)).toEqual([2, 3, 5, 1, 4]);
+    expect(photos.map((p) => p.id)).toEqual([1, 2, 3, 4, 5]);
   });
 });
