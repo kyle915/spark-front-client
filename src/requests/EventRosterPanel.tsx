@@ -41,14 +41,18 @@ const displayName = (
   return "(unnamed BA)";
 };
 
-const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
-  eventId,
-  eventLabel,
-}) => {
+type PanelProps = {
+  eventId: string;
+  eventLabel: string;
+  /** A change here reads the roster again, while it stays on screen. */
+  refreshKey: number;
+};
+
+const Inner: React.FC<PanelProps> = ({ eventId, eventLabel, refreshKey }) => {
   const data = useLazyLoadQuery<AmbassadorEventsForEventQueryType>(
     AmbassadorEventsForEventQuery,
     { eventId },
-    { fetchPolicy: "store-or-network" },
+    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   );
 
   const rows = (data.ambassadorEvents?.edges ?? [])
@@ -79,8 +83,8 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
           className="text-xs"
           style={{ color: "var(--spark-text-meta)" }}
         >
-          No BAs invited to this shift yet. Use the Invite BA button
-          above to send a push.
+          No BAs on this shift yet. Use the Invite BA button above to
+          add one.
         </p>
       </div>
     );
@@ -225,10 +229,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
   );
 };
 
-const EventRosterPanel: React.FC<{
-  eventId: string;
-  eventLabel: string;
-}> = ({ eventId, eventLabel }) => {
+const EventRosterPanel: React.FC<PanelProps> = (props) => {
   return (
     <Suspense
       fallback={
@@ -240,7 +241,7 @@ const EventRosterPanel: React.FC<{
         </div>
       }
     >
-      <Inner eventId={eventId} eventLabel={eventLabel} />
+      <Inner {...props} />
     </Suspense>
   );
 };

@@ -1,0 +1,220 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  BUSY,
+  openStaffing,
+  PEOPLE,
+  REQUEST_PAGE,
+  SHIFT,
+  shiftToday,
+} from "./fixtures/staffing";
+
+const panelOf = (page: Page) =>
+  page.locator(".spark-card").filter({ hasText: /^Smart staffing · / });
+const rosterOf = (page: Page) => page.locator(".spark-card").filter({ hasText: /^Roster · / });
+const rowOf = (list: ReturnType<Page["locator"]>, name: string) =>
+  list.locator("div").filter({ has: list.page().getByRole("checkbox", { name, exact: true }) }).last();
+const question = (page: Page) => page.getByRole("dialog", { name: `Double-book ${BUSY.name}?` });
+
+const windowOf = (page: Page) => page.getByRole("dialog", { name: "Add a Brand Ambassador" });
+
+async function openWindow(page: Page) {
+  await page.getByRole("button", { name: "Invite BA" }).first().click();
+  const window = windowOf(page);
+  await expect(window.getByRole("checkbox").first()).toBeVisible();
+  return window;
+}
+
+test("the panel shows who is booked and who fits", async ({ page }) => {
+  await openStaffing(page, REQUEST_PAGE);
+  const panel = panelOf(page);
+  await expect(panel.getByText("Assigned 1 · Confirmed 1")).toBeVisible({ timeout: 20_000 });
+  for (const { pk, name } of PEOPLE) {
+    await expect(panel.getByText(name, { exact: true })).toHaveCount(pk === "203" ? 0 : 1);
+  }
+  await expect(panel.getByRole("button", { name: "Assign selected (0)" })).toBeDisabled();
+  // Other work that day is marked, and only a real overlap is called double-booked.
+  await expect(rowOf(panel, "Theo Marchetti")).toContainText("Other shift that day");
+  await expect(rowOf(panel, "Maya Lin")).not.toContainText("Other shift that day");
+});
+
+for (const ids of ["plain", "global"] as const) {
+  test(`assigning from the panel books people right away (${ids} ids)`, async ({ page }) => {
+    const { sent, asked } = await openStaffing(page, REQUEST_PAGE, { ids });
+    const panel = panelOf(page);
+    await panel.getByText("Maya Lin").click({ timeout: 20_000 });
+    await panel.getByText("Theo Marchetti").click();
+    const pageReads = asked("RequestUuidQuery").length;
+    await panel.getByRole("button", { name: "Assign selected (2)" }).click();
+
+    // The counts, the marks and the roster beside it, without a reload.
+    await expect(panel.getByText("Assigned 3 · Confirmed 3")).toBeVisible();
+    await expect(rowOf(panel, "Maya Lin")).toContainText("✓ Assigned");
+    await expect(rowOf(panel, "Theo Marchetti")).toContainText("✓ Assigned");
+    await expect(panel.getByRole("checkbox", { name: "Maya Lin" })).toBeDisabled();
+    await expect(panel.getByRole("checkbox").first()).toHaveAccessibleName("Maya Lin");
+    await expect(panel.getByRole("button", { name: "Assign selected (0)" })).toBeVisible();
+    await expect(rosterOf(page).getByText("3 accepted")).toBeVisible();
+    await expect(rosterOf(page).getByText("Theo Marchetti")).toBeVisible();
+    await expect(page.getByText("Assigned 2 BAs.")).toBeVisible();
+    expect(asked("RequestUuidQuery")).toHaveLength(pageReads);
+    expect(sent()).toEqual([
+      { ambassadorId: "201", eventId: SHIFT, approved: true, forceOverlap: false },
+      { ambassadorId: "204", eventId: SHIFT, approved: true, forceOverlap: false },
+    ]);
+  });
+}
+
+test("the panel asks before it double-books somebody", async ({ page }) => {
+  const { sent, booked } = await openStaffing(page, REQUEST_PAGE);
+  const panel = panelOf(page);
+  await panel.getByText(BUSY.name).click({ timeout: 20_000 });
+  await panel.getByText("Maya Lin").click();
+  await panel.getByRole("button", { name: "Assign selected (2)" }).click();
+
+  await expect(question(page)).toContainText(BUSY.with);
+  await expect(question(page).getByRole("button", { name: "Assign anyway (double-book)" })).toBeInViewport();
+  expect([...booked]).toEqual(["203", "201"]);
+  await question(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(question(page)).toHaveCount(0);
+  await expect(panel.getByText("Assigned 2 · Confirmed 2")).toBeVisible();
+  await expect(rowOf(panel, BUSY.name)).not.toContainText("Assigned");
+
+  // Still ticked, so a change of mind is one press.
+  await panel.getByRole("button", { name: "Assign selected (1)" }).click();
+  await question(page).getByRole("button", { name: "Assign anyway (double-book)" }).click();
+  await expect(question(page)).toHaveCount(0);
+  await expect(rowOf(panel, BUSY.name)).toContainText("✓ Assigned");
+  await expect(panel.getByText("Assigned 3 · Confirmed 3")).toBeVisible();
+  expect(sent().at(-1)).toEqual({ ambassadorId: BUSY.pk, eventId: SHIFT, approved: true, forceOverlap: true });
+});
+
+test("a failed lookup is not nobody booked, and can be tried again", async ({ page }) => {
+  const { failing, lost, asked } = await openStaffing(page, REQUEST_PAGE, {
+    failing: ["EventStaffingQuery"],
+  });
+  const missed = page.getByRole("status").filter({ hasText: /^Smart staffing for .+ did not load\./ });
+  await expect(missed).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Assigned \d/)).toHaveCount(0);
+  await expect(rosterOf(page).getByText("Sofia Patel")).toBeVisible();
+
+  // The server answers, but knows no such shift.
+  failing.clear();
+  lost.shift = true;
+  let before = asked("EventStaffingQuery").length;
+  await missed.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => asked("EventStaffingQuery").length).toBeGreaterThan(before);
+  await expect(missed).toBeVisible();
+  await expect(page.getByText(/Assigned \d/)).toHaveCount(0);
+
+  before = asked("EventStaffingQuery").length;
+  lost.shift = false;
+  await missed.getByRole("button", { name: "Try again" }).click();
+  await expect(panelOf(page).getByText("Assigned 1 · Confirmed 1")).toBeVisible();
+  await expect(missed).toHaveCount(0);
+  expect(asked("EventStaffingQuery").length).toBeGreaterThan(before);
+});
+
+for (const ids of ["plain", "global"] as const) {
+  test(`the Assign window marks who is on the shift (${ids} ids)`, async ({ page }) => {
+    const { sent, booked } = await openStaffing(page, REQUEST_PAGE, { ids });
+    let window = await openWindow(page);
+    await expect(rowOf(window, "Sofia Patel")).toContainText("✓ On shift");
+    await expect(rowOf(window, "Sofia Patel")).not.toContainText(/Double-booked|Other shift/);
+    await expect(window.getByRole("checkbox", { name: "Sofia Patel" })).toBeDisabled();
+    await expect(rowOf(window, BUSY.name)).toContainText("Double-booked");
+    await expect(rowOf(window, "Theo Marchetti")).toContainText("Other shift that day");
+
+    // A best match is one press, and the page behind it follows.
+    const match = window.getByRole("button", { name: /Maya Lin/ });
+    await match.click();
+    await expect(window).toHaveCount(0);
+    expect([...booked]).toEqual(["203", "201"]);
+    expect(sent()).toEqual([
+      { ambassadorId: "201", eventId: SHIFT, approved: true, forceOverlap: false },
+    ]);
+    await expect(panelOf(page).getByText("Assigned 2 · Confirmed 2")).toBeVisible();
+    await expect(rosterOf(page).getByText("Maya Lin")).toBeVisible();
+
+    window = await openWindow(page);
+    await expect(rowOf(window, "Maya Lin")).toContainText("✓ On shift");
+    await expect(window.getByRole("button", { name: /Theo Marchetti/ })).toBeVisible();
+    await expect(window.getByRole("button", { name: /Maya Lin/ })).toHaveCount(0);
+  });
+}
+
+test("the window stays for the double-booking question when others are assigned", async ({ page }) => {
+  const { booked } = await openStaffing(page, REQUEST_PAGE);
+  const window = await openWindow(page);
+  for (const name of ["Maya Lin", BUSY.name, "Priya Anand"]) {
+    await window.getByRole("checkbox", { name, exact: true }).click();
+  }
+  await window.getByRole("button", { name: "Assign 3 BAs" }).click();
+  await expect(question(page)).toBeVisible();
+  await expect(rowOf(window, "Priya Anand")).toContainText("✓ On shift");
+  await question(page).getByRole("button", { name: "Assign anyway (double-book)" }).click();
+  await expect(window).toHaveCount(0);
+  expect([...booked].sort()).toEqual(["201", "202", "203", "205"]);
+  await expect(panelOf(page).getByText("Assigned 4 · Confirmed 4")).toBeVisible();
+});
+
+test("the full list still works when the best matches cannot load", async ({ page }) => {
+  const { failing, booked } = await openStaffing(page, REQUEST_PAGE, { failing: ["SmartBaMatchesQuery"] });
+  const window = await openWindow(page);
+  const missed = window.getByText("Smart matches did not load.");
+  await expect(missed).toBeVisible();
+  failing.clear();
+  await missed.getByRole("button", { name: "Try again" }).click();
+  await expect(window.getByRole("button", { name: /Maya Lin/ })).toBeVisible();
+  await window.getByRole("checkbox", { name: "Priya Anand" }).click();
+  await window.getByRole("button", { name: "Assign 1 BA" }).click();
+  await expect(window).toHaveCount(0);
+  expect(booked.has("205")).toBe(true);
+});
+
+test("on the staffing board, the question comes before the board is read again", async ({ page }) => {
+  const { booked } = await openStaffing(page, "/schedule", { onShift: [], also: shiftToday() });
+  await page.getByRole("button", { name: "Assign", exact: true }).click({ timeout: 20_000 });
+  const window = windowOf(page);
+  await window.getByRole("checkbox", { name: "Maya Lin" }).click();
+  await window.getByRole("checkbox", { name: BUSY.name }).click();
+  await window.getByRole("button", { name: "Assign 2 BAs" }).click();
+  await question(page).getByRole("button", { name: "Assign anyway (double-book)" }).click();
+  await expect(page.getByText("All shifts staffed")).toBeVisible();
+  await expect(page.getByText("Maya L.").last()).toBeVisible();
+  await expect(page.getByText("Devon C.").last()).toBeVisible();
+  expect([...booked]).toEqual(["201", "202"]);
+
+  // Both are marked when the shift is opened again.
+  await page.getByText("Agenda", { exact: true }).click();
+  await page.getByRole("button", { name: "Add BA" }).click();
+  for (const name of ["Maya Lin", BUSY.name]) {
+    await expect(rowOf(window, name)).toContainText("✓ On shift");
+  }
+});
+
+test("on the dashboard, the window stays open while today's shifts are read again", async ({ page }) => {
+  const { asked } = await openStaffing(page, "/", { onShift: [], also: shiftToday() });
+  const assign = page.getByTitle("Assign an ambassador right from the dashboard");
+  await expect(assign).toBeAttached({ timeout: 20_000 });
+  await assign.locator("xpath=../../..").hover();
+  await assign.click();
+  const window = windowOf(page);
+  await expect(window.getByRole("checkbox", { name: "Maya Lin" })).toBeVisible();
+  // Watch the window itself: it must not blink while the panel behind it loads.
+  await window.evaluate((el) => {
+    const seen = globalThis as unknown as { blinks: number };
+    seen.blinks = 0;
+    const look = () => {
+      if (el.isConnected && el.getClientRects().length === 0) seen.blinks += 1;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const before = asked("LiveShiftBoardQuery").length;
+  await window.getByRole("button", { name: /Maya Lin/ }).click();
+  await expect.poll(() => asked("LiveShiftBoardQuery").length).toBeGreaterThan(before);
+  await expect(rowOf(window, "Maya Lin")).toContainText("✓ On shift");
+  await window.getByRole("button", { name: "Done" }).click();
+  expect(await page.evaluate(() => (globalThis as unknown as { blinks: number }).blinks)).toBe(0);
+  await expect(assign).toHaveCount(0);
+});

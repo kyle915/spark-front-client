@@ -1,3 +1,6 @@
+import { useMemo } from "react";
+import { ambassadorKey, ambassadorKeys } from "./ambassadorKey";
+import ConflictBadge from "./ConflictBadge";
 import { resolveCandidateConflict } from "./conflictHelpers";
 
 export type SmartBaMatchRow = {
@@ -18,6 +21,7 @@ export type SmartBaMatchRow = {
   hasTravelWarning?: boolean;
   travelBufferMinutes?: number | null;
   conflictSummary?: string | null;
+  otherShiftThatDay?: boolean;
   isComplianceReady?: boolean;
   readinessMissing?: ReadonlyArray<string>;
 };
@@ -36,6 +40,7 @@ export type SmartBaMatchListProps = {
   /** Dark ops chrome (modal) vs lighter surfaces */
   surface?: "ops" | "light";
   rankOffset?: number;
+  /** Ambassador ids, in either form the server uses. */
   done?: ReadonlySet<string>;
   pendingIds?: ReadonlySet<string>;
   onSelect?: (baId: string, name: string, row: SmartBaMatchRow) => void;
@@ -58,6 +63,9 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
   onSelect,
   actionVerb = "Assign",
 }) => {
+  const onShift = useMemo(() => ambassadorKeys(done ?? []), [done]);
+  const pending = useMemo(() => ambassadorKeys(pendingIds ?? []), [pendingIds]);
+
   if (matches.length === 0) return null;
 
   const onOps = surface === "ops";
@@ -70,8 +78,9 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
     <div className="flex flex-col">
       {matches.map((m, i) => {
         const rank = rankOffset + i + 1;
-        const invited = done?.has(m.baId) ?? false;
-        const busy = pendingIds?.has(m.baId) ?? false;
+        const key = ambassadorKey(m.baId);
+        const invited = onShift.has(key);
+        const busy = pending.has(key);
         const clickable = Boolean(onSelect) && !invited && !busy;
         const conflict = resolveCandidateConflict(m);
 
@@ -123,13 +132,13 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
               {initials(m.name)}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate flex items-center gap-1.5">
+              <p className="text-sm font-medium flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 {m.isFavorited ? (
                   <span style={{ color: accent, fontSize: 12 }} title="Favorited">
                     ★
                   </span>
                 ) : null}
-                <span className="truncate">{m.name}</span>
+                <span className="min-w-0 break-words">{m.name}</span>
                 {m.brandCertified ? (
                   <span
                     className="mono text-xs shrink-0"
@@ -176,41 +185,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                       : ""}
                   </span>
                 ) : null}
-                {conflict.kind === "double_booked" && !invited ? (
-                  <span
-                    className="mono text-xs font-semibold shrink-0"
-                    title={
-                      conflict.summary ||
-                      "This ambassador has an overlapping shift across tenants."
-                    }
-                    style={{
-                      color: "var(--spark-danger-ink)",
-                      background: "var(--spark-danger-bg)",
-                      border: "1px solid var(--spark-danger-border)",
-                      borderRadius: "var(--spark-radius-control)",
-                      padding: "1px 7px",
-                    }}
-                  >
-                    {conflict.badgeLabel}
-                  </span>
-                ) : conflict.kind === "tight_travel" && !invited ? (
-                  <span
-                    className="mono text-xs font-semibold shrink-0 tab-num"
-                    title={
-                      conflict.summary ||
-                      "Tight travel buffer between shifts."
-                    }
-                    style={{
-                      color: "var(--spark-warn-badge-ink)",
-                      background: "var(--spark-warn-bg)",
-                      border: "1px solid var(--spark-warn-border)",
-                      borderRadius: "var(--spark-radius-control)",
-                      padding: "1px 7px",
-                    }}
-                  >
-                    {conflict.badgeLabel}
-                  </span>
-                ) : null}
+                {invited ? null : <ConflictBadge conflict={conflict} />}
               </p>
               {conflict.kind !== "none" && conflict.summary && !invited ? (
                 <p

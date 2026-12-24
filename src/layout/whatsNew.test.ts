@@ -426,9 +426,9 @@ describe("whatsNewFor", () => {
     }
 
     expect(whatsNewFor(true)[0]?.id).toBe("2026-12-24s132");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-24s135o");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-24s137o");
     expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-24s132");
-    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-24s135o");
+    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-24s137o");
     expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-24s132");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
@@ -1011,7 +1011,7 @@ describe("whatsNewFor", () => {
     expect(clientIds.has("2026-12-21s108")).toBe(true);
     expect(staffIds.has("2026-12-21s108")).toBe(true);
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-24s132");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-24s135o");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-24s137o");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
       expect(text).not.toMatch(/Listen \(60s\)|Weekly Audio Brief/i);
@@ -1094,9 +1094,17 @@ describe("whatsNewFor", () => {
     for (const item of flags?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);
   });
 
+  it("tells staff who is booked and who fits, and keeps that from clients", () => {
+    const [staffing] = recentWhatsNewFor(false);
+    expect(staffing?.id).toBe("2026-12-24s137o");
+    expect(staffing?.staffOnly).toBe(true);
+    expect(staffing?.items.join("\n")).toContain("assigned right away");
+    expect(whatsNewFor(true).some((e) => e.id === staffing?.id || /who fits/i.test(e.title))).toBe(false);
+    for (const item of staffing?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);
+  });
+
   it("tells staff that ambassador profiles open again, and keeps that from clients", () => {
-    const [profiles] = recentWhatsNewFor(false);
-    expect(profiles?.id).toBe("2026-12-24s135o");
+    const profiles = recentWhatsNewFor(false).find((e) => e.id === "2026-12-24s135o");
     expect(profiles?.staffOnly).toBe(true);
     expect(whatsNewFor(true).some((e) => e.id === profiles?.id || /notes and reviews/i.test(e.title))).toBe(false);
     for (const item of profiles?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);

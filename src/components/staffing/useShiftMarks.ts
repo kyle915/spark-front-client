@@ -1,0 +1,56 @@
+import { useEffect, useState } from "react";
+import { fetchQuery, type GraphQLTaggedNode, type OperationType } from "relay-runtime";
+import environment from "@/api/relay/environment";
+import { AmbassadorEventsForEventQuery } from "@/api/queries/AmbassadorEventsForEventQuery";
+import type { AmbassadorEventsForEventQuery as AmbassadorEventsForEventQueryType } from "@api/queries/__generated__/AmbassadorEventsForEventQuery.graphql";
+import { AmbassadorsBookedOnDateQuery } from "@/api/queries/AmbassadorsBookedOnDateQuery";
+import type { AmbassadorsBookedOnDateQuery as AmbassadorsBookedOnDateQueryType } from "@api/queries/__generated__/AmbassadorsBookedOnDateQuery.graphql";
+import { ambassadorKeys } from "./ambassadorKey";
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+/**
+ * People to mark in a list, as `ambassadorKey`s. A mark is a help and never a
+ * gate: if it cannot be read nobody is marked, and assigning still works
+ * because the server checks both again.
+ */
+function useMarks<Q extends OperationType>(
+  query: GraphQLTaggedNode,
+  variables: Q["variables"] | null,
+  idsIn: (answer: Q["response"]) => Iterable<string | null | undefined>,
+): ReadonlySet<string> {
+  const asked = variables ? JSON.stringify(variables) : null;
+  const [marks, setMarks] = useState<{ asked: string; keys: ReadonlySet<string> } | null>(null);
+  useEffect(() => {
+    if (!asked) return;
+    const sub = fetchQuery<Q>(environment, query, JSON.parse(asked) as Q["variables"], {
+      fetchPolicy: "network-only",
+    }).subscribe({
+      next: (answer: Q["response"]) => setMarks({ asked, keys: ambassadorKeys(idsIn(answer)) }),
+      error: () => {},
+    });
+    return () => sub.unsubscribe();
+  }, [asked, query, idsIn]);
+  return marks && marks.asked === asked ? marks.keys : NOBODY;
+}
+
+const onRoster = (answer: AmbassadorEventsForEventQueryType["response"]) =>
+  (answer?.ambassadorEvents?.edges ?? []).map((edge) => edge?.node?.ambassador?.id);
+
+const onThatDay = (answer: AmbassadorsBookedOnDateQueryType["response"]) =>
+  answer?.ambassadorsBookedOnDate ?? [];
+
+/** Everybody on this shift now, booked or still to answer. */
+export const useOnThisShift = (eventId: string) =>
+  useMarks<AmbassadorEventsForEventQueryType>(AmbassadorEventsForEventQuery, { eventId }, onRoster);
+
+/** Everybody with a shift of this brand on that day, this one included. */
+export const useOnAnyShiftThatDay = (
+  onDate: string | null | undefined,
+  tenantId: string | null | undefined,
+) =>
+  useMarks<AmbassadorsBookedOnDateQueryType>(
+    AmbassadorsBookedOnDateQuery,
+    onDate ? { onDate, tenantId: tenantId ?? null } : null,
+    onThatDay,
+  );

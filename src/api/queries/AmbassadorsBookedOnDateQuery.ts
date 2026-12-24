@@ -1,10 +1,10 @@
 import { graphql } from "react-relay";
 
 /**
- * Returns the relay-encoded ambassador IDs already booked on a given
- * date (any AmbassadorEvent.event.date == onDate). Powers the
- * "⚠ Already on another shift that day" red chip in the InviteBAModal
- * so admins can avoid double-booking a BA.
+ * Returns the ids of the ambassadors already booked on a given date (any
+ * AmbassadorEvent.event.date == onDate), as bare numbers: compare them with
+ * `ambassadorKey`. Powers the "Other shift that day" mark in the Assign
+ * window and the Smart staffing panel.
  *
  * Includes BOTH approved (already accepted) and pending (invited but
  * not yet responded) shifts so the chip catches in-flight conflicts
