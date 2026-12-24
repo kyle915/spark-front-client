@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   resolveApprovalListKey,
   runBoundedConcurrentApprovals,
-  selectWithPhotosKeys,
 } from "./clientApprovalTriage";
 
 describe("clientApprovalTriage helpers", () => {
@@ -80,14 +79,5 @@ describe("clientApprovalTriage helpers", () => {
     expect(peak).toBeGreaterThan(1);
     expect(succeeded).toHaveLength(10);
     expect(failed).toEqual(["req-5", "req-9"]);
-  });
-
-  it("selects only pending recaps that carry at least one photo", () => {
-    const picked = selectWithPhotosKeys([
-      { kind: "custom", id: "1", heroImage: "https://x/a.jpg", fileCount: 3 },
-      { kind: "custom", id: "2", heroImage: null, fileCount: 0 },
-      { kind: "legacy", id: "3", heroImage: null, fileCount: 2 },
-    ]);
-    expect([...picked]).toEqual(["custom:1", "legacy:3"]);
   });
 });

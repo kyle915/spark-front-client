@@ -19,7 +19,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
     items: [
       "On a request, the Smart staffing panel now shows how many people are booked and who fits the shift. Before, it was always empty.",
       "Choose people in the panel and they are assigned right away. If somebody already works at that time, Spark asks you first.",
-      "The Assign window starts with the best matches, and marks who is already on the shift or has another shift that day.",
+      "The Assign window starts with the best matches. Tick anybody in it and press Assign once. It marks who is already on the shift or has another shift that day.",
     ],
   },
   {
@@ -516,6 +516,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
   "2026-12-24s137o",
+  "2026-12-24s136",
   "2026-12-24s135o",
   "2026-12-24s134o",
   "2026-12-24s133o",

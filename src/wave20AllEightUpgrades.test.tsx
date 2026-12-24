@@ -59,7 +59,7 @@ describe("Wave 20: All 8 Upgrades (Design, Data Views, OpenAI/Ask Spark, Triage 
     ).toContain("startTransition");
   });
 
-  it("Item 2: fixes RecapCustomView client leaks, adds Photo Gallery territory filtering & dock menu, Approvals Recaps split toggle, and cleans 20px radii", () => {
+  it("Item 2: fixes RecapCustomView client leaks, adds Photo Gallery territory filtering & dock menu, Approvals split toggle, and cleans 20px radii", () => {
     const customRecap = readSrc("src/recap/RecapCustomView.tsx");
     expect(customRecap).toContain("{displayRecapName}");
     expect(customRecap).toContain('data-testid="recap-custom-more-actions-btn"');
@@ -73,7 +73,7 @@ describe("Wave 20: All 8 Upgrades (Design, Data Views, OpenAI/Ask Spark, Triage 
     expect(gallery).toContain('data-testid="photo-dock-export-more-btn"');
 
     const approvals = readSrc("src/components/pages/approvals/SparkClientApprovals.tsx");
-    expect(approvals).toContain('data-testid="client-approvals-recaps-split-toggle"');
+    expect(approvals).toContain('data-testid="client-approvals-split-inspect-toggle"');
     expect(approvals).toContain('data-testid="client-approvals-split-skeleton"');
 
     for (const rel of [

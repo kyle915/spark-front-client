@@ -62,74 +62,10 @@ import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
 
 type ApiError = { error: string; message: string };
 
-/**
- * Compact floating Slite-style bottom pill docked at the viewport edge for
- * client sign-off on shared public recaps (mirrors PublicApproveDock).
- */
-export const PublicRecapSignoffDock: React.FC<{
-  onSignOff: () => void;
-  onGreat?: () => void;
-  onFeedback?: () => void;
-  busy?: boolean;
-}> = ({ onSignOff, onGreat, onFeedback, busy }) => (
-  <div
-    role="region"
-    aria-label="Recap review actions"
-    className="no-print print:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] sm:inset-x-4 sm:bottom-4 sm:mx-auto sm:max-w-md sm:rounded-md sm:pb-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5"
-    style={{
-      background: "#ffffff",
-      border: "1px solid #d5d9da",
-    }}
-  >
-    <span
-      className="text-xs font-medium text-center sm:text-left sm:truncate"
-      style={{ color: "rgba(23, 26, 28, 0.72)" }}
-    >
-      {onGreat ? "How does this recap look?" : "Ready to sign off on this activation?"}
-    </span>
-    {onGreat && onFeedback ? (
-      <div className="flex items-center justify-center sm:justify-end gap-1.5 shrink-0 flex-wrap">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onGreat}
-          className="min-h-11 sm:min-h-0 px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
-          style={recapBrandBtn()}
-        >
-          {busy ? "Saving…" : "This is great"}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onFeedback}
-          className="min-h-11 sm:min-h-0 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-85 disabled:opacity-50"
-          style={{
-            background: "transparent",
-            border: "1px solid #d5d9da",
-            color: "#171a1c",
-          }}
-        >
-          Leave feedback
-        </button>
-      </div>
-    ) : (
-      <button
-        type="button"
-        onClick={onSignOff}
-        className="min-h-11 sm:min-h-0 w-full sm:w-auto px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90 shrink-0"
-        style={recapBrandBtn()}
-      >
-        Sign off
-      </button>
-    )}
-  </div>
-);
-
-function readSignoffIntent(): "great" | "feedback" | null {
-  if (typeof window === "undefined") return null;
-  const val = new URLSearchParams(window.location.search).get("signoff");
-  if (val === "great" || val === "feedback") return val;
-  return null;
+/** Emails already sent can end in `?signoff=feedback`, which opens the feedback box. */
+function linkAsksForFeedback(): boolean {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("signoff") === "feedback";
 }
 
 function isLikelyAutomatedPreview(): boolean {
@@ -283,12 +219,7 @@ const PublicRecap: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [signoffBusy, setSignoffBusy] = useState(false);
   const [signoffError, setSignoffError] = useState<string | null>(null);
-  const [feedbackTrigger, setFeedbackTrigger] = useState<number>(() =>
-    readSignoffIntent() === "feedback" ? 1 : 0,
-  );
-  const pendingIntentRef = useRef<"great" | "feedback" | null>(
-    readSignoffIntent(),
-  );
+  const [openFeedbackFirst] = useState(linkAsksForFeedback);
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -371,8 +302,8 @@ const PublicRecap: React.FC = () => {
   const brand = recap?.brand;
   const brandName = brand?.name || "Spark";
 
-  const submitSignoff = useCallback(
-    async (status: "looks_good" | "has_feedback", comment: string) => {
+  const submitFeedback = useCallback(
+    async (status: "has_feedback", comment: string) => {
       if (!signoffUrl) return;
       setSignoffBusy(true);
       setSignoffError(null);
@@ -385,7 +316,7 @@ const PublicRecap: React.FC = () => {
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           setSignoffError(
-            (json as ApiError).message || "Couldn't save your sign-off.",
+            (json as ApiError).message || "Couldn't send your feedback.",
           );
           return;
         }
@@ -400,59 +331,31 @@ const PublicRecap: React.FC = () => {
     [signoffUrl],
   );
 
+  // Opening a link never records anything. `?signoff=great`, from older emails,
+  // just shows the recap; either way the address is left without it.
+  const recapShown = !loading && Boolean(recap);
   useEffect(() => {
-    if (loading || !recap) return;
-    const intent = pendingIntentRef.current;
-    if (!intent) return;
-    pendingIntentRef.current = null;
-
-    if (typeof window !== "undefined") {
-      try {
-        const url = new URL(window.location.href);
-        if (url.searchParams.has("signoff")) {
-          url.searchParams.delete("signoff");
-          window.history.replaceState(
-            window.history.state,
-            "",
-            `${url.pathname}${url.search}${url.hash}`,
-          );
-        }
-      } catch {
-        // Ignore history restrictions in sandboxed environments.
+    if (!recapShown) return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("signoff")) {
+        url.searchParams.delete("signoff");
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${url.pathname}${url.search}${url.hash}`,
+        );
       }
-      window.requestAnimationFrame(() => {
-        document
-          .getElementById("public-recap-signoff")
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
-      });
+    } catch {
+      // Ignore history restrictions in sandboxed environments.
     }
-
-    if (
-      intent === "great" &&
-      !recap.clientSignoff?.status &&
-      !isLikelyAutomatedPreview()
-    ) {
-      const fireGreat = () => {
-        void submitSignoff("looks_good", "");
-      };
-      if (
-        typeof document === "undefined" ||
-        document.visibilityState === "visible"
-      ) {
-        fireGreat();
-      } else {
-        const onVisible = () => {
-          if (document.visibilityState === "visible") {
-            document.removeEventListener("visibilitychange", onVisible);
-            fireGreat();
-          }
-        };
-        document.addEventListener("visibilitychange", onVisible);
-        return () => document.removeEventListener("visibilitychange", onVisible);
-      }
-    }
-    return undefined;
-  }, [loading, recap, submitSignoff]);
+    if (!openFeedbackFirst) return;
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById("public-recap-signoff")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }, [recapShown, openFeedbackFirst]);
 
   const submitComment = async (input: {
     authorName: string;
@@ -491,11 +394,6 @@ const PublicRecap: React.FC = () => {
     setPdfBusy(true);
     window.open(pdfUrl, "_blank", "noopener,noreferrer");
     window.setTimeout(() => setPdfBusy(false), 750);
-  };
-
-  const scrollToSignoff = () => {
-    const el = document.getElementById("public-recap-signoff");
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const handleDownloadPhotosZip = useCallback(async () => {
@@ -541,8 +439,6 @@ const PublicRecap: React.FC = () => {
       ? tenantLogoPlate({ name: brandName }, true)
       : "light";
 
-  const showSignoffDock = Boolean(recap && !recap.clientSignoff?.status);
-
   const shell = (children: React.ReactNode, actions?: React.ReactNode) => (
     <PublicPaperAppearanceGuard className="min-h-[100dvh]">
       <TenantBrandedRecap
@@ -558,13 +454,7 @@ const PublicRecap: React.FC = () => {
           brandLogoPlate={brandLogoPlate}
           actions={actions}
         >
-          <main
-            className={`recap-doc-body ${
-              showSignoffDock
-                ? "pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"
-                : "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]"
-            }`}
-          >
+          <main className="recap-doc-body pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]">
             {children}
           </main>
         </RecapDocument>
@@ -1003,8 +893,8 @@ const PublicRecap: React.FC = () => {
                     resolvedAt={recap.clientSignoff?.resolvedAt}
                     resolvedBy={recap.clientSignoff?.resolvedBy}
                     busy={signoffBusy}
-                    feedbackTrigger={feedbackTrigger}
-                    onSubmit={submitSignoff}
+                    initialMode={openFeedbackFirst ? "feedback" : "default"}
+                    onSubmit={submitFeedback}
                   />
                 </div>
 
@@ -1202,21 +1092,6 @@ const PublicRecap: React.FC = () => {
           );
         })(),
       )}
-
-      {showSignoffDock ? (
-        <PublicRecapSignoffDock
-          onSignOff={scrollToSignoff}
-          onGreat={() => {
-            scrollToSignoff();
-            void submitSignoff("looks_good", "");
-          }}
-          onFeedback={() => {
-            setFeedbackTrigger((n) => n + 1);
-            scrollToSignoff();
-          }}
-          busy={signoffBusy}
-        />
-      ) : null}
 
       <SharedPhotoGallerySheet
         open={galleryOpen}

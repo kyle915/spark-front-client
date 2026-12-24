@@ -63,7 +63,6 @@ describe("Wave 4 All-Six Spark Upgrades", () => {
     expect(clientApprovalsSrc).toContain(
       'data-testid="client-approvals-split-inspect-toggle"',
     );
-    expect(clientApprovalsSrc).toContain('import("@/recap/RecapQuickPeekSheet")');
     expect(clientApprovalsSrc).toContain('import("@/requests/RequestQuickPeekSheet")');
   });
 

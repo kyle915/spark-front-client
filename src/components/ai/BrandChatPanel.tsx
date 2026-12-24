@@ -113,7 +113,6 @@ function buildClientStarterPrompts(
     cleanPath.startsWith("/recaps") ||
     cleanPath.startsWith("/custom-recap") ||
     cleanPath.startsWith("/recap/") ||
-    cleanPath === "/my-approvals" ||
     cleanPath === "/approvals" ||
     cleanPath.startsWith("/photos");
   const isReportRoute =
@@ -125,6 +124,7 @@ function buildClientStarterPrompts(
     cleanPath === "/demo-costs";
   const isStoreOrScheduleRoute =
     cleanPath === "/account-map" ||
+    cleanPath === "/my-approvals" ||
     cleanPath.startsWith("/store/") ||
     cleanPath === "/upcoming" ||
     cleanPath.startsWith("/upcoming/") ||

@@ -110,15 +110,14 @@ describe("Wave 8 (Dec 10) — All 8 Operational, Data, AI & Buyer Deck Ship Chec
     expect(listSrc).toContain("staffingReadinessLabel");
   });
 
-  it("upgrades Client & Admin Approvals with zero-extra-query briefs, live counts, Bulk Decline & RecapPhotoImg", () => {
+  it("upgrades Client & Admin Approvals with zero-extra-query briefs, live counts & Bulk Decline", () => {
     const adminApprovals = read("src/components/pages/approvals/SparkApprovals.tsx");
     expect(adminApprovals).not.toContain("ApprovalsCopyQueueButtonInner");
     expect(adminApprovals).toContain("aria-sort");
     expect(adminApprovals).toContain("<tfoot");
 
     const clientApprovals = read("src/components/pages/approvals/SparkClientApprovals.tsx");
-    expect(clientApprovals).toContain("useSidebarCounts");
-    expect(clientApprovals).toContain("RecapPhotoImg");
+    expect(clientApprovals).toContain("refreshSidebarCounts");
     expect(clientApprovals).toContain("Copy Approval Brief");
     expect(clientApprovals).toContain("Export CSV");
     expect(clientApprovals).toMatch(/Decline selected|Bulk decline/i);

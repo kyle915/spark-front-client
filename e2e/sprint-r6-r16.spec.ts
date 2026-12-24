@@ -857,21 +857,17 @@ test.describe("F27–F29: R14 LIFO Escape/!saving, R15 US-TZ Calendar Date & R16
       await page.keyboard.press("Escape");
       await expect(peekSheet).toBeHidden();
 
-      // Client /my-approvals renders Nov 28, 2026 calendar-safely on Recaps tab
+      // The client's recap list renders Nov 28, 2026 calendar-safely
       const clientPage = await context.newPage();
       const clientGuards = attachCrashGuards(clientPage);
       await openR6Route(clientPage, {
-        path: "/my-approvals",
-        readyText: "Awaiting your approval",
+        path: "/recaps/list",
+        readyText: "Bottles Beverage Superstore Mount Pleasant",
         persona: "client-single",
         width: 1440,
         height: 900,
         mocks: { recapMode: "long-store" },
       });
-      await clientPage
-        .getByRole("main")
-        .getByRole("tab", { name: /^Recaps/ })
-        .click();
       await expect(
         clientPage
           .getByText("Bottles Beverage Superstore Mount Pleasant")

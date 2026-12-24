@@ -425,11 +425,11 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === staffId)?.staffOnly).toBe(true);
     }
 
-    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-24s132");
+    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-24s136");
     expect(WHATS_NEW[0]?.id).toBe("2026-12-24s137o");
-    expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-24s132");
+    expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-24s136");
     expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-24s137o");
-    expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-24s132");
+    expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-24s136");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-06p1")).toBeLessThan(
@@ -1010,7 +1010,7 @@ describe("whatsNewFor", () => {
     expect(staffIds.has("2026-12-21s106")).toBe(true);
     expect(clientIds.has("2026-12-21s108")).toBe(true);
     expect(staffIds.has("2026-12-21s108")).toBe(true);
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-24s132");
+    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-24s136");
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-24s137o");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
@@ -1046,7 +1046,7 @@ describe("whatsNewFor", () => {
     expect(whatsNewFor(true).some((e) => e.id === "2026-12-23s118")).toBe(true);
     expect(sinceNewLook()[20]?.id).toBe("2026-12-22s119o");
     expect(whatsNewFor(true).some((e) => e.id === "2026-12-22s119o")).toBe(false);
-    const forClients = recentWhatsNewFor(true).slice(0, 8);
+    const forClients = recentWhatsNewFor(true).slice(1, 9);
     expect(forClients.map((e) => e.id)).toEqual([
       "2026-12-24s132",
       "2026-12-24s130",
@@ -1078,7 +1078,7 @@ describe("whatsNewFor", () => {
       ["2026-12-24s131o", true],
       ["2026-12-24s131", false],
     ]);
-    const faster = whatsNewFor(true)[2];
+    const faster = whatsNewFor(true)[3];
     expect(faster?.items.join("\n")).toContain("Every section and every number is the same as before.");
     expect([faster?.title, ...(faster?.items ?? [])].join("\n")).not.toMatch(/needs you|staff|admin/i);
     for (const item of sinceNewLook().slice(0, 6).flatMap((e) => e.items)) {
@@ -1101,6 +1101,42 @@ describe("whatsNewFor", () => {
     expect(staffing?.items.join("\n")).toContain("assigned right away");
     expect(whatsNewFor(true).some((e) => e.id === staffing?.id || /who fits/i.test(e.title))).toBe(false);
     for (const item of staffing?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);
+  });
+
+  it("tells clients and staff that recaps need no client approval", () => {
+    const forStaff = recentWhatsNewFor(false).find((e) => e.id === "2026-12-24s136");
+    const [forClients] = recentWhatsNewFor(true);
+    expect(forClients?.id).toBe("2026-12-24s136");
+    expect(forStaff).toEqual(forClients);
+    expect(forClients?.staffOnly).toBeFalsy();
+    expect(forClients?.items).toHaveLength(3);
+    const text = [forClients?.title, ...(forClients?.items ?? [])].join("\n");
+    expect(text).toContain("activation requests that wait for a decision");
+    expect(text).toContain("Leave feedback");
+    // Some brands get no recap emails, so the note may not promise one.
+    expect(text).not.toMatch(/e-?mail/i);
+    expect(recentWhatsNewFor(true).some((e) => e.staffOnly)).toBe(false);
+  });
+
+  it("shows the new-item dot to someone who has seen the note before it", () => {
+    const store = new Map<string, string>([
+      [whatsNewSeenKey(true), "2026-12-24s132"],
+      [whatsNewSeenKey(false), "2026-12-24s135o"],
+    ]);
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+      },
+    });
+    for (const isClient of [true, false]) {
+      expect(hasUnseenWhatsNewBadge(isClient)).toBe(true);
+      expect(hasUnseenWhatsNew(isClient)).toBe(true);
+      markWhatsNewBadgeSeen(isClient);
+      expect(hasUnseenWhatsNewBadge(isClient)).toBe(false);
+    }
   });
 
   it("tells staff that ambassador profiles open again, and keeps that from clients", () => {

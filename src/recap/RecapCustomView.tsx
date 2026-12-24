@@ -713,7 +713,7 @@ const RecapCustomViewInner = ({
     { uuid: uuid ?? "" },
     {
       // Paint immediately from warm store while always reconciling fresh
-      // approval/sign-off state from the network; bumping refreshKey forces
+      // approval and feedback state from the network; bumping refreshKey forces
       // a network-only reload.
       fetchPolicy: refreshKey === 0 ? "store-and-network" : "network-only",
       fetchKey: refreshKey,
@@ -4982,16 +4982,11 @@ const RecapCustomViewInner = ({
                     },
                     onCompleted: (res) => {
                       if (res.submitRecapClientSignoff?.success) {
-                        showAlert(
-                          status === "has_feedback"
-                            ? "Feedback sent to the Ignite team."
-                            : "Marked as looking great!",
-                          "success",
-                        );
+                        showAlert("Feedback sent to the Ignite team.", "success");
                         onRefresh();
                       } else {
                         showAlert(
-                          res.submitRecapClientSignoff?.message ?? "Couldn't save sign-off.",
+                          res.submitRecapClientSignoff?.message ?? "Couldn't send your feedback.",
                           "error",
                         );
                       }
@@ -5599,17 +5594,12 @@ const RecapCustomViewInner = ({
                         },
                         onCompleted: (res) => {
                           if (res.submitRecapClientSignoff?.success) {
-                            showAlert(
-                              status === "has_feedback"
-                                ? "Feedback sent to the Ignite team."
-                                : "Marked as looking great!",
-                              "success",
-                            );
+                            showAlert("Feedback sent to the Ignite team.", "success");
                             onRefresh();
                           } else {
                             showAlert(
                               res.submitRecapClientSignoff?.message ??
-                                "Couldn't save sign-off.",
+                                "Couldn't send your feedback.",
                               "error",
                             );
                           }

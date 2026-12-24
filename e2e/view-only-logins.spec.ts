@@ -20,7 +20,6 @@ const OPEN_PAGES = [
   "/client-dashboard",
   "/requests/list",
   "/my-approvals",
-  "/my-approvals?tab=recaps",
   "/inbox",
   "/reports",
   "/reports/sku-scorecard",
@@ -229,9 +228,9 @@ test.describe("View-only distributor logins", () => {
     page,
   }) => {
     const { mutations } = await signIn(page, [TENANT_A.id]);
-    await open(page, "/my-approvals?tab=recaps");
+    await open(page, "/my-approvals");
     const main = page.locator("#main-content");
-    await expect(main).toContainText("Bottles Beverage Superstore Mount Pleasant");
+    await expect(main).toContainText("Whole Foods Market");
     await expect(page.getByTestId("view-only-note")).toHaveText(
       "Your login is view only.",
     );
@@ -277,7 +276,7 @@ test.describe("Full brand logins keep every button", () => {
     test(who, async ({ page }) => {
       await signIn(page, scopedOn);
 
-      await open(page, "/my-approvals?tab=recaps");
+      await open(page, "/my-approvals");
       await expect(page.getByTestId("view-only-note")).toHaveCount(0);
       await expect(
         page.locator("#main-content").getByRole("button", { name: /^Approve/ }).first(),

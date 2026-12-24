@@ -1387,7 +1387,7 @@ const ClientInbox: React.FC = () => {
         title="Inbox & Activity"
         support={
           viewOnly
-            ? "Requests and recaps still open, and recent updates."
+            ? "Requests still open, recent updates, and comments on recaps."
             : "Requests to decide, recent updates, and comments on recaps."
         }
         infoTip={
@@ -1679,7 +1679,7 @@ const ClientInbox: React.FC = () => {
                   ? `${waitingElsewhere} ${
                       waitingElsewhere === 1 ? "request is" : "requests are"
                     } still waiting for your decision.`
-                  : "No requests are waiting for you here. Recaps to review are in My approvals."}
+                  : "No requests are waiting for you here."}
               </p>
               <Link
                 to="/my-approvals"
