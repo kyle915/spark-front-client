@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s133o",
+    date: "December 24, 2026",
+    title: "Fewer false \"Receipt from another store\" flags",
+    staffOnly: true,
+    items: [
+      "A town printed another way, such as Village of Wellington or PORTORANGE, now counts as the same town.",
+      "If the street address on the receipt is in the event's address or title, the receipt is from that store. Another store number, town or chain is still flagged.",
+      "Two photos of one receipt now count once when Spark compares the spend with the receipts.",
+    ],
+  },
+  {
     id: "2026-12-24s132o",
     date: "December 24, 2026",
     title: "The same clear look on Admin, check-in and shared pages",
@@ -471,6 +482,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-24s133o",
   "2026-12-24s132",
   "2026-12-24s132o",
   "2026-12-24s130",
