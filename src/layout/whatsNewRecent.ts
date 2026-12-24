@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s134o",
+    date: "December 24, 2026",
+    title: "Staff hear when a page breaks",
+    staffOnly: true,
+    items: [
+      "An error inside a page is now listed in System health and emailed to the Spark alert address. Before, it was only in the server log.",
+      "A wrong link or a wrong value is listed without an email.",
+      "The same error is emailed at most once a day, and page errors stop emailing after five alerts in an hour. System health still lists the rest.",
+    ],
+  },
+  {
     id: "2026-12-24s133o",
     date: "December 24, 2026",
     title: "Fewer false \"Receipt from another store\" flags",
@@ -482,6 +493,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-24s134o",
   "2026-12-24s133o",
   "2026-12-24s132",
   "2026-12-24s132o",
