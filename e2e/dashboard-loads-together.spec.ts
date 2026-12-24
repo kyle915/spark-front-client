@@ -132,6 +132,32 @@ test("a quick look back at the dashboard does not load the whole report again", 
   expect(await comeBackAfter(90_000)).toBe(true);
 });
 
+test("a reload within a minute does not load the whole report again either", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __footWithResults?: boolean };
+    if (!sessionStorage.getItem("opened")) return sessionStorage.setItem("opened", "1");
+    // While the page still loads it is short, and what is far down looks near.
+    window.IntersectionObserver = class extends window.IntersectionObserver {
+      constructor(_tell: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        super(() => undefined, options);
+      }
+    };
+    const look = () => {
+      if (!document.querySelector("[data-program-performance-stage]")) return window.setTimeout(look, 20);
+      window.setTimeout(() => {
+        w.__footWithResults = Boolean(document.querySelector("#report-totals"));
+      }, 300);
+    };
+    look();
+  });
+  await openHolding(page, CLIENT, []);
+  await expect(page.locator("#report-totals")).toBeAttached({ timeout: 15_000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => "__footWithResults" in window, null, { timeout: 20_000 });
+  expect(await page.evaluate(() => (window as unknown as { __footWithResults?: boolean }).__footWithResults)).toBe(false);
+  await expect(page.locator("#report-totals")).toBeAttached({ timeout: 15_000 });
+});
+
 test("on a phone the report still waits until its row is reached", async ({ page }) => {
   const { names } = await openHolding(page, STAFF, [], 390);
   await expect(page.locator("[data-program-performance-stage]").first()).toBeVisible({ timeout: 20_000 });

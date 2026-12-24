@@ -236,9 +236,29 @@ function useLiveProgram(tenantId: string) {
   };
 }
 
-/** When someone last left the dashboard. A quick look back is not a first look. */
+/** When someone last left the dashboard, also by a reload. A quick look back is not a first look. */
 let lastLeftAt = 0;
+const LAST_LEFT_KEY = "spark.dashboard.lastLeftAt";
 const FIRST_LOOK_AFTER_MS = 60_000;
+
+function noteLeft() {
+  lastLeftAt = Date.now();
+  try {
+    window.sessionStorage.setItem(LAST_LEFT_KEY, String(lastLeftAt));
+  } catch {
+    /* storage is off: only a reload is then a first look again */
+  }
+}
+
+function isFirstLook(): boolean {
+  let stored = 0;
+  try {
+    stored = Number(window.sessionStorage.getItem(LAST_LEFT_KEY)) || 0;
+  } catch {
+    /* storage is off */
+  }
+  return Date.now() - Math.max(lastLeftAt, stored) > FIRST_LOOK_AFTER_MS;
+}
 
 const ProgramPage: React.FC<ProgramDashboardProps> = ({
   title,
@@ -303,15 +323,14 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
   // so does a return within a minute: asking for everything on each pass through
   // the page would use up the questions a client may ask in that minute.
   const folds = useFoldsOnPhone();
-  const [openedWide] = useState(
-    () => !folds && Date.now() - lastLeftAt > FIRST_LOOK_AFTER_MS,
-  );
-  useEffect(
-    () => () => {
-      lastLeftAt = Date.now();
-    },
-    [],
-  );
+  const [openedWide] = useState(() => !folds && isFirstLook());
+  useEffect(() => {
+    window.addEventListener("pagehide", noteLeft);
+    return () => {
+      window.removeEventListener("pagehide", noteLeft);
+      noteLeft();
+    };
+  }, []);
   const loadTogether = openedWide && !fieldProgram;
 
   useEffect(() => {

@@ -170,6 +170,57 @@ describe("useAuthStore persisted session cleanup", () => {
     expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, token: "second.jwt.sig", user: me });
   });
 
+  it.each([
+    ["the sign-in is renewed", "user-1", () => {
+      localStorage.setItem("@token", "renewed.jwt.sig");
+      useAuthStore.setState({ token: "renewed.jwt.sig" });
+    }],
+    ["someone else is halfway through signing in", null, () => {
+      localStorage.setItem("@token", "second.jwt.sig");
+    }],
+    ["the person signs out", null, () => useAuthStore.getState().logout()],
+  ])("with the profile still on its way, %s", async (_, expected, meanwhile) => {
+    vi.stubGlobal("localStorage", createMemoryStorage({
+      "@token": "first.jwt.sig",
+      "@refreshToken": "first-refresh",
+    }));
+    useAuthStore.setState({ user: null });
+    const me = { id: "1", uuid: "user-1", email: "first@example.com" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        meanwhile();
+        return { status: 200, headers: new Headers(), json: async () => ({ data: { me } }) };
+      }),
+    );
+
+    await useAuthStore.getState().loadFromStorage();
+
+    expect(useAuthStore.getState().user?.uuid ?? null).toBe(expected);
+  });
+
+  it("leaves nothing of the last person behind when someone else signs in", async () => {
+    const storage = createMemoryStorage({
+      "@token": "first.jwt.sig",
+      "@refreshToken": "first-refresh",
+      "@tenantUuid": "first-brand",
+      "@tenantLogo": "https://example.com/first.png",
+    });
+    vi.stubGlobal("localStorage", storage);
+    const me = { id: "2", uuid: "user-2", email: "second@example.com" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ status: 200, headers: new Headers(), json: async () => ({ data: { me } }) })),
+    );
+
+    // A sign-in that brings no refresh token, in a tab that never loaded the first person.
+    await useAuthStore.getState().socialLogin("second.jwt.sig", "");
+
+    expect(storage.getItem("@token")).toBe("second.jwt.sig");
+    for (const key of ["@refreshToken", "@tenantUuid", "@tenantLogo"]) expect(storage.getItem(key)).toBeNull();
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, loading: false, user: me });
+  });
+
   it("clears orphan @tenantUuid and tenant keys in readHydratedAuthSnapshot() when @token is absent or invalid", () => {
     const storage = createMemoryStorage({
       "@token": "null",
