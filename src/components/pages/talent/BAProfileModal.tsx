@@ -720,7 +720,9 @@ export default function BAProfileModal({
           </div>
         }
       >
+        {/* Keyed, so an open question or a half-typed note never follows to the next person. */}
         <ProfileInner
+          key={ambassadorUuid}
           ambassadorUuid={ambassadorUuid}
           autoOpenDm={autoOpenDm}
           onClose={onClose}

@@ -1,11 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installMockGraphql, seedSparkSession } from "./fixtures/mockGraphql";
 
-const PROFILE = {
+const MAYA = "QW1iYXNzYWRvclR5cGU6MTAx";
+const DEVON = "QW1iYXNzYWRvclR5cGU6MTAy";
+const profileOf = (uuid: unknown) => ({
   ambassadorProfileDetail: {
-    ambassador: { id: "QW1iYXNzYWRvclR5cGU6MTAx" },
-    fullName: "Maya Lin",
-    email: "maya.lin@talent.example",
+    ambassador: { id: uuid === "ba-102" ? DEVON : MAYA },
+    fullName: uuid === "ba-102" ? "Devon Carter" : "Maya Lin",
+    email: uuid === "ba-102" ? "devon.carter@talent.example" : "maya.lin@talent.example",
     phone: "(512) 555-0142",
     bio: null, college: null, inCollege: false, headshotUrl: null, resumeUrl: null,
     ratingAverage: 4.9, ratingCount: 3, jobsCount: 7,
@@ -13,7 +15,7 @@ const PROFILE = {
     completedShifts: 7, droppedShifts: 0, claimedShifts: 7,
     brandCertifications: [], photos: [], gigHistory: [],
   },
-};
+});
 const when = "2026-12-20 18:43:44.984703+00:00";
 const ASK = {
   notes: "TalentPoolsAndNotesQueriesNotesReviewsQuery",
@@ -43,7 +45,7 @@ async function openProfile(page: Page, ...names: string[]) {
     const asked = route.request().postDataJSON() as {
       operationName?: string;
       query?: string;
-      variables?: { input?: Record<string, unknown> };
+      variables?: { input?: Record<string, unknown>; ambassadorId?: string; ambassadorUuid?: string };
     } | null;
     const name = asked?.operationName ?? "";
     const input = asked?.variables?.input ?? {};
@@ -54,8 +56,11 @@ async function openProfile(page: Page, ...names: string[]) {
       return route.fulfill({ json: { data: null, errors: [{ message: "Something went wrong" }] } });
     }
     const answers: Record<string, () => unknown> = {
-      AmbassadorProfileDetailQuery: () => PROFILE,
-      [ASK.notes]: () => ({ ambassadorNotes: rows(notes), ambassadorReviews: rows(reviews) }),
+      AmbassadorProfileDetailQuery: () => profileOf(asked?.variables?.ambassadorUuid),
+      [ASK.notes]: () =>
+        asked?.variables?.ambassadorId === DEVON
+          ? { ambassadorNotes: rows([]), ambassadorReviews: rows([]) }
+          : { ambassadorNotes: rows(notes), ambassadorReviews: rows(reviews) },
       [ASK.times]: () => ({ ambassadorAvailability: [] }),
       [ASK.papers]: () => ({ ambassadorDocuments: [] }),
       TalentPoolsAndNotesMutationsDeleteNoteMutation: () => ({ deleteAmbassadorNote: drop(notes, input.noteId) }),
@@ -75,7 +80,7 @@ test("an ambassador's notes and reviews open, and deleting one asks first", asyn
   await expect(profile.getByText("Brings a cooler")).toBeVisible();
   await expect(profile.getByText("On time", { exact: true })).toBeVisible();
   await expect(profile.getByText("Invalid Date")).toHaveCount(0);
-  expect(asked(ASK.notes)[0]?.variables).toMatchObject({ ambassadorId: "QW1iYXNzYWRvclR5cGU6MTAx" });
+  expect(asked(ASK.notes)[0]?.variables).toMatchObject({ ambassadorId: MAYA });
 
   const deleteNote = "TalentPoolsAndNotesMutationsDeleteNoteMutation";
   await profile.getByRole("button", { name: "Delete note" }).first().click();
@@ -90,6 +95,35 @@ test("an ambassador's notes and reviews open, and deleting one asks first", asyn
   await expect(profile.getByText("Brings a cooler")).toHaveCount(0);
   await expect(profile.getByText("Prefers mornings")).toBeVisible();
   expect(asked(deleteNote).map((one) => one.variables)).toEqual([{ input: { noteId: "note-1" } }]);
+
+  await profile.getByRole("button", { name: "Delete review" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete this review?" })
+    .getByRole("button", { name: "Delete review" })
+    .click({ delay: 1500 });
+  await expect(profile.getByText("On time", { exact: true })).toHaveCount(0);
+  expect(asked("TalentPoolsAndNotesMutationsDeleteReviewMutation").map((one) => one.variables)).toEqual([
+    { input: { reviewId: "review-1" } },
+  ]);
+});
+
+test("nothing half done follows to the next ambassador", async ({ page }) => {
+  const { profile, asked } = await openProfile(page);
+  await profile.getByPlaceholder(/Add private ops note/).fill("Maya was late twice");
+  await profile.getByRole("button", { name: "Delete note" }).first().click();
+  const question = page.getByRole("dialog", { name: "Delete this note?" });
+  await expect(question).toBeVisible();
+
+  // What the Jump box does: another person's address, without a new page.
+  await page.evaluate(() => {
+    history.pushState({}, "", "/talent?ba=ba-102");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const next = page.getByRole("dialog").filter({ hasText: "devon.carter@talent.example" });
+  await expect(next.getByText("Internal ops notes · 0")).toBeVisible();
+  await expect(question).toHaveCount(0);
+  await expect(next.getByPlaceholder(/Add private ops note/)).toHaveValue("");
+  expect(asked("TalentPoolsAndNotesMutationsDeleteNoteMutation")).toHaveLength(0);
 });
 
 for (const [what, name, back] of [

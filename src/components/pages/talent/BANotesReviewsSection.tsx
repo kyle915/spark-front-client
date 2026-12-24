@@ -102,8 +102,9 @@ export const BANotesReviewsSection: React.FC<{
       variables: { input: { noteId } },
       onCompleted: (res) => {
         setDeleting(null);
+        // Also after a refusal: someone else may have deleted it already.
+        setFetchKey((k) => k + 1);
         if (res.deleteAmbassadorNote?.success) {
-          setFetchKey((k) => k + 1);
           showAlert("Note deleted.", "success");
         } else {
           showAlert(res.deleteAmbassadorNote?.message || "Could not delete note.", "error");
@@ -150,8 +151,8 @@ export const BANotesReviewsSection: React.FC<{
       variables: { input: { reviewId } },
       onCompleted: (res) => {
         setDeleting(null);
+        setFetchKey((k) => k + 1);
         if (res.deleteAmbassadorReview?.success) {
-          setFetchKey((k) => k + 1);
           showAlert("Review deleted.", "success");
         } else {
           showAlert(
