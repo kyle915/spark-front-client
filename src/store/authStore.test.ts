@@ -119,6 +119,57 @@ describe("useAuthStore persisted session cleanup", () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 
+  it("keeps the session when the answer about the profile is empty", async () => {
+    const storage = createMemoryStorage({ "@token": "good.jwt.sig" });
+    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ status: 502, headers: new Headers(), json: async () => ({}) })),
+    );
+
+    await useAuthStore.getState().loadFromStorage();
+
+    expect(storage.getItem("@token")).toBe("good.jwt.sig");
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it.each([
+    ["refused", { data: null, errors: [{ message: "Signature has expired" }] }],
+    ["unknown", { data: { me: null } }],
+  ])("a late answer that the last person is %s leaves the next one signed in", async (_, late) => {
+    const storage = createMemoryStorage({
+      "@token": "first.jwt.sig",
+      "@refreshToken": "first-refresh",
+    });
+    vi.stubGlobal("localStorage", storage);
+    let answerFirst = () => {};
+    const me = { id: "2", uuid: "user-2", email: "second@example.com" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const token = (init.headers as Record<string, string>).Authorization;
+        if (token === "JWT first.jwt.sig") {
+          await new Promise<void>((resolve) => {
+            answerFirst = resolve;
+          });
+          return { status: 200, headers: new Headers(), json: async () => late };
+        }
+        return { status: 200, headers: new Headers(), json: async () => ({ data: { me } }) };
+      }),
+    );
+
+    const loading = useAuthStore.getState().loadFromStorage();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled(), { timeout: 4000 });
+    useAuthStore.getState().logout();
+    await useAuthStore.getState().socialLogin("second.jwt.sig", "second-refresh");
+    answerFirst();
+    await loading;
+
+    expect(storage.getItem("@token")).toBe("second.jwt.sig");
+    expect(storage.getItem("@refreshToken")).toBe("second-refresh");
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, token: "second.jwt.sig", user: me });
+  });
+
   it("clears orphan @tenantUuid and tenant keys in readHydratedAuthSnapshot() when @token is absent or invalid", () => {
     const storage = createMemoryStorage({
       "@token": "null",

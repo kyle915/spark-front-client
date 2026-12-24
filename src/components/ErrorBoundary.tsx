@@ -13,6 +13,8 @@ interface Props {
   // A change here clears an error, so new dates get a fresh try. Unlike a
   // changed `key`, it leaves content that did load in place.
   resetKey?: string;
+  /** Told once for each error, while the props are still the ones that failed. */
+  onCaught?: () => void;
 }
 
 interface State {
@@ -47,12 +49,16 @@ function SafeLoginRedirect() {
 
 class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
+  /** The `resetKey` the error on screen belongs to. */
+  private failedFor?: string;
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    this.failedFor = this.props.resetKey;
+    this.props.onCaught?.();
     if (isAuthErrorMessage(error.message)) {
       useAuthStore.getState().logout();
       return;
@@ -60,6 +66,17 @@ class ErrorBoundary extends Component<Props, State> {
     // The page no longer black-screens, so the console is the only signal
     // we'd otherwise keep. Log it for debugging.
     console.error("[ErrorBoundary] caught render error:", error, info);
+  }
+
+  /**
+   * React also calls this, and not componentDidUpdate, when content that was
+   * hidden behind a loading state comes back. A change made while it was
+   * hidden would go unseen, and the old failure would stay.
+   */
+  componentDidMount() {
+    if (this.state.error && this.failedFor !== undefined && this.failedFor !== this.props.resetKey) {
+      this.setState({ error: null });
+    }
   }
 
   componentDidUpdate(prevProps: Props, prevState: State) {

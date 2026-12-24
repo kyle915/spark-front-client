@@ -52,7 +52,7 @@ import { useSidebarCounts, type SidebarCounts } from "@/hooks/useSidebarCounts";
 import { DashboardSkeleton, PanelSkeleton } from "@/layout/PageSkeletons";
 import { copyOrDownloadBrandedCard } from "@/shared/copyBrandedCard";
 import { PhoneFold } from "@/shared/PhoneFold";
-import { openFoldAt, PhoneFoldPage } from "@/shared/foldOnPhone";
+import { openFoldAt, PhoneFoldPage, useFoldsOnPhone } from "@/shared/foldOnPhone";
 import PresentModeControl from "@/shared/PresentModeControl";
 import { togglePresentMode } from "@/shared/presentMode";
 import { PrintNote } from "@/shared/PrintNote";
@@ -236,6 +236,10 @@ function useLiveProgram(tenantId: string) {
   };
 }
 
+/** When someone last left the dashboard. A quick look back is not a first look. */
+let lastLeftAt = 0;
+const FIRST_LOOK_AFTER_MS = 60_000;
+
 const ProgramPage: React.FC<ProgramDashboardProps> = ({
   title,
   staff = false,
@@ -285,7 +289,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
   const resultsHidden = results?.hidden ?? false;
   const showResults = Boolean(tenantId) && !fieldProgram && !resultsHidden;
 
-  // The report loads as it nears the screen, or at once for a link into it.
+  // On a phone the report loads as it nears the screen, or at once for a link into it.
   const hash = (location.hash || (typeof window === "undefined" ? "" : window.location.hash)).toLowerCase();
   const [reportWanted, setReportWanted] = useState(
     () => isReportHash(hash) || hash === "#staff-only",
@@ -294,6 +298,21 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
   const [exporting, setExporting] = useState(false);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const { printing, loadAll, printNote } = usePrintEverything(pageRef);
+  // A wide screen asks for the whole page at once, so no section waits for the
+  // one above it. A phone keeps loading each section as its row is reached, and
+  // so does a return within a minute: asking for everything on each pass through
+  // the page would use up the questions a client may ask in that minute.
+  const folds = useFoldsOnPhone();
+  const [openedWide] = useState(
+    () => !folds && Date.now() - lastLeftAt > FIRST_LOOK_AFTER_MS,
+  );
+  useEffect(
+    () => () => {
+      lastLeftAt = Date.now();
+    },
+    [],
+  );
+  const loadTogether = openedWide && !fieldProgram;
 
   useEffect(() => {
     let timers: number[] = [];
@@ -699,9 +718,9 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
                   copyLabel="Copy executive summary"
                 />
               </div>
-              {/* Staff land on their work first; the results load as they near the screen. */}
+              {/* Staff land on their work first; on a phone the results load as they near the screen. */}
               <DeferredReportBand
-                forceMount={!staff || linkedToResults || reportWanted || exporting || loadAll}
+                forceMount={!staff || linkedToResults || reportWanted || exporting || loadAll || loadTogether}
                 minHeight={900}
               >
                 <div className={`space-y-5 transition-opacity ${pending ? "spark-pending-dim" : ""}`}>
@@ -725,7 +744,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
           {tenantId && !resultsHidden ? (
             <section id="client-program-report" aria-label="Full report">
               <DeferredReportBand
-                forceMount={reportWanted || loadAll}
+                forceMount={reportWanted || loadAll || loadTogether}
                 minHeight={1200}
                 anchorId="report-cohorts"
               >
@@ -736,7 +755,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
                       initialRange={period.horizon}
                       fixedWindow={reportWindow}
                       printing={printing}
-                      loadAll={loadAll}
+                      loadAll={loadAll || loadTogether}
                     />
                   </Suspense>
                 </ErrorBoundary>

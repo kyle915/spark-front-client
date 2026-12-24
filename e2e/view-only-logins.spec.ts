@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seedSparkSession, TENANT_A, TENANT_B } from "./fixtures/mockGraphql";
+import { REPORT_PANELS } from "./fixtures/reportPanels";
 import {
   installSprintR2Mocks,
   type SprintR2MockController,
@@ -93,6 +94,16 @@ async function signIn(
     fieldProofMode: "populated",
     distributorTenantIds,
   });
+  // The shared sample data answers this one in part, and the page says it did not load.
+  await page.route("**/graphql", (route) =>
+    /query ProgramTotalsQuery/.test(route.request().postData() ?? "")
+      ? route.fulfill({
+          json: {
+            data: { ...REPORT_PANELS.ProgramTotalsQuery, tenantConversionKpis: { byMonth: [] } },
+          },
+        })
+      : route.fallback(),
+  );
   if (distributorTenantIds.length > 0) {
     await page.route("**/graphql", async (route) => {
       const body = route.request().postDataJSON() as { query?: string } | null;

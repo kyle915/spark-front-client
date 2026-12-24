@@ -10,6 +10,7 @@ import type { GraphQLResponse, Variables } from "relay-runtime";
  *
  * Safety invariants:
  *   - Mutations are never cached and immediately clear the entire cache.
+ *   - An answer asked for before a change is never kept after it.
  *   - Explicit `force` (`network-only`) queries bypass cached reads and refresh the entry.
  *   - `SidebarCountsQuery` and responses carrying GraphQL `errors` are never cached.
  *   - Workspace switches (`resetRelayStore`) clear the cache immediately.
@@ -166,9 +167,12 @@ export async function fetchWithQueryResponseCache(options: {
     }
   }
 
-  const pending = execute()
+  const pending: Promise<GraphQLResponse> = execute()
     .then((response) => {
-      if (isCacheableResponse(response) && activeTtlMs > 0) {
+      // A change made meanwhile took this read off the list: its answer may be
+      // from before the change, so it is shown but not kept.
+      const current = inFlightRequests.get(key) === pending;
+      if (current && isCacheableResponse(response) && activeTtlMs > 0) {
         if (responseCache.size >= MAX_CACHE_ENTRIES) {
           const oldestKey = responseCache.keys().next().value;
           if (oldestKey !== undefined) responseCache.delete(oldestKey);
@@ -181,12 +185,10 @@ export async function fetchWithQueryResponseCache(options: {
       return response;
     })
     .finally(() => {
-      inFlightRequests.delete(key);
+      if (inFlightRequests.get(key) === pending) inFlightRequests.delete(key);
     });
 
-  if (!force) {
-    inFlightRequests.set(key, pending);
-  }
+  inFlightRequests.set(key, pending);
 
   const fresh = await pending;
   return cloneResponse(fresh);

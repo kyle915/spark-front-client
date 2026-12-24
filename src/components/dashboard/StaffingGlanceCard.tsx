@@ -4,14 +4,7 @@ import { Link } from "react-router";
 import { StaffingBoardQuery } from "@/api/queries/StaffingBoardQuery";
 import type { StaffingBoardQuery as StaffingBoardQueryType } from "@api/queries/__generated__/StaffingBoardQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
-import { buildSevenDayStaffingSummary } from "./staffingGlanceHelpers";
-
-const ymd = (d: Date): string => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-};
+import { buildSevenDayStaffingSummary, staffingGlanceVariables } from "./staffingGlanceHelpers";
 
 /**
  * The next seven days of staffing for the open brand: how many shifts have
@@ -24,14 +17,11 @@ export const StaffingGlanceCard: React.FC<{ refreshKey?: number; attempt?: numbe
 }) => {
   const { tenantId } = useAuthStore();
   // Read each time, so a dashboard left open overnight moves on to the new day.
-  const start = new Date();
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  const startDate = ymd(start);
-  const endDate = ymd(end);
+  const variables = staffingGlanceVariables(tenantId);
+  const { startDate } = variables;
   const data = useLazyLoadQuery<StaffingBoardQueryType>(
     StaffingBoardQuery,
-    { startDate, endDate, tenantId: tenantId || null },
+    variables,
     {
       fetchPolicy: attempt > 0 ? "network-only" : "store-and-network",
       fetchKey: `${refreshKey}:${attempt}`,

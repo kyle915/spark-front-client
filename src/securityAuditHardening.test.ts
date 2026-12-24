@@ -160,6 +160,57 @@ describe("non-destructive refreshAccessTokenSingleFlight", () => {
     expect(await refreshAccessTokenSingleFlight()).toBeNull();
     expect(logoutSpy).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["granted", 200, { data: { refreshToken: { success: true, token: { token: "annas-new-token" } } } }],
+    ["refused", 401, {}],
+  ])("leaves the next person alone when a renewal is %s too late", async (_, status, body) => {
+    const logoutSpy = vi.fn();
+    useAuthStore.setState({ logout: logoutSpy });
+    globalThis.fetch = vi.fn().mockImplementationOnce(async () => {
+      // Someone else signs in while the renewal is on its way.
+      window.localStorage.setItem("@token", "berts-token");
+      window.localStorage.setItem("@refreshToken", "berts-refresh-token");
+      useAuthStore.setState({ token: "berts-token", refreshToken: "berts-refresh-token" });
+      return new Response(JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+
+    expect(await refreshAccessTokenSingleFlight()).toBeNull();
+    expect(window.localStorage.getItem("@token")).toBe("berts-token");
+    expect(useAuthStore.getState().token).toBe("berts-token");
+    expect(logoutSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the renewal when only another tab signed in again meanwhile", async () => {
+    const logoutSpy = vi.fn();
+    // Signed in by password: the page itself holds no renewal token.
+    useAuthStore.setState({ logout: logoutSpy, refreshToken: null });
+    globalThis.fetch = vi.fn().mockImplementationOnce(async () => {
+      window.localStorage.setItem("@refreshToken", "from-the-other-tab");
+      return new Response(
+        JSON.stringify({ data: { refreshToken: { success: true, token: { token: "renewed" } } } }),
+      );
+    }) as unknown as typeof fetch;
+
+    expect(await refreshAccessTokenSingleFlight()).toBe("renewed");
+    expect(useAuthStore.getState().token).toBe("renewed");
+    expect(logoutSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not sign someone back in who left during the renewal", async () => {
+    globalThis.fetch = vi.fn().mockImplementationOnce(async () => {
+      window.localStorage.removeItem("@token");
+      window.localStorage.removeItem("@refreshToken");
+      useAuthStore.setState({ token: null, refreshToken: null });
+      return new Response(
+        JSON.stringify({ data: { refreshToken: { success: true, token: { token: "late" } } } }),
+      );
+    }) as unknown as typeof fetch;
+
+    expect(await refreshAccessTokenSingleFlight()).toBeNull();
+    expect(window.localStorage.getItem("@token")).toBeNull();
+    expect(useAuthStore.getState().token).toBeNull();
+  });
 });
 
 describe("14-day public PII expiry & clear helpers", () => {

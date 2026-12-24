@@ -41,11 +41,16 @@ const Heading: React.FC<{ title: string }> = ({ title }) => (
   <h2 className="spark-section-title" data-fold-title>{title}</h2>
 );
 
-/** The heading and one short sentence, when there is nothing to draw. */
-const Quiet: React.FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
+/** The heading and one short sentence, when there is nothing to draw. While it
+ *  is still loading the card stays, so it does not go and come back. */
+const Quiet: React.FC<{ title: string; loading?: boolean; children: ReactNode }> = ({
+  title,
+  loading = false,
+  children,
+}) => (
   <section aria-label={title}>
     <Heading title={title} />
-    <p className="spark-section-line" data-section-empty>
+    <p className="spark-section-line" data-section-empty={loading ? undefined : ""}>
       {children}
     </p>
   </section>
@@ -67,7 +72,7 @@ const Guard: React.FC<Window & { title: string; scopeKey?: string; children: Rea
   >
     <Suspense
       fallback={
-        <Quiet title={title}>
+        <Quiet title={title} loading>
           <SparkWorkingIndicator label={title || "Reading field notes"} compact />
         </Quiet>
       }

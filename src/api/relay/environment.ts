@@ -4,6 +4,8 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { noteLegalGate } from "@/legal/acceptance/legalGateStore";
 import { resetHotRelayDataPrefetch } from "@/lib/hotRelayPrefetchState";
+import { trackRequest } from "@/lib/networkQuiet";
+import { takeTurn } from "@/lib/requestTurns";
 import {
   findGuardrailError,
   guardrailFromStatus,
@@ -128,6 +130,14 @@ export async function refreshAccessTokenSingleFlight(
     return null;
   }
 
+  // Signed out, or someone else signed in, while the renewal was on its way:
+  // its answer belongs to nobody here any more. Only this page counts: another
+  // tab that signs in or out meanwhile does not end this one.
+  const person = personNumber;
+  const changedHands = () =>
+    person !== personNumber ||
+    (useAuthStore.getState().refreshToken ?? null) !== (refreshToken ?? null);
+
   refreshInFlight = (async () => {
     try {
       const refreshResponse = await fetch(
@@ -141,6 +151,8 @@ export async function refreshAccessTokenSingleFlight(
           }),
         },
       );
+
+      if (changedHands()) return null;
 
       // Definitive auth rejection — revoke local session.
       if (refreshResponse.status === 401 || refreshResponse.status === 403) {
@@ -168,6 +180,8 @@ export async function refreshAccessTokenSingleFlight(
         // Non-JSON proxy/edge error body — treat as transient, do not log out.
         return null;
       }
+
+      if (changedHands()) return null;
 
       const refreshData = refreshResult?.data?.refreshToken;
       if (refreshData?.success && refreshData?.token?.token) {
@@ -237,6 +251,7 @@ function clearStaleSession(hadToken: boolean, errors: unknown): void {
 async function postGraphQLOnce(
   payload: Record<string, unknown>,
   token: string | null,
+  tenantHeader: Record<string, string>,
   keepalive = false,
 ): Promise<GraphQLResponse> {
   const body = JSON.stringify(payload);
@@ -245,7 +260,7 @@ async function postGraphQLOnce(
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `JWT ${token}` } : {}),
-      ...selectedTenantHeader(),
+      ...tenantHeader,
     },
     body,
     ...(keepalive && body.length < 60_000 ? { keepalive: true } : {}),
@@ -288,6 +303,7 @@ async function postGraphQLWithApq(
   query: string,
   variables: Variables,
   token: string | null,
+  tenantHeader: Record<string, string>,
   operationName?: string,
 ): Promise<GraphQLResponse> {
   const sha256Hash = await sha256Hex(query);
@@ -301,6 +317,7 @@ async function postGraphQLWithApq(
       extensions: { persistedQuery },
     },
     token,
+    tenantHeader,
   );
 
   const firstBody = first as { errors?: unknown };
@@ -313,6 +330,7 @@ async function postGraphQLWithApq(
         extensions: { persistedQuery },
       },
       token,
+      tenantHeader,
     );
   }
 
@@ -323,6 +341,7 @@ async function postGraphQLMutation(
   query: string,
   variables: Variables,
   token: string | null,
+  tenantHeader: Record<string, string>,
   operationName?: string,
 ): Promise<GraphQLResponse> {
   const opName = operationName || inferOperationName(query);
@@ -333,29 +352,64 @@ async function postGraphQLMutation(
       variables,
     },
     token,
+    tenantHeader,
     true,
   );
 }
 
-async function fetchGraphQLRaw(
+/** Every GraphQL request goes through here, so the page knows when its reads are done. */
+function fetchGraphQLRaw(
   query: string,
   variables: Variables,
   operationName?: string,
   operationKind: "query" | "mutation" | "subscription" = "query",
 ): Promise<GraphQLResponse> {
+  return trackRequest(waitThenSend(query, variables, operationName, operationKind));
+}
+
+/** Reads take turns; a change someone made goes out at once. */
+async function waitThenSend(
+  query: string,
+  variables: Variables,
+  operationName: string | undefined,
+  operationKind: "query" | "mutation" | "subscription",
+): Promise<GraphQLResponse> {
+  // Read before any wait: the answer belongs to the person and brand that asked.
   const token =
     sanitizeToken(readLocalStorage("@token")) ??
     sanitizeToken(useAuthStore.getState().token);
+  const tenantHeader = selectedTenantHeader();
+  const person = personNumber;
+  const leave = operationKind === "query" ? await takeTurn() : undefined;
+  try {
+    // Signed out while waiting: the question is not sent for someone who left.
+    if (person !== personNumber) return { data: null } as unknown as GraphQLResponse;
+    return await sendGraphQL(query, variables, operationName, operationKind, token, tenantHeader);
+  } finally {
+    leave?.();
+  }
+}
+
+async function sendGraphQL(
+  query: string,
+  variables: Variables,
+  operationName: string | undefined,
+  operationKind: "query" | "mutation" | "subscription",
+  token: string | null,
+  tenantHeader: Record<string, string>,
+): Promise<GraphQLResponse> {
+  const person = personNumber;
   const result =
     operationKind === "mutation"
-      ? await postGraphQLMutation(query, variables, token, operationName)
-      : await postGraphQLWithApq(query, variables, token, operationName);
+      ? await postGraphQLMutation(query, variables, token, tenantHeader, operationName)
+      : await postGraphQLWithApq(query, variables, token, tenantHeader, operationName);
 
   // Terms not accepted yet (LEGAL_ACCEPTANCE_REQUIRED): show the clickwrap.
   noteLegalGate(result);
 
   const body = result as { errors?: unknown };
-  if (isAuthErrors(body.errors)) {
+  // A refusal of someone who has left must not sign out the next person.
+  if (isAuthErrors(body.errors) && person === personNumber) {
     const refreshToken =
       sanitizeToken(useAuthStore.getState().refreshToken) ??
       sanitizeToken(readLocalStorage("@refreshToken"));
@@ -374,8 +428,8 @@ async function fetchGraphQLRaw(
 
     const retried =
       operationKind === "mutation"
-        ? await postGraphQLMutation(query, variables, newToken, operationName)
-        : await postGraphQLWithApq(query, variables, newToken, operationName);
+        ? await postGraphQLMutation(query, variables, newToken, tenantHeader, operationName)
+        : await postGraphQLWithApq(query, variables, newToken, tenantHeader, operationName);
     noteLegalGate(retried);
     const retriedBody = retried as { errors?: unknown };
     if (isAuthErrors(retriedBody.errors)) {
@@ -481,7 +535,68 @@ export async function executeAuthenticatedGraphQL<
   return typed;
 }
 
-function fetchRelay(
+/** Goes up when the person signed in here leaves, or is no longer the same one. */
+let personNumber = 0;
+
+/** Resolves once somebody is signed in. */
+function someoneSignedIn(): Promise<void> {
+  return new Promise((resolve) => {
+    if (useAuthStore.getState().token) return resolve();
+    const stop = useAuthStore.subscribe((state) => {
+      if (!state.token) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+/**
+ * Relay hands an answer that is still on its way to whoever asks the same
+ * question next. After a sign-out that is another person, and for a question
+ * that does not name its brand, another brand. True when the answer is not
+ * for them, once there is someone to ask it for.
+ */
+async function askedForAnother(
+  asked: { person: number; brand?: string },
+  variables: Variables,
+): Promise<boolean> {
+  if (asked.person !== personNumber) {
+    await someoneSignedIn();
+    return true;
+  }
+  return (
+    asked.brand !== selectedTenantHeader()["X-Spark-Tenant"] &&
+    !/tenant/i.test(JSON.stringify(variables))
+  );
+}
+
+async function fetchRelay(
+  params: RequestParameters,
+  variables: Variables,
+  cacheConfig?: CacheConfig,
+): Promise<GraphQLResponse> {
+  const asked = { person: personNumber, brand: selectedTenantHeader()["X-Spark-Tenant"] };
+  const response = await fetchRelayOnce(params, variables, cacheConfig);
+  if (params.operationKind !== "query") return response;
+  // The sign-in has ended and the page is on its way to /login: the question
+  // waits for the next person instead of failing in the page that is leaving.
+  const ended = refusedAndSignedOut(response);
+  if (ended) await someoneSignedIn();
+  if (ended || (await askedForAnother(asked, variables))) {
+    return fetchRelay(params, variables, cacheConfig);
+  }
+  return response;
+}
+
+function refusedAndSignedOut(response: GraphQLResponse): boolean {
+  return (
+    isAuthErrors((response as { errors?: unknown }).errors) &&
+    !useAuthStore.getState().token &&
+    !import.meta.env.VITEST
+  );
+}
+
+function fetchRelayOnce(
   params: RequestParameters,
   variables: Variables,
   cacheConfig?: CacheConfig,
@@ -503,12 +618,7 @@ function fetchRelay(
       : fetchGraphQLRaw(queryText, variables, params.name, params.operationKind);
   const pending = rawPromise.then((response) => {
     const checked = surfaceGuardrail(params.operationKind, response);
-    const body = checked as { errors?: unknown };
-    if (
-      isAuthErrors(body.errors) &&
-      !useAuthStore.getState().token &&
-      !import.meta.env.VITEST
-    ) {
+    if (params.operationKind !== "query" && refusedAndSignedOut(checked)) {
       // Stale session already cleared and PrivateRoute is navigating to /login;
       // keep Relay suspended for the microtask so the unmounting tree does not
       // throw "Authentication required" into ErrorBoundary.
@@ -546,6 +656,18 @@ const environment = new Environment({
 
 startCountsHeartbeat(environment);
 trackLiveQueries(environment);
+
+// Nothing the last person was shown may be there for the next one.
+// (Component tests stand a plain function in for the store, hence the "?.".)
+useAuthStore.subscribe?.((now, before) => {
+  const left = Boolean(before.token) && !now.token;
+  const replaced =
+    Boolean(before.user?.uuid && now.user?.uuid) && before.user?.uuid !== now.user?.uuid;
+  if (!left && !replaced) return;
+  personNumber += 1;
+  clearGraphQLQueryCache();
+  recordSource.clear();
+});
 
 let workspaceEpoch = 0;
 const workspaceListeners = new Set<() => void>();

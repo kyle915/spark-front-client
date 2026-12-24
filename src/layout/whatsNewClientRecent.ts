@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s131",
+    date: "December 24, 2026",
+    title: "The dashboard fills in faster",
+    items: [
+      "On a computer, the results and the full report now load together when you open the page. Before, the report waited for the results to finish.",
+      "Every section and every number is the same as before.",
+    ],
+  },
+  {
     id: "2026-12-23s125",
     date: "December 23, 2026",
     title: "Flavors with the same name are counted separately",

@@ -161,4 +161,36 @@ describe("queryResponseCache", () => {
     });
     expect(rollupExec).toHaveBeenCalledTimes(2);
   });
+
+  it.each([false, true])(
+    "does not keep an answer asked for before a change (force: %s)",
+    async (force) => {
+      const answers: Array<(n: number) => void> = [];
+      const execute = vi.fn(
+        () =>
+          new Promise<GraphQLResponse>((resolve) => {
+            answers.push((n) => resolve({ data: { waiting: n } } as unknown as GraphQLResponse));
+          }),
+      );
+      const ask = (again = false) =>
+        fetchWithQueryResponseCache({
+          scopeKey: "tenant-1|tok-1",
+          query: "query Waiting { waiting }",
+          force: again,
+          execute,
+        });
+
+      const before = ask(force);
+      invalidateGraphQLQueryCacheForMutation("mutation ApproveRecap { approveRecap { ok } }");
+      answers[0](3);
+      expect(await before).toEqual({ data: { waiting: 3 } });
+
+      const after = ask();
+      expect(execute).toHaveBeenCalledTimes(2);
+      answers[1](2);
+      expect(await after).toEqual({ data: { waiting: 2 } });
+      expect(await ask()).toEqual({ data: { waiting: 2 } });
+      expect(execute).toHaveBeenCalledTimes(2);
+    },
+  );
 });

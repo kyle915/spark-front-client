@@ -377,6 +377,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       if (me) void refreshRememberedLogo(me.uuid);
     } catch (err) {
+      // That sign-in has ended, or someone else is signed in now: the refusal
+      // of the last person must not sign them out. A renewed sign-in has a new
+      // token but keeps its refresh token.
+      const sameSession =
+        safeGetItem("@token") === expectedToken ||
+        (hydrated.refreshToken !== null &&
+          safeGetItem("@refreshToken") === hydrated.refreshToken);
+      if (!sameSession) return;
       const error = err as Error;
       console.error("Error loading user from storage:", error.message);
       // A dropped connection, a page left mid-load or a server hiccup says

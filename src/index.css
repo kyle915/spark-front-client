@@ -1347,6 +1347,8 @@ a.spark-upcoming-row:focus-visible {
   border: 0;
   box-shadow: none;
   padding: 0;
+  /* The card is gone at once; it does not fade out while the page opens. */
+  transition: none;
 }
 .spark-panel-title {
   margin: 0;

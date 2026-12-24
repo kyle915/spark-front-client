@@ -31,7 +31,7 @@ const OTHER_BRAND_SHIFT = {
   ],
 };
 
-async function openStaff(page: Page) {
+async function openStaff(page: Page, beforeOpening = async () => {}) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedSparkSession(page, {
     appearance: "light",
@@ -44,6 +44,7 @@ async function openStaff(page: Page) {
       ? route.fulfill({ json: { data: OTHER_BRAND_SHIFT } })
       : route.fallback(),
   );
+  await beforeOpening();
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("dashboard-control-row")).toBeVisible({ timeout: 20_000 });
 }
@@ -68,18 +69,18 @@ test("no other brand's work is on a shared screen or on paper", async ({ page })
 
 test("Export waits for the figures, then copies them", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openStaff(page);
-  // Nothing has been scrolled, so the results have not loaded. Hold them back.
   let release = () => {};
   const held = new Promise<void>((done) => {
     release = done;
   });
-  await page.route(/graphql/, async (route) => {
-    if (/ProgramPerformanceStageQuery|ClientHomeOverviewQuery/.test(route.request().postData() ?? "")) {
-      await held;
-    }
-    return route.fallback();
-  });
+  await openStaff(page, () =>
+    page.route(/graphql/, async (route) => {
+      if (/ProgramPerformanceStageQuery|ClientHomeOverviewQuery/.test(route.request().postData() ?? "")) {
+        await held;
+      }
+      return route.fallback();
+    }),
+  );
   await page.getByRole("button", { name: "Export" }).click();
   const item = (name: string) => page.getByRole("menuitem", { name, exact: true });
   await expect(page.getByText("Loading results", { exact: true })).toBeVisible();
