@@ -240,19 +240,16 @@ function Connections() {
                           </span>
                         </div>
                         <div
-                          className="h-[2px] w-full overflow-hidden rounded-full"
-                          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+                          className="spark-bar"
+                         
                           aria-hidden="true"
                         >
                           <div
-                            className="h-full origin-left rounded-full"
-                            style={{
-                              background:
+                            className="origin-left"
+                            style={{ background:
                                 row.errorsLast30Days > 0 && row.errorRatePct >= 25
                                   ? "var(--spark-flag-ink, #ef5a2a)"
-                                  : "var(--spark-lime)",
-                              transform: `scaleX(${Math.max(0.02, Math.min(1, row.callShareRatio))})`,
-                            }}
+                                  : "var(--spark-lime)", transform: `scaleX(${Math.max(0.02, Math.min(1, row.callShareRatio))})` }}
                           />
                         </div>
                       </div>
@@ -307,7 +304,6 @@ export default function SparkAiConnector() {
     <Layout>
       <div className="space-y-6 max-w-4xl">
         <SparkPageHeader
-          eyebrow="Integrations & Data Portability"
           title={viewOnly ? "AI connector" : "AI connector, data sync & webhooks"}
           support={
             viewOnly

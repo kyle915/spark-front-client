@@ -16,7 +16,7 @@ describe("recap paper selected program chip", () => {
 
   it("uses a green selected treatment scoped to recap paper", () => {
     expect(css).toContain(".recap-doc .recap-program-chip.is-selected");
-    expect(css).toContain("background: #d9efb8");
+    expect(css).toContain("background: #e8f2ec");
     expect(css).not.toMatch(/\.spark-sidebar \.recap-program-chip/);
   });
 });

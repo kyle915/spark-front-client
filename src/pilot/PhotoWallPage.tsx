@@ -779,7 +779,7 @@ const PhotoWallBody: React.FC<{
                 Share Curated Album
               </span>
               <span
-                className="mono text-xs px-2 py-0.5 rounded-full tab-num"
+                className="mono text-xs px-2 py-0.5 rounded-md tab-num"
                 style={{
                   background: "var(--spark-surface-2)",
                   color: "var(--spark-text-meta)",
@@ -868,7 +868,7 @@ const PhotoWallBody: React.FC<{
         >
           <div className="flex items-center gap-2 flex-wrap">
             <span
-              className="mono text-xs font-semibold px-2.5 py-1 rounded-full tab-num"
+              className="mono text-xs font-semibold px-2.5 py-1 rounded-md tab-num"
               style={{
                 background:
                   selectedPhotos.length > 0
@@ -1039,7 +1039,7 @@ const PhotoWallBody: React.FC<{
                             }
                           : {
                               background: "rgba(15, 19, 16, 0.72)",
-                              color: "#f6f6f2",
+                              color: "#ffffff",
                               border: "1px solid rgba(255, 255, 255, 0.35)",
                               backdropFilter: "blur(6px)",
                             }
@@ -1069,7 +1069,7 @@ const PhotoWallBody: React.FC<{
                         />
                       </div>
                     ) : null}
-                    <LikeBurst active={photo.isPinned} className="rounded-full">
+                    <LikeBurst active={photo.isPinned} className="rounded-md">
                       <CanEdit>
                       <button
                         type="button"
@@ -1086,15 +1086,15 @@ const PhotoWallBody: React.FC<{
                         }
                         className={
                           photo.isPinned
-                            ? "spark-btn-primary !px-2.5 !py-1 !rounded-full !text-xs font-semibold opacity-100"
-                            : "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer disabled:opacity-60 active:scale-[0.97] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100"
+                            ? "spark-btn-primary !px-2.5 !py-1 !rounded-md !text-xs font-semibold opacity-100"
+                            : "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer disabled:opacity-60 active:scale-[0.97] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100"
                         }
                         style={
                           photo.isPinned
                             ? undefined
                             : {
                                 background: "rgba(15, 19, 16, 0.78)",
-                                color: "#f6f6f2",
+                                color: "#ffffff",
                                 border: "1px solid rgba(255, 255, 255, 0.24)",
                                 backdropFilter: "blur(6px)",
                               }

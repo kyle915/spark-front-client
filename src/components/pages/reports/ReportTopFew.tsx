@@ -63,7 +63,7 @@ const Guard: React.FC<{ children: ReactNode }> = ({ children }) => (
   <ErrorBoundary fallback={null}>
     <Suspense
       fallback={
-        <div className="min-h-[240px] spark-skeleton-bar rounded-[12px]" aria-hidden="true" />
+        <div className="min-h-[240px] spark-skeleton-bar rounded-md" aria-hidden="true" />
       }
     >
       {children}

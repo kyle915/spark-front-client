@@ -141,10 +141,8 @@ type Props = {
 
 const btnStyle: React.CSSProperties = {
   fontSize: 12,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
   padding: "3px 8px",
-  borderRadius: 6,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid var(--spark-border)",
   background: "transparent",
   color: "var(--spark-text-secondary)",
@@ -331,7 +329,7 @@ const AdminPunchControls: React.FC<Props> = ({
         style={{
           minWidth: 220,
           padding: 8,
-          borderRadius: 8,
+          borderRadius: "var(--spark-radius-control)",
           border: "1px solid var(--spark-border)",
           background: "var(--spark-surface-2)",
           boxShadow: "var(--spark-elev-1)",
@@ -339,16 +337,16 @@ const AdminPunchControls: React.FC<Props> = ({
       >
         <span
           className="mono text-xs"
-          style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
+          style={{ color: "var(--spark-text-meta)" }}
         >
-          {title.toUpperCase()}
+          {title}
           {venueZoneBadge ? ` · ${venueZoneBadge} (venue time)` : ""}
         </span>
         <input
           type="datetime-local"
           value={clockTime}
           onChange={(e) => setClockTime(e.target.value)}
-          className="text-xs px-2.5 py-1 rounded-[8px]"
+          className="text-xs px-2.5 py-1 rounded-md"
           style={{
             minHeight: 32,
             background: "var(--spark-field-bg, var(--spark-surface))",
@@ -361,7 +359,7 @@ const AdminPunchControls: React.FC<Props> = ({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note (optional)"
-          className="text-xs px-2.5 py-1 rounded-[8px]"
+          className="text-xs px-2.5 py-1 rounded-md"
           style={{
             minHeight: 32,
             background: "var(--spark-field-bg, var(--spark-surface))",

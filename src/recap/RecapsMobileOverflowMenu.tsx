@@ -88,7 +88,7 @@ export function RecapsMobileOverflowMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="More recap actions"
-        className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+        className="rounded-md px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
         style={
           open ||
           sortKey !== "date-desc" ||
@@ -120,9 +120,8 @@ export function RecapsMobileOverflowMenu({
           }}
         >
           <span
-            className="mono text-xs uppercase px-2.5 pt-1 pb-0.5"
+            className="mono text-xs px-2.5 pt-1 pb-0.5"
             style={{
-              letterSpacing: "0.12em",
               color: "var(--spark-text-meta)",
             }}
           >
@@ -170,9 +169,8 @@ export function RecapsMobileOverflowMenu({
             }}
           />
           <span
-            className="mono text-xs uppercase px-2.5 pt-0.5 pb-0.5"
+            className="mono text-xs px-2.5 pt-0.5 pb-0.5"
             style={{
-              letterSpacing: "0.12em",
               color: "var(--spark-text-meta)",
             }}
           >
@@ -222,9 +220,8 @@ export function RecapsMobileOverflowMenu({
                   }}
                 />
                 <span
-                  className="mono text-xs uppercase px-2.5 pt-0.5 pb-0.5"
+                  className="mono text-xs px-2.5 pt-0.5 pb-0.5"
                   style={{
-                    letterSpacing: "0.12em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
@@ -296,9 +293,8 @@ export function RecapsMobileOverflowMenu({
             }}
           />
           <span
-            className="mono text-xs uppercase px-2.5 pt-1 pb-0.5"
+            className="mono text-xs px-2.5 pt-1 pb-0.5"
             style={{
-              letterSpacing: "0.12em",
               color: "var(--spark-text-meta)",
             }}
           >
@@ -358,9 +354,8 @@ export function RecapsMobileOverflowMenu({
             }}
           />
           <span
-            className="mono text-xs uppercase px-2.5 pt-0.5 pb-0.5"
+            className="mono text-xs px-2.5 pt-0.5 pb-0.5"
             style={{
-              letterSpacing: "0.12em",
               color: "var(--spark-text-meta)",
             }}
           >

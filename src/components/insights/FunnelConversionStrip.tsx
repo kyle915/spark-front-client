@@ -28,7 +28,7 @@ export const FunnelConversionStrip: React.FC<FunnelConversionStripProps> = ({
 
   const step = (label: string, value: number) => (
     <div
-      className="flex-1 min-w-[100px] rounded-[10px] px-3 py-2.5"
+      className="flex-1 min-w-[100px] rounded-md px-3 py-2.5"
       style={{
         background: "var(--spark-surface-2)",
         border: "1px solid var(--spark-hairline, var(--spark-border))",

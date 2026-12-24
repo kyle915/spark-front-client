@@ -209,7 +209,6 @@ const RetailerForm = ({
       </div>
 
       <SparkPageHeader
-        eyebrow="Catalogs"
         title={isEdit ? "Edit Retailer" : "Create Retailer"}
         support={
           isEdit
@@ -390,7 +389,7 @@ export function RetailersPage({
             aria-hidden="true"
           />
           <input
-            className="spark-input text-xs rounded-[8px] pl-8 pr-3 py-2 w-full"
+            className="spark-input text-xs rounded-md pl-8 pr-3 py-2 w-full"
             placeholder="Search retailers…"
             value={rawQ}
             onChange={(e) => {
@@ -438,7 +437,6 @@ export const RetailersList = () => {
   return (
     <Layout>
       <SparkPageHeader
-        eyebrow="Catalogs"
         title="Retailers"
         support="Manage retail store accounts, contacts, and addresses for this workspace."
         className="mb-4"

@@ -5,6 +5,8 @@ import type { TenantActivationBreakdownQuery as TenantActivationBreakdownQueryTy
 import { computeStackedMixSegments } from "@/components/insights/pacingAndFunnelMath";
 import { CountReel } from "@/motion/CountReel";
 import { useFoldNumber } from "@/shared/foldOnPhone";
+import { SectionFinding } from "@/components/pages/reports/SectionFinding";
+import { mixFinding } from "@/components/pages/reports/sectionFindings";
 
 /** Steps of ink, dark to light. Orange would read as something to act on. */
 const BUCKET_COLORS: Record<string, string> = {
@@ -33,6 +35,12 @@ export const ActivationBreakdownView: React.FC<{
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div>
           <h2 className="spark-section-title" data-fold-title>By activation type</h2>
+          <SectionFinding
+            text={mixFinding(
+              segments.map((s) => ({ label: s.label, value: s.count })),
+              "activation",
+            )}
+          />
           <p className="spark-section-note tab-num">
             Confirmed &amp; completed · {rangeLabel}
           </p>
@@ -45,9 +53,9 @@ export const ActivationBreakdownView: React.FC<{
         </p>
       </div>
 
-      {/* Single segmented 100% stacked bar (GPU scaleX fills) */}
+      {/* One bar in parts */}
       <div
-        className="relative h-3.5 w-full rounded-full overflow-hidden bg-spark-surface-2"
+        className="spark-bar relative w-full"
         aria-label={`Activation mix across ${total} activations`}
       >
         {(() => {

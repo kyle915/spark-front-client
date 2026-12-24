@@ -69,6 +69,9 @@ export const unitsPerHourText = (r: EfficiencyRow): string =>
 export const unitsSoldText = (r: EfficiencyRow): string =>
   r.sold.toLocaleString("en-US");
 
+/** Fewer demos than this are too thin to call best. */
+export const LEAST_DEMOS = 2;
+
 /**
  * The slice with the best units-per-hour, ignoring slices too thin to trust
  * (fewer than `minRecaps` activations). Falls back to samples per hour when
@@ -76,7 +79,7 @@ export const unitsSoldText = (r: EfficiencyRow): string =>
  */
 export const bestSlice = (
   rows: readonly EfficiencyRow[],
-  minRecaps = 2,
+  minRecaps = LEAST_DEMOS,
 ): EfficiencyRow | null => {
   const solid = rows
     .map(cleanRates)
@@ -88,6 +91,17 @@ export const bestSlice = (
   const key = (r: EfficiencyRow) =>
     bySold.length > 0 ? (r.unitsPerHour ?? 0) : (r.samplesPerHour ?? 0);
   return [...pool].sort((a, b) => key(b) - key(a))[0];
+};
+
+/**
+ * The same sentence with its rule in front: "Among days and times with 2 or more
+ * demos, Saturdays and midday shifts sell the most per hour."
+ */
+export const amongEnoughDemos = (sentence: string, what: string): string => {
+  const said = /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(sentence)
+    ? sentence
+    : sentence.charAt(0).toLowerCase() + sentence.slice(1);
+  return `Among ${what} with ${LEAST_DEMOS} or more demos, ${said}`;
 };
 
 /** "Saturdays in the afternoon sell the most per hour." — or null. */
@@ -126,4 +140,40 @@ export const efficiencyHeadline = (
   if (day) return line(day, daySold);
   if (part) return line(part, partSold);
   return null;
+};
+
+export type BestSlice = { row: EfficiencyRow; figure: string };
+
+/** Units sold a demo, the figure to rank by when no shift has clocked hours. */
+type WithPerDemo = EfficiencyRow & { avgUnitsPerVisit?: number | null };
+
+/**
+ * The answer to "which one is best", picked by the same rule as the headline
+ * and printed the way the table prints it. Null when two share the lead.
+ */
+export const bestAnswer = (
+  rows: readonly WithPerDemo[],
+  hasHours: boolean,
+): BestSlice | null => {
+  if (rows.length < 2) return null;
+  if (hasHours) {
+    const row = bestSlice(rows);
+    if (!row) return null;
+    const byUnits = (row.unitsPerHour ?? 0) > 0;
+    const text = byUnits ? unitsPerHourText : samplesPerHourText;
+    const tied = rows.some(
+      (r) => r.label !== row.label && r.recaps >= LEAST_DEMOS && r.hours > 0 && text(r) === text(row),
+    );
+    return tied
+      ? null
+      : { row, figure: `${text(row)} ${byUnits ? "units sold" : "samples"} per staffed hour` };
+  }
+  const solid = rows.filter((r) => r.recaps >= LEAST_DEMOS && (r.avgUnitsPerVisit ?? 0) > 0);
+  if (solid.length === 0) return null;
+  const row = solid.reduce((a, b) =>
+    (b.avgUnitsPerVisit ?? 0) > (a.avgUnitsPerVisit ?? 0) ? b : a,
+  );
+  const text = (r: WithPerDemo) => (r.avgUnitsPerVisit ?? 0).toFixed(1);
+  if (solid.some((r) => r.label !== row.label && text(r) === text(row))) return null;
+  return { row, figure: `${text(row)} units sold per demo` };
 };

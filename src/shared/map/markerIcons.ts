@@ -9,7 +9,7 @@ import type { CoverageClass } from "./accountCoverage";
  * carries its own white edge and dark keyline so it reads on the light and
  * the dark map alike.
  */
-export const PIN_INK = "#14160f";
+export const PIN_INK = "#171a1c";
 const KEYLINE = "rgba(20,22,15,0.7)";
 
 export function svgDataUrl(svg: string): string {

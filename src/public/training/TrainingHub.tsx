@@ -155,7 +155,7 @@ type HubTab = "guide" | "faqs" | "check";
 type HubSection = "guide" | "resources" | "faqs" | "quiz";
 
 const STUDIO_INPUT_CLASS =
-  "spark-input w-full min-h-[44px] px-3 py-2.5 text-[14.5px] rounded-[8px] box-border";
+  "spark-input w-full min-h-[44px] px-3 py-2.5 text-[14.5px] rounded-md box-border";
 
 function trainingInputStyle(
   theme: TrainingHubTheme,
@@ -308,11 +308,11 @@ export function BaVerifiedCredentialCard({
   const expiresLabel = formatCredentialDate(expiresAt);
   const hasScore =
     scoreCorrect != null && scoreTotal != null && scoreTotal > 0;
-  const verifyInk = dark ? "#86efac" : "#2b4c08";
-  const verifyBg = dark ? "rgba(22, 163, 74, 0.16)" : "#ebf3e1";
+  const verifyInk = dark ? "#86efac" : "#17683e";
+  const verifyBg = dark ? "rgba(22, 163, 74, 0.16)" : "#e8f2ec";
   const verifyBorder = dark
     ? "rgba(134, 239, 172, 0.34)"
-    : "rgba(43, 76, 8, 0.24)";
+    : "rgba(23, 104, 62, 0.24)";
   const shortCode = credentialId
     ? credentialId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase()
     : "";
@@ -324,11 +324,11 @@ export function BaVerifiedCredentialCard({
       style={{
         border: `1.5px solid ${verifyBorder}`,
         background: theme.cardBg,
-        borderRadius: dark ? 2 : 16,
+        borderRadius: dark ? 2 : "var(--spark-radius-control)",
         overflow: "hidden",
         boxShadow: dark
           ? "0 10px 28px rgba(0, 0, 0, 0.35)"
-          : "0 2px 12px rgba(20, 22, 15, 0.05)",
+          : "0 2px 12px rgba(23, 26, 28, 0.05)",
       }}
     >
       <div
@@ -351,8 +351,6 @@ export function BaVerifiedCredentialCard({
             fontFamily: MONO,
             fontSize: 12,
             fontWeight: 700,
-            letterSpacing: "0.14em",
-            textTransform: "uppercase",
             color: verifyInk,
           }}
         >
@@ -364,8 +362,6 @@ export function BaVerifiedCredentialCard({
             fontFamily: MONO,
             fontSize: 12,
             fontWeight: 700,
-            letterSpacing: "0.1em",
-            textTransform: "uppercase",
             color: verifyInk,
           }}
         >
@@ -388,8 +384,6 @@ export function BaVerifiedCredentialCard({
             style={{
               fontFamily: MONO,
               fontSize: 12,
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
               color: theme.muted,
               marginBottom: 4,
             }}
@@ -476,8 +470,6 @@ export function BaVerifiedCredentialCard({
           flexWrap: "wrap",
           fontFamily: MONO,
           fontSize: 12,
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
           color: theme.muted,
         }}
       >
@@ -507,7 +499,7 @@ function ResourceCard({
         listStyle: "none",
         border: `1px solid ${theme.cardBorder}`,
         background: theme.cardBg,
-        borderRadius: theme.isLiquidDeath ? 0 : 14,
+        borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
         overflow: "hidden",
         display: "flex",
         flexDirection: "column",
@@ -532,9 +524,7 @@ function ResourceCard({
             style={{
               fontFamily: MONO,
               fontSize: 12,
-              letterSpacing: "0.12em",
               color: theme.muted,
-              textTransform: "uppercase",
               marginBottom: 8,
               display: "flex",
               gap: 10,
@@ -583,12 +573,10 @@ function ResourceCard({
               style={{
                 fontFamily: MONO,
                 fontSize: 12,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
                 color: theme.buttonColor,
                 background: theme.buttonBg,
                 border: "none",
-                borderRadius: theme.isLiquidDeath ? 0 : 10,
+                borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                 padding: "11px 18px",
                 cursor: "pointer",
                 minHeight: 44,
@@ -606,12 +594,10 @@ function ResourceCard({
               style={{
                 fontFamily: MONO,
                 fontSize: 12,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
                 color: theme.buttonColor,
                 background: theme.videoButtonBg,
                 border: "none",
-                borderRadius: theme.isLiquidDeath ? 0 : 10,
+                borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                 padding: "11px 18px",
                 cursor: "pointer",
                 minHeight: 44,
@@ -1146,29 +1132,29 @@ export default function TrainingHub() {
         <header style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div
             className="skeleton-block"
-            style={{ height: 12, width: 168, borderRadius: 6 }}
+            style={{ height: 12, width: 168, borderRadius: "var(--spark-radius-control)" }}
           />
           <div
             className="skeleton-block"
-            style={{ height: 38, width: "min(72%, 380px)", borderRadius: 10 }}
+            style={{ height: 38, width: "min(72%, 380px)", borderRadius: "var(--spark-radius-control)" }}
           />
           <div
             className="skeleton-block"
-            style={{ height: 16, width: "min(56%, 280px)", borderRadius: 6 }}
+            style={{ height: 16, width: "min(56%, 280px)", borderRadius: "var(--spark-radius-control)" }}
           />
         </header>
         <div style={{ display: "flex", gap: 8 }}>
           <div
             className="skeleton-block"
-            style={{ height: 40, width: 118, borderRadius: 10 }}
+            style={{ height: 40, width: 118, borderRadius: "var(--spark-radius-control)" }}
           />
           <div
             className="skeleton-block"
-            style={{ height: 40, width: 146, borderRadius: 10 }}
+            style={{ height: 40, width: 146, borderRadius: "var(--spark-radius-control)" }}
           />
           <div
             className="skeleton-block"
-            style={{ height: 40, width: 158, borderRadius: 10 }}
+            style={{ height: 40, width: 158, borderRadius: "var(--spark-radius-control)" }}
           />
         </div>
         {[0, 1, 2].map((i) => (
@@ -1177,7 +1163,7 @@ export default function TrainingHub() {
             style={{
               border: `1px solid ${theme.cardBorder}`,
               background: theme.cardBg,
-              borderRadius: theme.isLiquidDeath ? 0 : 14,
+              borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
               padding: 18,
               display: "flex",
               flexDirection: "column",
@@ -1186,15 +1172,15 @@ export default function TrainingHub() {
           >
             <div
               className="skeleton-block"
-              style={{ height: 18, width: "42%", borderRadius: 6 }}
+              style={{ height: 18, width: "42%", borderRadius: "var(--spark-radius-control)" }}
             />
             <div
               className="skeleton-block"
-              style={{ height: 14, width: "86%", borderRadius: 6 }}
+              style={{ height: 14, width: "86%", borderRadius: "var(--spark-radius-control)" }}
             />
             <div
               className="skeleton-block"
-              style={{ height: 14, width: "68%", borderRadius: 6 }}
+              style={{ height: 14, width: "68%", borderRadius: "var(--spark-radius-control)" }}
             />
           </div>
         ))}
@@ -1314,7 +1300,7 @@ export default function TrainingHub() {
   const cardSurface: CSSProperties = {
     border: `1px solid ${theme.cardBorder}`,
     background: theme.cardBg,
-    borderRadius: theme.isLiquidDeath ? 0 : 14,
+    borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
     padding: "18px 18px",
   };
 
@@ -1326,7 +1312,7 @@ export default function TrainingHub() {
           style={{
             marginTop: 16,
             padding: "10px 14px",
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             background: "rgba(180, 83, 9, 0.12)",
             border: "1px solid rgba(180, 83, 9, 0.35)",
             color: theme.text,
@@ -1346,7 +1332,7 @@ export default function TrainingHub() {
               background: "transparent",
               border: "1px solid rgba(180, 83, 9, 0.45)",
               color: theme.text,
-              borderRadius: 8,
+              borderRadius: "var(--spark-radius-control)",
               padding: "4px 10px",
               fontSize: 12,
               fontWeight: 600,
@@ -1372,7 +1358,7 @@ export default function TrainingHub() {
                 gap: 6,
                 minHeight: 40,
                 padding: "8px 14px",
-                borderRadius: theme.isLiquidDeath ? 0 : 999,
+                borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                 border: `1px solid ${theme.cardBorder}`,
                 background: theme.cardBg,
                 color: theme.text,
@@ -1408,9 +1394,9 @@ export default function TrainingHub() {
                   width: 44,
                   height: 44,
                   objectFit: "contain",
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   padding: 6,
-                  background: logoPlate === "dark" ? "#0A0B0D" : "#fff",
+                  background: logoPlate === "dark" ? "#111415" : "#fff",
                   border: `1px solid ${theme.cardBorder}`,
                 }}
               />
@@ -1419,8 +1405,6 @@ export default function TrainingHub() {
               style={{
                 fontFamily: MONO,
                 fontSize: 12,
-                letterSpacing: "0.16em",
-                textTransform: "uppercase",
                 color: theme.accent,
               }}
             >
@@ -1436,10 +1420,8 @@ export default function TrainingHub() {
                   fontFamily: MONO,
                   fontSize: 12,
                   fontWeight: 700,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
                   padding: "5px 11px",
-                  borderRadius: 999,
+                  borderRadius: "var(--spark-radius-control)",
                   background: "rgba(22, 163, 74, 0.16)",
                   color: theme.isLiquidDeath ? "#86efac" : "#15803d",
                   border: "1px solid rgba(22, 163, 74, 0.4)",
@@ -1499,7 +1481,7 @@ export default function TrainingHub() {
           padding: "10px 18px 0",
           background: theme.isLiquidDeath
             ? "rgba(10, 10, 10, 0.94)"
-            : "rgba(246, 246, 242, 0.94)",
+            : "rgba(255, 255, 255, 0.94)",
           backdropFilter: "blur(8px)",
           borderBottom: `1px solid ${theme.cardBorder}`,
         }}
@@ -1532,11 +1514,9 @@ export default function TrainingHub() {
                   fontFamily: MONO,
                   fontSize: 12,
                   fontWeight: 700,
-                  letterSpacing: "0.05em",
-                  textTransform: "uppercase",
                   padding: "8px 12px",
                   minHeight: 40,
-                  borderRadius: theme.isLiquidDeath ? 0 : 8,
+                  borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                   border: `1px solid ${active ? theme.accent : theme.cardBorder}`,
                   background: active ? theme.buttonBg : theme.cardBg,
                   color: active ? theme.buttonColor : theme.text,
@@ -1554,7 +1534,7 @@ export default function TrainingHub() {
                       alignItems: "center",
                       gap: 3,
                       padding: "2px 6px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       fontSize: 12,
                       fontWeight: 700,
                       background: active
@@ -1580,14 +1560,14 @@ export default function TrainingHub() {
                     style={{
                       fontSize: 12,
                       padding: "1px 6px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       background: active
                         ? theme.isLiquidDeath
                           ? "rgba(10, 10, 10, 0.14)"
                           : "rgba(255, 255, 255, 0.18)"
                         : theme.isLiquidDeath
                           ? "rgba(244, 239, 227, 0.1)"
-                          : "rgba(20, 22, 15, 0.07)",
+                          : "rgba(23, 26, 28, 0.07)",
                       color: active ? theme.buttonColor : theme.muted,
                     }}
                   >
@@ -1605,7 +1585,7 @@ export default function TrainingHub() {
             width: "100%",
             background: theme.isLiquidDeath
               ? "rgba(244, 239, 227, 0.1)"
-              : "rgba(20, 22, 15, 0.08)",
+              : "rgba(23, 26, 28, 0.08)",
             overflow: "hidden",
           }}
         >
@@ -1661,7 +1641,7 @@ export default function TrainingHub() {
                       fontSize: 12,
                       fontWeight: 700,
                       padding: "4px 10px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       border: `1px solid ${theme.cardBorder}`,
                       color: theme.accent,
                     }}
@@ -1712,10 +1692,8 @@ export default function TrainingHub() {
                     fontFamily: MONO,
                     fontSize: 12,
                     fontWeight: 700,
-                    letterSpacing: "0.08em",
-                    textTransform: "uppercase",
                     padding: "4px 10px",
-                    borderRadius: 999,
+                    borderRadius: "var(--spark-radius-control)",
                     border: `1px solid ${theme.cardBorder}`,
                     color: theme.accent,
                   }}
@@ -1730,7 +1708,7 @@ export default function TrainingHub() {
                 aria-label="Open full-size Ideal Tasting Table Setup photo"
                 style={{
                   display: "block",
-                  borderRadius: theme.isLiquidDeath ? 0 : 12,
+                  borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                   overflow: "hidden",
                   border: `1px solid ${theme.cardBorder}`,
                   textDecoration: "none",
@@ -1835,7 +1813,7 @@ export default function TrainingHub() {
                 <div
                   style={{
                     border: `1px dashed ${theme.cardBorder}`,
-                    borderRadius: theme.isLiquidDeath ? 0 : 10,
+                    borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                     padding: "14px 14px",
                     display: "flex",
                     alignItems: "center",
@@ -1855,13 +1833,11 @@ export default function TrainingHub() {
                       fontFamily: MONO,
                       fontSize: 12,
                       fontWeight: 700,
-                      letterSpacing: "0.06em",
-                      textTransform: "uppercase",
                       padding: "8px 12px",
                       minHeight: 38,
-                      borderRadius: theme.isLiquidDeath ? 0 : 8,
+                      borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                       border: `1px solid ${theme.cardBorder}`,
-                      background: theme.isLiquidDeath ? "#1a1918" : "#f6f6f2",
+                      background: theme.isLiquidDeath ? "#1a1918" : "#f2f4f4",
                       color: theme.text,
                       cursor: "pointer",
                     }}
@@ -1882,7 +1858,7 @@ export default function TrainingHub() {
                       key={sku.id}
                       style={{
                         border: `1px solid ${theme.cardBorder}`,
-                        borderRadius: theme.isLiquidDeath ? 0 : 10,
+                        borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                         padding: 12,
                         display: "flex",
                         gap: 10,
@@ -1897,7 +1873,7 @@ export default function TrainingHub() {
                             width: 44,
                             height: 44,
                             objectFit: "contain",
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             flexShrink: 0,
                             background: "#fff",
                             padding: 2,
@@ -1914,7 +1890,6 @@ export default function TrainingHub() {
                               fontFamily: MONO,
                               fontSize: 12,
                               color: theme.muted,
-                              textTransform: "uppercase",
                               marginTop: 2,
                             }}
                           >
@@ -2006,12 +1981,10 @@ export default function TrainingHub() {
                 style={{
                   fontFamily: MONO,
                   fontSize: 12,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
                   color: theme.buttonColor,
                   background: theme.buttonBg,
                   border: "none",
-                  borderRadius: theme.isLiquidDeath ? 0 : 10,
+                  borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                   padding: "11px 16px",
                   cursor: "pointer",
                   minHeight: 44,
@@ -2065,12 +2038,10 @@ export default function TrainingHub() {
                   style={{
                     fontFamily: MONO,
                     fontSize: 12,
-                    letterSpacing: "0.1em",
-                    textTransform: "uppercase",
                     color: theme.buttonColor,
                     background: theme.buttonBg,
                     border: "none",
-                    borderRadius: theme.isLiquidDeath ? 0 : 10,
+                    borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                     padding: "11px 18px",
                     minHeight: 44,
                     cursor: qaBusy ? "wait" : "pointer",
@@ -2126,12 +2097,10 @@ export default function TrainingHub() {
                         style={{
                           fontFamily: MONO,
                           fontSize: 12,
-                          letterSpacing: "0.08em",
-                          textTransform: "uppercase",
                           background: "#b91c1c",
                           color: "#ffffff",
                           border: "none",
-                          borderRadius: theme.isLiquidDeath ? 0 : 10,
+                          borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                           padding: "9px 14px",
                           cursor: "pointer",
                         }}
@@ -2159,12 +2128,10 @@ export default function TrainingHub() {
                           gap: 6,
                           fontFamily: MONO,
                           fontSize: 12,
-                          letterSpacing: "0.08em",
-                          textTransform: "uppercase",
                           color: theme.buttonColor,
                           background: theme.buttonBg,
                           border: "none",
-                          borderRadius: theme.isLiquidDeath ? 0 : 10,
+                          borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                           padding: "9px 14px",
                           minHeight: 40,
                           cursor: "pointer",
@@ -2178,7 +2145,7 @@ export default function TrainingHub() {
                   {pitchCoach.turns.length > 0 ? (
                     <div
                       style={{
-                        borderRadius: 10,
+                        borderRadius: "var(--spark-radius-control)",
                         border: `1px solid ${theme.cardBorder}`,
                         padding: "8px 10px",
                         display: "flex",
@@ -2209,9 +2176,9 @@ export default function TrainingHub() {
                   style={{
                     marginTop: 12,
                     padding: "12px 14px",
-                    borderRadius: theme.isLiquidDeath ? 4 : 10,
+                    borderRadius: theme.isLiquidDeath ? 4 : "var(--spark-radius-control)",
                     border: `1px solid ${theme.cardBorder}`,
-                    background: theme.isLiquidDeath ? "#141414" : "#fafaf8",
+                    background: theme.isLiquidDeath ? "#141414" : "#f8f9f9",
                   }}
                 >
                   <div style={{ fontSize: 12, color: theme.muted, marginBottom: 4 }}>
@@ -2285,7 +2252,7 @@ export default function TrainingHub() {
                 <div
                   style={{
                     border: `1px dashed ${theme.cardBorder}`,
-                    borderRadius: theme.isLiquidDeath ? 0 : 10,
+                    borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                     padding: "14px 14px",
                     display: "flex",
                     alignItems: "center",
@@ -2305,13 +2272,11 @@ export default function TrainingHub() {
                       fontFamily: MONO,
                       fontSize: 12,
                       fontWeight: 700,
-                      letterSpacing: "0.06em",
-                      textTransform: "uppercase",
                       padding: "8px 12px",
                       minHeight: 38,
-                      borderRadius: theme.isLiquidDeath ? 0 : 8,
+                      borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                       border: `1px solid ${theme.cardBorder}`,
-                      background: theme.isLiquidDeath ? "#1a1918" : "#f6f6f2",
+                      background: theme.isLiquidDeath ? "#1a1918" : "#f2f4f4",
                       color: theme.text,
                       cursor: "pointer",
                     }}
@@ -2326,7 +2291,7 @@ export default function TrainingHub() {
                       key={`${idx}-${faq.question.slice(0, 24)}`}
                       style={{
                         border: `1px solid ${theme.cardBorder}`,
-                        borderRadius: theme.isLiquidDeath ? 0 : 10,
+                        borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                         padding: "12px 14px",
                       }}
                     >
@@ -2405,7 +2370,7 @@ export default function TrainingHub() {
                   fontSize: 12,
                   minHeight: 44,
                   padding: "8px 12px",
-                  borderRadius: 8,
+                  borderRadius: "var(--spark-radius-control)",
                   border: `1px solid ${theme.cardBorder}`,
                   background: "transparent",
                   color: theme.text,
@@ -2503,13 +2468,13 @@ export default function TrainingHub() {
                 style={{
                   marginTop: 12,
                   padding: "10px 12px",
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   border: `1px solid ${baStatus.certified ? "rgba(22,163,74,0.45)" : theme.cardBorder}`,
                   background: baStatus.certified
                     ? "rgba(22, 163, 74, 0.12)"
                     : theme.isLiquidDeath
                       ? "#141414"
-                      : "#fafaf8",
+                      : "#f8f9f9",
                   fontSize: 13.5,
                 }}
               >
@@ -2557,7 +2522,7 @@ export default function TrainingHub() {
                             : "rgba(239,68,68,0.5)"
                           : theme.cardBorder
                       }`,
-                      borderRadius: theme.isLiquidDeath ? 0 : 12,
+                      borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                       padding: 14,
                       margin: 0,
                     }}
@@ -2576,7 +2541,7 @@ export default function TrainingHub() {
                               alignItems: "center",
                               gap: 10,
                               padding: "10px 12px",
-                              borderRadius: 10,
+                              borderRadius: "var(--spark-radius-control)",
                               border: `1px solid ${selected ? theme.accent : theme.cardBorder}`,
                               cursor: "pointer",
                               fontSize: 14,
@@ -2630,7 +2595,7 @@ export default function TrainingHub() {
                     alignItems: "flex-start",
                     gap: 10,
                     padding: "12px 14px",
-                    borderRadius: 10,
+                    borderRadius: "var(--spark-radius-control)",
                     border: `1px solid ${theme.cardBorder}`,
                     fontSize: 13.5,
                     lineHeight: 1.5,
@@ -2660,7 +2625,7 @@ export default function TrainingHub() {
                   role="status"
                   style={{
                     padding: "12px 14px",
-                    borderRadius: 10,
+                    borderRadius: "var(--spark-radius-control)",
                     border: `1px solid ${quizResult.passed ? "rgba(22,163,74,0.5)" : "rgba(234,88,12,0.5)"}`,
                     background: quizResult.passed
                       ? "rgba(22,163,74,0.12)"
@@ -2688,12 +2653,10 @@ export default function TrainingHub() {
                 style={{
                   fontFamily: MONO,
                   fontSize: 12.5,
-                  letterSpacing: "0.12em",
-                  textTransform: "uppercase",
                   color: theme.buttonColor,
                   background: theme.buttonBg,
                   border: "none",
-                  borderRadius: theme.isLiquidDeath ? 0 : 10,
+                  borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                   padding: "13px 20px",
                   minHeight: 46,
                   cursor: quizBusy ? "wait" : "pointer",
@@ -2736,7 +2699,7 @@ export default function TrainingHub() {
                       justifyContent: "space-between",
                       gap: 10,
                       padding: "8px 11px",
-                      borderRadius: 10,
+                      borderRadius: "var(--spark-radius-control)",
                       border: `1px solid ${theme.cardBorder}`,
                       fontSize: 13,
                       flexWrap: "wrap",
@@ -2746,7 +2709,7 @@ export default function TrainingHub() {
                       <strong>{doc.title}</strong> ({doc.docTypeLabel})
                       {doc.expiresOn ? ` · exp ${doc.expiresOn}` : ""}
                     </span>
-                    <span style={{ fontFamily: MONO, fontSize: 12, textTransform: "uppercase" }}>
+                    <span style={{ fontFamily: MONO, fontSize: 12 }}>
                       {doc.verificationStatus}
                       {doc.expiryState !== "valid" ? ` · ${doc.expiryState.replace("_", " ")}` : ""}
                     </span>
@@ -2801,11 +2764,9 @@ export default function TrainingHub() {
                 justifyContent: "center",
                 fontFamily: MONO,
                 fontSize: 12,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
                 color: theme.buttonColor,
                 background: theme.buttonBg,
-                borderRadius: theme.isLiquidDeath ? 0 : 10,
+                borderRadius: theme.isLiquidDeath ? 0 : "var(--spark-radius-control)",
                 padding: "11px 18px",
                 minHeight: 44,
                 cursor: credUploading ? "wait" : "pointer",
@@ -2832,7 +2793,7 @@ export default function TrainingHub() {
                 style={{
                   marginTop: 8,
                   padding: "10px 12px",
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   background: "rgba(217, 119, 6, 0.12)",
                   border: "1px solid rgba(217, 119, 6, 0.4)",
                   fontSize: 12.5,
@@ -2864,7 +2825,6 @@ export default function TrainingHub() {
           borderTop: `1px solid ${theme.cardBorder}`,
           fontFamily: MONO,
           fontSize: 12,
-          letterSpacing: "0.08em",
           color: theme.muted,
           lineHeight: 1.8,
         }}

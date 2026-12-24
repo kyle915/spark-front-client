@@ -112,7 +112,7 @@ export function SparkGoogleClusters({
             color: "#ffffff",
             fontSize: "12px",
             fontWeight: "600",
-            fontFamily: "'Space Grotesk', system-ui, sans-serif",
+            fontFamily: "'Geist', system-ui, sans-serif",
           },
           title: `${count.toLocaleString("en-US")} ${groupNoun}`,
           // Groups sit above single pins; bigger groups above smaller ones.

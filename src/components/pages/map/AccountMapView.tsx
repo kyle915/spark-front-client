@@ -334,7 +334,7 @@ function healthPinSvg(tone: "healthy" | "overdue" | "signal" | "unvisited", size
   const r = half - 2;
   const fill =
     tone === "healthy"
-      ? "#2b4c08"
+      ? "#17683e"
       : tone === "signal"
         ? "#c2410c"
         : tone === "overdue"
@@ -459,17 +459,14 @@ function StoreCardBody({
           />
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-12"
-            style={{
-              background:
-                "linear-gradient(to top, rgba(12, 14, 12, 0.72), rgba(12, 14, 12, 0))",
-            }}
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-9"
+            style={{ background: "rgba(17, 20, 21, 0.72)" }}
           />
           {intel && (intel.openNow != null || intel.rating != null) ? (
             <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2 text-xs font-semibold">
               {intel.openNow != null ? (
                 <span
-                  className="px-2 py-0.5 rounded-full"
+                  className="px-2 py-0.5 rounded-md"
                   style={{
                     background: "rgba(12, 14, 12, 0.76)",
                     color: intel.openNow ? "#86efac" : "#fca5a5",
@@ -483,7 +480,7 @@ function StoreCardBody({
               )}
               {intel.rating != null ? (
                 <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full tab-num"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md tab-num"
                   style={{
                     background: "rgba(12, 14, 12, 0.76)",
                     color: "#f8fafc",
@@ -613,7 +610,7 @@ function StoreCardBody({
           }}
         >
           <div className="px-2.5 py-2">
-            <dt className="text-xs uppercase tracking-wider" style={{ color: "var(--spark-text-meta)" }}>
+            <dt className="text-xs " style={{ color: "var(--spark-text-meta)" }}>
               Visits
             </dt>
             <dd className="m-0 mt-0.5 text-xs font-bold tab-num">
@@ -624,7 +621,7 @@ function StoreCardBody({
             className="px-2.5 py-2"
             style={{ borderLeft: "1px solid var(--spark-border)" }}
           >
-            <dt className="text-xs uppercase tracking-wider" style={{ color: "var(--spark-text-meta)" }}>
+            <dt className="text-xs " style={{ color: "var(--spark-text-meta)" }}>
               Sampled
             </dt>
             <dd className="m-0 mt-0.5 text-xs font-bold tab-num">{sampledValue}</dd>
@@ -633,7 +630,7 @@ function StoreCardBody({
             className="px-2.5 py-2"
             style={{ borderLeft: "1px solid var(--spark-border)" }}
           >
-            <dt className="text-xs uppercase tracking-wider" style={{ color: "var(--spark-text-meta)" }}>
+            <dt className="text-xs " style={{ color: "var(--spark-text-meta)" }}>
               Conv.
             </dt>
             <dd className="m-0 mt-0.5 text-xs font-bold tab-num">{conversionValue}</dd>
@@ -788,7 +785,7 @@ function ProspectCardBody({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p
-            className="text-xs font-semibold uppercase tracking-wider"
+            className="text-xs font-semibold"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Unpitched door · {prospect.primaryType}
@@ -919,7 +916,7 @@ function ClusterCardBody({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p
-            className="text-xs font-semibold uppercase tracking-wider m-0"
+            className="text-xs font-semibold m-0"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Cluster breakdown

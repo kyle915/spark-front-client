@@ -523,7 +523,6 @@ const UsersList = () => {
     <Layout>
       <div className="space-y-5 w-full max-w-[1600px]">
         <SparkPageHeader
-          eyebrow="System"
           title="Users"
           support="Filter and manage platform users, profile details, and passwords."
         />

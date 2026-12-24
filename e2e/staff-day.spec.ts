@@ -150,12 +150,24 @@ test.describe("Needs you", () => {
       await expect(stage(page, /^Rebooks/)).toContainText("3");
       await switchToSecondBrand(page);
       await expect(stage(page, /^Missing recaps/)).toContainText("1");
-      await expect(stage(page, /^Rebooks/)).toContainText("0");
+      // The dashboard lists queues with nothing in them on one line.
+      if (url === "/") {
+        await expect(page.getByTestId("work-queue-clear-stages")).toContainText(/rebooks/i);
+      } else {
+        await expect(stage(page, /^Rebooks/)).toContainText("0");
+      }
       await stage(page, /^Missing recaps/).click();
       await expect(queueRows(page).filter({ hasText: "Summit Store" })).toBeVisible();
       await expect(queueRows(page).filter({ hasText: "Kroger #12" })).toHaveCount(0);
     });
   }
+
+  test("each stage says what waits in it, and the list how it is sorted", async ({ page }) => {
+    await openHome(page);
+    await expect(stage(page, /^Rebooks 3 to book again$/)).toBeVisible();
+    await expect(stage(page, /^Recap review \d+ to approve$/)).toBeVisible();
+    await expect(page.getByTestId("admin-work-queue").getByText("Most urgent first")).toBeVisible();
+  });
 
   test("a discard moves on to the row now in that place", async ({ page }) => {
     await openHome(page);

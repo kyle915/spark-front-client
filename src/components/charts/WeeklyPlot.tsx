@@ -23,7 +23,6 @@ import {
   colorWithAlpha,
   compactNumber,
   hoverCrosshairPlugin,
-  lineSeries,
   seriesColor,
   valueLabels,
 } from "@/lib/sparkChart";
@@ -40,6 +39,16 @@ import { recentChange, recentChangeSentence } from "./recentChange";
 import { holidayLabel, holidaysInWeek } from "./usHolidays";
 import { coverageLabel, periodEnd, weekCoverage } from "./weekCoverage";
 import { WeekFocusLayer, type PlotArea } from "./WeekFocusLayer";
+import {
+  axisLabels,
+  barValueLabels,
+  partWeekFill,
+  priorBarFill,
+  priorBars,
+  priorLine,
+  unnamedMarks,
+  weeklyBarLook,
+} from "./weeklyPlotBars";
 import {
   REFERENCE_GREY,
   weeklyPlotPlugins,
@@ -137,9 +146,11 @@ export interface WeeklyPlotProps {
 /** Names the bars and the lines over them. Bars alone are named by the title. */
 const PlotLegend: React.FC<{
   priorName: string | null;
+  /** The earlier weeks are bars of their own, not a line. */
+  priorAsBars: boolean;
   average: string | null;
   unit: StageUnit;
-}> = ({ priorName, average, unit }) => (
+}> = ({ priorName, priorAsBars, average, unit }) => (
   <div
     className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs leading-none shrink-0"
     style={{ color: "var(--spark-text-secondary)" }}
@@ -155,11 +166,19 @@ const PlotLegend: React.FC<{
           This period
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="w-4 border-t-2 border-dashed"
-            style={{ borderColor: REFERENCE_GREY }}
-          />
+          {priorAsBars ? (
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-[2px]"
+              style={{ background: priorBarFill() }}
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="w-4 border-t-2 border-dashed"
+              style={{ borderColor: REFERENCE_GREY }}
+            />
+          )}
           {priorName}
         </span>
       </>
@@ -286,6 +305,15 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
     (i: number): boolean => (currentIdx >= 0 && i >= currentIdx) || Boolean(coverage[i]?.partial),
     [coverage, currentIdx],
   );
+  const look = useMemo(() => weeklyBarLook(weeks.length), [weeks.length]);
+  /** With few weeks, a holiday is named under its week instead of by a dot. */
+  const holidayNames = useMemo(
+    () =>
+      look.named && unit === "week"
+        ? weeks.map((w) => holidaysInWeek(w.weekStart).map((holiday) => holiday.name))
+        : null,
+    [look, unit, weeks],
+  );
   const chartNotes = useChartNotes(tenantId, weeks, unit);
   /** What each bar is marked with: a week's holidays, then the notes people wrote. */
   const weekMarks = useMemo(
@@ -295,6 +323,22 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
         ...notesInWeek(chartNotes.notes, w.weekStart, unit).map(noteLabel),
       ]),
     [weeks, chartNotes.notes, unit],
+  );
+  /** The axis says the week is not over. Everything else still calls it "This week". */
+  const axis = useMemo(
+    () =>
+      axisLabels({
+        labels,
+        current: currentIdx,
+        holidays: holidayNames,
+        slot: (plotArea?.width ?? 720) / Math.max(1, labels.length),
+        chartUnit: unit,
+      }),
+    [labels, currentIdx, holidayNames, plotArea?.width, unit],
+  );
+  const dotted = useMemo(
+    () => unnamedMarks(weekMarks, holidayNames, axis),
+    [weekMarks, holidayNames, axis],
   );
 
   const values = useMemo(() => weeks.map((w) => w.value), [weeks]);
@@ -337,45 +381,41 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
   const datasets = useMemo<ChartDataset<"bar" | "line", Array<number | null>>[]>(() => {
     void appearance;
     const ink = chartInk();
-    const lighter = (i: number) => isPartWeek(i) || (zoom !== null && (values[i] ?? 0) > zoom.axisMax);
+    const striped = partWeekFill(ink);
+    const capped = (i: number) => zoom !== null && (values[i] ?? 0) > zoom.axisMax;
     const out: ChartDataset<"bar" | "line", Array<number | null>>[] = [
       {
         type: "bar",
         label: prior ? "This period" : copy.measure,
         data: zoom ? values.map((v) => (v === null ? null : Math.min(v, zoom.axisMax))) : values,
-        backgroundColor: values.map((_, i) => (lighter(i) ? colorWithAlpha(ink, 0.26) : ink)),
-        borderColor: values.map((_, i) => (lighter(i) ? colorWithAlpha(ink, 0.55) : ink)),
-        borderWidth: values.map((_, i) => (lighter(i) ? 1 : 0)),
-        maxBarThickness: 36,
+        backgroundColor: values.map((_, i) =>
+          isPartWeek(i) ? striped : capped(i) ? colorWithAlpha(ink, 0.55) : ink,
+        ),
+        borderColor: values.map((_, i) => (isPartWeek(i) ? colorWithAlpha(ink, 0.7) : ink)),
+        borderWidth: values.map((_, i) => (isPartWeek(i) ? 1 : 0)),
+        maxBarThickness: look.maxBarThickness,
         borderRadius: 4,
         borderSkipped: "bottom",
         categoryPercentage: 0.72,
-        barPercentage: 0.88,
+        barPercentage: prior && look.priorAsBars ? 0.92 : 0.88,
+        order: 1,
       },
     ];
     if (prior) {
       const before = prior.map((w) => w?.value ?? null);
-      out.push({
-        type: "line",
-        ...lineSeries({ label: priorName, data: before, quiet: true }),
-        // Over the bars, in a grey that shows on them and on the card. Set per
-        // segment: the series colour stays quiet, so it gets no value labels.
-        order: -1,
-        segment: { borderColor: REFERENCE_GREY },
-        borderDash: [4, 4],
-        // A week with a gap on both sides has no line to be seen by.
-        pointRadius: before.map((v, i) =>
-          v !== null && before[i - 1] == null && before[i + 1] == null ? 3 : 0,
-        ),
-        pointBackgroundColor: REFERENCE_GREY,
-        // Straight between weeks: a curve suggests values nobody recorded.
-        cubicInterpolationMode: "default",
-        tension: 0,
-        spanGaps: false,
-      });
+      out.push(
+        look.priorAsBars
+          ? priorBars({
+              name: priorName,
+              values: before,
+              capAt: zoom?.axisMax ?? null,
+              maxBarThickness: look.maxBarThickness,
+            })
+          : priorLine({ name: priorName, values: before }),
+      );
     }
     return out;
-  }, [values, prior, priorName, zoom, copy.measure, isPartWeek, appearance]);
+  }, [values, prior, priorName, zoom, copy.measure, isPartWeek, look, appearance]);
 
   /** The average full week, when asked for and there are enough to average. */
   const average = useMemo(
@@ -388,8 +428,9 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
 
   const extras = useMemo<WeeklyPlotPluginOptions>(() => {
     const out: WeeklyPlotPluginOptions = {
-      sparkWeekMarks: { marked: weekMarks.map((marks) => marks.length > 0) },
+      sparkWeekMarks: { marked: dotted.map((marks) => marks.length > 0) },
     };
+    let peak = -1;
     if (average !== null) {
       const best = fullWeeks.reduce((a, b) => ((b.value ?? 0) > (a.value ?? 0) ? b : a));
       const bestIdx = weeks.indexOf(best);
@@ -398,9 +439,10 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
         !isSparseSeries &&
         bestIdx !== weeks.length - 1 &&
         (best.value ?? 0) > average * 1.15;
+      if (callOut) peak = bestIdx;
       out.sparkBenchmark = {
         value: average,
-        peakIndex: callOut ? bestIdx : -1,
+        peakIndex: peak,
         peakLabel: `Peak ${show(best.value ?? 0)}`,
       };
     }
@@ -409,8 +451,16 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
         labels: values.map((v) => ((v ?? 0) > zoom.axisMax ? `↑ ${show(v ?? 0)}` : "")),
       };
     }
+    if (look.named) {
+      out.sparkBarValues = {
+        labels: barValueLabels({ values, show, skip: peak, capAt: zoom?.axisMax ?? null }),
+      };
+    }
+    if (currentIdx >= 0 && values[currentIdx] === null) {
+      out.sparkEmptySlot = { index: currentIdx };
+    }
     return out;
-  }, [weekMarks, fullWeeks, weeks, values, average, zoom, isSparseSeries, show]);
+  }, [dotted, fullWeeks, weeks, values, average, zoom, isSparseSeries, show, look, currentIdx]);
 
   const barOptions = useMemo(() => {
     void appearance;
@@ -432,6 +482,7 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
       return typeof i === "number" && i >= 0 && i < labels.length ? i : null;
     };
     const y = base.scales?.y;
+    const x = base.scales?.x;
     return {
       ...base,
       // A week without a bar still answers to the pointer.
@@ -462,6 +513,11 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
       },
       scales: {
         ...base.scales,
+        // The labels already leave room for each other.
+        x: {
+          ...x,
+          ticks: { ...(x && "ticks" in x ? x.ticks : {}), autoSkip: false },
+        },
         y: {
           ...y,
           ...(zoom ? { min: 0, max: zoom.axisMax } : {}),
@@ -477,9 +533,12 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
 
   const plugins = useMemo(
     () => [
-      isSparseSeries
-        ? (valueLabels("nonzero", show) as Plugin<"bar">)
-        : whenBarsAreApart(valueLabels("last", show) as Plugin<"bar">),
+      // Few bars print every figure (see sparkBarValues).
+      ...(look.named
+        ? []
+        : isSparseSeries
+          ? [valueLabels("nonzero", show) as Plugin<"bar">]
+          : [whenBarsAreApart(valueLabels("last", show) as Plugin<"bar">)]),
       hoverCrosshairPlugin as unknown as Plugin<"bar">,
       ...weeklyPlotPlugins,
       {
@@ -494,7 +553,7 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
         },
       } as Plugin<"bar">,
     ],
-    [isSparseSeries, show],
+    [isSparseSeries, show, look],
   );
 
   const companion = useMemo(() => {
@@ -513,9 +572,7 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
             type: "bar" as const,
             label: overlay.label,
             data: overlay.values,
-            backgroundColor: overlay.values.map((_, i) =>
-              isPartWeek(i) ? colorWithAlpha(fill, 0.35) : fill,
-            ),
+            backgroundColor: overlay.values.map((_, i) => (isPartWeek(i) ? partWeekFill(fill) : fill)),
             maxBarThickness: 36,
             borderRadius: 4,
             borderSkipped: "bottom" as const,
@@ -641,7 +698,7 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
     [metric, unit, sampledWeeks, isPartWeek],
   );
   const partWeekText = values.some((v, i) => v !== null && isPartWeek(i))
-    ? `Faded bars cover part of a ${unit}.`
+    ? `Striped bars cover part of a ${unit}.`
     : null;
   const months = unit === "month" ? monthFacts(weeks, isPartWeek, metric, mode) : null;
   const line =
@@ -753,6 +810,7 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
           {prior || average !== null ? (
             <PlotLegend
               priorName={prior ? priorName : null}
+              priorAsBars={look.priorAsBars}
               average={average === null ? null : show(average)}
               unit={unit}
             />
@@ -778,10 +836,10 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
             <Suspense fallback={null}>
               <LazyBarCanvas
                 ref={attachChartRef}
-                key={`${appearance}-${metric}-${mode}-${isSparseSeries}`}
+                key={`${appearance}-${metric}-${mode}-${isSparseSeries}-${look.priorAsBars}-${look.named}`}
                 aria-label={`${copy.title}: ${weeks.length} ${unit}s, highest ${show(best)}`}
                 data={{
-                  labels,
+                  labels: axis,
                   datasets: datasets as unknown as ChartDataset<"bar", Array<number | null>>[],
                 }}
                 options={barOptions}
@@ -850,9 +908,9 @@ export const WeeklyPlot: React.FC<WeeklyPlotProps> = ({
           {...chartNotes}
         />
       ) : null}
-      {weekMarks.some((marks) => marks.length > 0) ? (
+      {dotted.some((marks) => marks.length > 0) ? (
         <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-          Dots mark: {weekMarks.flat().join("; ")}
+          Dots mark: {dotted.flat().join("; ")}
         </p>
       ) : null}
     </div>

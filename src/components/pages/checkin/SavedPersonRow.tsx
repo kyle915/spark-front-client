@@ -33,9 +33,9 @@ export function SavedPersonRow({
         {shortPersonName(firstName, lastName)}
       </h2>
       {lastFour.length === 4 ? (
-        <span style={{ flexShrink: 0, fontSize: 14, color: "#57534e" }}>phone ending {lastFour}</span>
+        <span style={{ flexShrink: 0, fontSize: 14, color: "#5b6469" }}>phone ending {lastFour}</span>
       ) : null}
-      <span aria-hidden style={{ color: "#57534e" }}>
+      <span aria-hidden style={{ color: "#5b6469" }}>
         ·
       </span>
       <button
@@ -51,7 +51,7 @@ export function SavedPersonRow({
           border: "none",
           fontSize: 14,
           fontWeight: 600,
-          color: "#1c1917",
+          color: "#171a1c",
           textDecoration: "underline",
           textUnderlineOffset: 2,
           cursor: "pointer",
@@ -77,7 +77,7 @@ export function ClearSavedInfoButton({ onClear }: { onClear: () => void }) {
           padding: "6px 2px",
           fontSize: 12,
           fontWeight: 600,
-          color: "#57534e",
+          color: "#5b6469",
           textDecoration: "underline",
           cursor: "pointer",
         }}

@@ -1007,7 +1007,7 @@ export const RequestQuickPeekSheet: React.FC<{
                                     });
                                   }
                                 }}
-                                className="w-6 h-6 rounded-[6px] object-cover shrink-0"
+                                className="w-6 h-6 rounded-md object-cover shrink-0"
                               />
                             ) : (
                               <span
@@ -1016,7 +1016,7 @@ export const RequestQuickPeekSheet: React.FC<{
                                   width: 24,
                                   height: 24,
                                   fontSize: "0.65rem",
-                                  borderRadius: 6,
+                                  borderRadius: "var(--spark-radius-control)",
                                 }}
                               >
                                 {ba.initials}
@@ -1052,7 +1052,7 @@ export const RequestQuickPeekSheet: React.FC<{
                                 onOpenChange(false);
                                 navigate(`/talent?ba=${encodeURIComponent(ba.uuid)}`);
                               }}
-                              className="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-[8px] text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)] cursor-pointer"
+                              className="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-md text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)] cursor-pointer"
                               title={`Open ${display}'s ambassador profile`}
                             >
                               {inner}
@@ -1160,7 +1160,7 @@ export const RequestQuickPeekSheet: React.FC<{
                         onOpenChange(false);
                         navigate(rc.viewPath, { state: { from: "/requests/list" } });
                       }}
-                      className="w-full flex items-center justify-between gap-2.5 py-2 px-1.5 rounded-[8px] text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)] cursor-pointer"
+                      className="w-full flex items-center justify-between gap-2.5 py-2 px-1.5 rounded-md text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)] cursor-pointer"
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         {rc.heroUrl ? (
@@ -1169,9 +1169,8 @@ export const RequestQuickPeekSheet: React.FC<{
                             rawUrl={rc.heroUrl}
                             width={400}
                             preferDirectThumb
-                            unavailableLabel=""
                             alt={rc.name || "Recap photo"}
-                            className="w-9 h-9 rounded-[6px] shrink-0 overflow-hidden"
+                            className="w-9 h-9 rounded-md shrink-0 overflow-hidden"
                           />
                         ) : null}
                         <span className="min-w-0">
@@ -1237,7 +1236,7 @@ export const RequestQuickPeekSheet: React.FC<{
                 {item.skus.map((sku) => (
                   <span
                     key={sku}
-                    className="text-xs px-2 py-0.5 rounded-[6px]"
+                    className="text-xs px-2 py-0.5 rounded-md"
                     style={{
                       background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.03))",
                       border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -1254,7 +1253,7 @@ export const RequestQuickPeekSheet: React.FC<{
 
         {item.statusNote ? (
           <p
-            className="text-xs rounded-[8px] px-3 py-2"
+            className="text-xs rounded-md px-3 py-2"
             style={{
               background: "rgba(var(--spark-ink-rgb),0.03)",
               border: "1px solid var(--spark-border)",
@@ -1307,15 +1306,15 @@ export const RequestQuickPeekSheet: React.FC<{
           }}
         >
           <div className="min-w-0">
+            <h2 className="display text-base font-bold truncate m-0">
+              {item.venue || "Request preview"}
+            </h2>
             <p
-              className="label-mini m-0"
+              className="label-mini m-0 mt-1"
               style={{ color: "var(--spark-text-meta)" }}
             >
               {item.reqLabel}
             </p>
-            <h2 className="display text-base font-bold truncate m-0 mt-0.5">
-              {item.venue || "Request preview"}
-            </h2>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {headerControls}

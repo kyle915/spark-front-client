@@ -10,7 +10,7 @@ import {
   type BrandedCardSpec,
 } from "./copyBrandedCard";
 
-export type CopyBrandedCardVariant = "default" | "compact" | "overlay" | "lightbox";
+export type CopyBrandedCardVariant = "default" | "compact" | "overlay" | "lightbox" | "menu";
 
 export interface CopyBrandedCardButtonProps {
   card: BrandedCardSpec;
@@ -19,20 +19,24 @@ export interface CopyBrandedCardButtonProps {
   title?: string;
   className?: string;
   style?: CSSProperties;
+  /** Called once the copy is under way, for a menu that closes itself. */
+  onStart?: () => void;
 }
 
 const VARIANT_CLASSES: Record<CopyBrandedCardVariant, string> = {
   default:
-    "px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition hover:opacity-85 active:scale-[0.98] cursor-pointer",
+    "dash-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition hover:opacity-85 active:scale-[0.98] cursor-pointer",
   compact:
-    "px-2 py-1 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1 transition hover:opacity-85 active:scale-[0.98] cursor-pointer",
+    "dash-btn px-2 py-1 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1 transition hover:opacity-85 active:scale-[0.98] cursor-pointer",
   overlay:
     "px-2 py-1 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1 transition hover:opacity-95 active:scale-[0.98] cursor-pointer",
   lightbox:
     "px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition hover:opacity-95 active:scale-[0.98] cursor-pointer",
+  menu: "spark-row-overflow-item",
 };
 
 function defaultStyleForVariant(variant: CopyBrandedCardVariant): CSSProperties {
+  if (variant === "menu") return {};
   if (variant === "overlay") {
     return {
       background: "rgba(15, 19, 16, 0.76)",
@@ -69,6 +73,7 @@ export function CopyBrandedCardButton({
   title = "Copy co-branded PNG card to clipboard",
   className = "",
   style,
+  onStart,
 }: CopyBrandedCardButtonProps) {
   const tenantMeta = useAuthStore((s) => s.tenantMeta);
   const tenantSlug = useAuthStore((s) => s.tenantSlug);
@@ -132,6 +137,7 @@ export function CopyBrandedCardButton({
       .finally(() => {
         setBusy(false);
       });
+    onStart?.();
   };
 
   const iconSize = variant === "compact" || variant === "overlay" ? 11 : 13;
@@ -147,6 +153,7 @@ export function CopyBrandedCardButton({
   return (
     <button
       type="button"
+      role={variant === "menu" ? "menuitem" : undefined}
       onClick={handleClick}
       aria-busy={busy}
       aria-live="polite"

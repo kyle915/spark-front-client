@@ -262,7 +262,7 @@ export const TerritoryPickerBody: React.FC<{
                   type="button"
                   aria-pressed={selected}
                   onClick={() => toggleChain(chain)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium transition cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition cursor-pointer"
                   style={
                     selected
                       ? {

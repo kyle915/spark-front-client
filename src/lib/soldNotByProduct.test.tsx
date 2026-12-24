@@ -129,23 +129,23 @@ describe("sales recorded for several products together", () => {
       ),
     );
 
-  it("leaves the sold count off the dashboard card and says whose rate it is", () => {
+  it("leaves the sold count out of the dashboard table and says whose rate it is", () => {
     const html = panel([shared, own]);
-    expect(html).toContain("109 samples · 19.3% conversion from shared sales totals");
-    expect(html).toContain("177 samples · 46 sold · 26.0% conversion");
-    expect(html).not.toContain(" 0 sold");
+    expect(html).toMatch(/Product 0 109 — Not recorded by product 19\.3% from shared sales totals/);
+    expect(html).toMatch(/Product 1 177 46 26\.0%/);
+    expect(html).not.toMatch(/Product 0 109 0 /);
     expect(html).toContain("conversion takes a share of it");
   });
 
   it("says when no sales were recorded, and explains nothing that is not there", () => {
     const html = panel([none, own]);
-    expect(html).toContain("40 samples · no sales recorded for this product");
+    expect(html).toMatch(/Product 0 40 — none recorded —/);
     expect(html).not.toContain("conversion takes a share of it");
   });
 
   it("explains a rate that also counts units given for several products", () => {
     const html = panel([partly, partly], 70);
-    expect(html).toContain("100 samples · 5 sold · 35.0% conversion");
+    expect(html).toMatch(/Product 0 100 5 35\.0%/);
     expect(html).toContain("conversion takes a share of it, based on the product’s samples");
   });
 

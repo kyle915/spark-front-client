@@ -263,7 +263,7 @@ const FlagCard: React.FC<{
                 background: "var(--spark-bg, #0d0f10)",
                 border: "1px solid var(--spark-border)",
                 color: "var(--spark-text)",
-                borderRadius: 8,
+                borderRadius: "var(--spark-radius-control)",
                 padding: "6px 8px",
               }}
             />

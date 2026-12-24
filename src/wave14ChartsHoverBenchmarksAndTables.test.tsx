@@ -296,7 +296,7 @@ describe("Wave 14 #1C: Ranked-bars PNG card export & ChartBlock canvas-free Save
     expect(canvas.width).toBe(2400);
     expect(canvas.height).toBe(1520);
     const drawn = env.canvases[0];
-    expect(drawn.fillStyles).toContain("#FAF9F5");
+    expect(drawn.fillStyles).toContain("#f8f9f9");
     expect(drawn.texts).toContain("Consumers sampled by store");
     expect(drawn.texts).toContain("Whole Foods Market — Lamar");
     expect(drawn.texts).toContain("450");
@@ -606,12 +606,12 @@ describe("Wave 14 #4A: Sticky headers/columns & Key Takeaways on DemoCosts, Buye
       />,
     );
     expect(tableHtml).toContain('data-testid="sku-scorecard-key-takeaways"');
-    expect(tableHtml).toContain("Top-Converting SKU");
+    expect(tableHtml).toContain("Top-converting SKU");
     expect(tableHtml).toContain("Severed Lime 12oz · 36.0%");
-    expect(tableHtml).toContain("Top Volume Driver");
+    expect(tableHtml).toContain("Top volume driver");
     expect(tableHtml).toContain("Mango Chainsaw 12oz · 300 sold");
     expect(tableHtml).toContain("62.5% of SKU-attributed units sold");
-    expect(tableHtml).toContain("Biggest Period Mover");
+    expect(tableHtml).toContain("Biggest change in these dates");
     // Severed Lime rose more, but on 6 recaps, which is too few to compare.
     expect(tableHtml).toContain("Mango Chainsaw 12oz (+20% units)");
     expect(tableHtml).toContain("300 sold, 250 in the prior period");

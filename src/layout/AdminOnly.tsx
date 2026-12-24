@@ -21,21 +21,20 @@ export const AdminOnly: React.FC<{ children: ReactNode }> = ({
         className="spark-card p-10 text-center max-w-2xl"
         style={{ borderColor: "rgba(255,138,76,0.3)" }}
       >
-        <p
-          className="mono text-xs"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-orange)",
-          }}
-        >
-          ADMIN VIEW REQUIRED
-        </p>
         <h1
-          className="display text-2xl font-bold mt-2"
+          className="display text-2xl font-bold"
           style={{ letterSpacing: "-0.02em" }}
         >
           This page is for Ignite team members.
         </h1>
+        <p
+          className="mono text-xs mt-1"
+          style={{
+            color: "var(--spark-text-meta)",
+          }}
+        >
+          Admin view required
+        </p>
         <p
           className="mt-3 text-sm"
           style={{ color: "var(--spark-text-secondary)" }}

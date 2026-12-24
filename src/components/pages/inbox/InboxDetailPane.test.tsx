@@ -218,7 +218,7 @@ describe("InboxDetailPane & Desktop Split-Pane Triage Workbench", () => {
     expect(src).toContain("sticky top-4");
     expect(src).toContain("InboxDetailPane");
     expect(src).toContain("Quick filter inbox queue");
-    expect(src).toContain("Needs Action");
+    expect(src).toContain("Needs action");
     expect(src).toContain("var(--spark-selected-bg)");
     expect(src).toContain("var(--spark-selected-ink)");
     expect(src).toContain("resolveNextInboxActiveUuid");

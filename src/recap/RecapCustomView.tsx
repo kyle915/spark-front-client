@@ -514,15 +514,15 @@ const dangerBtn: React.CSSProperties = {
   color: "var(--spark-orange)",
   border: "1px solid rgba(239,90,42,0.4)",
 };
-const muted: React.CSSProperties = { color: "var(--recap-muted, #5c6154)" };
-const faint: React.CSSProperties = { color: "var(--recap-faint, #7a7f70)" };
-const lime: React.CSSProperties = { color: "var(--recap-heading, #3f5c12)" };
+const muted: React.CSSProperties = { color: "var(--recap-muted, #5b6469)" };
+const faint: React.CSSProperties = { color: "var(--recap-faint, #6b7479)" };
+const lime: React.CSSProperties = { color: "var(--recap-heading, #171a1c)" };
 const hairline: React.CSSProperties = {
   borderBottom: "1px solid var(--recap-border, var(--spark-border))",
 };
 const inset: React.CSSProperties = {
   border: "1px solid var(--recap-border, var(--spark-border))",
-  background: "rgba(20, 22, 15, 0.03)",
+  background: "rgba(23, 26, 28, 0.03)",
 };
 
 // const Gallery3DCard = ({
@@ -626,7 +626,7 @@ function RecapVideoThumb({ src }: { src: string }) {
         style={{ color: "var(--spark-lime)" }}
       >
         <Video className="h-8 w-8" />
-        <span className="text-xs font-black uppercase tracking-wider">
+        <span className="text-xs font-black">
           Video
         </span>
       </div>
@@ -2283,7 +2283,6 @@ const RecapCustomViewInner = ({
                       <span
                         className="mono text-xs"
                         style={{
-                          letterSpacing: "0.1em",
                           color: "rgba(var(--spark-ink-rgb),0.55)",
                         }}
                       >
@@ -2348,7 +2347,7 @@ const RecapCustomViewInner = ({
                       style={{
                         background: "var(--spark-surface)",
                         border: "1px solid var(--spark-border)",
-                        boxShadow: "0 12px 28px rgba(20, 22, 15, 0.16)",
+                        boxShadow: "0 12px 28px rgba(23, 26, 28, 0.16)",
                       }}
                     >
                       <button
@@ -2553,9 +2552,9 @@ const RecapCustomViewInner = ({
                   recap.coActivation?.brandNames?.length ||
                   (!isClient && lastEditedNote)) ? (
                   <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                    {recap.late && <span className="chip chip-orange">LATE</span>}
+                    {recap.late && <span className="chip chip-orange">Late</span>}
                     {recap.incomplete && (
-                      <span className="chip chip-orange">INCOMPLETE</span>
+                      <span className="chip chip-orange">Incomplete</span>
                     )}
                     {recap.isThirdParty ? <ThirdPartyRecapBadge notInTotals={recap.excludeFromAggregates} /> : null}
                     {!isClient ? <RecapSourceBadge label={recap.sourceLabel} /> : null}
@@ -2747,7 +2746,7 @@ const RecapCustomViewInner = ({
                       <input
                         type="checkbox"
                         className="checkbox checkbox-xs"
-                        style={{ accentColor: "var(--spark-orange)" }}
+                        style={{ accentColor: "var(--spark-text)" }}
                         checked={editedFillingForAmbassador}
                         onChange={(e) => {
                           setEditedFillingForAmbassador(e.target.checked);
@@ -2813,7 +2812,7 @@ const RecapCustomViewInner = ({
                   {recap.ambassador ? (
                     <>
                       <div
-                        className="w-10 h-10 rounded-full flex items-center justify-center font-medium uppercase"
+                        className="w-10 h-10 rounded-md flex items-center justify-center font-medium"
                         style={inset}
                       >
                         {recap.ambassador?.user?.firstName?.[0]}
@@ -2839,7 +2838,7 @@ const RecapCustomViewInner = ({
                   ) : recap.externalBaName ? (
                     <>
                       <div
-                        className="w-10 h-10 rounded-full flex items-center justify-center font-medium uppercase"
+                        className="w-10 h-10 rounded-md flex items-center justify-center font-medium"
                         style={inset}
                       >
                         {recap.externalBaName[0]}
@@ -2856,7 +2855,7 @@ const RecapCustomViewInner = ({
                   ) : isEditingValues ? (
                     <>
                       <div
-                        className="w-10 h-10 rounded-full flex items-center justify-center font-medium uppercase"
+                        className="w-10 h-10 rounded-md flex items-center justify-center font-medium"
                         style={inset}
                       >
                         —
@@ -2964,7 +2963,7 @@ const RecapCustomViewInner = ({
                         typeof recap.totalEngagements === "number" &&
                         recap.totalEngagements > 0
                           ? lime
-                          : { color: "var(--recap-text, #14160f)" }
+                          : { color: "var(--recap-text, #171a1c)" }
                       }
                     >
                       {recap.totalEngagements ?? "—"}
@@ -2988,7 +2987,7 @@ const RecapCustomViewInner = ({
                     <input
                       type="checkbox"
                       className="checkbox checkbox-xs"
-                      style={{ accentColor: "var(--spark-orange)" }}
+                      style={{ accentColor: "var(--spark-text)" }}
                       checked={editedUsedCorpoCard}
                       onChange={(e) => setEditedUsedCorpoCard(e.target.checked)}
                       aria-label="Corporate card used"
@@ -3221,7 +3220,7 @@ const RecapCustomViewInner = ({
                                           [fieldId]: letterValue(e.target.value),
                                         }))
                                       }
-                                      className="spark-input w-16 text-right text-sm uppercase"
+                                      className="spark-input w-16 text-right text-sm"
                                     />
                                   ) : (
                                   <input
@@ -3325,7 +3324,7 @@ const RecapCustomViewInner = ({
                                     [fieldId]: v,
                                   }))
                                 }
-                                helperColor="var(--recap-text, #14160f)"
+                                helperColor="var(--recap-text, #171a1c)"
                               />
                             </Suspense>
                           ) : src ? (
@@ -3333,13 +3332,13 @@ const RecapCustomViewInner = ({
                               src={src}
                               alt={field.name ?? "Signature"}
                               className="max-h-40 w-auto rounded-lg bg-white object-contain"
-                              style={{ border: "1px solid #1c1917" }}
+                              style={{ border: "1px solid #171a1c" }}
                               onError={(e) => {
                                 e.currentTarget.style.display = "none";
                               }}
                             />
                           ) : (
-                            <p className="text-sm md:text-base" style={{ color: "var(--recap-text, #14160f)" }}>
+                            <p className="text-sm md:text-base" style={{ color: "var(--recap-text, #171a1c)" }}>
                               —
                             </p>
                           )}
@@ -3739,7 +3738,7 @@ const RecapCustomViewInner = ({
                         ) : (
                           <p
                             className="text-sm md:text-base leading-relaxed font-medium whitespace-pre-wrap"
-                            style={{ color: "var(--recap-text, #14160f)" }}
+                            style={{ color: "var(--recap-text, #171a1c)" }}
                           >
                             {field.value || "—"}
                           </p>
@@ -4020,8 +4019,8 @@ const RecapCustomViewInner = ({
                           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 disabled:opacity-50 cursor-pointer"
                           style={{
                             background: "var(--recap-surface, #ffffff)",
-                            color: "var(--recap-text, #14160f)",
-                            border: "1px solid var(--recap-border, #e2e4d8)",
+                            color: "var(--recap-text, #171a1c)",
+                            border: "1px solid var(--recap-border, #e1e5e6)",
                           }}
                           title="Copy a 2×2 co-branded highlight collage PNG using the first 4 recap photos and KPIs"
                         >
@@ -4049,14 +4048,14 @@ const RecapCustomViewInner = ({
                           style={
                             photoSelectMode
                               ? {
-                                  background: "var(--recap-text, #14160f)",
-                                  color: "#f6f6f2",
-                                  border: "1px solid var(--recap-text, #14160f)",
+                                  background: "var(--recap-text, #171a1c)",
+                                  color: "#ffffff",
+                                  border: "1px solid var(--recap-text, #171a1c)",
                                 }
                               : {
                                   background: "var(--recap-surface, #ffffff)",
-                                  color: "var(--recap-text, #14160f)",
-                                  border: "1px solid var(--recap-border, #e2e4d8)",
+                                  color: "var(--recap-text, #171a1c)",
+                                  border: "1px solid var(--recap-border, #e1e5e6)",
                                 }
                           }
                         >
@@ -4074,7 +4073,7 @@ const RecapCustomViewInner = ({
                             value={uploadCategory}
                             onChange={(e) => setUploadCategory(e.target.value)}
                             title="Section for new uploads"
-                            className="spark-input text-sm rounded-full"
+                            className="spark-input text-sm rounded-md"
                           >
                             {fileCategoryOptions.map((opt) => (
                               <option key={opt.id} value={opt.name}>
@@ -4105,19 +4104,19 @@ const RecapCustomViewInner = ({
                       data-no-print=""
                       className="mb-4 rounded-xl p-3 space-y-2.5 text-xs"
                       style={{
-                        background: "#f7f6f0",
-                        border: "1px solid var(--recap-border, #e2e4d8)",
-                        color: "var(--recap-text, #14160f)",
+                        background: "#f8f9f9",
+                        border: "1px solid var(--recap-border, #e1e5e6)",
+                        color: "var(--recap-text, #171a1c)",
                       }}
                     >
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span
-                            className="mono text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
+                            className="mono text-xs font-semibold px-2 py-0.5 rounded-md tab-num"
                             style={{
                               background: "#ffffff",
-                              border: "1px solid var(--recap-border, #e2e4d8)",
-                              color: "var(--recap-text, #14160f)",
+                              border: "1px solid var(--recap-border, #e1e5e6)",
+                              color: "var(--recap-text, #171a1c)",
                             }}
                           >
                             {selectedRecapPhotos.length} selected
@@ -4131,7 +4130,7 @@ const RecapCustomViewInner = ({
                                 )
                               }
                               className="underline text-xs font-medium cursor-pointer bg-transparent border-0"
-                              style={{ color: "var(--recap-muted, #5c6154)" }}
+                              style={{ color: "var(--recap-muted, #5b6469)" }}
                             >
                               Select first {Math.min(4, recapPhotoItems.length)}
                             </button>
@@ -4144,7 +4143,7 @@ const RecapCustomViewInner = ({
                                 setAlbumComposerOpen(false);
                               }}
                               className="underline text-xs font-medium cursor-pointer bg-transparent border-0"
-                              style={{ color: "var(--recap-muted, #5c6154)" }}
+                              style={{ color: "var(--recap-muted, #5b6469)" }}
                             >
                               Clear
                             </button>
@@ -4156,7 +4155,7 @@ const RecapCustomViewInner = ({
                             className="inline-flex items-center gap-1 rounded-lg p-0.5"
                             style={{
                               background: "#ffffff",
-                              border: "1px solid var(--recap-border, #e2e4d8)",
+                              border: "1px solid var(--recap-border, #e1e5e6)",
                             }}
                           >
                             <button
@@ -4172,7 +4171,7 @@ const RecapCustomViewInner = ({
                                   : "Select 2–4 photos to generate a 2×2 collage PNG"
                               }
                               className="inline-flex items-center gap-1 px-2 py-1 rounded-md font-semibold cursor-pointer disabled:opacity-45"
-                              style={{ color: "var(--recap-text, #14160f)" }}
+                              style={{ color: "var(--recap-text, #171a1c)" }}
                             >
                               <LayoutGrid size={13} strokeWidth={1.9} aria-hidden />
                               <span>
@@ -4184,7 +4183,7 @@ const RecapCustomViewInner = ({
                               aria-label="Collage aspect ratio"
                               data-testid="recap-collage-aspect-toggle"
                               className="inline-flex items-center rounded-md p-0.5"
-                              style={{ background: "#f2f1ea" }}
+                              style={{ background: "#f2f4f4" }}
                             >
                               <button
                                 type="button"
@@ -4194,10 +4193,10 @@ const RecapCustomViewInner = ({
                                 style={
                                   collageAspect === "landscape"
                                     ? {
-                                        background: "var(--recap-text, #14160f)",
-                                        color: "#f6f6f2",
+                                        background: "var(--recap-text, #171a1c)",
+                                        color: "#ffffff",
                                       }
-                                    : { color: "var(--recap-muted, #5c6154)" }
+                                    : { color: "var(--recap-muted, #5b6469)" }
                                 }
                               >
                                 4:3
@@ -4210,10 +4209,10 @@ const RecapCustomViewInner = ({
                                 style={
                                   collageAspect === "square"
                                     ? {
-                                        background: "var(--recap-text, #14160f)",
-                                        color: "#f6f6f2",
+                                        background: "var(--recap-text, #171a1c)",
+                                        color: "#ffffff",
                                       }
-                                    : { color: "var(--recap-muted, #5c6154)" }
+                                    : { color: "var(--recap-muted, #5b6469)" }
                                 }
                               >
                                 1:1
@@ -4229,7 +4228,7 @@ const RecapCustomViewInner = ({
                                 title="Download 2×2 collage PNG"
                                 aria-label="Download 2×2 collage PNG"
                                 className="p-1 rounded-md inline-flex items-center justify-center cursor-pointer disabled:opacity-45"
-                                style={{ color: "var(--recap-muted, #5c6154)" }}
+                                style={{ color: "var(--recap-muted, #5b6469)" }}
                               >
                                 <Download size={13} strokeWidth={1.9} aria-hidden />
                               </button>
@@ -4253,9 +4252,9 @@ const RecapCustomViewInner = ({
                             }
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer disabled:opacity-45 transition hover:opacity-85"
                             style={{
-                              background: "var(--recap-text, #14160f)",
-                              color: "#f6f6f2",
-                              border: "1px solid var(--recap-text, #14160f)",
+                              background: "var(--recap-text, #171a1c)",
+                              color: "#ffffff",
+                              border: "1px solid var(--recap-text, #171a1c)",
                             }}
                           >
                             <Link2 size={13} strokeWidth={1.9} aria-hidden />
@@ -4274,8 +4273,8 @@ const RecapCustomViewInner = ({
                           className="rounded-xl p-3.5 space-y-2.5"
                           style={{
                             background: "#ffffff",
-                            border: "1px solid var(--recap-border, #e2e4d8)",
-                            color: "var(--recap-text, #14160f)",
+                            border: "1px solid var(--recap-border, #e1e5e6)",
+                            color: "var(--recap-text, #171a1c)",
                           }}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -4285,10 +4284,10 @@ const RecapCustomViewInner = ({
                                 Share Curated Album
                               </span>
                               <span
-                                className="mono text-xs px-1.5 py-0.5 rounded-full tab-num"
+                                className="mono text-xs px-1.5 py-0.5 rounded-md tab-num"
                                 style={{
-                                  background: "#f2f1ea",
-                                  color: "var(--recap-muted, #5c6154)",
+                                  background: "#f2f4f4",
+                                  color: "var(--recap-muted, #5b6469)",
                                 }}
                               >
                                 {selectedAlbumFileIds.length}{" "}
@@ -4302,7 +4301,7 @@ const RecapCustomViewInner = ({
                               aria-label="Close album composer"
                               onClick={() => setAlbumComposerOpen(false)}
                               className="p-1 rounded-md bg-transparent border-0 cursor-pointer"
-                              style={{ color: "var(--recap-muted, #5c6154)" }}
+                              style={{ color: "var(--recap-muted, #5b6469)" }}
                             >
                               <XIcon size={13.5} />
                             </button>
@@ -4311,7 +4310,7 @@ const RecapCustomViewInner = ({
                             <label className="block space-y-1">
                               <span
                                 className="block font-medium"
-                                style={{ color: "var(--recap-muted, #5c6154)" }}
+                                style={{ color: "var(--recap-muted, #5b6469)" }}
                               >
                                 Album title
                               </span>
@@ -4323,16 +4322,16 @@ const RecapCustomViewInner = ({
                                 placeholder={defaultRecapAlbumTitle}
                                 className="w-full px-2.5 py-1.5 rounded-lg text-xs"
                                 style={{
-                                  background: "#faf9f5",
-                                  border: "1px solid var(--recap-border, #e2e4d8)",
-                                  color: "var(--recap-text, #14160f)",
+                                  background: "#f8f9f9",
+                                  border: "1px solid var(--recap-border, #e1e5e6)",
+                                  color: "var(--recap-text, #171a1c)",
                                 }}
                               />
                             </label>
                             <label className="block space-y-1">
                               <span
                                 className="block font-medium"
-                                style={{ color: "var(--recap-muted, #5c6154)" }}
+                                style={{ color: "var(--recap-muted, #5b6469)" }}
                               >
                                 Intro note for buyer / broker (optional)
                               </span>
@@ -4344,9 +4343,9 @@ const RecapCustomViewInner = ({
                                 placeholder="Highlights from this month's top-performing doors…"
                                 className="w-full px-2.5 py-1.5 rounded-lg text-xs resize-none"
                                 style={{
-                                  background: "#faf9f5",
-                                  border: "1px solid var(--recap-border, #e2e4d8)",
-                                  color: "var(--recap-text, #14160f)",
+                                  background: "#f8f9f9",
+                                  border: "1px solid var(--recap-border, #e1e5e6)",
+                                  color: "var(--recap-text, #171a1c)",
                                 }}
                               />
                             </label>
@@ -4354,7 +4353,7 @@ const RecapCustomViewInner = ({
                           <div className="flex items-center justify-between gap-2">
                             <span
                               className="text-xs tab-num"
-                              style={{ color: "var(--recap-muted, #5c6154)" }}
+                              style={{ color: "var(--recap-muted, #5b6469)" }}
                             >
                               {albumNote.length}/500 chars
                             </span>
@@ -4365,8 +4364,8 @@ const RecapCustomViewInner = ({
                                 className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
                                 style={{
                                   background: "#ffffff",
-                                  color: "var(--recap-text, #14160f)",
-                                  border: "1px solid var(--recap-border, #e2e4d8)",
+                                  color: "var(--recap-text, #171a1c)",
+                                  border: "1px solid var(--recap-border, #e1e5e6)",
                                 }}
                               >
                                 Cancel
@@ -4377,8 +4376,8 @@ const RecapCustomViewInner = ({
                                 onClick={submitRecapAlbumShare}
                                 className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
                                 style={{
-                                  background: "var(--recap-text, #14160f)",
-                                  color: "#f6f6f2",
+                                  background: "var(--recap-text, #171a1c)",
+                                  color: "#ffffff",
                                 }}
                               >
                                 {sharingAlbum ? "Creating link…" : "Create & copy link"}
@@ -4495,7 +4494,7 @@ const RecapCustomViewInner = ({
                                       isSelected
                                         ? {
                                             boxShadow:
-                                              "0 0 0 2px var(--recap-text, #14160f)",
+                                              "0 0 0 2px var(--recap-text, #171a1c)",
                                           }
                                         : undefined
                                     }
@@ -4553,12 +4552,12 @@ const RecapCustomViewInner = ({
                                           }`}
                                           style={{
                                             background: isSelected
-                                              ? "var(--recap-text, #14160f)"
+                                              ? "var(--recap-text, #171a1c)"
                                               : "rgba(255, 255, 255, 0.94)",
                                             color: isSelected
-                                              ? "#f6f6f2"
-                                              : "var(--recap-text, #14160f)",
-                                            border: "1px solid rgba(20, 22, 15, 0.24)",
+                                              ? "#ffffff"
+                                              : "var(--recap-text, #171a1c)",
+                                            border: "1px solid rgba(23, 26, 28, 0.24)",
                                           }}
                                         >
                                           {isSelected ? (
@@ -4573,7 +4572,7 @@ const RecapCustomViewInner = ({
                                               className="w-3 h-3 rounded-[3px]"
                                               style={{
                                                 border:
-                                                  "1.5px solid rgba(20, 22, 15, 0.5)",
+                                                  "1.5px solid rgba(23, 26, 28, 0.5)",
                                               }}
                                             />
                                           )}
@@ -4627,7 +4626,7 @@ const RecapCustomViewInner = ({
                                                   : {
                                                       background:
                                                         "rgba(15, 19, 16, 0.78)",
-                                                      color: "#f6f6f2",
+                                                      color: "#ffffff",
                                                       border:
                                                         "1px solid rgba(255, 255, 255, 0.24)",
                                                     }
@@ -4677,7 +4676,7 @@ const RecapCustomViewInner = ({
                                               style={{
                                                 background:
                                                   "rgba(15, 19, 16, 0.82)",
-                                                color: "#f6f6f2",
+                                                color: "#ffffff",
                                                 border:
                                                   "1px solid rgba(255, 255, 255, 0.24)",
                                               }}
@@ -4706,18 +4705,18 @@ const RecapCustomViewInner = ({
                                                 style={{
                                                   background: "#ffffff",
                                                   color:
-                                                    "var(--recap-text, #14160f)",
+                                                    "var(--recap-text, #171a1c)",
                                                   border:
-                                                    "1px solid var(--recap-border, #e2e4d8)",
+                                                    "1px solid var(--recap-border, #e1e5e6)",
                                                   boxShadow:
-                                                    "0 12px 30px -10px rgba(20, 22, 15, 0.28)",
+                                                    "0 12px 30px -10px rgba(23, 26, 28, 0.28)",
                                                 }}
                                               >
                                                 <div
-                                                  className="px-2 py-1 text-xs font-semibold uppercase tracking-wider"
+                                                  className="px-2 py-1 text-xs font-semibold"
                                                   style={{
                                                     color:
-                                                      "var(--recap-muted, #5c6154)",
+                                                      "var(--recap-muted, #5b6469)",
                                                   }}
                                                 >
                                                   Move to section
@@ -4752,15 +4751,15 @@ const RecapCustomViewInner = ({
                                                             isCurrent
                                                               ? {
                                                                   background:
-                                                                    "#f2f1ea",
+                                                                    "#f2f4f4",
                                                                   color:
-                                                                    "var(--recap-muted, #5c6154)",
+                                                                    "var(--recap-muted, #5b6469)",
                                                                 }
                                                               : {
                                                                   background:
                                                                     "transparent",
                                                                   color:
-                                                                    "var(--recap-text, #14160f)",
+                                                                    "var(--recap-text, #171a1c)",
                                                                 }
                                                           }
                                                         >
@@ -4829,7 +4828,7 @@ const RecapCustomViewInner = ({
                                       <div
                                         className="relative h-full w-full overflow-hidden rounded-lg"
                                         style={{
-                                          background: "rgba(20, 22, 15, 0.04)",
+                                          background: "rgba(23, 26, 28, 0.04)",
                                         }}
                                       >
                                         {isVideo ? (
@@ -4850,7 +4849,7 @@ const RecapCustomViewInner = ({
                                             style={faint}
                                           >
                                             <FileText className="h-8 w-8" />
-                                            <span className="text-xs font-semibold uppercase tracking-wider">
+                                            <span className="text-xs font-semibold">
                                               {isPdf
                                                 ? "PDF"
                                                 : (
@@ -4883,7 +4882,7 @@ const RecapCustomViewInner = ({
                       className="flex flex-col items-center justify-center p-16 rounded-2xl"
                       style={{
                         border: "1px dashed var(--spark-border)",
-                        background: "rgba(20, 22, 15, 0.02)",
+                        background: "rgba(23, 26, 28, 0.02)",
                       }}
                     >
                       <ImageIcon className="h-14 w-14 mb-3" style={faint} />
@@ -5153,13 +5152,13 @@ const RecapCustomViewInner = ({
           >
           <div className="space-y-4">
             <div>
-              <p
-                className="mono text-xs mb-1"
-                style={{ letterSpacing: "0.16em", color: "var(--spark-orange)" }}
-              >
-                SEND BACK FOR RETAKE
-              </p>
               <h2 className="text-lg font-bold">Request fixes from ambassador</h2>
+              <p
+                className="mono text-xs mt-1"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Send back for retake
+              </p>
               <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
                 Marks this recap unapproved and alerts the ambassador with your note and a direct check-in/retake link.
               </p>
@@ -5181,7 +5180,7 @@ const RecapCustomViewInner = ({
                 <input
                   type="checkbox"
                   className="checkbox checkbox-xs"
-                  style={{ accentColor: "var(--spark-orange)" }}
+                  style={{ accentColor: "var(--spark-text)" }}
                   checked={declineNotifyBa}
                   onChange={(e) => setDeclineNotifyBa(e.target.checked)}
                 />
@@ -5191,7 +5190,7 @@ const RecapCustomViewInner = ({
                 <input
                   type="checkbox"
                   className="checkbox checkbox-xs"
-                  style={{ accentColor: "var(--spark-orange)" }}
+                  style={{ accentColor: "var(--spark-text)" }}
                   checked={declineRequestRetake}
                   onChange={(e) => setDeclineRequestRetake(e.target.checked)}
                 />
@@ -5372,7 +5371,7 @@ const RecapCustomViewInner = ({
                           className="group relative block aspect-[4/3] w-full overflow-hidden rounded-lg text-left p-0 cursor-pointer"
                           style={{
                             background:
-                              "var(--spark-surface-2, rgba(20, 22, 15, 0.04))",
+                              "var(--spark-surface-2, rgba(23, 26, 28, 0.04))",
                           }}
                         >
                           <RecapVideoThumb src={src} />
@@ -5392,7 +5391,7 @@ const RecapCustomViewInner = ({
                         className="group block aspect-[4/3] w-full overflow-hidden rounded-lg text-left p-0 cursor-zoom-in"
                         style={{
                           background:
-                            "var(--spark-surface-2, rgba(20, 22, 15, 0.04))",
+                            "var(--spark-surface-2, rgba(23, 26, 28, 0.04))",
                         }}
                       >
                         <RecapPhotoImg
@@ -5427,7 +5426,6 @@ const RecapCustomViewInner = ({
               to={backToListUrl}
               className="mono text-xs transition"
               style={{
-                letterSpacing: "0.14em",
                 color: "rgba(var(--spark-ink-rgb),0.45)",
               }}
             >
@@ -5545,11 +5543,11 @@ const RecapCustomViewInner = ({
             >
               <p
                 className="mono text-xs mb-4"
-                style={{ letterSpacing: "0.18em", color: "var(--recap-muted, #5c6154)" }}
+                style={{ color: "var(--recap-muted, #5b6469)" }}
               >
-                PHOTOS · {flatImages.length}
+                Photos · {flatImages.length}
                 {flatVideos.length > 0
-                  ? ` · ${flatVideos.length} VIDEO${flatVideos.length === 1 ? "" : "S"}`
+                  ? ` · ${flatVideos.length} video${flatVideos.length === 1 ? "" : "s"}`
                   : ""}
               </p>
               {clientPhotoTiles}

@@ -123,7 +123,7 @@ const Inner: React.FC<Props> = ({ snapshot, onApply }) => {
         >
           <div className="px-1.5 pb-1.5 flex items-center justify-between">
             <span
-              className="text-xs font-semibold uppercase tracking-wider"
+              className="text-xs font-semibold"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Saved views

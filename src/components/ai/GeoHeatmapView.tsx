@@ -19,11 +19,13 @@ import {
   type Mode,
 } from "@/lib/geoHeatmap";
 import { useFoldNumber } from "@/shared/foldOnPhone";
+import { SectionFinding } from "@/components/pages/reports/SectionFinding";
+import { mapFinding } from "@/components/pages/reports/sectionFindings";
 
 /**
  * The Geographic performance card, drawn from rows already loaded (see
  * <TenantGeoHeatmap> for the query). A US map shaded by the chosen KPI in
- * green steps (more = stronger), each active state labelled with its value,
+ * steps of the page ink (more = stronger), each active state labelled with its value,
  * a ranked list beside it, and a hover tooltip per state. When all the
  * activity sits in one corner of the country the map frames those states
  * instead of showing a mostly empty US; a button switches to the full map.
@@ -65,7 +67,26 @@ const METRICS: GeoMetricOption[] = [
   { key: "totalEngagements", label: "Engagements", fullLabel: "Total engagements" },
 ];
 
+/** What a state's share is a share of: only states on the map count toward it. */
+function mappedTotalName({ key, fullLabel }: GeoMetricOption): string {
+  return `${key === "consumersReached" ? "consumers" : fullLabel.toLowerCase()} in mapped states`;
+}
+
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** What the number under the map's metric counts, for the sentence above it. */
+const METRIC_WORDS: Record<MetricKey, [one: string, many: string]> = {
+  consumersReached: ["consumer sampled", "consumers sampled"],
+  eventCount: ["event", "events"],
+  productsSold: ["unit sold", "units sold"],
+  conversionPct: ["conversion", "conversion"],
+  avgPerEvent: ["consumer sampled per event", "consumers sampled per event"],
+  samplesDistributed: ["sample handed out", "samples handed out"],
+  totalEngagements: ["engagement", "engagements"],
+};
+
+const mapFigure = (value: number, key: MetricKey): string =>
+  `${formatGeoMetricValue(value, key)} ${METRIC_WORDS[key][value === 1 ? 0 : 1]}`;
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function isGeoRateMetric(key: MetricKey): boolean {
@@ -280,7 +301,7 @@ const outline = (shape: StateShape): Path2D | null => {
   return p;
 };
 
-const LABEL_FONT = "'Inter', 'Helvetica Neue', Arial, sans-serif";
+const LABEL_FONT = "'Geist', 'Helvetica Neue', Arial, sans-serif";
 
 /** On-screen width in px of a two-line label (code over value). */
 const labelWidthPx = (code: string, value: string): number => {
@@ -296,10 +317,8 @@ const labelWidthPx = (code: string, value: string): number => {
 const boxInside = (shape: StateShape, x: number, y: number, w: number, h: number): boolean => {
   const path = outline(shape);
   if (!hitCtx || !path) return false;
-  // Corners may graze the border: the label carries a halo in the state's
-  // own fill, so a few pixels over the line still read as inside.
-  for (const fx of [-0.4, 0, 0.4]) {
-    for (const fy of [-0.4, 0, 0.4]) {
+  for (const fx of [-0.5, -0.25, 0, 0.25, 0.5]) {
+    for (const fy of [-0.5, -0.25, 0, 0.25, 0.5]) {
       if (!hitCtx.isPointInPath(path, x + fx * w, y + fy * h)) return false;
     }
   }
@@ -308,8 +327,8 @@ const boxInside = (shape: StateShape, x: number, y: number, w: number, h: number
 
 /**
  * Where a w×h label fits inside a state: its centre first, then a few
- * nearby spots. Null when it fits nowhere (the ranked list and the tooltip
- * still carry that state's number).
+ * nearby spots. Null when it fits nowhere, and the label then stands beside
+ * the state with a line to it.
  */
 const labelSpot = (shape: StateShape, w: number, h: number): [number, number] | null => {
   if (shape.bounds.w < w || shape.bounds.h < h) return null;
@@ -335,10 +354,10 @@ const labelSpot = (shape: StateShape, w: number, h: number): [number, number] | 
 const overlaps = (a: Box, b: Box): boolean =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Whether a box lies on open water or margin: over no state at all. */
-const boxClear = (box: Box): boolean => {
+/** Whether a box lies over none of these states. */
+const boxClear = (box: Box, shapes: readonly StateShape[]): boolean => {
   if (!hitCtx) return false;
-  for (const shape of SHAPES) {
+  for (const shape of shapes) {
     if (!overlaps(box, shape.bounds)) continue;
     const path = outline(shape);
     if (!path) return false;
@@ -353,7 +372,9 @@ const boxClear = (box: Box): boolean => {
 
 /**
  * Where a w×h label sits beside a state too narrow to hold it: the nearest
- * open spot on the map that no other label uses. Null when there is none.
+ * open water, or else a state with nothing to show. Never on another label or
+ * on a state that has a figure, and its line crosses no such state either.
+ * Null when there is none.
  */
 const besideSpot = (
   shape: StateShape,
@@ -361,28 +382,87 @@ const besideSpot = (
   h: number,
   view: Box,
   taken: Box[],
-): [number, number] | null => {
+  active: ReadonlySet<string>,
+): { spot: [number, number]; leader: Leader | null } | null => {
   const { cx, cy, bounds } = shape;
-  const left = bounds.x - w;
-  const top = bounds.y - h;
-  const N = 24;
+  const left = bounds.x - 1.6 * w;
+  const top = bounds.y - 1.6 * h;
+  const N = 28;
   const spots: [number, number][] = [];
   for (let i = 0; i <= N; i++) {
     for (let j = 0; j <= N; j++) {
-      spots.push([left + ((bounds.w + 2 * w) * i) / N, top + ((bounds.h + 2 * h) * j) / N]);
+      spots.push([left + ((bounds.w + 3.2 * w) * i) / N, top + ((bounds.h + 3.2 * h) * j) / N]);
     }
   }
   spots.sort((p, q) => Math.hypot(p[0] - cx, p[1] - cy) - Math.hypot(q[0] - cx, q[1] - cy));
-  for (const [x, y] of spots) {
-    const box = { x: x - w / 2, y: y - h / 2, w, h };
-    const inView =
-      box.x >= view.x &&
-      box.y >= view.y &&
-      box.x + w <= view.x + view.w &&
-      box.y + h <= view.y + view.h;
-    if (inView && !taken.some((t) => overlaps(box, t)) && boxClear(box)) return [x, y];
+  const busy = SHAPES.filter((s) => active.has(s.code));
+  const others = busy.filter((s) => s.code !== shape.code);
+  const free = (over: readonly StateShape[]) => {
+    for (const spot of spots) {
+      const box = { x: spot[0] - w / 2, y: spot[1] - h / 2, w, h };
+      const inView =
+        box.x >= view.x &&
+        box.y >= view.y &&
+        box.x + w <= view.x + view.w &&
+        box.y + h <= view.y + view.h;
+      if (!inView || taken.some((t) => overlaps(box, t)) || !boxClear(box, over)) continue;
+      const leader = leaderLine(shape, spot, w, h);
+      if (!leader || !lineCrosses(leader, others)) return { spot, leader };
+    }
+    return null;
+  };
+  return free(SHAPES) ?? free(busy);
+};
+
+/** Whether a line passes over any of these states. */
+const lineCrosses = ({ x1, y1, x2, y2 }: Leader, shapes: readonly StateShape[]): boolean => {
+  if (!hitCtx) return false;
+  const STEPS = 24;
+  return shapes.some((shape) => {
+    const path = outline(shape);
+    if (!path) return false;
+    for (let i = 0; i <= STEPS; i++) {
+      const at = i / STEPS;
+      if (hitCtx.isPointInPath(path, x1 + (x2 - x1) * at, y1 + (y2 - y1) * at)) return true;
+    }
+    return false;
+  });
+};
+
+/** The line from a label beside its state to the nearest place well inside that state. */
+const leaderLine = (
+  shape: StateShape,
+  [x, y]: [number, number],
+  w: number,
+  h: number,
+): Leader | null => {
+  const path = outline(shape);
+  if (!hitCtx || !path) return null;
+  const { bounds } = shape;
+  const N = 32;
+  const inset = Math.min(bounds.w, bounds.h) * 0.12;
+  let end: [number, number] | null = null;
+  for (let i = 0; i <= N; i++) {
+    for (let j = 0; j <= N; j++) {
+      const px = bounds.x + (bounds.w * i) / N;
+      const py = bounds.y + (bounds.h * j) / N;
+      const wellInside = [[0, 0], [-inset, 0], [inset, 0], [0, -inset], [0, inset]].every(
+        ([dx, dy]) => hitCtx.isPointInPath(path, px + dx, py + dy),
+      );
+      if (wellInside && (!end || Math.hypot(px - x, py - y) < Math.hypot(end[0] - x, end[1] - y))) {
+        end = [px, py];
+      }
+    }
   }
-  return null;
+  if (!end) return null;
+  // Start at the label's edge on the way to the state.
+  const dx = end[0] - x;
+  const dy = end[1] - y;
+  const edge = Math.min(
+    dx === 0 ? Infinity : w / 2 / Math.abs(dx),
+    dy === 0 ? Infinity : h / 2 / Math.abs(dy),
+  );
+  return edge < 1 ? { x1: x + dx * edge, y1: y + dy * edge, x2: end[0], y2: end[1] } : null;
 };
 
 const unionBox = (boxes: Box[]): Box | null => {
@@ -410,7 +490,17 @@ function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-type MapLabel = { code: string; text: string; x: number; y: number; ink: string; halo: string };
+type Leader = { x1: number; y1: number; x2: number; y2: number };
+type MapLabel = {
+  code: string;
+  text: string;
+  x: number;
+  y: number;
+  ink: string;
+  halo: string;
+  box: Box;
+  leader?: Leader | null;
+};
 
 /* ─────────────────────── tooltip ─────────────────────── */
 
@@ -469,7 +559,7 @@ const Tooltip: React.FC<{
         minWidth: 210,
         background: "var(--spark-surface)",
         border: "1px solid var(--spark-border)",
-        borderRadius: 10,
+        borderRadius: "var(--spark-radius-control)",
         padding: "10px 12px",
         boxShadow: "var(--spark-elev-2)",
       }}
@@ -483,7 +573,7 @@ const Tooltip: React.FC<{
         </span>
         <span className="text-xs" style={SECONDARY}>
           {metric.fullLabel.toLowerCase()}
-          {share ? ` · ${share} of total` : rateSub ? ` · ${rateSub}` : ""}
+          {share ? ` · ${share} of ${mappedTotalName(metric)}` : rateSub ? ` · ${rateSub}` : ""}
         </span>
       </p>
       <div className="grid gap-1" style={{ borderTop: "1px solid var(--spark-hairline)", paddingTop: 8 }}>
@@ -505,9 +595,16 @@ const Tooltip: React.FC<{
 /* ─────────────────────── card ─────────────────────── */
 
 const LIST_ROWS = 8;
+const NO_STATES = "No activity in a US state in these dates yet.";
 
-const Card: React.FC<{ children: React.ReactNode; meta?: React.ReactNode; controls?: React.ReactNode }> = ({
+const Card: React.FC<{
+  children: React.ReactNode;
+  finding?: string | null;
+  meta?: React.ReactNode;
+  controls?: React.ReactNode;
+}> = ({
   children,
+  finding,
   meta,
   controls,
 }) => (
@@ -515,6 +612,7 @@ const Card: React.FC<{ children: React.ReactNode; meta?: React.ReactNode; contro
     <div className="flex items-start justify-between mb-4 flex-wrap gap-3">
       <div>
         <h2 className="spark-section-title" data-fold-title>Geographic performance</h2>
+        <SectionFinding text={finding} />
         {meta ? (
           <p className="spark-section-note">{meta}</p>
         ) : null}
@@ -671,13 +769,17 @@ export const GeoHeatmapView: React.FC<{
         continue;
       }
       const fill = fillFor(code);
-      taken.push({ x: spot[0] - needW / 2, y: spot[1] - needH / 2, w: needW, h: needH });
-      inside.push({ code, text, x: spot[0], y: spot[1], ink: labelInk(fill), halo: fill });
+      const box = { x: spot[0] - needW / 2, y: spot[1] - needH / 2, w: needW, h: needH };
+      taken.push(box);
+      inside.push({ code, text, x: spot[0], y: spot[1], ink: labelInk(fill), halo: fill, box });
     }
+    const active = new Set(ranked.map((r) => r.state.toUpperCase()));
     const beside = narrow.flatMap(({ shape, text, w, h }): MapLabel[] => {
-      const spot = besideSpot(shape, w, h, view, taken);
-      if (!spot) return [];
-      taken.push({ x: spot[0] - w / 2, y: spot[1] - h / 2, w, h });
+      const found = besideSpot(shape, w, h, view, taken, active);
+      if (!found) return [];
+      const { spot, leader } = found;
+      const box = { x: spot[0] - w / 2, y: spot[1] - h / 2, w, h };
+      taken.push(box);
       return [
         {
           code: shape.code,
@@ -685,7 +787,10 @@ export const GeoHeatmapView: React.FC<{
           x: spot[0],
           y: spot[1],
           ink: "var(--spark-text)",
-          halo: "var(--spark-surface)",
+          // Over a state with nothing to show the halo is that state's own fill.
+          halo: boxClear(box, SHAPES) ? "var(--spark-surface)" : NO_DATA_FILL[mode],
+          box,
+          leader,
         },
       ];
     });
@@ -715,9 +820,10 @@ export const GeoHeatmapView: React.FC<{
         x < view.x + view.w - 10 * unitsPerPx &&
         y > view.y + 10 * unitsPerPx &&
         y < view.y + view.h - 10 * unitsPerPx;
-      return inFrame ? [{ code: shape.code, x, y }] : [];
+      const box = { x: x - 10 * unitsPerPx, y: y - 8 * unitsPerPx, w: 20 * unitsPerPx, h: 16 * unitsPerPx };
+      return inFrame && !labels.some((l) => overlaps(l.box, box)) ? [{ code: shape.code, x, y }] : [];
     });
-  }, [zoomed, unitsPerPx, ranked, view.x, view.y, view.w, view.h]);
+  }, [zoomed, unitsPerPx, ranked, labels, view.x, view.y, view.w, view.h]);
 
   const select = (code: string) => {
     const normalized = code.toUpperCase();
@@ -735,12 +841,12 @@ export const GeoHeatmapView: React.FC<{
   const stateCount = ranked.length
     ? `${ranked.length} ${ranked.length === 1 ? "state" : "states"}`
     : null;
-  useFoldNumber(rows.length > 0 ? stateCount : null);
+  useFoldNumber(rows.length > 0 ? stateCount : NO_STATES);
 
   if (rows.length === 0) {
     return (
       <EmptySection title="Geographic performance">
-        No activity with a US state in these dates. States fill in here as events are recapped.
+        {NO_STATES}
       </EmptySection>
     );
   }
@@ -773,9 +879,18 @@ export const GeoHeatmapView: React.FC<{
   );
 
   const meta = `${stateCount ?? "0 states"} · ${scope}`;
+  const finding = mapFinding(
+    ranked.map((r) => ({
+      name: stateName(r.state.toUpperCase()),
+      value: computeGeoMetricValue(r, effectiveMetricKey),
+      events: r.eventCount,
+    })),
+    (value) => mapFigure(value, effectiveMetricKey),
+    isGeoRateMetric(effectiveMetricKey),
+  );
   const tipRow = tip ? byCode[tip.code] : undefined;
   const stroke = chartSurface();
-  const hoverStroke = mode === "light" ? "#14160f" : "#f2f3ee";
+  const hoverStroke = mode === "light" ? "#171a1c" : "#f2f3ee";
   const highlightedCode = hover ?? (selectedRow ? activeSelectedCode : null);
   const visibleRows = showAllStates ? ranked : ranked.slice(0, LIST_ROWS);
   const selectedConv = selectedRow
@@ -786,7 +901,7 @@ export const GeoHeatmapView: React.FC<{
     : 0;
 
   return (
-    <Card meta={meta} controls={controls}>
+    <Card finding={finding} meta={meta} controls={controls}>
       {selectedRow && activeSelectedCode ? (
         <div
           data-testid="geo-selected-state-strip"
@@ -874,9 +989,9 @@ export const GeoHeatmapView: React.FC<{
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-5 print:grid-cols-5 gap-6 lg:gap-8">
         {/* Map */}
-        <div className="lg:col-span-3 min-w-0">
+        <div className="lg:col-span-3 print:col-span-3 min-w-0">
           <div ref={mapRef} className="relative" onMouseLeave={() => setTip(null)}>
             {ranked.length === 0 ? (
               <p className="text-sm py-10 text-center m-0" style={META}>
@@ -961,9 +1076,21 @@ export const GeoHeatmapView: React.FC<{
                     {l.code}
                   </text>
                 ))}
+                {labels.map((l) =>
+                  l.leader ? (
+                    <line
+                      key={`line-${l.code}`}
+                      {...l.leader}
+                      pointerEvents="none"
+                      stroke="var(--spark-text)"
+                      strokeWidth={unitsPerPx}
+                    />
+                  ) : null,
+                )}
                 {labels.map((l) => (
                   <text
                     key={l.code}
+                    data-state-label={l.code}
                     x={l.x}
                     y={l.y}
                     textAnchor="middle"
@@ -973,9 +1100,10 @@ export const GeoHeatmapView: React.FC<{
                     strokeWidth={3 * unitsPerPx}
                     strokeLinejoin="round"
                     paintOrder="stroke"
+                    fontSize={12 * unitsPerPx}
                     style={{ fontFamily: LABEL_FONT }}
                   >
-                    <tspan x={l.x} dy={-4 * unitsPerPx} fontSize={12 * unitsPerPx} fontWeight={500} opacity={0.85}>
+                    <tspan x={l.x} dy={-4 * unitsPerPx} fontSize={12 * unitsPerPx} fontWeight={500}>
                       {l.code}
                     </tspan>
                     <tspan x={l.x} dy={15 * unitsPerPx} fontSize={13 * unitsPerPx} fontWeight={700}>
@@ -1057,9 +1185,9 @@ export const GeoHeatmapView: React.FC<{
         </div>
 
         {/* Ranked list */}
-        <div className="lg:col-span-2 min-w-0">
-          <div className="flex items-baseline justify-between mb-2">
-            <p className="text-[13px] font-medium m-0" style={SECONDARY}>
+        <div className="lg:col-span-2 print:col-span-2 min-w-0">
+          <div className="flex items-baseline justify-between gap-3 mb-2">
+            <p className="text-[13px] font-medium m-0 whitespace-nowrap" style={SECONDARY}>
               By state
             </p>
             <p className="text-xs m-0" style={META}>
@@ -1067,7 +1195,7 @@ export const GeoHeatmapView: React.FC<{
                 ? "Sold / sampled"
                 : effectiveMetricKey === "avgPerEvent"
                   ? "Events"
-                  : "Share of total"}
+                  : `Share of ${mappedTotalName(metric)}`}
             </p>
           </div>
           {ranked.length === 0 ? (
@@ -1105,40 +1233,26 @@ export const GeoHeatmapView: React.FC<{
                         onBlur={() => setHover((h) => (h === code ? null : h))}
                         aria-pressed={activeSelectedCode === code}
                         title={`Inspect ${stateName(code)} metrics`}
-                        className="w-full text-left rounded-lg px-2 py-2 cursor-pointer"
-                        style={{
-                          background: active ? inkRgba(0.06) : "transparent",
-                          border: 0,
-                          borderBottom: "1px solid var(--spark-hairline)",
-                        }}
+                        className="spark-rank-row w-full cursor-pointer"
+                        style={active ? { background: inkRgba(0.06) } : undefined}
                       >
-                        <span className="flex items-baseline justify-between gap-3">
-                          <span className="text-[13px] truncate" style={TEXT}>
-                            {stateName(code)}
-                            <span className="text-xs ml-1.5" style={META}>
-                              {code}
-                            </span>
+                        <span className="spark-rank-line">
+                          <span className="spark-rank-name">
+                            <span className="spark-rank-label">{stateName(code)}</span>
+                            <span className="spark-rank-sub">{` ${code}`}</span>
                           </span>
-                          <span className="flex items-baseline gap-2 shrink-0">
-                            <span className="tab-num text-[13px] font-semibold" style={TEXT}>
-                              {formatGeoMetricValue(value, effectiveMetricKey)}
-                            </span>
-                            <span className="tab-num text-xs min-w-[2.5rem] text-right" style={META}>
-                              {secondary}
-                            </span>
+                          <span
+                            className="spark-rank-figures"
+                            style={{ gridTemplateColumns: "auto minmax(3.25rem, max-content)" }}
+                          >
+                            <span>{formatGeoMetricValue(value, effectiveMetricKey)}</span>
+                            <span>{secondary}</span>
                           </span>
                         </span>
-                        <span
-                          aria-hidden="true"
-                          className="block mt-1.5"
-                          style={{ height: 4, borderRadius: 2, background: inkRgba(0.06) }}
-                        >
+                        <span aria-hidden="true" className="spark-bar">
                           <span
-                            className="block h-full"
                             style={{
                               width: `${max > 0 ? Math.max(2, (value / max) * 100) : 0}%`,
-                              borderRadius: 2,
-                              background: fillFor(code),
                             }}
                           />
                         </span>

@@ -222,16 +222,11 @@ const CampaignQrCard: React.FC<{
             </span>
           </div>
           <div
-            className="h-1.5 rounded-full overflow-hidden"
-            style={{ background: "rgba(var(--spark-ink-rgb), 0.1)" }}
+            className="spark-bar"
           >
             <div
-              className="h-full rounded-full"
-              style={{
-                width: `${burnPct ?? 0}%`,
-                background:
-                  (burnPct ?? 0) >= 90 ? "var(--spark-orange)" : "var(--spark-ok-ink)",
-              }}
+              style={{ width: `${burnPct ?? 0}%`, background:
+                  (burnPct ?? 0) >= 90 ? "var(--spark-orange)" : "var(--spark-ok-ink)" }}
             />
           </div>
         </div>

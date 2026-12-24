@@ -102,7 +102,7 @@ describe("Wave 8 (Dec 10) — All 8 Operational, Data, AI & Buyer Deck Ship Chec
     expect(brief).toContain("Total Wine Austin");
 
     const upcomingSrc = read("src/components/pages/upcoming/SparkUpcomingEvents.tsx");
-    expect(upcomingSrc).toContain("Copy Schedule Brief");
+    expect(upcomingSrc).toContain("Copy schedule");
     expect(upcomingSrc).toContain("Export CSV");
     expect(upcomingSrc).toContain("aria-sort");
     expect(upcomingSrc).toContain('data-testid="upcoming-readiness-kpi-band"');
@@ -128,8 +128,8 @@ describe("Wave 8 (Dec 10) — All 8 Operational, Data, AI & Buyer Deck Ship Chec
     const inboxSrc = read("src/components/pages/inbox/SparkInbox.tsx");
     expect(inboxSrc).toContain("useActiveTerritoryScope");
     expect(inboxSrc).toContain("TerritoryScopeBadge");
-    expect(inboxSrc).toContain("Copy Triage Brief");
-    expect(inboxSrc).toContain("Soonest Event");
+    expect(inboxSrc).toContain("Copy summary");
+    expect(inboxSrc).toContain("Soonest event");
 
     const streamsSrc = read("src/components/pages/inbox/InboxActivityStreams.tsx");
     expect(streamsSrc).toContain("RecapPhotoImg");

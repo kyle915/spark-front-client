@@ -26,9 +26,7 @@ const WEEKDAYS = [
 const labelMini: React.CSSProperties = {
   fontFamily: "var(--font-mono, monospace)",
   fontSize: 12,
-  letterSpacing: "0.16em",
   color: "var(--spark-text-meta)",
-  textTransform: "uppercase",
 };
 
 export const BAAvailabilitySection: React.FC<{ ambassadorId: string }> = ({
@@ -162,7 +160,7 @@ export const BAAvailabilitySection: React.FC<{ ambassadorId: string }> = ({
   return (
     <div className="mt-5 space-y-3">
       <p style={labelMini} className="inline-flex items-center gap-1.5">
-        <Clock size={12} /> AVAILABILITY &amp; BLACKOUTS · {slots.length}
+        <Clock size={12} /> Availability &amp; blackouts · {slots.length}
       </p>
 
       {/* Weekly recurring schedule */}

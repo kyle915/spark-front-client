@@ -2,6 +2,8 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import ChartBlock from "@/components/charts/ChartBlock";
 import { useFoldNumber } from "@/shared/foldOnPhone";
+import { SectionFinding } from "@/components/pages/reports/SectionFinding";
+import { mentionFinding } from "@/components/pages/reports/sectionFindings";
 
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
@@ -40,12 +42,12 @@ const Heading: React.FC = () => (
 
 /** The heading and one short sentence, when there is nothing to draw. */
 const Quiet: React.FC<{ children: ReactNode; action?: ReactNode }> = ({ children, action }) => (
-  <section aria-label={TITLE}>
+  <section aria-label={TITLE} className="spark-fills">
     <Heading />
-    <p className="spark-section-line">
+    <p className="spark-section-line" data-section-empty>
       {children}
     </p>
-    {action}
+    {action ? <div className="spark-fills-controls">{action}</div> : null}
   </section>
 );
 
@@ -95,8 +97,7 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
       type="button"
       onClick={refresh}
       disabled={refreshing}
-      className="text-xs underline underline-offset-2 print:hidden"
-      style={{ ...SECONDARY, opacity: refreshing ? 0.6 : 1 }}
+      className="spark-btn-text print:hidden"
     >
       {refreshing ? "Grouping the comments again" : "Refresh"}
     </button>
@@ -105,7 +106,9 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
   useFoldNumber(
     result.status === "ready" && sections.length > 0
       ? `${result.commentCount.toLocaleString("en-US")} ${result.commentCount === 1 ? "comment" : "comments"} read`
-      : null,
+      : result.status === "too_few"
+        ? "Too few comments in these dates"
+        : null,
   );
 
   if (result.status === "too_few") {
@@ -127,6 +130,7 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
     <section aria-label={TITLE} className="flex flex-col gap-5">
       <div>
         <Heading />
+        <SectionFinding text={mentionFinding(bars, result.recapCount)} />
         <p className="spark-section-note">
           {themesBasis(result.commentCount, result.recapCount, result.truncated)}{" "}
           {refreshControl}

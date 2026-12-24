@@ -1998,7 +1998,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         style={{
           maxWidth: "36rem",
           padding: 0,
-          borderRadius: 12,
+          borderRadius: "var(--spark-radius-control)",
           transformOrigin: jumpOriginCss(origin),
         }}
       >
@@ -2174,7 +2174,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           setActive(i);
                         }}
                         onClick={() => select(entry)}
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[42px] rounded-[8px] text-left transition-colors duration-75 cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[42px] rounded-md text-left transition-colors duration-75 cursor-pointer"
                         style={{
                           background: on
                             ? "var(--spark-selected-row)"
@@ -2237,7 +2237,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         </div>
                         {on && (
                           <kbd
-                            className="mono text-xs shrink-0 px-1.5 py-0.5 rounded-[6px]"
+                            className="mono text-xs shrink-0 px-1.5 py-0.5 rounded-md"
                             style={{
                               border: "1px solid var(--spark-border)",
                               background: "var(--spark-surface)",

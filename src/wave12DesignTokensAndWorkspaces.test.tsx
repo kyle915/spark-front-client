@@ -77,7 +77,7 @@ describe("Wave 12 — Light/Dark Surface & Shadow Tokens, Chrome Polish & Quiet 
     const placeholderBlock = css.match(
       /\.spark-checkin input::placeholder,\s*\.spark-checkin textarea::placeholder\s*\{[^}]+\}/,
     );
-    expect(placeholderBlock?.[0]).toContain("color: #44403c");
+    expect(placeholderBlock?.[0]).toContain("color: #434a4e");
   });
 
   it("Item #5d: aligns SparkSidebar collapsed width to 4.5rem and mounts .spark-sidebar-glyph mark", () => {
@@ -181,8 +181,8 @@ describe("Wave 12 — Light/Dark Surface & Shadow Tokens, Chrome Polish & Quiet 
     expect(map).not.toContain("checkbox checkbox-xs");
     expect(map).toContain("w-3.5 h-3.5 rounded-[4px]");
     expect(map).toContain("overflow-y-auto flex-1 spark-scroll-thin");
-    expect(map).toContain("chip chip-muted tab-num cursor-pointer");
-    expect(map).toContain("spark-focus-ring text-xs font-medium py-1 pl-2.5 pr-6 rounded-full");
+    expect(map).toContain("pill-btn tab-num whitespace-nowrap");
+    expect(map).toContain("spark-focus-ring text-xs font-medium py-1 pl-2.5 pr-6 rounded-md");
     expect(map).toContain("Store details");
     expect(map).toContain("Launch Wave Schedule →");
     expect(map).toContain("Discover unpitched doors");
@@ -192,7 +192,7 @@ describe("Wave 12 — Light/Dark Surface & Shadow Tokens, Chrome Polish & Quiet 
   it("Item #6d: polishes SparkToday corners, thin scrollbar, tab-num, and unified masthead scale across StoreProfile & Insights", () => {
     const today = read("src/components/pages/today/SparkToday.tsx");
     expect(today).toContain("overflow-y-auto flex-1 spark-scroll-thin");
-    expect(today).toContain("rounded-[8px]");
+    expect(today).toContain("px-3 py-1.5 rounded-md text-xs");
     expect(today).toContain("text-xs mt-1 tab-num");
     expect(today.toLowerCase()).not.toContain("mobile app");
 

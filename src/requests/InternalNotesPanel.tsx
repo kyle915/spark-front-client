@@ -326,13 +326,13 @@ export const InternalNotesPanel: React.FC<{
   const inputStyle: React.CSSProperties = {
     background: "var(--spark-bg)",
     border: "1px solid var(--spark-border)",
-    borderRadius: 10,
+    borderRadius: "var(--spark-radius-control)",
     padding: "0.55rem 0.8rem",
     color: "var(--spark-text)",
     fontSize: "0.85rem",
     outline: "none",
     width: "100%",
-    fontFamily: "Space Grotesk, sans-serif",
+    fontFamily: "var(--font-display)",
   };
 
   return (
@@ -347,23 +347,21 @@ export const InternalNotesPanel: React.FC<{
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-lime)",
           }}
         >
-          INTERNAL · {notes.length} NOTE{notes.length === 1 ? "" : "S"}
+          Internal · {notes.length} note{notes.length === 1 ? "" : "s"}
         </p>
         <button
           onClick={() => setShipmentMode((v) => !v)}
           className="mono text-xs transition"
           style={{
-            letterSpacing: "0.14em",
             color: shipmentMode
               ? "var(--spark-lime)"
               : "rgba(var(--spark-ink-rgb),0.55)",
           }}
         >
-          {shipmentMode ? "× CANCEL SHIPMENT" : "SHIP ASSET →"}
+          {shipmentMode ? "× Cancel shipment" : "Ship asset →"}
         </button>
       </div>
 
@@ -404,7 +402,7 @@ export const InternalNotesPanel: React.FC<{
             width: "100%",
             padding: "0.65rem 0.85rem",
             resize: "vertical",
-            fontFamily: "Space Grotesk, sans-serif",
+            fontFamily: "var(--font-display)",
           }}
         />
         {mentionOpen && mentionMatches.length > 0 && (
@@ -444,7 +442,6 @@ export const InternalNotesPanel: React.FC<{
                   <p
                     className="mono text-xs"
                     style={{
-                      letterSpacing: "0.14em",
                       color: "var(--spark-text-meta)",
                     }}
                   >
@@ -500,14 +497,13 @@ export const InternalNotesPanel: React.FC<{
                   <span
                     className="mono text-xs"
                     style={{
-                      letterSpacing: "0.14em",
                       color: "var(--spark-text-meta)",
                     }}
                   >
                     {fmtAgo(n.createdAt)}
                   </span>
                   {n.shipment && (
-                    <span className="chip chip-lime">SHIPMENT</span>
+                    <span className="chip chip-lime">Shipment</span>
                   )}
                 </div>
                 {n.shipment && (
@@ -522,11 +518,10 @@ export const InternalNotesPanel: React.FC<{
                     <p
                       className="mono text-xs mt-0.5"
                       style={{
-                        letterSpacing: "0.14em",
                         color: "var(--spark-text-meta)",
                       }}
                     >
-                      → {n.shipment.recipient.toUpperCase()}
+                      → {n.shipment.recipient}
                     </p>
                   </div>
                 )}
@@ -543,11 +538,10 @@ export const InternalNotesPanel: React.FC<{
                   <p
                     className="mono text-xs mt-2"
                     style={{
-                      letterSpacing: "0.14em",
                       color: "var(--spark-text-meta)",
                     }}
                   >
-                    NOTIFIED · @{n.mentions.join(", @")}
+                    Notified · @{n.mentions.join(", @")}
                   </p>
                 )}
               </div>

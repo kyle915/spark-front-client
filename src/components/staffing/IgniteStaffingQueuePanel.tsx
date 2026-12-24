@@ -75,13 +75,13 @@ const Inner: React.FC<{
     >
       <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
         <div>
+          <h2 className="text-base font-semibold">Overflow request queue</h2>
           <p
-            className="text-xs font-medium"
+            className="text-xs font-medium mt-1"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Ignite staffing
           </p>
-          <h2 className="text-base font-semibold">Overflow request queue</h2>
         </div>
         <button
           type="button"

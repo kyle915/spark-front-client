@@ -2,11 +2,11 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import type { PitchSlideDescriptor } from "./pitchDeckTypes";
 
-const muted = "var(--recap-muted, #5c6154)";
-const ink = "var(--recap-text, #14160f)";
-const okInk = "#2b4c08";
-const okBg = "#ebf3e1";
-const okBorder = "rgba(43, 76, 8, 0.24)";
+const muted = "var(--recap-muted, #5b6469)";
+const ink = "var(--recap-text, #171a1c)";
+const okInk = "#17683e";
+const okBg = "#e8f2ec";
+const okBorder = "rgba(23, 104, 62, 0.24)";
 
 export function PitchMicroBar({
   pct,
@@ -22,11 +22,9 @@ export function PitchMicroBar({
     <span
       aria-hidden="true"
       data-pitch-microbar={kind}
-      className="block w-full h-1 rounded-full mt-1 overflow-hidden"
-      style={{ background: "#e8eae1" }}
+      className="spark-bar mt-1"
     >
       <span
-        className="block h-full rounded-full"
         style={{ width: `${pct}%`, background: color }}
       />
     </span>
@@ -107,7 +105,7 @@ export function MiniSlidePreview({
             width={400}
             alt=""
             className="w-full h-full rounded-[4px]"
-            style={{ background: "#eeefe8" }}
+            style={{ background: "#f2f4f4" }}
           />
         ))}
       </div>
@@ -121,11 +119,11 @@ export function MiniSlidePreview({
           <div className="col-span-7 space-y-1.5">
             <div
               className="h-2 w-full rounded-sm"
-              style={{ background: "#14160f", opacity: 0.85 }}
+              style={{ background: "#171a1c", opacity: 0.85 }}
             />
             <div
               className="h-1.5 w-3/4 rounded-sm"
-              style={{ background: "#c8ccbe" }}
+              style={{ background: "#c5cbcd" }}
             />
             <div className="grid grid-cols-4 gap-0.5 pt-0.5">
               {[0, 1, 2, 3].map((n) => (
@@ -133,7 +131,7 @@ export function MiniSlidePreview({
                   key={n}
                   className="h-2 rounded-[2px]"
                   style={{
-                    background: n === 3 ? accentHex : "#eeefe8",
+                    background: n === 3 ? accentHex : "#f2f4f4",
                     opacity: n === 3 ? 0.85 : 1,
                   }}
                 />
@@ -155,11 +153,11 @@ export function MiniSlidePreview({
       <div className="space-y-1.5 h-10 flex flex-col justify-center">
         <div
           className="h-2 w-4/5 rounded-sm"
-          style={{ background: "#14160f", opacity: 0.85 }}
+          style={{ background: "#171a1c", opacity: 0.85 }}
         />
         <div
           className="h-1.5 w-3/5 rounded-sm"
-          style={{ background: "#c8ccbe" }}
+          style={{ background: "#c5cbcd" }}
         />
         <div className="grid grid-cols-4 gap-1 pt-0.5">
           {[0, 1, 2, 3].map((n) => (
@@ -167,7 +165,7 @@ export function MiniSlidePreview({
               key={n}
               className="h-2.5 rounded-[3px]"
               style={{
-                background: n === 3 ? accentHex : "#eeefe8",
+                background: n === 3 ? accentHex : "#f2f4f4",
                 opacity: n === 3 ? 0.85 : 1,
               }}
             />
@@ -187,7 +185,7 @@ export function MiniSlidePreview({
             className="flex-1 rounded-t-[2px]"
             style={{
               height: `${h}%`,
-              background: i === 0 ? "#c8ccbe" : accentHex,
+              background: i === 0 ? "#c5cbcd" : accentHex,
               opacity: i === 0 ? 0.85 : 0.85,
             }}
           />
@@ -199,11 +197,11 @@ export function MiniSlidePreview({
   if (slide.id === "shelf") {
     return (
       <div className="space-y-2 h-10 flex flex-col justify-center">
-        <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#e5e7dd" }}>
-          <div className="h-full w-[88%] rounded-full" style={{ background: okInk }} />
+        <div className="spark-bar">
+          <div className="w-[88%]" style={{ background: okInk }} />
         </div>
-        <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#e5e7dd" }}>
-          <div className="h-full w-[78%] rounded-full" style={{ background: accentHex }} />
+        <div className="spark-bar">
+          <div className="w-[78%]" style={{ background: accentHex }} />
         </div>
       </div>
     );
@@ -221,9 +219,9 @@ export function MiniSlidePreview({
         </div>
         <div
           className="h-full rounded-[4px] overflow-hidden grid grid-cols-2"
-          style={{ border: "1px solid #e2e4d8" }}
+          style={{ border: "1px solid #e1e5e6" }}
         >
-          <div style={{ background: "#d4d7cb" }} />
+          <div style={{ background: "#d5d9da" }} />
           <div style={{ background: accentHex, opacity: 0.85 }} />
         </div>
       </div>
@@ -246,8 +244,8 @@ export function MiniSlidePreview({
     return (
       <div className="space-y-1.5 h-10 flex flex-col justify-center">
         <div className="h-2.5 w-full rounded-[3px]" style={{ background: accentHex, opacity: 0.7 }} />
-        <div className="h-2 w-full rounded-[3px]" style={{ background: "#d4d7cb" }} />
-        <div className="h-1.5 w-3/4 rounded-[3px]" style={{ background: "#e2e4d8" }} />
+        <div className="h-2 w-full rounded-[3px]" style={{ background: "#d5d9da" }} />
+        <div className="h-1.5 w-3/4 rounded-[3px]" style={{ background: "#e1e5e6" }} />
       </div>
     );
   }
@@ -257,7 +255,7 @@ export function MiniSlidePreview({
       <div className="grid grid-cols-12 gap-1.5 h-10 items-center">
         <div
           className="col-span-7 h-full rounded-[4px] p-1 grid grid-cols-3 gap-0.5"
-          style={{ background: "#f4f5ef", border: "1px solid #e2e4d8" }}
+          style={{ background: "#f2f4f4", border: "1px solid #e1e5e6" }}
         >
           {[0.3, 0.85, 0.45, 0.65, 0.9, 0.25].map((op, i) => (
             <div
@@ -268,9 +266,9 @@ export function MiniSlidePreview({
           ))}
         </div>
         <div className="col-span-5 space-y-1">
-          <div className="h-1.5 w-full rounded-sm" style={{ background: "#d4d7cb" }} />
-          <div className="h-1.5 w-4/5 rounded-sm" style={{ background: "#e2e4d8" }} />
-          <div className="h-1.5 w-3/5 rounded-sm" style={{ background: "#e2e4d8" }} />
+          <div className="h-1.5 w-full rounded-sm" style={{ background: "#d5d9da" }} />
+          <div className="h-1.5 w-4/5 rounded-sm" style={{ background: "#e1e5e6" }} />
+          <div className="h-1.5 w-3/5 rounded-sm" style={{ background: "#e1e5e6" }} />
         </div>
       </div>
     );
@@ -283,11 +281,11 @@ export function MiniSlidePreview({
           <div
             key={i}
             className="rounded-[4px] p-1 flex flex-col justify-center gap-0.5"
-            style={{ background: "#f4f5ef", border: "1px solid #e2e4d8" }}
+            style={{ background: "#f2f4f4", border: "1px solid #e1e5e6" }}
           >
             <div
               className="h-1 w-2/3 rounded-sm"
-              style={{ background: i === 0 ? accentHex : "#14160f", opacity: 0.7 }}
+              style={{ background: i === 0 ? accentHex : "#171a1c", opacity: 0.7 }}
             />
           </div>
         ))}
@@ -297,9 +295,9 @@ export function MiniSlidePreview({
 
   return (
     <div className="space-y-1.5 h-10 flex flex-col justify-center">
-      <div className="h-1.5 w-full rounded-sm" style={{ background: "#d4d7cb" }} />
-      <div className="h-1.5 w-5/6 rounded-sm" style={{ background: "#e2e4d8" }} />
-      <div className="h-1.5 w-2/3 rounded-sm" style={{ background: "#e2e4d8" }} />
+      <div className="h-1.5 w-full rounded-sm" style={{ background: "#d5d9da" }} />
+      <div className="h-1.5 w-5/6 rounded-sm" style={{ background: "#e1e5e6" }} />
+      <div className="h-1.5 w-2/3 rounded-sm" style={{ background: "#e1e5e6" }} />
     </div>
   );
 }

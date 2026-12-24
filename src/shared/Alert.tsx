@@ -40,7 +40,7 @@ export default function Alert() {
             onClick={alert.undoable ? undefined : () => removeAlert(alert.id)}
             className="spark-alert-enter pointer-events-auto text-left max-w-[min(24rem,calc(100vw-2rem))] text-sm font-semibold overflow-hidden"
             style={{
-              borderRadius: 14,
+              borderRadius: "var(--spark-radius-control)",
               background: "var(--spark-toast-bg, rgba(var(--spark-bg-rgb),0.92))",
               border: `1px solid ${tone.border}`,
               backdropFilter: "saturate(180%) blur(16px)",

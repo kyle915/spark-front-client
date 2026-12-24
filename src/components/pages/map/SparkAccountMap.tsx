@@ -33,7 +33,6 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery, type Environment } from "relay-runtime";
 import { useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import { TideProgress } from "@/motion/PlanAndTideMoments";
 import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import type { AccountMapQuery as AccountMapQueryType } from "@api/queries/__generated__/AccountMapQuery.graphql";
@@ -473,7 +472,7 @@ export const StoreRow = memo(function StoreRow({
                   e.stopPropagation();
                   onSchedule?.(store);
                 }}
-                className={`inline-flex items-center px-1.5 py-0.5 rounded-[6px] text-xs font-medium transition-[opacity,background-color] cursor-pointer hover:bg-[var(--spark-surface-2)] ${
+                className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium transition-[opacity,background-color] cursor-pointer hover:bg-[var(--spark-surface-2)] ${
                   selected
                     ? "opacity-100"
                     : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
@@ -495,7 +494,7 @@ export const StoreRow = memo(function StoreRow({
                   onOpenProfile(store);
                 }}
                 title="Open store details"
-                className="px-1.5 py-0.5 rounded-[6px] text-xs font-medium transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)] hover:underline"
+                className="px-1.5 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer hover:bg-[var(--spark-surface-2)] hover:underline"
                 style={{
                   color: "var(--spark-text-secondary)",
                   background: "transparent",
@@ -520,7 +519,7 @@ export const StoreRow = memo(function StoreRow({
                 {channelTag ? (
                   <span
                     data-testid="store-row-channel-tag"
-                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-xs font-medium leading-tight whitespace-nowrap"
+                    className="inline-flex items-center rounded-md px-1.5 py-[1px] text-xs font-medium leading-tight whitespace-nowrap"
                     style={
                       storeChannel === "onprem"
                         ? {
@@ -542,7 +541,7 @@ export const StoreRow = memo(function StoreRow({
                 {hasFieldSignal ? (
                   <span
                     data-testid="store-row-signal-badge"
-                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-xs font-semibold leading-tight"
+                    className="inline-flex items-center rounded-md px-1.5 py-[1px] text-xs font-semibold leading-tight"
                     style={{
                       color: "var(--spark-flag-ink)",
                       background: "rgba(239, 90, 42, 0.12)",
@@ -555,7 +554,7 @@ export const StoreRow = memo(function StoreRow({
                 {showOverdueBadge ? (
                   <span
                     data-testid="store-row-overdue-badge"
-                    className="inline-flex items-center rounded-full px-1.5 py-[1px] text-xs font-semibold leading-tight tab-num"
+                    className="inline-flex items-center rounded-md px-1.5 py-[1px] text-xs font-semibold leading-tight tab-num"
                     style={{
                       color: "var(--spark-warn-ink)",
                       background: "var(--spark-warn-bg)",
@@ -2246,7 +2245,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 <span>Filters</span>
                 {secondaryFilterCount > 0 ? (
                   <span
-                    className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-xs font-bold tab-num"
+                    className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-md text-xs font-bold tab-num"
                     style={{
                       background: "var(--spark-text)",
                       color: "var(--spark-surface)",
@@ -2312,92 +2311,67 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           </div>
         }
       >
-        {chips.map((c) => {
-          const on =
-            coverage === c.key &&
-            (c.key !== "all" || (!overdueOnly && !withSignalsOnly));
-          return (
-            <button
-              key={c.key}
-              type="button"
-              onClick={() => {
-                setOverdueOnly(false);
-                if (c.key === "all") setWithSignalsOnly(false);
-                setCoverageFilter(c.key);
-              }}
-              aria-pressed={on}
-              className="chip chip-muted tab-num cursor-pointer"
-              style={
-                on
-                  ? {
-                      color: "var(--spark-text)",
-                      borderColor: "var(--spark-text)",
-                      background: "var(--spark-selected-bg)",
-                    }
-                  : undefined
-              }
-            >
-              {c.label} · {c.n.toLocaleString("en-US")}
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          data-testid="account-map-chip-overdue"
-          onClick={() => {
-            const turningOn = !overdueOnly;
-            setOverdueDaysWindow(60);
-            setOverdueOnly((prev) => !prev);
-            if (
-              turningOn &&
-              (coverage === "never_visited" || coverage === "planned")
-            ) {
-              setCoverageFilter("all");
-            }
-          }}
-          aria-pressed={overdueOnly}
-          title="Stores whose last filed demo was more than 60 days ago with no upcoming visit planned"
-          className="chip chip-muted tab-num cursor-pointer"
-          style={
-            overdueOnly
-              ? {
-                  color: "var(--spark-warn-ink)",
-                  borderColor: "var(--spark-warn-border)",
-                  background: "var(--spark-warn-bg)",
-                }
-              : undefined
-          }
-        >
-          Overdue · {overdueDoorCount.toLocaleString("en-US")}
-        </button>
-        {signalStoreKeys.size > 0 || withSignalsOnly ? (
+        <div role="group" aria-label="Which stores to show" className="pill-group flex-wrap gap-y-0">
+          {chips.map((c) => {
+            const on =
+              coverage === c.key &&
+              (c.key !== "all" || (!overdueOnly && !withSignalsOnly));
+            return (
+              <button
+                key={c.key}
+                type="button"
+                onClick={() => {
+                  setOverdueOnly(false);
+                  if (c.key === "all") setWithSignalsOnly(false);
+                  setCoverageFilter(c.key);
+                }}
+                aria-pressed={on}
+                className={`pill-btn tab-num whitespace-nowrap ${on ? "on" : ""}`}
+              >
+                {c.label} {c.n.toLocaleString("en-US")}
+              </button>
+            );
+          })}
           <button
             type="button"
-            data-testid="account-map-chip-signals"
+            data-testid="account-map-chip-overdue"
             onClick={() => {
-              const turningOn = !withSignalsOnly;
-              setWithSignalsOnly((prev) => !prev);
-              if (turningOn && coverage === "never_visited") {
+              const turningOn = !overdueOnly;
+              setOverdueDaysWindow(60);
+              setOverdueOnly((prev) => !prev);
+              if (
+                turningOn &&
+                (coverage === "never_visited" || coverage === "planned")
+              ) {
                 setCoverageFilter("all");
               }
             }}
-            aria-pressed={withSignalsOnly}
-            aria-label={`Filter to ${signalStoreCount.toLocaleString("en-US")} stores with field signals out of ${scopedStores.length.toLocaleString("en-US")} stores in view (${scopedStoreSignals.length.toLocaleString("en-US")} signal alerts)`}
-            title={`${signalStoreCount.toLocaleString("en-US")} of ${scopedStores.length.toLocaleString("en-US")} stores have active field signals (${scopedStoreSignals.length.toLocaleString("en-US")} total alerts: out-of-stock, reorder leads, or competitor promos)`}
-            className="chip chip-muted tab-num cursor-pointer"
-            style={
-              withSignalsOnly
-                ? {
-                    color: "var(--spark-flag-ink)",
-                    borderColor: "rgba(239, 90, 42, 0.36)",
-                    background: "rgba(239, 90, 42, 0.12)",
-                  }
-                : undefined
-            }
+            aria-pressed={overdueOnly}
+            title="Stores whose last filed demo was more than 60 days ago with no upcoming visit planned"
+            className={`pill-btn tab-num whitespace-nowrap ${overdueOnly ? "on" : ""}`}
           >
-            Field signals · {signalStoreCount.toLocaleString("en-US")} stores
+            Overdue {overdueDoorCount.toLocaleString("en-US")}
           </button>
-        ) : null}
+          {signalStoreKeys.size > 0 || withSignalsOnly ? (
+            <button
+              type="button"
+              data-testid="account-map-chip-signals"
+              onClick={() => {
+                const turningOn = !withSignalsOnly;
+                setWithSignalsOnly((prev) => !prev);
+                if (turningOn && coverage === "never_visited") {
+                  setCoverageFilter("all");
+                }
+              }}
+              aria-pressed={withSignalsOnly}
+              aria-label={`Filter to ${signalStoreCount.toLocaleString("en-US")} stores with field signals out of ${scopedStores.length.toLocaleString("en-US")} stores in view (${scopedStoreSignals.length.toLocaleString("en-US")} signal alerts)`}
+              title={`${signalStoreCount.toLocaleString("en-US")} of ${scopedStores.length.toLocaleString("en-US")} stores have active field signals (${scopedStoreSignals.length.toLocaleString("en-US")} total alerts: out-of-stock, reorder leads, or competitor promos)`}
+              className={`pill-btn tab-num whitespace-nowrap ${withSignalsOnly ? "on" : ""}`}
+            >
+              Field signals {signalStoreCount.toLocaleString("en-US")}
+            </button>
+          ) : null}
+        </div>
         {hasMultiChannelPins ? (
           <div
             data-testid="account-map-channel-filter"
@@ -2418,7 +2392,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 type="button"
                 aria-pressed={channelFilter === opt.key}
                 onClick={() => setChannelFilter(opt.key)}
-                className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap cursor-pointer ${
+                className={`pill-btn !text-xs whitespace-nowrap cursor-pointer ${
                   channelFilter === opt.key ? "on" : ""
                 }`}
               >
@@ -2458,7 +2432,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   void loadWaveScheduleSheet().catch(() => {});
                 }}
                 onClick={() => setWaveSheetOpen(true)}
-                className="px-3 py-1 rounded-full font-semibold cursor-pointer"
+                className="px-3 py-1 rounded-md font-semibold cursor-pointer"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
@@ -2595,7 +2569,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               >
                 {prospectAnchor ? (
                   <div
-                    className="pointer-events-auto flex items-center gap-1.5 px-2 py-1 rounded-full"
+                    className="pointer-events-auto flex items-center gap-1.5 px-2 py-1 rounded-md"
                     style={{
                       background: "var(--spark-surface)",
                       border: showProspects
@@ -2609,7 +2583,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                       onClick={() => setShowProspects((v) => !v)}
                       aria-pressed={showProspects}
                       title={`Find nearby unpitched stores within 8 miles of ${prospectAnchor.label}`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition tab-num"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition tab-num"
                       style={{
                         background: showProspects ? "var(--spark-lime)" : "transparent",
                         color: showProspects
@@ -2630,7 +2604,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         value={prospectCategory}
                         onChange={(e) => setProspectCategory(e.target.value)}
                         aria-label="Unpitched store category"
-                        className="spark-input spark-focus-ring text-xs font-medium py-1 pl-2.5 pr-6 rounded-full cursor-pointer"
+                        className="spark-input spark-focus-ring text-xs font-medium py-1 pl-2.5 pr-6 rounded-md cursor-pointer"
                         style={{ minHeight: 28 }}
                       >
                         <option value="all">All retail</option>
@@ -2646,7 +2620,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 {mapMoved || activeMapBounds ? (
                   <div
                     data-testid="map-area-filter-pill"
-                    className="pointer-events-auto inline-flex items-center gap-1 px-1.5 py-1 rounded-full"
+                    className="pointer-events-auto inline-flex items-center gap-1 px-1.5 py-1 rounded-md"
                     style={{
                       background: "var(--spark-surface)",
                       border: activeMapBounds
@@ -2665,7 +2639,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         }
                       }}
                       aria-pressed={Boolean(activeMapBounds)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition"
                       style={{
                         background: activeMapBounds && !mapMoved ? "var(--spark-text)" : "transparent",
                         color: activeMapBounds && !mapMoved ? "var(--spark-surface)" : "var(--spark-text)",
@@ -2687,7 +2661,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         onClick={clearMapAreaFilter}
                         aria-label="Clear map area filter"
                         title="Show all filtered stores"
-                        className="inline-flex items-center justify-center w-6 h-6 rounded-full cursor-pointer transition hover:opacity-80"
+                        className="inline-flex items-center justify-center w-6 h-6 rounded-md cursor-pointer transition hover:opacity-80"
                         style={{
                           background: "var(--spark-surface-2)",
                           color: "var(--spark-text-secondary)",
@@ -2749,7 +2723,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 <button
                   type="button"
                   onClick={() => setPinColorMode("status")}
-                  className={`pill-btn !py-0.5 !px-2 !text-xs ${
+                  className={`pill-btn !text-xs ${
                     pinColorMode === "status" ? "on" : ""
                   }`}
                 >
@@ -2758,7 +2732,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 <button
                   type="button"
                   onClick={() => setPinColorMode("health")}
-                  className={`pill-btn !py-0.5 !px-2 !text-xs ${
+                  className={`pill-btn !text-xs ${
                     pinColorMode === "health" ? "on" : ""
                   }`}
                 >
@@ -2802,7 +2776,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     type="button"
                     onClick={clearMapAreaFilter}
                     title="Clear map area filter"
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-semibold cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-xs font-semibold cursor-pointer shrink-0"
                     style={{
                       background: "var(--spark-surface-2)",
                       color: "var(--spark-text)",
@@ -2824,7 +2798,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                       setListSortKey(e.target.value as AccountMapListSortKey)
                     }
                     aria-label="Sort store list"
-                    className="spark-input spark-focus-ring rounded-[7px] text-xs font-medium px-2 py-0.5 cursor-pointer"
+                    className="spark-input spark-focus-ring rounded-md text-xs font-medium px-2 py-0.5 cursor-pointer"
                     style={{ minHeight: 26, maxWidth: 102 }}
                   >
                     <option value="default">Sort: Default</option>
@@ -2836,7 +2810,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 ) : null}
                 {listStores.length > 0 ? (
                   <div
-                    className="inline-flex items-center gap-0.5 rounded-[7px] p-0.5"
+                    className="inline-flex items-center gap-0.5 rounded-md p-0.5"
                     style={{
                       background: "var(--spark-surface-2)",
                       border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -2871,7 +2845,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                           });
                       }}
                       title="Copy territory coverage and priority rebook brief"
-                      className="px-1.5 py-0.5 rounded-[5px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
+                      className="px-1.5 py-0.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
                       style={{ color: "var(--spark-text-secondary)" }}
                     >
                       <Copy size={11} aria-hidden="true" />
@@ -2896,7 +2870,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         }}
                         onClick={() => setBuyerPackOpen(true)}
                         title="Build a buyer pack scoped to this filtered banner or territory"
-                        className="px-1.5 py-0.5 rounded-[5px] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
+                        className="px-1.5 py-0.5 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
                         style={{ color: "var(--spark-text)" }}
                       >
                         <FileText size={11} aria-hidden="true" />
@@ -2910,7 +2884,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                         downloadAccountMapCsv(sortedListStores, scopedStoreSignals)
                       }
                       title={`Export ${sortedListStores.length.toLocaleString("en-US")} filtered stores as CSV`}
-                      className="px-1.5 py-0.5 rounded-[5px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
+                      className="px-1.5 py-0.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors hover:bg-[var(--spark-surface)]"
                       style={{ color: "var(--spark-text-secondary)" }}
                     >
                       <Download size={11} aria-hidden="true" />
@@ -3006,7 +2980,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           </div>
           {listStores.length === 0 ? (
             <div className="p-6 text-center space-y-2.5">
-              <SparkIllustration kind="map" size="sm" className="mx-auto mb-1" />
               <p className="text-sm m-0" style={{ color: "var(--spark-text-meta)" }}>
                 {activeMapBounds
                   ? "No stores in this map area. Pan/zoom out or clear the map area filter."
@@ -3221,15 +3194,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                           {b.activated}/{b.total} doors · {pct}%
                         </p>
                         <div
-                          className="mt-1.5 h-1.5 rounded-full overflow-hidden"
-                          style={{ background: "rgba(var(--spark-ink-rgb), 0.1)" }}
+                          className="spark-bar mt-1.5"
                         >
                           <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${pct}%`,
-                              background: "var(--spark-ok-ink, var(--spark-lime))",
-                            }}
+                            style={{ width: `${pct}%` }}
                           />
                         </div>
                       </button>
@@ -3256,7 +3224,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                               autoGenerate: true,
                             });
                           }}
-                          className="px-1.5 py-0.5 rounded-[5px] text-xs font-medium transition-colors cursor-pointer bg-transparent border-0 hover:bg-[var(--spark-surface-2)] hover:underline"
+                          className="px-1.5 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer bg-transparent border-0 hover:bg-[var(--spark-surface-2)] hover:underline"
                           style={{ color: "var(--spark-text-secondary)" }}
                           title={`Build buyer pack for ${b.label}`}
                         >

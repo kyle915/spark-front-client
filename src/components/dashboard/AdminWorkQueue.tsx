@@ -14,7 +14,6 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   MoreHorizontal,
   X,
 } from "lucide-react";
@@ -47,6 +46,7 @@ import {
   type AttentionStripItem,
 } from "./todayAttentionStripHelpers";
 import {
+  arrangeQueueStages,
   buildAdminWorkQueue,
   countWork,
   discardableVisibleItems,
@@ -347,7 +347,7 @@ const ActiveRequestsMetaLink: React.FC = () => {
     <Link
       to="/requests/list"
       data-testid="ops-active-requests-meta"
-      className="text-xs font-medium tab-num inline-flex items-center gap-1 no-underline hover:underline shrink-0"
+      className="dash-btn-text text-xs font-medium tab-num inline-flex items-center gap-1 no-underline hover:underline shrink-0"
       style={{ color: "var(--spark-text-meta)" }}
       title="View all active requests in Master Tracker"
     >
@@ -367,7 +367,7 @@ type QueueRowModel =
     };
 
 const ROW_BUTTON =
-  "px-2.5 py-1 rounded-[8px] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors bg-spark-surface-2 text-spark-text border border-spark-border hover:opacity-90";
+  "dash-btn inline-flex items-center justify-center gap-1 min-w-20 px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors bg-spark-surface-2 text-spark-text border border-spark-border hover:opacity-90";
 
 /** Line 2 of a row: plain facts, then the age, the only part that turns orange. */
 const RowMeta: React.FC<{
@@ -401,11 +401,6 @@ const ItemRow: React.FC<{
   onDiscard: () => void;
 }> = ({ item, busy, onAction, onDiscard }) => (
   <div className="flex items-center gap-3 min-w-0">
-    <span
-      className="h-1.5 w-1.5 rounded-full shrink-0 self-start mt-[7px]"
-      style={{ background: "var(--spark-border)" }}
-      aria-hidden="true"
-    />
     <div className="min-w-0 flex-1">
       <p className="text-[13px] leading-snug m-0 font-medium break-words text-spark-text">
         {item.problem}
@@ -436,15 +431,16 @@ const ItemRow: React.FC<{
           type="button"
           disabled={busy}
           tabIndex={-1}
+          data-discard
           aria-label="Discard for all admins"
           title="Discard for all admins"
           onClick={onDiscard}
-          className="h-7 w-7 rounded-[8px] inline-flex items-center justify-center shrink-0 cursor-pointer transition-opacity disabled:opacity-40 opacity-100 [@media(hover:hover)]:opacity-40 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 hover:bg-[rgba(var(--spark-ink-rgb),0.08)] bg-transparent border-0 text-spark-meta"
+          className="h-7 w-7 rounded-md inline-flex items-center justify-center shrink-0 cursor-pointer transition-opacity disabled:opacity-40 opacity-100 [@media(hover:hover)]:opacity-40 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 hover:bg-[rgba(var(--spark-ink-rgb),0.08)] bg-transparent border-0 text-spark-meta"
         >
           <X size={13} strokeWidth={2} aria-hidden="true" />
         </button>
       ) : (
-        <span className="h-7 w-7 shrink-0 max-md:hidden" aria-hidden="true" />
+        <span data-discard-gap className="h-7 w-7 shrink-0 max-md:hidden" aria-hidden="true" />
       )}
     </div>
   </div>
@@ -461,12 +457,6 @@ const GroupRow: React.FC<{
   const oldest = oldestAge(row.items);
   return (
     <div className="flex items-center gap-3 min-w-0">
-      <ChevronRight
-        size={13}
-        strokeWidth={2}
-        aria-hidden="true"
-        className={`shrink-0 self-start mt-[3px] -ml-0.5 -mr-[5px] text-spark-meta transition-transform motion-reduce:transition-none ${row.open ? "rotate-90" : ""}`}
-      />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] leading-snug m-0 font-medium break-words text-spark-text">
           {groupProblemLabel(row.items)}
@@ -490,8 +480,14 @@ const GroupRow: React.FC<{
         className={ROW_BUTTON}
       >
         {row.open ? "Hide" : `Show ${row.items.length}`}
+        <ChevronDown
+          size={13}
+          strokeWidth={2}
+          aria-hidden="true"
+          className={`shrink-0 transition-transform motion-reduce:transition-none ${row.open ? "rotate-180" : ""}`}
+        />
       </button>
-      <span className="h-7 w-7 -ml-2 shrink-0 max-md:hidden" aria-hidden="true" />
+      <span data-discard-gap className="h-7 w-7 -ml-2 shrink-0 max-md:hidden" aria-hidden="true" />
     </div>
   );
 };
@@ -538,6 +534,37 @@ const StageButton: React.FC<{
   </button>
 );
 
+/** The same stage on one short line, for a page where the queue is not the only thing. */
+const ShortStageButton: React.FC<{
+  label: string;
+  count: number;
+  /** What the count is of. On screen only when some of it is late, always in the name. */
+  line: string;
+  overdue?: boolean;
+  active: boolean;
+  onSelect: () => void;
+}> = ({ label, count, line, overdue = false, active, onSelect }) => (
+  <button
+    type="button"
+    aria-pressed={active}
+    aria-label={`${label} ${count.toLocaleString("en-US")} ${line.charAt(0).toLowerCase()}${line.slice(1)}`}
+    onClick={onSelect}
+    title={line}
+    className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
+  >
+    {label} <span className="tab-num font-semibold text-spark-text">{count.toLocaleString("en-US")}</span>
+    {overdue ? (
+      <span className="tab-num text-xs font-medium" style={{ color: "var(--spark-flag-ink)" }}>
+        {" "}
+        {line}
+      </span>
+    ) : null}
+  </button>
+);
+
+const stageNames = (stages: ReadonlyArray<{ label: string }>): string =>
+  stages.map((s, i) => (i === 0 ? s.label : s.label.toLowerCase())).join(", ");
+
 export interface AdminWorkQueueProps {
   refreshTick?: number;
   title?: string;
@@ -545,6 +572,8 @@ export interface AdminWorkQueueProps {
   initialRows?: number;
   /** Adds a Hide control that this browser remembers. */
   collapsible?: boolean;
+  /** One short row of the stages with work, and the clear ones named on a line. */
+  shortStages?: boolean;
 }
 
 const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
@@ -552,6 +581,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   title = "Work queue",
   initialRows = INBOX_ROWS,
   collapsible = false,
+  shortStages = false,
 }) => {
   const user = useAuthStore((s) => s.user);
   const tenantId = useAuthStore((s) => s.tenantId);
@@ -734,6 +764,11 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
   const effectiveStage = stages.some((s) => s.key === stage && s.count)
     ? stage
     : "all";
+  const arranged = useMemo(() => arrangeQueueStages(stages, brandItems), [stages, brandItems]);
+  const chooseStage = (key: typeof stage) => {
+    setStage(key);
+    setExpanded(false);
+  };
   const total = countWork(allItems);
   const scope = queueScopeLabel({
     isAdmin,
@@ -1033,7 +1068,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
           data-testid="admin-work-queue-skeleton"
           aria-busy="true"
           aria-label={`Loading ${title.toLowerCase()}`}
-          className="spark-card p-4 sm:p-5 space-y-3 rounded-[14px]"
+          className="spark-card p-4 sm:p-5 space-y-3 rounded-md"
         >
           <div className="skeleton-block" style={{ height: 18, width: 140 }} />
           {collapsed ? null : (
@@ -1053,7 +1088,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
         <section
           data-testid="work-queue-clear"
           aria-label={title}
-          className="spark-card px-4 sm:px-5 py-3 rounded-[14px] flex flex-wrap items-center justify-between gap-2"
+          className="spark-card px-4 sm:px-5 py-3 rounded-md flex flex-wrap items-center justify-between gap-2"
         >
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs min-w-0">
             <CheckCircle2
@@ -1075,7 +1110,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
         <section
           data-testid="admin-work-queue"
           aria-label={title}
-          className="spark-card p-0 rounded-[14px]"
+          className="spark-card p-0 rounded-md"
         >
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-5 py-3">
             <div className="min-w-0 flex-1 basis-72">
@@ -1121,7 +1156,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                         setBrandFilter(e.target.value);
                         setExpanded(false);
                       }}
-                      className="h-8 rounded-[8px] px-2.5 text-xs font-medium cursor-pointer min-w-0 max-sm:grow max-sm:basis-36 sm:max-w-[220px] bg-spark-surface-2 text-spark-text border border-spark-border"
+                      className="dash-btn h-8 rounded-md px-2.5 text-xs font-medium cursor-pointer min-w-0 max-sm:grow max-sm:basis-36 sm:max-w-[220px] bg-spark-surface-2 text-spark-text border border-spark-border"
                     >
                       <option value="all">All brands ({total})</option>
                       {brandOptions.map((option) => (
@@ -1140,7 +1175,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                       aria-haspopup="menu"
                       aria-expanded={menuOpen}
                       onClick={() => setMenuOpen((prev) => !prev)}
-                      className="h-8 w-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer transition-colors bg-spark-surface-2 text-spark-secondary border border-spark-border hover:bg-[rgba(var(--spark-ink-rgb),0.06)]"
+                      className="dash-btn is-icon h-8 w-8 rounded-md inline-flex items-center justify-center cursor-pointer transition-colors bg-spark-surface-2 text-spark-secondary border border-spark-border hover:bg-[rgba(var(--spark-ink-rgb),0.06)]"
                       title="Queue actions"
                     >
                       <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden="true" />
@@ -1150,7 +1185,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                       <div
                         role="menu"
                         aria-label="Queue actions"
-                        className="absolute left-0 sm:left-auto sm:right-0 top-9 z-30 min-w-[240px] rounded-[8px] p-1 bg-spark-surface border border-spark-border"
+                        className="absolute left-0 sm:left-auto sm:right-0 top-9 z-30 min-w-[240px] rounded-md p-1 bg-spark-surface border border-spark-border"
                         style={{ boxShadow: "var(--spark-card-shadow)" }}
                       >
                         <button
@@ -1162,7 +1197,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                             setMenuOpen(false);
                             setConfirmDiscardOpen(true);
                           }}
-                          className="w-full text-left px-2.5 py-2 rounded-[6px] text-xs font-medium cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[rgba(var(--spark-ink-rgb),0.06)] bg-transparent border-0 text-spark-text"
+                          className="w-full text-left px-2.5 py-2 rounded-md text-xs font-medium cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[rgba(var(--spark-ink-rgb),0.06)] bg-transparent border-0 text-spark-text"
                         >
                           Discard {discardCount} visible{" "}
                           {discardCount === 1 ? "notice" : "notices"}…
@@ -1184,7 +1219,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                     setHidden(!collapsed);
                     writeCollapsed(!collapsed);
                   }}
-                  className="h-8 max-sm:h-11 px-2.5 rounded-[8px] inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors bg-spark-surface-2 text-spark-text border border-spark-border hover:bg-[rgba(var(--spark-ink-rgb),0.06)]"
+                  className="dash-btn h-8 max-sm:h-11 px-2.5 rounded-md inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors bg-spark-surface-2 text-spark-text border border-spark-border hover:bg-[rgba(var(--spark-ink-rgb),0.06)]"
                 >
                   {collapsed ? "Show" : "Hide"}
                   <ChevronDown
@@ -1200,6 +1235,54 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
 
           {collapsed ? null : (
           <>
+          {shortStages ? (
+            <div className="px-4 sm:px-5 pb-3 border-b border-spark-border">
+              <div
+                role="group"
+                aria-label="Work by stage"
+                data-testid="work-queue-stages"
+                className="pill-group flex-wrap !gap-y-1"
+              >
+                {arranged.waiting.length > 0 ? (
+                  <ShortStageButton
+                    label="All"
+                    count={countWork(brandItems)}
+                    line="Most urgent first"
+                    active={effectiveStage === "all"}
+                    onSelect={() => chooseStage("all")}
+                  />
+                ) : null}
+                {arranged.waiting.map((s) => (
+                  <ShortStageButton
+                    key={s.key}
+                    label={s.label}
+                    count={s.count ?? 0}
+                    line={s.line}
+                    overdue={s.overdue}
+                    active={effectiveStage === s.key}
+                    onSelect={() => chooseStage(s.key)}
+                  />
+                ))}
+              </div>
+              {arranged.waiting.length > 0 ? (
+                <p className="text-xs m-0 mt-2 text-spark-meta">Most urgent first</p>
+              ) : null}
+              {arranged.notLoaded.length > 0 ? (
+                <p
+                  data-testid="work-queue-not-loaded"
+                  className="text-xs m-0 mt-2"
+                  style={{ color: "var(--spark-flag-ink)" }}
+                >
+                  Did not load: {stageNames(arranged.notLoaded)}
+                </p>
+              ) : null}
+              {arranged.clear.length > 0 ? (
+                <p data-testid="work-queue-clear-stages" className="text-xs m-0 mt-1 text-spark-meta">
+                  Clear: {stageNames(arranged.clear)}
+                </p>
+              ) : null}
+            </div>
+          ) : (
           <div
             role="group"
             aria-label="Work by stage"
@@ -1211,10 +1294,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
               count={countWork(brandItems)}
               line="Most urgent first"
               active={effectiveStage === "all"}
-              onSelect={() => {
-                setStage("all");
-                setExpanded(false);
-              }}
+              onSelect={() => chooseStage("all")}
             />
             {stages.map((s) => (
               <StageButton
@@ -1224,19 +1304,17 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                 line={s.line}
                 overdue={s.overdue}
                 active={effectiveStage === s.key}
-                onSelect={() => {
-                  setStage(s.key);
-                  setExpanded(false);
-                }}
+                onSelect={() => chooseStage(s.key)}
               />
             ))}
           </div>
+          )}
 
           <div className="px-4 sm:px-5 py-2 space-y-2">
           {banner ? (
             <div
               role="status"
-              className="flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] text-xs"
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-md text-xs"
               style={{
                 background: "var(--spark-surface-2)",
                 color: "var(--spark-text-secondary)",
@@ -1248,7 +1326,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                 type="button"
                 aria-label="Dismiss status message"
                 onClick={() => setBanner(null)}
-                className="p-0.5 rounded-[6px] cursor-pointer"
+                className="p-0.5 rounded-md cursor-pointer"
                 style={{
                   background: "transparent",
                   border: "none",
@@ -1262,7 +1340,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
 
           {rows.length === 0 ? (
             <div
-              className="py-5 px-3 rounded-[8px] flex flex-wrap items-center justify-between gap-2 text-xs"
+              className="py-5 px-3 rounded-md flex flex-wrap items-center justify-between gap-2 text-xs"
               style={{
                 background: "var(--spark-surface-2)",
                 border: "1px solid var(--spark-border)",
@@ -1281,7 +1359,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                   setBrandFilter("all");
                   setStage("all");
                 }}
-                className="px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer"
+                className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer"
                 style={{
                   background: "var(--spark-surface)",
                   color: "var(--spark-text)",
@@ -1297,7 +1375,8 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
               <ul
                 aria-label="Work queue items"
                 onKeyDown={onListKeyDown}
-                className="divide-y m-0 p-0 list-none"
+                // The gap for a discard button is only kept while some row has one.
+                className="divide-y m-0 p-0 list-none [&:not(:has([data-discard]))_[data-discard-gap]]:hidden"
               >
                 {rows.map((row, index) => (
                   <li
@@ -1313,8 +1392,8 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
                       if (row.kind === "group") toggleGroup(row.key);
                       else openRowDetail(row.item);
                     }}
-                    className={`group py-2.5 px-2 -mx-2 rounded-[8px] outline-none cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.04)] focus-visible:ring-1 focus-visible:ring-[var(--spark-lime)] ${
-                      row.kind === "item" && row.nested ? "!pl-7" : ""
+                    className={`group py-2.5 px-2 -mx-2 rounded-md outline-none cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.04)] focus-visible:ring-1 focus-visible:ring-[var(--spark-lime)] ${
+                      row.kind === "item" && row.nested ? "!pl-6" : ""
                     }`.trim()}
                     style={{ borderColor: "var(--spark-border)" }}
                   >
@@ -1339,7 +1418,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
               type="button"
               data-testid="work-queue-show-all"
               onClick={() => setExpanded((prev) => !prev)}
-              className="px-2.5 py-1 mb-1 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.06)] bg-transparent text-spark-secondary border border-spark-border"
+              className="dash-btn px-2.5 py-1 mb-1 rounded-md text-xs font-medium cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.06)] bg-transparent text-spark-secondary border border-spark-border"
             >
               {expanded ? `Show first ${initialRows}` : `Show all ${entries.length}`}
             </button>

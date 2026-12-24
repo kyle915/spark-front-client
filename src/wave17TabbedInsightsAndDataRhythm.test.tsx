@@ -233,10 +233,10 @@ describe("Wave 17 Track B — Tabbed Insights Deep Dive, Shared Period Sync & Da
       expect(css).toContain("padding: 1.5rem;");
 
       expect(css).toContain(".spark-sticky-horizon");
-      expect(css).toContain(
-        "color-mix(in srgb, var(--spark-bg) 92%, transparent)",
+      // A plain ground and a line under it, not a frosted panel
+      expect(css).toMatch(
+        /\.spark-sticky-horizon \{\s*background: var\(--spark-bg\);\s*border-bottom: 1px solid/,
       );
-      expect(css).toContain("backdrop-filter: blur(8px);");
     });
 
     it("lifts residual sub-12px labels to 12px in SkuScorecardPage (LeaderPill) and AdminAiSpendCard", () => {

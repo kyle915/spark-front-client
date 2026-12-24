@@ -73,6 +73,6 @@ describe("Phase 1 public routes, SwipeToConfirm, BuyerProofPackSheet, RebookTopS
 
     const css = read("src/index.css");
     const recapDocBlock = css.slice(css.indexOf(".recap-doc {"), css.indexOf(".recap-doc-page {"));
-    expect(recapDocBlock).toContain("--spark-lime: #3f5c12;");
+    expect(recapDocBlock).toContain("--spark-lime: #171a1c;");
   });
 });

@@ -317,7 +317,7 @@ const FinanceBody: React.FC<{
   return (
     <div className="space-y-5 w-full">
       <SparkPageHeader
-        eyebrow={`Decoupled from Operational Recap Approval · ${ws.tenantName}`}
+        eyebrow={ws.tenantName}
         title="Finance Exception & Proof Review Queue"
         support="Approve field recaps without silently clearing missing proof, unitemized slips, duplicate charges, or unmatched expenses."
         action={
@@ -1273,7 +1273,7 @@ const FinanceBody: React.FC<{
                       <Link
                         to={target.to}
                         className="font-medium underline underline-offset-2 whitespace-nowrap"
-                        style={{ color: "var(--spark-sky, var(--spark-text))" }}
+                        style={{ color: "var(--spark-text)" }}
                       >
                         {target.label}
                       </Link>

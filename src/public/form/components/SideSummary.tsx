@@ -254,7 +254,7 @@ export default function SideSummary({
           {blocker ? ` · Needs ${blocker}` : ""}
         </h3>
 
-        <div className="w-full h-2 bg-base-300 rounded-full mt-2 overflow-hidden">
+        <div className="spark-bar mt-2">
           <div
             className={`h-full transition-[width] duration-300 ease-out ${isComplete ? "bg-green-500" : "bg-primary"}`}
             style={{ width: `${progress}%` }}

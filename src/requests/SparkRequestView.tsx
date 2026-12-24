@@ -685,7 +685,7 @@ const LifecycleStepper: React.FC<{ steps: RequestLifecycleStep[] }> = ({
             ) : null}
             <span
               aria-hidden="true"
-              className="relative z-10 w-[22px] h-[22px] rounded-full grid place-items-center shrink-0 text-xs font-semibold tab-num"
+              className="relative z-10 w-[22px] h-[22px] rounded-md grid place-items-center shrink-0 text-xs font-semibold tab-num"
               style={
                 isDone
                   ? {
@@ -702,7 +702,7 @@ const LifecycleStepper: React.FC<{ steps: RequestLifecycleStep[] }> = ({
                     : isHalted
                       ? {
                           background: "rgba(239, 90, 42, 0.14)",
-                          color: "var(--spark-orange)",
+                          color: "var(--spark-flag-ink)",
                           border: "1px solid rgba(239, 90, 42, 0.4)",
                         }
                       : {
@@ -2497,15 +2497,15 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
             size="md"
             label={`Approve ${reqId}`}
           >
+            <h2 className="text-xl font-semibold tracking-tight m-0">
+              Approve {reqId}?
+            </h2>
             <p
-              className="text-xs font-medium mb-1"
+              className="text-xs font-medium mt-1"
               style={{ color: "var(--spark-ok-ink)" }}
             >
               Approve request
             </p>
-            <h2 className="text-xl font-semibold tracking-tight m-0">
-              Approve {reqId}?
-            </h2>
             <p
               className="text-sm mt-2"
               style={{ color: "var(--spark-text-secondary)" }}
@@ -2546,15 +2546,15 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
             size="md"
             label={`Decline ${reqId}`}
           >
-            <p
-              className="text-xs font-medium mb-1"
-              style={{ color: "var(--spark-orange)" }}
-            >
-              Decline request
-            </p>
             <h2 className="text-xl font-semibold tracking-tight m-0">
               Why are you declining {reqId}?
             </h2>
+            <p
+              className="text-xs font-medium mt-1"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Decline request
+            </p>
             <p
               className="text-sm mt-2"
               style={{ color: "var(--spark-text-secondary)" }}
@@ -2574,7 +2574,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                     key={preset.key}
                     type="button"
                     onClick={() => setDeclineReason(preset.text)}
-                    className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition"
+                    className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition"
                     style={{
                       background: active
                         ? "rgba(239, 90, 42, 0.16)"
@@ -2896,8 +2896,8 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
                     className="absolute bottom-2 left-2 text-xs font-medium tab-num"
                     style={{
                       padding: "2px 7px",
-                      borderRadius: 999,
-                      background: "rgba(20, 22, 15, 0.72)",
+                      borderRadius: "var(--spark-radius-control)",
+                      background: "rgba(23, 26, 28, 0.72)",
                       color: "#ffffff",
                       border: "1px solid rgba(255,255,255,0.22)",
                     }}

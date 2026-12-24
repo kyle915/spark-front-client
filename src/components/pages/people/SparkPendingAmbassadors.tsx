@@ -286,11 +286,10 @@ const Inner: React.FC = () => {
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-text-meta)",
           }}
         >
-          PENDING · 0
+          Pending · 0
         </p>
         <p className="display text-2xl mt-2" style={{ color: "var(--spark-text)" }}>
           Nobody waiting.
@@ -471,7 +470,7 @@ const Inner: React.FC = () => {
                       className="w-4 h-4 mt-1 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
                     />
                     <div
-                      className="rounded-full grid place-items-center font-bold shrink-0"
+                      className="rounded-md grid place-items-center font-bold shrink-0"
                       style={{
                         width: 36,
                         height: 36,
@@ -497,7 +496,6 @@ const Inner: React.FC = () => {
                         <span
                           className="mono text-xs shrink-0"
                           style={{
-                            letterSpacing: "0.06em",
                             color: "var(--spark-text-secondary)",
                           }}
                         >
@@ -507,7 +505,6 @@ const Inner: React.FC = () => {
                       <p
                         className="mono text-xs mt-0.5 m-0"
                         style={{
-                          letterSpacing: "0.14em",
                           color: "var(--spark-text-meta)",
                         }}
                       >
@@ -572,9 +569,9 @@ const Inner: React.FC = () => {
               >
                 <th className="w-10 p-4" aria-label="Select" />
                 <th className="text-left p-4 label-mini">BA</th>
-                <th className="text-left p-4 label-mini">CONTACT</th>
-                <th className="text-left p-4 label-mini">SIGNED UP</th>
-                <th className="text-right p-4 label-mini">ACTIONS</th>
+                <th className="text-left p-4 label-mini">Contact</th>
+                <th className="text-left p-4 label-mini">Signed up</th>
+                <th className="text-right p-4 label-mini">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -608,7 +605,7 @@ const Inner: React.FC = () => {
                     <td className="p-4">
                       <div className="flex items-center gap-3">
                         <div
-                          className="rounded-full grid place-items-center font-bold shrink-0"
+                          className="rounded-md grid place-items-center font-bold shrink-0"
                           style={{
                             width: 36,
                             height: 36,
@@ -628,7 +625,6 @@ const Inner: React.FC = () => {
                           <p
                             className="mono text-xs mt-0.5"
                             style={{
-                              letterSpacing: "0.14em",
                               color: "var(--spark-text-meta)",
                             }}
                           >
@@ -653,7 +649,6 @@ const Inner: React.FC = () => {
                     <td
                       className="p-4 mono text-xs"
                       style={{
-                        letterSpacing: "0.06em",
                         color: "var(--spark-text-secondary)",
                       }}
                     >

@@ -503,11 +503,14 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
   if (!ws) {
     return (
-      <SparkEmptyState
-        illustration="inventory"
-        title="Inventory unavailable"
-        body="Select a brand workspace to manage market storage stock and reusable demo kits."
-      />
+      <div className="space-y-6">
+        <SparkPageHeader title="Sample inventory and demo kits" />
+        <SparkEmptyState
+          illustration="inventory"
+          title="Pick a brand first"
+          body="Then its sample stock by market and its demo kits show here."
+        />
+      </div>
     );
   }
 
@@ -828,9 +831,9 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   return (
     <div className="space-y-6 w-full max-w-[1600px]">
       <SparkPageHeader
-        eyebrow={`Field Logistics · ${ws.tenantName}`}
-        title="Sample Inventory & Demo Kit Custody"
-        support="Track sample cases by market storage unit with automatic recap burn-down and low-stock alerts, plus reusable demo kit custody across Brand Ambassadors."
+        eyebrow={ws.tenantName}
+        title="Sample inventory and demo kits"
+        support="Sample cases by market, counted down as recaps come in, and which ambassador has each demo kit."
         action={
           ws.canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -1437,16 +1440,12 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                                     ) : null}
                                   </div>
                                   <div
-                                    className="h-1.5 rounded-full overflow-hidden"
-                                    style={{ background: "var(--spark-surface-2)" }}
+                                    className="spark-bar"
                                     aria-hidden
                                   >
                                     <div
-                                      className="h-full rounded-full transition-[width,background-color]"
-                                      style={{
-                                        width: `${meta.pct}%`,
-                                        background: meta.fillCss,
-                                      }}
+                                      className="transition-[width,background-color]"
+                                      style={{ width: `${meta.pct}%`, background: meta.fillCss }}
                                     />
                                   </div>
                                 </div>
@@ -1477,7 +1476,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                                       item.estimatedWeeksOfSupply <= 2)
                                       ? {
                                           background: "rgba(239, 90, 42, 0.16)",
-                                          color: "var(--spark-orange)",
+                                          color: "var(--spark-flag-ink)",
                                           border: "1px solid rgba(239, 90, 42, 0.42)",
                                         }
                                       : FIELD_STYLE

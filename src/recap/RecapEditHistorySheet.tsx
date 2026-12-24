@@ -25,7 +25,7 @@ export function RecapEditHistorySheet({
     <SparkSheet
       open={open}
       onOpenChange={onOpenChange}
-      eyebrow="RECAP · EDIT HISTORY · ADMIN ONLY"
+      eyebrow="Recap · Edit history · Admin only"
       title="Staff corrections"
     >
       <div className="max-w-3xl mx-auto space-y-3">

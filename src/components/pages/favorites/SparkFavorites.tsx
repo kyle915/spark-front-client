@@ -495,7 +495,7 @@ const FavCard: React.FC<{
           style={{
             width: 44,
             height: 44,
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             background: "rgba(var(--spark-accent-rgb),0.10)",
             color: "var(--spark-lime)",
             display: "grid",
@@ -560,7 +560,7 @@ const BaCard: React.FC<{
           style={{
             width: 44,
             height: 44,
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             background: "rgba(var(--spark-accent-rgb),0.10)",
             color: "var(--spark-lime)",
             display: "grid",

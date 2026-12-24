@@ -586,7 +586,6 @@ const Inner: React.FC = () => {
   return (
     <div className="space-y-6 max-w-4xl">
       <SparkPageHeader
-        eyebrow="Requests"
         title="Bulk upload"
         support="Schedule dozens of activations from a CSV or Excel sheet. Every row is validated before anything writes."
         action={
@@ -1059,7 +1058,7 @@ const Inner: React.FC = () => {
                                   strokeWidth={2.3}
                                   aria-label="Matched"
                                   style={{
-                                    color: "var(--spark-ok-ink, #2b4c08)",
+                                    color: "var(--spark-ok-ink, #17683e)",
                                   }}
                                 />
                               ) : null}
@@ -1344,7 +1343,7 @@ const Inner: React.FC = () => {
                       style={{
                         background: "rgba(239,90,42,0.12)",
                         border: "1px solid rgba(239,90,42,0.3)",
-                        color: "var(--spark-orange)",
+                        color: "var(--spark-flag-ink)",
                       }}
                     >
                       Row {r.rowNumber}

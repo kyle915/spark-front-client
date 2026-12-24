@@ -135,14 +135,14 @@ describe("Spark transparent editorial illustration pack", () => {
     expect(open).not.toContain("spark-done-mark");
   });
 
-  it("renders the dead-link illustration on SparkNotFound (404) and PublicDeadLink", () => {
+  it("keeps SparkNotFound (404) and PublicDeadLink free of illustrations", () => {
     const notFoundHtml = renderToStaticMarkup(
       <MemoryRouter initialEntries={["/does-not-exist"]}>
         <SparkNotFound />
       </MemoryRouter>,
     );
-    expect(notFoundHtml).toContain('data-spark-illustration="dead-link"');
-    expect(notFoundHtml).toContain("/illustrations/empty-dead-link.webp");
+    expect(notFoundHtml).not.toContain("data-spark-illustration");
+    expect(notFoundHtml).toContain("</a>");
 
     const deadLinkHtml = renderToStaticMarkup(
       <PublicDeadLink
@@ -151,8 +151,8 @@ describe("Spark transparent editorial illustration pack", () => {
         message="Ask your contact for a fresh one."
       />,
     );
-    expect(deadLinkHtml).toContain('data-spark-illustration="dead-link"');
-    expect(deadLinkHtml).toContain("/illustrations/empty-dead-link.webp");
+    expect(deadLinkHtml).not.toContain("data-spark-illustration");
+    expect(deadLinkHtml).toContain("This link is no longer active.");
   });
 
   it("configures CDN caching for /illustrations/** on both admin and client hosting targets", () => {

@@ -237,7 +237,7 @@ const ProfileInner: React.FC<{
               style={{
                 width: 64,
                 height: 64,
-                borderRadius: 16,
+                borderRadius: "var(--spark-radius-control)",
                 objectFit: "cover",
               }}
               onError={(e) => {
@@ -247,7 +247,7 @@ const ProfileInner: React.FC<{
           ) : (
             <span
               className="spark-avatar"
-              style={{ width: 64, height: 64, borderRadius: 16, fontSize: "1.2rem" }}
+              style={{ width: 64, height: 64, borderRadius: "var(--spark-radius-control)", fontSize: "1.2rem" }}
             >
               {(/[A-Za-z]/.test(fullName) ? fullName : "BA")
                 .split(/\s+/)
@@ -342,7 +342,7 @@ const ProfileInner: React.FC<{
               <a
                 href={`mailto:${email}`}
                 className="text-sm truncate hover:underline"
-                style={{ color: "var(--spark-sky)", textDecoration: "none" }}
+                style={{ color: "var(--spark-text)", textDecoration: "none" }}
               >
                 {email}
               </a>
@@ -371,7 +371,7 @@ const ProfileInner: React.FC<{
               <a
                 href={`tel:${phone.replace(/[^\d+]/g, "")}`}
                 className="text-sm tab-num truncate hover:underline"
-                style={{ color: "var(--spark-sky)", textDecoration: "none" }}
+                style={{ color: "var(--spark-text)", textDecoration: "none" }}
               >
                 {phone}
               </a>
@@ -530,7 +530,7 @@ const ProfileInner: React.FC<{
                       width: "100%",
                       aspectRatio: "1 / 1",
                       objectFit: "cover",
-                      borderRadius: 10,
+                      borderRadius: "var(--spark-radius-control)",
                       border: "1px solid var(--spark-border)",
                     }}
                     onError={(e) => {

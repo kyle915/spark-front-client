@@ -119,7 +119,7 @@ describe("Wave 9 — All 8 Upgrades Regression Guards (Dec 10)", () => {
     expect(roster).toContain("Export Readiness CSV");
 
     const kit = read("components/pages/brand-kit/BrandKitPage.tsx");
-    expect(kit).toContain("Copy BA Prep Brief");
+    expect(kit).toContain("Copy ambassador brief");
     expect(kit).toContain("RecapPhotoImg");
   });
 

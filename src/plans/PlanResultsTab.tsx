@@ -634,7 +634,7 @@ export const PlanResultsTab: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <span
-              className="mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-[8px] shrink-0"
+              className="mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-md shrink-0"
               style={{
                 background: "var(--spark-surface-2)",
                 border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -667,7 +667,7 @@ export const PlanResultsTab: React.FC<{
                 data-testid="plan-ai-refresh-btn"
                 onClick={() => void runPlanAiReadout(true)}
                 disabled={aiLoading}
-                className="px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
                   border: "1px solid var(--spark-border)",
                   background: "var(--spark-surface-2)",
@@ -688,7 +688,7 @@ export const PlanResultsTab: React.FC<{
                 data-testid="plan-generate-ai-readout-btn"
                 onClick={() => void runPlanAiReadout(false)}
                 disabled={aiLoading}
-                className="px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
@@ -706,7 +706,7 @@ export const PlanResultsTab: React.FC<{
               type="button"
               data-testid="plan-results-copy-brief-btn"
               onClick={handleCopyBrief}
-              className="px-2.5 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
+              className="px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
               style={{
                 border: "1px solid var(--spark-border)",
                 background: "var(--spark-surface-2)",
@@ -727,7 +727,7 @@ export const PlanResultsTab: React.FC<{
               data-testid="plan-results-export-csv-btn"
               onClick={handleExportCsv}
               disabled={!canExportCsv}
-              className="px-2.5 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed"
+              className="px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed"
               style={{
                 border: "1px solid var(--spark-border)",
                 background: "transparent",
@@ -797,7 +797,7 @@ export const PlanResultsTab: React.FC<{
                 }}
               >
                 <span
-                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-md"
                   style={{
                     background: "var(--spark-ok-bg, rgba(0, 121, 92, 0.1))",
                     color: "var(--spark-ok-ink, #00795c)",
@@ -881,7 +881,7 @@ export const PlanResultsTab: React.FC<{
                   }}
                 >
                   <span
-                    className="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full"
+                    className="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-md"
                     style={{
                       background:
                         meta?.badgeBg ?? "rgba(var(--spark-ink-rgb),0.08)",
@@ -997,15 +997,10 @@ export const PlanResultsTab: React.FC<{
                       </span>
                     </div>
                     <div
-                      className="h-2 rounded-full overflow-hidden"
-                      style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                      className="spark-bar"
                     >
                       <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${widthPct}%`,
-                          background: "var(--spark-text)",
-                        }}
+                        style={{ width: `${widthPct}%` }}
                       />
                     </div>
                   </div>
@@ -1025,7 +1020,7 @@ export const PlanResultsTab: React.FC<{
               >
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-xs uppercase tracking-wider"
+                    className="text-xs"
                     style={{
                       color: "var(--plan-faint)",
                       borderBottom: "1px solid var(--spark-border)",
@@ -1045,7 +1040,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleMarketSort("market")}
-                        className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             marketSort.key === "market"
@@ -1074,7 +1069,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleMarketSort("verified")}
-                        className="inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center justify-end gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             marketSort.key === "verified"
@@ -1103,7 +1098,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleMarketSort("samples")}
-                        className="inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center justify-end gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             marketSort.key === "samples"
@@ -1132,7 +1127,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleMarketSort("unitsSold")}
-                        className="inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center justify-end gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             marketSort.key === "unitsSold"
@@ -1161,7 +1156,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleMarketSort("conversionPct")}
-                        className="inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center justify-end gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             marketSort.key === "conversionPct"
@@ -1281,7 +1276,7 @@ export const PlanResultsTab: React.FC<{
               >
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-xs uppercase tracking-wider"
+                    className="text-xs"
                     style={{
                       color: "var(--plan-faint)",
                       borderBottom: "1px solid var(--spark-border)",
@@ -1301,7 +1296,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleVenueSort("venue")}
-                        className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             venueSort.key === "venue"
@@ -1333,7 +1328,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleVenueSort("visits")}
-                        className="inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center justify-end gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             venueSort.key === "visits"
@@ -1362,7 +1357,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleVenueSort("consumersSampled")}
-                        className="inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center justify-end gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             venueSort.key === "consumersSampled"
@@ -1391,7 +1386,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleVenueSort("unitsSold")}
-                        className="inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center justify-end gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             venueSort.key === "unitsSold"
@@ -1420,7 +1415,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleVenueSort("conversionPct")}
-                        className="inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center justify-end gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             venueSort.key === "conversionPct"
@@ -1449,7 +1444,7 @@ export const PlanResultsTab: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleVenueSort("casesCommitted")}
-                        className="inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
+                        className="inline-flex items-center justify-end gap-1 font-semibold bg-transparent border-0 p-0 cursor-pointer hover:text-[var(--spark-text)]"
                         style={{
                           color:
                             venueSort.key === "casesCommitted"
@@ -1501,7 +1496,7 @@ export const PlanResultsTab: React.FC<{
                         </td>
                         <td className="py-2.5 pr-2">
                           <span
-                            className="text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
+                            className="text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap"
                             style={{
                               background:
                                 chMeta?.badgeBg ??
@@ -1605,7 +1600,7 @@ export const PlanResultsTab: React.FC<{
               >
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-xs uppercase tracking-wider"
+                    className="text-xs"
                     style={{
                       color: "var(--plan-faint)",
                       borderBottom: "1px solid var(--spark-border)",
@@ -1711,8 +1706,7 @@ export const PlanResultsTab: React.FC<{
                     <span
                       className="absolute inset-x-0 bottom-0 px-2 py-1 text-xs font-medium truncate"
                       style={{
-                        background:
-                          "linear-gradient(180deg, transparent, rgba(0,0,0,0.72))",
+                        background: "rgba(17, 20, 21, 0.72)",
                         color: "#fff",
                       }}
                     >

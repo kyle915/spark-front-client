@@ -281,7 +281,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
           </p>
         </div>
         <span
-          className="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0"
+          className="px-2.5 py-0.5 rounded-md text-xs font-semibold shrink-0"
           style={
             isNationwide
               ? {
@@ -307,7 +307,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span
-                className="mono text-xs uppercase tracking-[0.14em] font-semibold"
+                className="mono text-xs font-semibold"
                 style={META}
               >
                 US States ({states.length === 0 ? "All" : `${states.length} selected`})
@@ -330,7 +330,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
                     type="button"
                     onClick={() => setStates((cur) => cur.filter((s) => s !== code))}
                     aria-label={`Remove state ${code}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -398,7 +398,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
             style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           >
             <span
-              className="block mono text-xs uppercase tracking-[0.14em] font-semibold"
+              className="block mono text-xs font-semibold"
               style={META}
             >
               Retailers / Chains (
@@ -415,7 +415,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
                       setRetailers((cur) => cur.filter((r) => r !== name))
                     }
                     aria-label={`Remove retailer ${name}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
                     style={{
                       background: "var(--spark-info-bg, var(--spark-surface-2))",
                       color: "var(--spark-info-ink, var(--spark-text))",
@@ -469,7 +469,7 @@ const DigestTerritoryScopeCard: React.FC = () => {
                   onClick={() =>
                     setRetailers((cur) => normalizeTerritoryChains([...cur, r]))
                   }
-                  className="px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer transition"
+                  className="px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer transition"
                   style={{
                     background: "var(--spark-surface-2)",
                     color: "var(--spark-text-secondary)",
@@ -823,7 +823,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                 </span>
                 {detectedProvider !== "unknown" ? (
                   <span
-                    className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                    className="px-2 py-0.5 rounded-md text-xs font-semibold"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -971,7 +971,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold">{w.name}</span>
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold"
                         style={{
                           background: "var(--spark-info-bg, var(--spark-surface))",
                           color: "var(--spark-info-ink, var(--spark-text))",
@@ -981,7 +981,7 @@ const ClientChannelWebhooksCard: React.FC<{ tenantId: string | null }> = ({
                         {providerLabel}
                       </span>
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold"
                         style={
                           w.isActive
                             ? {
@@ -1146,7 +1146,6 @@ const SparkEmailPreferences: React.FC = () => {
       <div className="max-w-3xl space-y-6">
         <SparkPageHeader
           title="Email preferences"
-          eyebrow="Account"
           support={
             viewOnly
               ? "Choose which emails Spark sends you, and scope digests by territory."

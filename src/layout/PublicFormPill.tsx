@@ -74,7 +74,7 @@ export function PublicFormPill({
 
   return (
     <div
-      className={`inline-flex items-center gap-2 h-8 px-2.5 rounded-[8px] text-xs ${className}`}
+      className={`inline-flex items-center gap-2 h-8 px-2.5 rounded-md text-xs ${className}`}
       style={{
         background: "var(--spark-surface)",
         border: "1px solid var(--spark-border)",

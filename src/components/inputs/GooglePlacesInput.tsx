@@ -248,10 +248,10 @@ export default function GooglePlacesInput({
         <div
           className="absolute left-0 right-0 z-30 mt-1 rounded-xl overflow-hidden"
           style={{
-            background: light ? "#fff" : "var(--spark-surface, #11140e)",
+            background: light ? "#fff" : "var(--spark-surface, #111415)",
             border: light
               ? "1px solid #e5e7eb"
-              : "1px solid var(--spark-border, #1f2418)",
+              : "1px solid var(--spark-border, #24292b)",
             boxShadow: light
               ? "0 10px 28px rgba(15,23,42,0.12)"
               : "0 8px 24px rgba(0,0,0,0.4)",
@@ -339,9 +339,9 @@ export default function GooglePlacesInput({
             >
               <div
                 className="mono text-xs"
-                style={{ letterSpacing: "0.18em" }}
+               
               >
-                + USE “{value}” AS TYPED
+                + Use “{value}” as typed
               </div>
               <div
                 className="text-xs mt-0.5"

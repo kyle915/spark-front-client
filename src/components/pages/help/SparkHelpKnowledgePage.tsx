@@ -335,7 +335,6 @@ const KnowledgeConsoleBody: React.FC<{
   return (
     <div className="space-y-6">
       <SparkPageHeader
-        eyebrow="Ignite Admin · OpenAI Help Knowledge & Gaps"
         title="Spark Help Knowledge"
         support="Curate Spark product FAQs, answer unanswered questions, and sync OpenAI semantic embeddings (text-embedding-3-small). Spark Help covers workspace features only — never internal Ignite financials or internal Ignite processes. Brand clients can never add knowledge."
         action={
@@ -428,7 +427,7 @@ const KnowledgeConsoleBody: React.FC<{
 
           {kb.gaps.length === 0 ? (
             <div className="rounded-xl p-8 text-center space-y-1.5" style={{ background: "var(--spark-surface-2)" }}>
-              <CheckCircle2 size={20} className="mx-auto" style={{ color: "var(--spark-ok-ink, #2b4c08)" }} />
+              <CheckCircle2 size={20} className="mx-auto" style={{ color: "var(--spark-ok-ink, #17683e)" }} />
               <p className="text-sm font-semibold">No {gapStatus} knowledge gaps</p>
               <p className="text-xs" style={META}>
                 Questions Spark can&apos;t confidently answer will show up here automatically.
@@ -477,7 +476,7 @@ const KnowledgeConsoleBody: React.FC<{
                     </div>
                     <p className="text-sm font-semibold">&ldquo;{g.question}&rdquo;</p>
                     {g.resolvedArticleTitle ? (
-                      <p className="text-xs" style={{ color: "var(--spark-ok-ink, #2b4c08)" }}>
+                      <p className="text-xs" style={{ color: "var(--spark-ok-ink, #17683e)" }}>
                         Resolved via article: <strong>{g.resolvedArticleTitle}</strong>
                       </p>
                     ) : null}
@@ -788,20 +787,20 @@ const KnowledgeConsoleBody: React.FC<{
           <div className="space-y-4 max-h-[82vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium" style={META}>
-                  {editor.resolvingGapUuid
-                    ? "Answer & teach Spark"
-                    : editor.uuid
-                      ? "Edit help article"
-                      : "New help article"}
-                </p>
-                <h2 className="display text-xl font-bold mt-0.5">
+                <h2 className="display text-xl font-bold">
                   {editor.resolvingGapUuid
                     ? "Resolve Knowledge Gap"
                     : editor.uuid
                       ? "Update Spark Knowledge"
                       : "Add to Spark Knowledge"}
                 </h2>
+                <p className="text-xs font-medium mt-1" style={META}>
+                  {editor.resolvingGapUuid
+                    ? "Answer & teach Spark"
+                    : editor.uuid
+                      ? "Edit help article"
+                      : "New help article"}
+                </p>
               </div>
               <button
                 type="button"

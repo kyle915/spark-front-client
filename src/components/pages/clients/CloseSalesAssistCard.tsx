@@ -158,18 +158,18 @@ export const CloseSalesAssistCard: React.FC<{
     >
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
-          <p
-            className="mono text-xs inline-flex items-center gap-1.5"
-            style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
-          >
-            <Briefcase size={11} /> CLOSE CRM &amp; RENEWAL ASSIST
-          </p>
           <h2
-            className="display text-xl font-bold mt-1"
+            className="display text-xl font-bold"
             style={{ letterSpacing: "-0.02em" }}
           >
             Sales Assist
           </h2>
+          <p
+            className="mono text-xs inline-flex items-center gap-1.5 mt-1"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            <Briefcase size={11} /> Close CRM &amp; renewal assist
+          </p>
           <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
             Link this brand to its Close CRM Lead ID and renewal date to power automated QBR notes and renewal email drafts.
           </p>
@@ -325,9 +325,9 @@ export const CloseSalesAssistCard: React.FC<{
         <div className="space-y-2.5">
           <p
             className="mono text-xs inline-flex items-center gap-1.5"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            <Briefcase size={11} strokeWidth={1.65} /> RECENT AI RENEWAL &amp; QBR DRAFTS ({brandDrafts.length})
+            <Briefcase size={11} strokeWidth={1.65} /> Recent AI renewal &amp; QBR drafts ({brandDrafts.length})
           </p>
           <div className="space-y-2">
             {brandDrafts.slice(0, 5).map((d) => (

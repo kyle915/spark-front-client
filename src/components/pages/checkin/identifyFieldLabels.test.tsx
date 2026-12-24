@@ -116,14 +116,14 @@ describe("walk-up identify field names", () => {
   });
 
   it("keeps field names dark on white, never lime", () => {
-    expect(label.color).toBe("#1c1917");
+    expect(label.color).toBe("#171a1c");
     expect(contrast("#1c1917")).toBeGreaterThanOrEqual(4.5);
     expect(contrast("#44403c")).toBeGreaterThanOrEqual(4.5);
     const css = readFileSync(new URL("../../../index.css", import.meta.url), "utf8");
     const block = css.match(
       /\.spark-checkin input::placeholder,\s*\.spark-checkin textarea::placeholder\s*\{[^}]+\}/,
     );
-    expect(block?.[0]).toContain("color: #44403c");
+    expect(block?.[0]).toContain("color: #434a4e");
     expect(block?.[0].toLowerCase()).not.toMatch(/#c5f546|#c4d82e|lime/);
   });
 });

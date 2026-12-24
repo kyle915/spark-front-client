@@ -15,6 +15,8 @@ import {
   shelfVisitDay,
 } from "@/lib/shelfSummary";
 import { useFoldNumber } from "@/shared/foldOnPhone";
+import { SectionFinding } from "@/components/pages/reports/SectionFinding";
+import { shelfFinding } from "@/components/pages/reports/sectionFindings";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
@@ -45,6 +47,7 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
     <section aria-label={TITLE} className="spark-card p-5 sm:p-6 flex flex-col gap-4">
       <div>
         <h2 className="spark-section-title" data-fold-title>{TITLE}</h2>
+        <SectionFinding text={shelfFinding(summary.onShelf, summary.visits)} />
         <p className="spark-section-note">
           Read from shelf photos on approved retail recaps. Where staff corrected a reading,
           the correction is used.
@@ -65,8 +68,7 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
                     {figure.share}
                   </span>
                   <div
-                    className="mt-2 mb-1.5 h-1.5 w-full rounded-full overflow-hidden"
-                    style={{ background: "rgba(var(--spark-ink-rgb), 0.1)" }}
+                    className="spark-bar mt-2 mb-1.5"
                     role="progressbar"
                     aria-valuenow={pct}
                     aria-valuemin={0}
@@ -74,11 +76,8 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
                     aria-label={`${figure.label} ${figure.share}`}
                   >
                     <div
-                      className="h-full rounded-full transition-[width] duration-300"
-                      style={{
-                        width: `${pct}%`,
-                        background: "var(--spark-text)",
-                      }}
+                      className="transition-[width] duration-300"
+                      style={{ width: `${pct}%` }}
                     />
                   </div>
                   <span className="block text-[13px]" style={META}>

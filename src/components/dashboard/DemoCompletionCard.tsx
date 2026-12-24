@@ -77,10 +77,9 @@ export const DemoCompletionCardView: React.FC<{
                 </div>
                 <div
                   aria-hidden="true"
-                  className="h-1.5 mt-1 rounded-full overflow-hidden bg-[rgba(var(--spark-ink-rgb),0.08)]"
+                  className="spark-bar mt-1"
                 >
                   <div
-                    className="h-full rounded-full bg-[var(--spark-text-secondary)]"
                     style={{ width: `${(step.count / booked) * 100}%` }}
                   />
                 </div>
@@ -97,7 +96,7 @@ export const DemoCompletionCardView: React.FC<{
                         {" · "}
                         <Link
                           to={step.action.to}
-                          className="underline underline-offset-2 text-spark-secondary"
+                          className="dash-btn-text underline underline-offset-2 text-spark-secondary"
                         >
                           {step.action.label}
                         </Link>

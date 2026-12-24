@@ -27,15 +27,10 @@ export function PlanGoals({ rows }: { rows: readonly PlanGoalRow[] }) {
           {goal ? (
             <div
               aria-hidden="true"
-              className="mt-2 h-1.5 overflow-hidden rounded-[3px]"
-              style={{ background: "rgba(var(--spark-ink-rgb), 0.07)" }}
+              className="spark-bar mt-2"
             >
               <span
-                className="block h-full"
-                style={{
-                  width: `${Math.min(100, (actual / goal) * 100)}%`,
-                  background: "var(--spark-text)",
-                }}
+                style={{ width: `${Math.min(100, (actual / goal) * 100)}%` }}
               />
             </div>
           ) : null}

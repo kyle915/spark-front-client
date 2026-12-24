@@ -5,6 +5,7 @@ import {
   describeComplianceBadges,
   inferUsTimezoneFromLocation,
   TIER_CHIP,
+  TIER_LABEL,
   type TalentDirectoryRow,
 } from "./talentDirectoryUtils";
 
@@ -76,8 +77,7 @@ export const ComplianceReadinessBadges: React.FC<{
             className="inline-flex items-center gap-1 rounded-md font-semibold leading-none whitespace-nowrap"
             style={{
               padding: compact ? "0.18rem 0.42rem" : "0.24rem 0.5rem",
-              fontSize: compact ? "0.65rem" : "0.6875rem",
-              letterSpacing: isReady ? "0.06em" : "0.01em",
+              fontSize: "0.75rem",
               background: isReady
                 ? "var(--spark-ok-bg)"
                 : "var(--spark-warn-badge-bg)",
@@ -211,13 +211,13 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                       : "descending"
                     : "none"
                 }
-                className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.1em]"
+                className="px-3 py-2.5 text-xs font-semibold"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 <button
                   type="button"
                   onClick={() => toggleSort("name")}
-                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-[0.1em] font-semibold"
+                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                   style={{ color: "inherit" }}
                 >
                   Ambassador
@@ -232,7 +232,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
               </th>
               <th
                 scope="col"
-                className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.1em]"
+                className="px-3 py-2.5 text-xs font-semibold"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Compliance
@@ -246,13 +246,13 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                       : "descending"
                     : "none"
                 }
-                className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.1em]"
+                className="px-3 py-2.5 text-xs font-semibold"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 <button
                   type="button"
                   onClick={() => toggleSort("location")}
-                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-[0.1em] font-semibold"
+                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                   style={{ color: "inherit" }}
                 >
                   Location &amp; TZ
@@ -274,13 +274,13 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                       : "descending"
                     : "none"
                 }
-                className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.1em]"
+                className="px-3 py-2.5 text-xs font-semibold"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 <button
                   type="button"
                   onClick={() => toggleSort("rating")}
-                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-[0.1em] font-semibold"
+                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                   style={{ color: "inherit" }}
                 >
                   Tier &amp; Rating
@@ -302,13 +302,13 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                       : "descending"
                     : "none"
                 }
-                className="px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.1em]"
+                className="px-3 py-2.5 text-xs font-semibold"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 <button
                   type="button"
                   onClick={() => toggleSort("jobs")}
-                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-[0.1em] font-semibold"
+                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                   style={{ color: "inherit" }}
                 >
                   Gigs
@@ -323,7 +323,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
               </th>
               <th
                 scope="col"
-                className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-[0.1em]"
+                className="px-3 py-2.5 text-right text-xs font-semibold"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Action
@@ -388,7 +388,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                           style={{
                             width: 34,
                             height: 34,
-                            borderRadius: 9,
+                            borderRadius: "var(--spark-radius-control)",
                             border: "1px solid var(--spark-border)",
                           }}
                         />
@@ -399,7 +399,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                             width: 34,
                             height: 34,
                             fontSize: "0.75rem",
-                            borderRadius: 9,
+                            borderRadius: "var(--spark-radius-control)",
                           }}
                         >
                           {b.initials}
@@ -425,7 +425,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                           </button>
                           {b.isWalkup ? (
                             <span
-                              className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.06em] shrink-0"
+                              className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold shrink-0"
                               style={{
                                 background: "var(--spark-info-bg)",
                                 color: "var(--spark-info-ink)",
@@ -438,9 +438,8 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                           ) : null}
                           {!b.isActive ? (
                             <span
-                              className="mono text-xs uppercase shrink-0"
+                              className="mono text-xs shrink-0"
                               style={{
-                                letterSpacing: "0.12em",
                                 color: "var(--spark-text-meta)",
                               }}
                             >
@@ -494,7 +493,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                       </span>
                       {tz ? (
                         <span
-                          className="mono-code inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold uppercase shrink-0"
+                          className="mono-code inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold shrink-0"
                           style={{
                             background: "var(--spark-surface-2)",
                             color: "var(--spark-text-secondary)",
@@ -512,7 +511,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                   <td className="px-3 py-2.5 align-middle">
                     <div className="flex items-center gap-2 flex-nowrap">
                       <span className={`${TIER_CHIP[b.tier]} chip-sm shrink-0`}>
-                        {b.tier}
+                        {TIER_LABEL[b.tier]}
                       </span>
                       <span
                         className="tab-num text-xs font-semibold whitespace-nowrap"

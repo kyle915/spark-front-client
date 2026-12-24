@@ -521,7 +521,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             <span
-              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold"
+              className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold"
               style={{
                 background: meta.badgeBg,
                 color: meta.tone,
@@ -641,7 +641,6 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
         className="px-5 py-2.5 flex items-center justify-between gap-2 flex-wrap shrink-0"
         style={{
           borderBottom: "1px solid var(--spark-border)",
-          background: "var(--spark-surface-2)",
         }}
       >
         <div className="flex items-center gap-2 flex-wrap">
@@ -762,7 +761,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                 key={preset}
                 type="button"
                 onClick={() => onDeclineReasonChange?.(preset)}
-                className="px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer"
+                className="px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer"
                 style={{
                   background:
                     declineReason === preset
@@ -930,7 +929,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
             </dt>
             <dd className="min-w-0 m-0 flex items-center gap-1.5 flex-wrap">
               <span
-                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
+                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold"
                 style={{
                   background: meta.badgeBg,
                   color: meta.tone,
@@ -1129,7 +1128,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                                 width: 26,
                                 height: 26,
                                 fontSize: "0.75rem",
-                                borderRadius: 6,
+                                borderRadius: "var(--spark-radius-control)",
                               }}
                             >
                               {ba.initials}
@@ -1153,7 +1152,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                           </span>
                         </span>
                         <span
-                          className="text-xs font-semibold px-2 py-0.5 rounded-full shrink-0"
+                          className="text-xs font-semibold px-2 py-0.5 rounded-md shrink-0"
                           style={badgeStyle}
                         >
                           {stateLabel}
@@ -1181,7 +1180,7 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                   </span>
                   {openShifts > 0 ? (
                     <span
-                      className="text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
+                      className="text-xs font-semibold px-2 py-0.5 rounded-md tab-num"
                       style={{
                         background: "var(--spark-warn-badge-bg)",
                         color: "var(--spark-warn-badge-ink)",
@@ -1304,7 +1303,6 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
         className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs mono shrink-0"
         style={{
           borderTop: "1px solid var(--spark-border)",
-          background: "var(--spark-surface-2)",
           color: "var(--spark-text-meta)",
         }}
       >

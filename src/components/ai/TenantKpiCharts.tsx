@@ -736,7 +736,7 @@ const TenantKpiCharts: React.FC<{
       aria-label="KPI time range"
       value={yearValue}
       onChange={(e) => setYearValue(e.target.value)}
-      className="display text-[12px] rounded-[8px] px-2.5 py-1.5 cursor-pointer"
+      className="display text-[12px] rounded-md px-2.5 py-1.5 cursor-pointer"
       style={{
         background: inkRgba(0.04),
         border: "1px solid var(--spark-border)",

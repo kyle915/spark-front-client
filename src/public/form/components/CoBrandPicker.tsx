@@ -4,16 +4,15 @@ import type { BrandGroupBrand } from "../hooks/useTenantPublic";
 import type { CoBrandSelection } from "./coBrandPayload";
 
 const pill = (active: boolean) => ({
-  letterSpacing: "0.16em",
   background: active
-    ? "var(--spark-lime, #14160f)"
-    : "var(--spark-surface-2, #f1f1ec)",
+    ? "var(--spark-lime, #171a1c)"
+    : "var(--spark-surface-2, #f2f4f4)",
   color: active
     ? "var(--spark-on-accent, #ffffff)"
-    : "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
+    : "var(--spark-text-secondary, rgba(23, 26, 28, 0.78))",
   border: active
-    ? "1px solid var(--spark-lime, #14160f)"
-    : "1px solid var(--spark-border, #dcddd5)",
+    ? "1px solid var(--spark-lime, #171a1c)"
+    : "1px solid var(--spark-border, #d5d9da)",
 });
 
 export default function CoBrandPicker({
@@ -42,15 +41,15 @@ export default function CoBrandPicker({
     <div className="space-y-3">
       <p
         className="text-[13px]"
-        style={{ color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.74))" }}
+        style={{ color: "var(--spark-text-secondary, rgba(23, 26, 28, 0.74))" }}
       >
         Sampling another brand at the same table? Pick it here — each brand
         gets its own SKUs and its own recap numbers.
       </p>
       <div className="flex gap-2 flex-wrap">
         {[
-          { value: false, label: "NO · ONLY " + hostName.toUpperCase() },
-          { value: true, label: "YES · MULTI-BRAND" },
+          { value: false, label: "No · Only " + hostName },
+          { value: true, label: "Yes · Multi-brand" },
         ].map((opt) => (
           <button
             key={String(opt.value)}
@@ -79,7 +78,7 @@ export default function CoBrandPicker({
                   style={pill(active)}
                 >
                   {active ? "✓ " : "+ "}
-                  {brand.name.toUpperCase()}
+                  {brand.name}
                 </button>
               );
             })}
@@ -122,18 +121,17 @@ function CoBrandSkus({
     <div
       className="rounded-xl p-3"
       style={{
-        border: "1px solid var(--spark-border, #dcddd5)",
+        border: "1px solid var(--spark-border, #d5d9da)",
         background: "var(--spark-surface, #ffffff)",
       }}
     >
       <p
         className="mono text-xs font-semibold mb-2"
         style={{
-          letterSpacing: "0.18em",
-          color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
+          color: "var(--spark-text-meta, rgba(23, 26, 28, 0.62))",
         }}
       >
-        {brand.name.toUpperCase()} SKUS *
+        {brand.name} SKUs *
       </p>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {products.map((p) => {
@@ -147,13 +145,13 @@ function CoBrandSkus({
               style={{
                 background: "var(--spark-surface, #ffffff)",
                 border: active
-                  ? "2px solid var(--spark-lime, #14160f)"
-                  : "1px solid var(--spark-border, #dcddd5)",
+                  ? "2px solid var(--spark-lime, #171a1c)"
+                  : "1px solid var(--spark-border, #d5d9da)",
               }}
             >
               <div
                 className="relative w-full aspect-square"
-                style={{ background: "var(--spark-surface-2, #f1f1ec)" }}
+                style={{ background: "var(--spark-surface-2, #f2f4f4)" }}
               >
                 {p.image && !broken.includes(p.id) ? (
                   <img
@@ -166,9 +164,9 @@ function CoBrandSkus({
                   <div className="absolute inset-0 flex items-center justify-center">
                     <span
                       className="mono text-xs"
-                      style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.52))" }}
+                      style={{ color: "var(--spark-text-meta, rgba(23, 26, 28, 0.52))" }}
                     >
-                      NO IMAGE
+                      No image
                     </span>
                   </div>
                 )}
@@ -176,7 +174,7 @@ function CoBrandSkus({
               <div className="p-2.5">
                 <p
                   className="text-xs font-semibold leading-tight"
-                  style={{ color: "var(--spark-text, #14160f)" }}
+                  style={{ color: "var(--spark-text, #171a1c)" }}
                 >
                   {p.name}
                 </p>
@@ -189,11 +187,10 @@ function CoBrandSkus({
         <p
           className="mono text-xs mt-2"
           style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-text-meta, rgba(20, 22, 15, 0.56))",
+            color: "var(--spark-text-meta, rgba(23, 26, 28, 0.56))",
           }}
         >
-          LOADING…
+          Loading…
         </p>
       )}
       {hasMore && !loading && (
@@ -202,13 +199,12 @@ function CoBrandSkus({
           onClick={loadMore}
           className="mono text-xs font-semibold px-3 py-2 rounded-lg mt-2"
           style={{
-            letterSpacing: "0.16em",
-            background: "var(--spark-surface-2, #f1f1ec)",
-            color: "var(--spark-text, #14160f)",
-            border: "1px solid var(--spark-border, #dcddd5)",
+            background: "var(--spark-surface-2, #f2f4f4)",
+            color: "var(--spark-text, #171a1c)",
+            border: "1px solid var(--spark-border, #d5d9da)",
           }}
         >
-          LOAD MORE
+          Load more
         </button>
       )}
     </div>

@@ -37,6 +37,7 @@ import {
 import { RecapComments } from "./RecapComments";
 import type { RecapCommentItem } from "./recapCommentValidation";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
+import { useFailedPhotos } from "@/shared/useFailedPhotos";
 import { RecapVideoPlayer } from "@/shared/RecapVideoPlayer";
 import { DownloadRingButton } from "@/motion/FeedbackActionButton";
 import {
@@ -74,17 +75,15 @@ export const PublicRecapSignoffDock: React.FC<{
   <div
     role="region"
     aria-label="Recap review actions"
-    className="no-print print:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] inset-x-4 z-30 mx-auto max-w-md rounded-xl sm:rounded-full px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5"
+    className="no-print print:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] sm:inset-x-4 sm:bottom-4 sm:mx-auto sm:max-w-md sm:rounded-md sm:pb-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5"
     style={{
       background: "#ffffff",
-      border: "1px solid #dcddd5",
-      boxShadow:
-        "0 10px 28px rgba(20, 22, 15, 0.10), 0 1px 3px rgba(20, 22, 15, 0.05)",
+      border: "1px solid #d5d9da",
     }}
   >
     <span
       className="text-xs font-medium text-center sm:text-left sm:truncate"
-      style={{ color: "rgba(20, 22, 15, 0.72)" }}
+      style={{ color: "rgba(23, 26, 28, 0.72)" }}
     >
       {onGreat ? "How does this recap look?" : "Ready to sign off on this activation?"}
     </span>
@@ -94,7 +93,7 @@ export const PublicRecapSignoffDock: React.FC<{
           type="button"
           disabled={busy}
           onClick={onGreat}
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+          className="min-h-11 sm:min-h-0 px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
           style={recapBrandBtn()}
         >
           {busy ? "Saving…" : "This is great"}
@@ -103,11 +102,11 @@ export const PublicRecapSignoffDock: React.FC<{
           type="button"
           disabled={busy}
           onClick={onFeedback}
-          className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-85 disabled:opacity-50"
+          className="min-h-11 sm:min-h-0 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-85 disabled:opacity-50"
           style={{
             background: "transparent",
-            border: "1px solid #d5d7ce",
-            color: "#14160f",
+            border: "1px solid #d5d9da",
+            color: "#171a1c",
           }}
         >
           Leave feedback
@@ -117,7 +116,7 @@ export const PublicRecapSignoffDock: React.FC<{
       <button
         type="button"
         onClick={onSignOff}
-        className="w-full sm:w-auto px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-90 shrink-0"
+        className="min-h-11 sm:min-h-0 w-full sm:w-auto px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90 shrink-0"
         style={recapBrandBtn()}
       >
         Sign off
@@ -308,6 +307,7 @@ const PublicRecap: React.FC = () => {
     };
   }, []);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const { failed, noteFailed, tryAgain } = useFailedPhotos();
   const [playingVideo, setPlayingVideo] = useState<{
     url: string;
     name: string | null;
@@ -590,7 +590,7 @@ const PublicRecap: React.FC = () => {
             <div
               key={i}
               className="rounded-xl p-4 space-y-2"
-              style={{ border: "1px solid var(--recap-border, #e2e4d8)" }}
+              style={{ border: "1px solid var(--recap-border, #e1e5e6)" }}
             >
               <div className="skeleton-block rounded" style={{ height: 11, width: 72 }} />
               <div className="skeleton-block rounded" style={{ height: 26, width: 56 }} />
@@ -598,22 +598,21 @@ const PublicRecap: React.FC = () => {
           ))}
         </div>
         <div className="flex flex-col xl:flex-row gap-6 items-start">
-          <div className="order-1 w-full xl:order-2 xl:w-[min(42%,32rem)] xl:shrink-0 space-y-3">
-            <div
-              className="skeleton-block w-full rounded-xl"
-              style={{ aspectRatio: "4 / 3", maxHeight: "min(50vh, 420px)" }}
-            />
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="skeleton-block rounded-lg aspect-[4/3]" />
-              <div className="skeleton-block rounded-lg aspect-[4/3]" />
-            </div>
+          <div className="order-1 w-full xl:order-2 xl:w-[min(42%,32rem)] xl:shrink-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="skeleton-block max-sm:last:hidden"
+                style={{ aspectRatio: "3 / 4", borderRadius: "var(--spark-radius-control)" }}
+              />
+            ))}
           </div>
           <div className="order-2 flex-1 w-full xl:order-1 space-y-3">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
                 className="rounded-xl p-5 space-y-2.5"
-                style={{ border: "1px solid var(--recap-border, #e2e4d8)" }}
+                style={{ border: "1px solid var(--recap-border, #e1e5e6)" }}
               >
                 <div className="skeleton-block rounded" style={{ height: 12, width: "32%" }} />
                 <div className="skeleton-block rounded" style={{ height: 16, width: "78%" }} />
@@ -668,8 +667,7 @@ const PublicRecap: React.FC = () => {
     photoCategory === "all"
       ? photos
       : photos.filter((p) => (p.category || "").trim() === photoCategory);
-  const hero = visiblePhotos[0];
-  const restPhotos = visiblePhotos.slice(1);
+  const missing = visiblePhotos.filter((p) => failed.has(p.url)).length;
   const lightboxPhotos = visiblePhotos.map((p) => ({
     name: p.name ?? p.category ?? "Photo",
     url: p.url,
@@ -758,7 +756,7 @@ const PublicRecap: React.FC = () => {
                 fontSize: "clamp(1.6rem, 3.4vw, 2.25rem)",
                 lineHeight: 1.12,
                 margin: 0,
-                color: "var(--recap-text, #14160f)",
+                color: "var(--recap-text, #171a1c)",
               }}
             >
               {displayTitle}
@@ -808,17 +806,17 @@ const PublicRecap: React.FC = () => {
                             setPhotoCategory("all");
                             setLightboxIndex(null);
                           }}
-                          className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                          className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition"
                           style={{
                             background:
                               photoCategory === "all"
-                                ? "var(--recap-text, #14160f)"
+                                ? "var(--recap-text, #171a1c)"
                                 : "transparent",
                             color:
                               photoCategory === "all"
-                                ? "#f6f6f2"
-                                : "var(--recap-muted, #5c6154)",
-                            border: "1px solid var(--recap-border, #e2e4d8)",
+                                ? "#ffffff"
+                                : "var(--recap-muted, #5b6469)",
+                            border: "1px solid var(--recap-border, #e1e5e6)",
                           }}
                         >
                           All ({photos.length})
@@ -835,15 +833,15 @@ const PublicRecap: React.FC = () => {
                                 setPhotoCategory(cat.name);
                                 setLightboxIndex(null);
                               }}
-                              className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                              className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition"
                               style={{
                                 background: active
-                                  ? "var(--recap-text, #14160f)"
+                                  ? "var(--recap-text, #171a1c)"
                                   : "transparent",
                                 color: active
-                                  ? "#f6f6f2"
-                                  : "var(--recap-muted, #5c6154)",
-                                border: "1px solid var(--recap-border, #e2e4d8)",
+                                  ? "#ffffff"
+                                  : "var(--recap-muted, #5b6469)",
+                                border: "1px solid var(--recap-border, #e1e5e6)",
                               }}
                             >
                               {cat.name} ({cat.count})
@@ -852,44 +850,16 @@ const PublicRecap: React.FC = () => {
                         })}
                       </div>
                     ) : null}
-                    {hero && (
-                      <button
-                        type="button"
-                        onClick={() => setLightboxIndex(0)}
-                        className="block w-full overflow-hidden rounded-xl editorial-photo-frame text-left"
-                        style={{
-                          border: "1px solid var(--recap-border, #e2e4d8)",
-                          background: "var(--recap-surface, #fff)",
-                          padding: 0,
-                          cursor: "zoom-in",
-                        }}
-                      >
-                        <RecapPhotoImg
-                          displayUrl={hero.url}
-                          rawUrl={hero.rawUrl}
-                          width={800}
-                          preferDirectThumb
-                          eager
-                          alt={hero.name ?? "Recap photo"}
-                          className="w-full"
-                          style={{
-                            aspectRatio: "4 / 3",
-                            maxHeight: "min(50vh, 420px)",
-                            minHeight: 180,
-                          }}
-                        />
-                      </button>
-                    )}
-                    {restPhotos.length > 0 && (
-                      <div className="mt-3 grid grid-cols-2 gap-2.5 sm:[grid-template-columns:repeat(auto-fill,minmax(120px,1fr))]">
-                        {restPhotos.map((p, i) => (
+                    {visiblePhotos.length > 0 && (
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                        {visiblePhotos.map((p, i) => failed.has(p.url) ? null : (
                           <button
                             key={p.url}
                             type="button"
-                            onClick={() => setLightboxIndex(i + 1)}
-                            className="block overflow-hidden rounded-lg editorial-photo-frame text-left"
+                            onClick={() => setLightboxIndex(i)}
+                            className="block overflow-hidden rounded-[var(--spark-radius-control)] editorial-photo-frame text-left"
                             style={{
-                              border: "1px solid var(--recap-border, #e2e4d8)",
+                              border: "1px solid var(--recap-border, #e1e5e6)",
                               padding: 0,
                               cursor: "zoom-in",
                               background: "transparent",
@@ -902,21 +872,34 @@ const PublicRecap: React.FC = () => {
                               preferDirectThumb
                               eager={i < 12}
                               alt={p.name ?? "Recap photo"}
-                              className="w-full aspect-[4/3] object-cover"
+                              className="w-full aspect-[3/4] object-cover"
+                              onFailed={() => noteFailed(p.url)}
                             />
                           </button>
                         ))}
                       </div>
                     )}
+                    {missing > 0 && (
+                      <p className="mt-2.5 mb-0 text-xs" style={{ color: "var(--recap-muted, #5b6469)" }}>
+                        {missing === 1 ? "1 photo" : `${missing} photos`} did not load.{" "}
+                        <button
+                          type="button"
+                          onClick={tryAgain}
+                          className="p-0 border-0 bg-transparent font-semibold cursor-pointer underline underline-offset-2"
+                          style={{ color: "var(--recap-text, #171a1c)" }}
+                        >
+                          Retry
+                        </button>
+                      </p>
+                    )}
                     <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
                       <p
                         className="mono text-xs m-0"
                         style={{
-                          letterSpacing: "0.12em",
-                          color: "var(--recap-muted, #5c6154)",
+                          color: "var(--recap-muted, #5b6469)",
                         }}
                       >
-                        {visiblePhotos.length} PHOTO{visiblePhotos.length === 1 ? "" : "S"} · TAP TO ENLARGE
+                        {visiblePhotos.length} photo{visiblePhotos.length === 1 ? "" : "s"} · Tap to enlarge
                       </p>
                       <button
                         type="button"
@@ -924,8 +907,8 @@ const PublicRecap: React.FC = () => {
                         className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
                         style={{
                           background: "var(--recap-surface, #ffffff)",
-                          border: "1px solid var(--recap-border, #e2e4d8)",
-                          color: "var(--recap-text, #14160f)",
+                          border: "1px solid var(--recap-border, #e1e5e6)",
+                          color: "var(--recap-text, #171a1c)",
                         }}
                       >
                         View all {photos.length}{" "}
@@ -940,11 +923,10 @@ const PublicRecap: React.FC = () => {
                     <p
                       className="mono text-xs"
                       style={{
-                        letterSpacing: "0.12em",
-                        color: "var(--recap-muted, #5c6154)",
+                        color: "var(--recap-muted, #5b6469)",
                       }}
                     >
-                      {videos.length} VIDEO{videos.length === 1 ? "" : "S"}
+                      {videos.length} video{videos.length === 1 ? "" : "s"}
                     </p>
                     <div className="grid grid-cols-2 gap-2.5 sm:[grid-template-columns:repeat(auto-fill,minmax(120px,1fr))]">
                       {videos.map((p) => (
@@ -954,10 +936,9 @@ const PublicRecap: React.FC = () => {
                           onClick={() => setPlayingVideo({ url: p.url, name: p.name })}
                           className="relative block aspect-[4/3] w-full overflow-hidden rounded-lg text-left"
                           style={{
-                            border: "1px solid var(--recap-border, #e2e4d8)",
-                            color: "var(--recap-heading, #3f5c12)",
+                            border: "1px solid var(--recap-border, #e1e5e6)",
+                            color: "var(--recap-heading, #171a1c)",
                             fontWeight: 800,
-                            letterSpacing: "0.12em",
                             fontSize: 12,
                             background: "var(--recap-surface, #fff)",
                             padding: 0,
@@ -975,7 +956,7 @@ const PublicRecap: React.FC = () => {
                             className="absolute inset-0 flex items-center justify-center"
                             style={{ background: "rgba(10,13,9,0.28)" }}
                           >
-                            PLAY
+                            Play
                           </span>
                         </button>
                       ))}
@@ -1063,8 +1044,8 @@ const PublicRecap: React.FC = () => {
                     className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85 whitespace-nowrap"
                     style={{
                       background: "#ffffff",
-                      border: "1px solid var(--recap-border, #e2e4d8)",
-                      color: "var(--recap-text, #14160f)",
+                      border: "1px solid var(--recap-border, #e1e5e6)",
+                      color: "var(--recap-text, #171a1c)",
                     }}
                     title="Request a follow-up demo at this store pre-filled with store and SKU details"
                   >
@@ -1099,7 +1080,7 @@ const PublicRecap: React.FC = () => {
                   triggerLabel={<span className="hidden sm:inline">More</span>}
                   showChevron={false}
                   menuWidthClassName="w-52"
-                  menuShadow="0 12px 28px rgba(20, 22, 15, 0.1)"
+                  menuShadow="0 12px 28px rgba(23, 26, 28, 0.1)"
                   triggerClassName="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
                 >
                   {(closeMenu) => (
@@ -1118,7 +1099,7 @@ const PublicRecap: React.FC = () => {
                           }
                         }}
                         className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
-                        style={{ color: "var(--recap-text, #14160f)" }}
+                        style={{ color: "var(--recap-text, #171a1c)" }}
                         title="Copy public link to this recap"
                       >
                         {copiedMenuLink ? (
@@ -1142,7 +1123,7 @@ const PublicRecap: React.FC = () => {
                           }
                         }}
                         className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
-                        style={{ color: "var(--recap-text, #14160f)" }}
+                        style={{ color: "var(--recap-text, #171a1c)" }}
                         title="Copy a plain-text summary of this recap"
                       >
                         {copiedMenuBrief ? (
@@ -1155,7 +1136,7 @@ const PublicRecap: React.FC = () => {
                       <div
                         role="separator"
                         className="my-1"
-                        style={{ borderTop: "1px solid var(--recap-border, #e2e4d8)" }}
+                        style={{ borderTop: "1px solid var(--recap-border, #e1e5e6)" }}
                       />
                       <button
                         type="button"
@@ -1165,7 +1146,7 @@ const PublicRecap: React.FC = () => {
                           handleExportRecapCsv();
                         }}
                         className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
-                        style={{ color: "var(--recap-text, #14160f)" }}
+                        style={{ color: "var(--recap-text, #171a1c)" }}
                         title="Export recap metrics, SKUs, and field responses as CSV"
                       >
                         <FileSpreadsheet size={14} strokeWidth={1.85} aria-hidden />
@@ -1181,7 +1162,7 @@ const PublicRecap: React.FC = () => {
                             void handleDownloadPhotosZip();
                           }}
                           className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer disabled:opacity-60"
-                          style={{ color: "var(--recap-text, #14160f)" }}
+                          style={{ color: "var(--recap-text, #171a1c)" }}
                           title="Download all recap photos as a single ZIP archive"
                         >
                           <Images size={14} strokeWidth={1.85} aria-hidden />
@@ -1198,7 +1179,7 @@ const PublicRecap: React.FC = () => {
                           window.print();
                         }}
                         className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium text-left transition hover:bg-spark-bg cursor-pointer"
-                        style={{ color: "var(--recap-text, #14160f)" }}
+                        style={{ color: "var(--recap-text, #171a1c)" }}
                         title="Print a clean 1-page buyer summary"
                       >
                         <Printer size={14} strokeWidth={1.85} aria-hidden />
@@ -1212,7 +1193,7 @@ const PublicRecap: React.FC = () => {
                 <span
                   data-testid="public-recap-repeat-hint"
                   className="hidden sm:inline text-xs leading-tight"
-                  style={{ color: "var(--recap-muted, #5c6154)" }}
+                  style={{ color: "var(--recap-muted, #5b6469)" }}
                 >
                   Prefills venue &amp; SKUs in the booking form
                 </span>

@@ -32,7 +32,7 @@ export const ProgramTimeline: React.FC<{ tenantId: string; window: ProgramWindow
   );
   const rows = (data.eventDashboard?.recentEvents ?? []).slice(0, ROWS);
   const latest = formatTimelineDay(rows[0]?.date);
-  useFoldNumber(latest ? `Latest: ${latest}` : null);
+  useFoldNumber(latest ? `Latest: ${latest}` : rows.length === 0 ? "No events in these dates" : null);
 
   if (rows.length === 0) {
     return (

@@ -92,7 +92,8 @@ describe("UI Moments primitives (Relay-free)", () => {
     ]) {
       expect(reducedBlock).toContain(cls);
     }
-    expect(css).toContain('[data-spark-mode="light"] .spark-leaf-indicator');
+    // One underline for light and dark, coloured by the token
+    expect(css).toContain("box-shadow: inset 0 -2px 0 var(--spark-signal)");
   });
 
   it("wires all six UI Moments across their target Spark surfaces", () => {

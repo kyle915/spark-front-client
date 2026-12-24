@@ -58,7 +58,7 @@ export function RecapVideoPlayer({
         style={{
           background: "rgba(var(--spark-bg-rgb),0.6)",
           color: "var(--spark-text, #f2f3ee)",
-          border: "1px solid var(--spark-border, #1f2418)",
+          border: "1px solid var(--spark-border, #24292b)",
           borderRadius: 9999,
           width: 40,
           height: 40,
@@ -83,8 +83,8 @@ export function RecapVideoPlayer({
           <div
             className="rounded-2xl px-6 py-8 text-center"
             style={{
-              background: "var(--spark-surface, #11140e)",
-              border: "1px solid var(--spark-border, #1f2418)",
+              background: "var(--spark-surface, #111415)",
+              border: "1px solid var(--spark-border, #24292b)",
               color: "var(--spark-text, #f2f3ee)",
               maxWidth: 480,
             }}
@@ -126,7 +126,7 @@ export function RecapVideoPlayer({
               width: "100%",
               maxHeight: "78vh",
               background: "#000",
-              borderRadius: 16,
+              borderRadius: "var(--spark-radius-control)",
             }}
           >
             <source src={src} type={mime} />

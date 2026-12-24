@@ -61,7 +61,7 @@ export function RecapDocument({
               {brandLogoPlate === "dark" ? (
                 <span
                   className="inline-flex items-center justify-center rounded-lg px-2 py-1 shrink-0"
-                  style={{ background: "#0A0B0D" }}
+                  style={{ background: "#111415" }}
                 >
                   <img
                     src={activeLogoUrl}
@@ -84,7 +84,7 @@ export function RecapDocument({
                   width: 1,
                   height: 24,
                   flexShrink: 0,
-                  background: "var(--recap-border, #e2e4d8)",
+                  background: "var(--recap-border, #e1e5e6)",
                 }}
               />
               <SparkMark height={38} className="shrink-0" />
@@ -95,7 +95,7 @@ export function RecapDocument({
                 className="display font-bold text-base sm:text-lg truncate"
                 style={{
                   letterSpacing: "-0.025em",
-                  color: "var(--recap-brand, var(--recap-text, #14160f))",
+                  color: "var(--recap-brand, var(--recap-text, #171a1c))",
                 }}
               >
                 {cleanBrand}
@@ -106,7 +106,7 @@ export function RecapDocument({
                   width: 1,
                   height: 22,
                   flexShrink: 0,
-                  background: "var(--recap-border, #e2e4d8)",
+                  background: "var(--recap-border, #e1e5e6)",
                 }}
               />
               <SparkMark height={34} className="shrink-0" />

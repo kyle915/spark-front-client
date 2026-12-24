@@ -6,7 +6,7 @@ export const CLIENT_LIVE_STATUS_META: Record<
 > = {
   on_floor: {
     label: "Live on floor",
-    color: "var(--spark-ok-ink, #2b4c08)",
+    color: "var(--spark-ok-ink, #17683e)",
     bg: "var(--spark-ok-bg)",
     rank: 3,
   },

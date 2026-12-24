@@ -1,4 +1,5 @@
 import { isCurrentWeekStart, perEvent } from "@/lib/consumerBreakdown";
+import { NO_RECAPS_LINE } from "@/shared/emptyLine";
 
 /**
  * The maths behind the main results chart: what each week's bar is worth, how
@@ -288,12 +289,11 @@ export function stageChartCopy(
   noun: StageNoun = "demo",
   unit: StageUnit = "week",
 ): { title: string; measure: string; empty: string } {
-  const noRecaps = `No approved recaps in these ${unit}s yet.`;
   const noUnits = `No units recorded in these ${unit}s yet.`;
   if (metric === "events") {
     return noun === "event"
-      ? { title: `Field events per ${unit}`, measure: "Field events", empty: noRecaps }
-      : { title: `Events run per ${unit}`, measure: "Events run", empty: noRecaps };
+      ? { title: `Field events per ${unit}`, measure: "Field events", empty: NO_RECAPS_LINE }
+      : { title: `Events run per ${unit}`, measure: "Events run", empty: NO_RECAPS_LINE };
   }
   if (metric === "conversion") {
     return {
@@ -311,7 +311,7 @@ export function stageChartCopy(
     ? {
         title: `Consumers sampled per ${noun}, by ${unit}`,
         measure: `Average sampled per ${noun}`,
-        empty: noRecaps,
+        empty: NO_RECAPS_LINE,
       }
-    : { title: `Consumers sampled per ${unit}`, measure: "Consumers sampled", empty: noRecaps };
+    : { title: `Consumers sampled per ${unit}`, measure: "Consumers sampled", empty: NO_RECAPS_LINE };
 }

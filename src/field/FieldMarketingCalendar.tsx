@@ -61,7 +61,7 @@ export default function FieldMarketingCalendar({ month, events, onMonth }: Props
         </button>
       </div>
       <div
-        className="grid grid-cols-7 gap-1.5 text-xs font-semibold uppercase tracking-wider mb-1.5"
+        className="grid grid-cols-7 gap-1.5 text-xs font-semibold mb-1.5"
         style={{ color: "var(--spark-text-meta)" }}
       >
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) => (

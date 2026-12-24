@@ -1359,7 +1359,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
             tabIndex={-1}
             role="group"
             aria-label="Buyer pack ready"
-            className="rounded-[12px] p-4 space-y-3 scroll-mt-4"
+            className="rounded-md p-4 space-y-3 scroll-mt-4"
             style={{
               background: "var(--spark-ok-bg)",
               border: "1px solid var(--spark-ok-border)",
@@ -1505,7 +1505,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                   type="button"
                   aria-pressed={deckType === mode}
                   onClick={() => setDeckType(mode)}
-                  className={`pill-btn !py-1 !px-2.5 !text-xs ${
+                  className={`pill-btn !text-xs ${
                     deckType === mode ? "on" : ""
                   }`}
                 >
@@ -1584,7 +1584,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     key={String(val)}
                     type="button"
                     onClick={() => applyQuickWindow(val)}
-                    className="pill-btn !py-0.5 !px-2 !text-xs"
+                    className="pill-btn !text-xs"
                   >
                     {lbl}
                   </button>
@@ -1713,7 +1713,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 {proofSignalBadges.map((badge) => (
                   <span
                     key={badge}
-                    className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
+                    className="px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -1920,7 +1920,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                             }
                             placeholder={`Optional buyer callout note for ${meta.label}…`}
                             className="spark-input w-full px-2 py-1 text-xs"
-                            style={{ borderRadius: 6 }}
+                            style={{ borderRadius: "var(--spark-radius-control)" }}
                           />
                         ) : null}
                       </li>
@@ -2119,7 +2119,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 return (
                   <li
                     key={inq.uuid}
-                    className="rounded-[12px] p-3 flex flex-wrap items-start justify-between gap-2.5"
+                    className="rounded-md p-3 flex flex-wrap items-start justify-between gap-2.5"
                     style={{
                       background: "var(--spark-surface)",
                       border: "1px solid var(--spark-border)",
@@ -2128,13 +2128,13 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                          className="px-2 py-0.5 rounded-md text-xs font-semibold"
                           style={statusStyle}
                         >
                           {buyerInquiryStatusLabel(statusVal)}
                         </span>
                         <span
-                          className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                          className="px-2 py-0.5 rounded-md text-xs font-semibold"
                           style={{
                             background: "var(--spark-ok-bg)",
                             color: "var(--spark-ok-ink)",
@@ -2173,7 +2173,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                           .join(" · ")}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
                       <select
                         aria-label={`Pipeline status for ${inq.buyerName || "buyer inquiry"}`}
                         value={statusVal}
@@ -2259,7 +2259,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 return (
                 <li
                   key={d.uuid}
-                  className="rounded-[12px] p-3 flex flex-wrap items-center justify-between gap-2"
+                  className="rounded-md p-3 flex flex-wrap items-center justify-between gap-2"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
@@ -2269,7 +2269,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-xs font-semibold truncate m-0">{d.title}</p>
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                         style={
                           openStatus.opened
                             ? {
@@ -2288,7 +2288,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       </span>
                       {(d.inquiryCount ?? 0) > 0 ? (
                         <span
-                          className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
+                          className="px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                           style={{
                             background: "var(--spark-ok-bg)",
                             color: "var(--spark-ok-ink)",

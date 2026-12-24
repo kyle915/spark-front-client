@@ -190,7 +190,7 @@ export const WeekAheadPanel: React.FC<{
           <button
             type="button"
             onClick={() => navigate(`/requests/list?when=${trackerWhen}`)}
-            className="text-xs font-medium px-2.5 py-1.5 rounded-[8px] transition cursor-pointer hover:bg-spark-surface-2 text-spark-secondary border border-spark-border bg-transparent"
+            className="dash-btn text-xs font-medium px-2.5 py-1.5 rounded-md transition cursor-pointer hover:bg-spark-surface-2 text-spark-secondary border border-spark-border bg-transparent"
           >
             Open tracker
           </button>
@@ -233,7 +233,7 @@ export const WeekAheadPanel: React.FC<{
                   <div
                     className={`w-[min(44px,60%)] rounded-[4px] ${
                       b.count > 0
-                        ? "bg-[rgba(var(--spark-ink-rgb),0.82)]"
+                        ? "bg-spark-text"
                         : "bg-[rgba(var(--spark-ink-rgb),0.12)]"
                     }`}
                     style={{ height: barHeight }}
@@ -244,7 +244,7 @@ export const WeekAheadPanel: React.FC<{
                     className={`tab-num text-sm font-bold ${
                       b.count > 0
                         ? "text-spark-text"
-                        : "text-[rgba(var(--spark-ink-rgb),0.35)]"
+                        : "text-spark-meta"
                     }`}
                   >
                     {b.count}
@@ -259,8 +259,7 @@ export const WeekAheadPanel: React.FC<{
         </div>
       </div>
 
-      {/* Top retailers — fused beside Schedule-ahead on desktop with Seline-style
-          GPU-composited proportional surface-2 bar fills and right-aligned tabular counts. */}
+      {/* Top retailers, beside the weeks on a desktop. */}
       {hasTopRetailers ? (
         <div className="p-5 sm:p-6 flex flex-col justify-between">
           <div className="flex items-baseline justify-between gap-2 mb-3">
@@ -272,7 +271,7 @@ export const WeekAheadPanel: React.FC<{
               Events
             </span>
           </div>
-          <ul className="space-y-1.5 m-0 p-0 list-none">
+          <ul className="space-y-1 m-0 p-0 list-none">
             {topRetailers.map((row) => {
               const fillPct = row.quiet
                 ? 0
@@ -289,31 +288,19 @@ export const WeekAheadPanel: React.FC<{
                     }
                     aria-label={`${row.name}: ${row.count} ${row.count === 1 ? "event" : "events"}. Filter My Requests`}
                     title={`View ${row.name} requests for the next ${horizonDays} days`}
-                    className="relative w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-[8px] overflow-hidden min-w-0 text-left transition hover:opacity-85 active:scale-[0.995] cursor-pointer focus-visible:outline-2 bg-transparent border-0"
+                    data-quiet={row.quiet || undefined}
+                    className="spark-rank-row w-full cursor-pointer"
                   >
-                    {fillPct > 0 ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-[8px] pointer-events-none origin-left transition-transform duration-300"
-                        style={{
-                          transform: `scaleX(${Math.max(0, Math.min(1, fillPct / 100))})`,
-                          background: "var(--spark-surface-2)",
-                        }}
-                      />
-                    ) : null}
-                    <span
-                      className={`relative z-10 text-sm font-medium truncate min-w-0 ${
-                        row.quiet ? "text-spark-meta" : "text-spark-text"
-                      }`}
-                    >
-                      {row.name}
+                    <span className="spark-rank-line">
+                      <span className="spark-rank-name">
+                        <span className="spark-rank-label">{row.name}</span>
+                      </span>
+                      <span className="spark-rank-figures">
+                        <span>{row.count.toLocaleString()}</span>
+                      </span>
                     </span>
-                    <span
-                      className={`relative z-10 tab-num text-xs font-semibold shrink-0 whitespace-nowrap ${
-                        row.quiet ? "text-spark-meta" : "text-spark-secondary"
-                      }`}
-                    >
-                      {row.count.toLocaleString()}
+                    <span aria-hidden="true" className="spark-bar">
+                      <span style={{ width: `${Math.max(0, Math.min(100, fillPct))}%` }} />
                     </span>
                   </button>
                 </li>

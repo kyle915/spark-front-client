@@ -18,7 +18,7 @@ function isPlainLeftClick(e: MouseEvent<HTMLAnchorElement>): boolean {
   );
 }
 
-/** Segmented `# Absolute / % Relative` pill toggle for ranked bar list headers. */
+/** `# Absolute / % Relative` switch for ranked bar list headers. */
 export const RankedBarModeToggle: React.FC<{
   mode: RankedDisplayMode;
   onChange: (next: RankedDisplayMode) => void;
@@ -59,11 +59,16 @@ export interface RankedBarListProps {
   renderRowAction?: (row: RankedBarListInputRow, index: number) => React.ReactNode;
   /** How many buttons that is, so they never cover the row's name. */
   rowButtons?: "one" | "two";
+  /**
+   * Products: where the list is narrow, each name gets a line to itself over its
+   * figures, so two products of one brand never look the same.
+   */
+  nameOnOwnLine?: boolean;
 }
 
 /**
- * Interactive HTML ranked bar list: renders full, non-truncated store/state/SKU/brand
- * names over a subtle proportional fill bar with right-aligned tabular count & % share.
+ * Interactive HTML ranked bar list: the whole name and its figures on one line, the
+ * product's one thin bar underneath. A long name takes a second line; it is never cut.
  */
 export const RankedBarList: React.FC<RankedBarListProps> = ({
   rows,
@@ -75,6 +80,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
   formatValue,
   renderRowAction,
   rowButtons,
+  nameOnOwnLine = false,
 }) => {
   const items = computeRankedBarItems(rows, {
     total,
@@ -85,157 +91,113 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
 
   // The tag tells venues from stores, so a list of only venues needs none.
   const mixed = items.some((item) => !item.venue && !item.quiet);
+  // One width for the second figure keeps the first in a straight column.
+  const secondWidth = Math.max(0, ...items.map((item) => item.secondaryText?.length ?? 0));
 
   return (
     <ul
       role="list"
       aria-label={ariaLabel}
       data-ranked-bar-list="true"
-      className="@container m-0 p-0 list-none flex flex-col gap-1.5"
+      className="@container m-0 p-0 list-none flex flex-col gap-1"
     >
       {items.map((item, idx) => {
         // An event venue has no store page or filter to open.
         const clickable = Boolean(!item.quiet && !item.venue && (item.href || onRowSelect));
-        const fillBg = item.quiet
-          ? "rgba(var(--spark-ink-rgb), 0.045)"
-          : item.isLeader
-            ? "rgba(var(--spark-ok-rgb), 0.14)"
-            : "rgba(var(--spark-ink-rgb), 0.08)";
 
         const content = (
           <>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 rounded-[7px] transition-[width] duration-200"
-              style={{
-                width: `${item.fillPct}%`,
-                background: fillBg,
-              }}
-            />
-            <span className={`relative z-[1] flex items-center gap-x-2 min-w-0 flex-1 pr-3 ${item.sublabel ? "flex-wrap" : ""}`}>
-              <span
-                className={`text-sm leading-snug break-words ${
-                  item.quiet
-                    ? "font-normal italic"
-                    : clickable
-                      ? "font-medium group-hover:underline underline-offset-2"
-                      : "font-medium"
-                }`}
-                style={{
-                  color: item.quiet
-                    ? "var(--spark-text-secondary)"
-                    : "var(--spark-text)",
-                }}
-              >
-                {item.label}
+            <span className="spark-rank-line">
+              <span className="spark-rank-name">
+                <span
+                  className={`spark-rank-label ${item.isLeader && !item.quiet ? "font-semibold" : ""}`}
+                >
+                  {item.label}
+                </span>
+                {item.sublabel ? (
+                  <span className="spark-rank-sub">{` · ${item.sublabel}`}</span>
+                ) : null}
+                {item.venue && mixed ? (
+                  <span className="spark-rank-sub">{" · venue"}</span>
+                ) : null}
+                {/* Takes no width, or an arrow nobody sees yet would push itself onto a second line. */}
+                {clickable ? (
+                  <ArrowUpRight
+                    size={13}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                    className="inline-block ml-1 -mr-[17px] align-baseline opacity-0 group-hover:opacity-75 transition-opacity [@media(hover:none)]:hidden"
+                  />
+                ) : null}
               </span>
-              {item.venue && mixed ? (
-                <span
-                  className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium shrink-0"
-                  style={{
-                    background: "var(--spark-surface)",
-                    color: "var(--spark-text-meta)",
-                    border: "1px solid var(--spark-border)",
-                  }}
-                >
-                  venue
-                </span>
-              ) : null}
-              {item.sublabel ? (
-                <span
-                  className="hidden sm:inline text-xs"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  · {item.sublabel}
-                </span>
-              ) : null}
-              {clickable ? (
-                <ArrowUpRight
-                  size={13}
-                  strokeWidth={1.9}
-                  aria-hidden="true"
-                  className="shrink-0 opacity-0 group-hover:opacity-75 transition-opacity"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                />
-              ) : null}
+              <span
+                className="spark-rank-figures"
+                style={
+                  secondWidth > 0
+                    ? { gridTemplateColumns: `auto max(3.25rem, ${secondWidth}ch)` }
+                    : undefined
+                }
+              >
+                <span>{item.primaryText}</span>
+                {secondWidth > 0 ? <span>{item.secondaryText}</span> : null}
+              </span>
             </span>
-
-            <span className="relative z-[1] flex items-baseline justify-end gap-2.5 shrink-0 tab-num">
+            <span aria-hidden="true" className="spark-bar">
               <span
-                className="text-sm font-semibold whitespace-nowrap"
-                style={{
-                  color: item.quiet
-                    ? "var(--spark-text-secondary)"
-                    : "var(--spark-text)",
-                }}
-              >
-                {item.primaryText}
-              </span>
-              {item.secondaryText ? (
-                <span
-                  className="text-xs font-medium whitespace-nowrap text-right min-w-[3.25rem]"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {item.secondaryText}
-                </span>
-              ) : null}
+                data-ranked-bar="true"
+                className="transition-[width] duration-200"
+                style={{ width: `${item.fillPct}%` }}
+              />
             </span>
           </>
         );
 
-        const rowClass =
-          "group relative w-full flex items-center justify-between gap-2 min-h-[36px] px-3 py-1.5 rounded-[7px] text-left transition-colors";
-        const rowStyle: React.CSSProperties = {
-          background: "rgba(var(--spark-ink-rgb), 0.02)",
+        const row = {
+          className: "spark-rank-row group",
+          title: item.label,
+          "data-quiet": item.quiet || undefined,
+          "data-name-on-own-line": nameOnOwnLine || undefined,
         };
         const actionEl =
           !item.quiet && renderRowAction ? renderRowAction(rows[idx], idx) : null;
+        // A row without a button keeps its figure in line with the rows that have one.
+        const gap = renderRowAction ? <span aria-hidden="true" className="spark-row-gap" /> : null;
 
+        let rowEl: React.ReactNode;
         if (clickable && item.href) {
-          return (
-            <li key={item.key} className="group/row relative flex flex-wrap items-center gap-1.5">
-              <Link
-                to={item.href}
-                onClick={(e) => {
-                  if (!onRowSelect || !isPlainLeftClick(e)) return;
-                  e.preventDefault();
-                  onRowSelect(rows[idx], idx);
-                }}
-                className={`${rowClass} flex-1 min-w-0 no-underline hover:bg-[var(--spark-surface-2)]`}
-                style={rowStyle}
-                title={item.label}
-              >
-                {content}
-              </Link>
-              {actionEl ? <RowRevealAction label={item.label} overRow buttons={rowButtons}>{actionEl}</RowRevealAction> : null}
-            </li>
+          rowEl = (
+            <Link
+              {...row}
+              to={item.href}
+              onClick={(e) => {
+                if (!onRowSelect || !isPlainLeftClick(e)) return;
+                e.preventDefault();
+                onRowSelect(rows[idx], idx);
+              }}
+            >
+              {content}
+            </Link>
           );
-        }
-
-        if (clickable && onRowSelect) {
-          return (
-            <li key={item.key} className="group/row relative flex flex-wrap items-center gap-1.5">
-              <button
-                data-print-keep
-                type="button"
-                onClick={() => onRowSelect(rows[idx], idx)}
-                className={`${rowClass} flex-1 min-w-0 border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]`}
-                style={rowStyle}
-                title={item.label}
-              >
-                {content}
-              </button>
-              {actionEl ? <RowRevealAction label={item.label} overRow buttons={rowButtons}>{actionEl}</RowRevealAction> : null}
-            </li>
+        } else if (clickable && onRowSelect) {
+          rowEl = (
+            <button {...row} data-print-keep type="button" onClick={() => onRowSelect(rows[idx], idx)}>
+              {content}
+            </button>
           );
+        } else {
+          rowEl = <div {...row}>{content}</div>;
         }
 
         return (
           <li key={item.key} className="group/row relative flex flex-wrap items-center gap-1.5">
-            <div className={`${rowClass} flex-1 min-w-0`} style={rowStyle} title={item.label}>
-              {content}
-            </div>
-            {actionEl ? <RowRevealAction label={item.label} overRow buttons={rowButtons}>{actionEl}</RowRevealAction> : null}
+            {rowEl}
+            {actionEl ? (
+              <RowRevealAction label={item.label} overRow buttons={rowButtons}>
+                {actionEl}
+              </RowRevealAction>
+            ) : (
+              gap
+            )}
           </li>
         );
       })}

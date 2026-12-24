@@ -11,7 +11,7 @@ describe("Wave 22 — All 8 Front-End Design System & Visual Craft Upgrades", ()
 
     const css = readSrc("index.css");
     expect(css).toContain("--spark-selected-row: rgba(242, 243, 238, 0.08)");
-    expect(css).toContain("--spark-selected-row: rgba(20, 22, 15, 0.06)");
+    expect(css).toContain("--spark-selected-row: #eef1f1");
     expect(css).toContain(".spark-subbar-sticky");
 
     const pickerSrc = readSrc("layout/TenantPicker.tsx");
@@ -37,9 +37,9 @@ describe("Wave 22 — All 8 Front-End Design System & Visual Craft Upgrades", ()
     const css = readSrc("index.css");
     const recapStart = css.indexOf(".recap-doc {");
     const recapBlock = css.slice(recapStart, css.indexOf("}", recapStart));
-    expect(recapBlock).toContain("--spark-ok-ink: #2b4c08");
-    expect(recapBlock).toContain("--spark-text-secondary: #454a3e");
-    expect(recapBlock).toContain("--spark-bg-rgb: 248, 247, 242");
+    expect(recapBlock).toContain("--spark-ok-ink: #17683e");
+    expect(recapBlock).toContain("--spark-text-secondary: #434a4e");
+    expect(recapBlock).toContain("--spark-bg-rgb: 255, 255, 255");
 
     const customRecapSrc = readSrc("recap/RecapCustomView.tsx");
     expect(customRecapSrc).toContain("aspect-[4/3]");

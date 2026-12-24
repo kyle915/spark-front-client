@@ -147,7 +147,7 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
       role="dialog"
       aria-label="Edit shift hourly rate"
       data-testid="payroll-rate-popover"
-      className="rounded-[10px] p-2.5 space-y-2"
+      className="rounded-md p-2.5 space-y-2"
       style={{
         position: coords ? "fixed" : "absolute",
         top: coords ? coords.top : "calc(100% + 4px)",
@@ -196,7 +196,7 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
                 setDraft(String(preset));
                 submitRate(preset);
               }}
-              className="px-1.5 py-1 rounded-[6px] text-xs font-semibold tab-num cursor-pointer transition disabled:opacity-50"
+              className="px-1.5 py-1 rounded-md text-xs font-semibold tab-num cursor-pointer transition disabled:opacity-50"
               style={
                 isCurrent
                   ? {
@@ -219,7 +219,7 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
 
       <div className="flex items-center gap-1.5">
         <div
-          className="flex items-center flex-1 rounded-[8px] px-2"
+          className="flex items-center flex-1 rounded-md px-2"
           style={{
             minHeight: 32,
             background: "var(--spark-field-bg, var(--spark-surface-2))",
@@ -269,7 +269,7 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
           disabled={inFlight}
           data-testid="payroll-rate-save-btn"
           onClick={() => submitRate(draft)}
-          className="px-2.5 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+          className="px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
           style={{
             minHeight: 32,
             background: "var(--spark-lime)",
@@ -285,7 +285,7 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
         <p
           role="alert"
           className="text-xs m-0 leading-snug"
-          style={{ color: "var(--spark-orange)" }}
+          style={{ color: "var(--spark-flag-ink)" }}
         >
           {errorMsg}
         </p>
@@ -314,15 +314,15 @@ export const ShiftRateEditorCell: React.FC<ShiftRateEditorCellProps> = ({
         onClick={openPopover}
         className={
           hasRate
-            ? "group/rate inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-sm tab-num cursor-pointer transition hover:bg-[var(--spark-surface-2)] bg-transparent border-0"
-            : "inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-xs font-semibold cursor-pointer transition hover:opacity-90"
+            ? "group/rate inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-sm tab-num cursor-pointer transition hover:bg-[var(--spark-surface-2)] bg-transparent border-0"
+            : "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold cursor-pointer transition hover:opacity-90"
         }
         style={
           hasRate
             ? { color: "var(--spark-text)" }
             : {
                 border: "1px dashed var(--spark-orange)",
-                color: "var(--spark-orange)",
+                color: "var(--spark-flag-ink)",
                 background: "rgba(239, 90, 42, 0.08)",
               }
         }

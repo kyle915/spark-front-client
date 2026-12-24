@@ -475,9 +475,8 @@ export function MergeRetailersSheet({
               }}
             >
               <p
-                className="mono text-xs uppercase m-0"
+                className="mono text-xs m-0"
                 style={{
-                  letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
                 }}
               >

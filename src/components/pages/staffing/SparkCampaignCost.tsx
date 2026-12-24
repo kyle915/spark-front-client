@@ -1067,7 +1067,7 @@ const Inner: React.FC<{
                   <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                     {isLowUnitSample ? (
                       <span
-                        className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap"
+                        className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium whitespace-nowrap"
                         style={{
                           background: "var(--spark-surface)",
                           color: "var(--spark-text-meta)",
@@ -1439,7 +1439,7 @@ const Inner: React.FC<{
                           {isLowUnitSample ? (
                             <span
                               data-testid="campaign-cost-low-sample-pill"
-                              className="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap"
+                              className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium whitespace-nowrap"
                               style={{
                                 background: "var(--spark-surface-2)",
                                 color: "var(--spark-text-meta)",
@@ -1732,7 +1732,6 @@ export default function SparkCampaignCost() {
         </div>
 
         <SparkPageHeader
-          eyebrow="Budget & P&L"
           title="Campaign cost & margin"
           support="Live program cost, invoiced and rate-card billable revenue, agency gross margin, and unbilled shift exposure across brands."
           action={

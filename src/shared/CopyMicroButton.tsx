@@ -60,7 +60,7 @@ export const CopyMicroButton: React.FC<CopyMicroButtonProps> = ({
           })
           .catch(() => {});
       }}
-      className={`inline-flex items-center justify-center w-5 h-5 rounded-[5px] align-middle transition-opacity cursor-pointer shrink-0 ${visibilityClass} ${className}`.trim()}
+      className={`inline-flex items-center justify-center w-5 h-5 rounded-md align-middle transition-opacity cursor-pointer shrink-0 ${visibilityClass} ${className}`.trim()}
       style={{
         color: copied ? "var(--spark-ok-ink, var(--spark-lime))" : "var(--spark-text-meta)",
         background: "transparent",

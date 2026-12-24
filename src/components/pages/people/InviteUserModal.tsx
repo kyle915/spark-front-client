@@ -27,7 +27,7 @@ export interface InviteUserModalProps {
 const inputStyle: React.CSSProperties = {
   background: "var(--spark-bg)",
   border: "1px solid var(--spark-border)",
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   padding: "0.65rem 0.9rem",
   color: "var(--spark-text)",
   fontSize: "0.875rem",
@@ -76,25 +76,25 @@ const BulkResults: React.FC<{
     switch (status) {
       case "invited":
         return {
-          label: "INVITED",
+          label: "Invited",
           bg: "var(--spark-lime)",
           fg: "var(--spark-on-accent)",
         };
       case "existing":
         return {
-          label: "LINKED",
+          label: "Linked",
           bg: "rgba(59,123,219,0.2)",
           fg: "#7db3ff",
         };
       case "invalid":
         return {
-          label: "INVALID",
+          label: "Invalid",
           bg: "rgba(239,90,42,0.18)",
           fg: "#ef5a2a",
         };
       default:
         return {
-          label: "ERROR",
+          label: "Error",
           bg: "rgba(239,90,42,0.18)",
           fg: "#ef5a2a",
         };
@@ -107,9 +107,9 @@ const BulkResults: React.FC<{
     <div>
       <div className="flex gap-2 mb-4">
         {[
-          { n: invited, label: "INVITED", color: "var(--spark-lime)" },
-          { n: existing, label: "LINKED", color: "#7db3ff" },
-          { n: failed, label: "NEEDS FIX", color: "#ef5a2a" },
+          { n: invited, label: "Invited", color: "var(--spark-lime)" },
+          { n: existing, label: "Linked", color: "#7db3ff" },
+          { n: failed, label: "Needs fix", color: "#ef5a2a" },
         ].map((s) => (
           <div
             key={s.label}
@@ -125,7 +125,6 @@ const BulkResults: React.FC<{
             <p
               className="mono text-xs mt-0.5"
               style={{
-                letterSpacing: "0.16em",
                 color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
               }}
             >
@@ -163,7 +162,6 @@ const BulkResults: React.FC<{
               <span
                 className="mono text-xs px-2 py-1 rounded-md shrink-0"
                 style={{
-                  letterSpacing: "0.14em",
                   background: pill.bg,
                   color: pill.fg,
                   fontWeight: 700,
@@ -181,11 +179,10 @@ const BulkResults: React.FC<{
           onClick={onInviteMore}
           className="mono text-xs"
           style={{
-            letterSpacing: "0.14em",
             color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
           }}
         >
-          ← INVITE MORE
+          ← Invite more
         </button>
         <button
           type="button"
@@ -386,18 +383,8 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
       label={addingAmbassador ? "Add an ambassador" : `Invite a ${role}`}
     >
       <div>
-        <p
-          className="mono text-xs mb-1"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-lime)",
-          }}
-        >
-          NEW {role.toUpperCase()}
-          {lockedTenantName ? ` · ${lockedTenantName.toUpperCase()}` : ""}
-        </p>
         <h2
-          className="display text-2xl font-bold mb-4"
+          className="display text-2xl font-bold"
           style={{ letterSpacing: "-0.03em" }}
         >
           {lockedTenantName && role === "client"
@@ -406,6 +393,15 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
               ? "Add an ambassador."
               : `Invite a ${role}.`}
         </h2>
+        <p
+          className="mono text-xs mt-1 mb-4"
+          style={{
+            color: "var(--spark-text-meta)",
+          }}
+        >
+          New {role}
+          {lockedTenantName ? ` · ${lockedTenantName}` : ""}
+        </p>
 
         {bulkResults ? (
           <BulkResults
@@ -437,7 +433,6 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                     }}
                     className="mono flex-1 text-xs py-2 rounded-lg"
                     style={{
-                      letterSpacing: "0.14em",
                       background:
                         role === r ? "var(--spark-selected-bg)" : "transparent",
                       color:
@@ -448,10 +443,10 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                     }}
                   >
                     {r === "client"
-                      ? "CLIENT USER"
+                      ? "Client user"
                       : r === "admin"
-                        ? "SPARK ADMIN"
-                        : "AMBASSADOR"}
+                        ? "Spark admin"
+                        : "Ambassador"}
                   </button>
                 ))}
               </div>
@@ -469,7 +464,6 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                     onClick={() => setTab(t)}
                     className="mono flex-1 text-xs py-2 rounded-lg"
                     style={{
-                      letterSpacing: "0.14em",
                       background:
                         tab === t ? "var(--spark-selected-bg)" : "transparent",
                       color:
@@ -479,7 +473,7 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                       fontWeight: tab === t ? 700 : 400,
                     }}
                   >
-                    {t === "single" ? "SINGLE" : "BULK · PASTE LIST"}
+                    {t === "single" ? "Single" : "Bulk · Paste list"}
                   </button>
                 ))}
               </div>
@@ -511,12 +505,11 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                   <p
                     className="mono text-xs mt-1.5"
                     style={{
-                      letterSpacing: "0.14em",
                       color:
                         "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
                     }}
                   >
-                    CLIENTS WILL ONLY SEE THIS TENANT'S DASHBOARD + REQUESTS
+                    Clients will only see this tenant's dashboard + requests
                   </p>
                 </div>
               )}
@@ -578,13 +571,12 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
                   <p
                     className="mono text-xs mt-1.5"
                     style={{
-                      letterSpacing: "0.14em",
                       color:
                         "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
                     }}
                   >
-                    NEW EMAILS GET THE 7-DAY WELCOME INVITE · EXISTING ACCOUNTS
-                    JUST GET LINKED
+                    New emails get the 7-day welcome invite · Existing accounts
+                    Just get linked
                   </p>
                 </div>
               )}
@@ -599,11 +591,10 @@ export const InviteUserModal: React.FC<InviteUserModalProps> = ({
               onClick={onClose}
               className="mono text-xs"
               style={{
-                letterSpacing: "0.14em",
                 color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
               }}
             >
-              CANCEL
+              Cancel
             </button>
             <button
               type="button"

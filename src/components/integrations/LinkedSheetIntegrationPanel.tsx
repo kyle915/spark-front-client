@@ -81,16 +81,16 @@ const LinkedSheetIntegrationPanel: React.FC = () => {
       ? "var(--spark-lime)"
       : status === "error"
         ? "var(--spark-orange, #ef5a2a)"
-        : "rgba(var(--spark-ink-rgb),0.45)";
+        : "var(--spark-text-meta)";
 
   return (
     <div className="spark-card p-5 space-y-4">
       <div>
         <p
           className="mono text-xs mb-1"
-          style={{ letterSpacing: "0.18em", color: "var(--spark-sky)" }}
+          style={{ color: "var(--spark-text-meta)" }}
         >
-          GOOGLE SHEET INTEGRATION
+          Google Sheet integration
         </p>
         <h3 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
           {tenant.name}
@@ -112,22 +112,22 @@ const LinkedSheetIntegrationPanel: React.FC = () => {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl p-3" style={{ border: "1px solid var(--spark-border)" }}>
-          <p className="mono text-xs" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-            STATUS
+          <p className="mono text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            Status
           </p>
           <p className="text-sm font-semibold mt-1" style={{ color: statusColor }}>
             {statusLabel}
           </p>
         </div>
         <div className="rounded-xl p-3" style={{ border: "1px solid var(--spark-border)" }}>
-          <p className="mono text-xs" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-            LAST SYNC
+          <p className="mono text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            Last sync
           </p>
           <p className="text-sm font-semibold mt-1">{fmtWhen(lastSync)}</p>
         </div>
         <div className="rounded-xl p-3" style={{ border: "1px solid var(--spark-border)" }}>
-          <p className="mono text-xs" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
-            LAST REQUEST
+          <p className="mono text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            Last request
           </p>
           <p className="text-sm font-semibold mt-1">
             {lastReqId ? (
@@ -154,8 +154,8 @@ const LinkedSheetIntegrationPanel: React.FC = () => {
             color: "var(--spark-text)",
           }}
         >
-          <p className="mono text-xs mb-1" style={{ letterSpacing: "0.14em", color: "#ef5a2a" }}>
-            LAST ERROR
+          <p className="mono text-xs mb-1" style={{ color: "#ef5a2a" }}>
+            Last error
           </p>
           {lastError}
         </div>

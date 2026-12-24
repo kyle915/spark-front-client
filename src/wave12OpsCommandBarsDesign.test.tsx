@@ -26,8 +26,8 @@ describe("Wave 12 Track 4: Ops Command Bars & Calm Live Board Design", () => {
     // Exception indicators unified onto .chip .chip-sm tokens
     expect(src).toContain('className="chip chip-sm chip-orange whitespace-nowrap"');
     expect(src).toContain('className="chip chip-sm chip-gold whitespace-nowrap"');
-    expect(src).toContain("UNCERTIFIED");
-    expect(src).toContain("PENDING RECAP");
+    expect(src).toContain("Uncertified");
+    expect(src).toContain("Pending recap");
 
     // Secondary Edit in / Edit out moved into spark-live-ba-more overflow menu while keeping inline primary action calm
     const moreIdx = src.indexOf('className="spark-live-ba-more"');
@@ -115,8 +115,8 @@ describe("Wave 12 Track 4: Ops Command Bars & Calm Live Board Design", () => {
     expect(src).toContain("Time sheet (per shift)");
 
     // Active orange warning pills use high-contrast alert background + white ink
-    expect(src).toContain('reviewOnly ? "#ffffff" : "var(--spark-orange)"');
-    expect(src).toContain('highOnly ? "#ffffff" : "var(--spark-orange)"');
+    expect(src).toContain('reviewOnly ? "#ffffff" : "var(--spark-orange-ink)"');
+    expect(src).toContain('highOnly ? "#ffffff" : "var(--spark-orange-ink)"');
     expect(src).toContain('"var(--spark-badge-alert-bg, #c2410c)"');
     expect(src).not.toContain('reviewOnly ? "var(--spark-on-accent)"');
   });

@@ -101,7 +101,7 @@ function QrViewer({
         onClick={(e) => e.stopPropagation()}
         style={{
           background: "#fff",
-          borderRadius: 16,
+          borderRadius: "var(--spark-radius-control)",
           padding: 14,
           width: "100%",
           maxWidth: 520,
@@ -169,7 +169,7 @@ export default function CheckinResourceButtons({
               <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{r.label}</span>
                 {r.note ? (
-                  <span style={{ color: "#44403c", fontSize: 12.5, opacity: 1 }}>{r.note}</span>
+                  <span style={{ color: "#434a4e", fontSize: 12.5, opacity: 1 }}>{r.note}</span>
                 ) : null}
               </span>
               <span style={{ fontSize: 18, opacity: 0.6 }} aria-hidden="true">

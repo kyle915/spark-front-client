@@ -64,6 +64,8 @@ export type PeriodChange = {
   explanation: string;
   /** Why no change is shown. Only set for hidden and new. */
   note: string | null;
+  /** The earlier value, to print beside the badge. Only set for change and flat. */
+  previousText?: string;
 };
 
 const NO_CHANGE: PeriodChange = {
@@ -133,6 +135,7 @@ export function percentChange({
       direction: null,
       explanation: `About the same as ${from} in ${priorLabel}`,
       note: null,
+      previousText: from,
     };
   }
   const direction = pct > 0 ? "up" : "down";
@@ -152,6 +155,7 @@ export function percentChange({
     direction,
     explanation: `${pct > 0 ? "Up" : "Down"} ${rounded}% from ${from} in ${priorLabel}`,
     note: null,
+    previousText: from,
   };
 }
 
@@ -187,13 +191,15 @@ export function pointChange({
     }
   }
   const points = Math.round((current - previous) * 10) / 10;
+  const previousText = `${previous.toFixed(1)}%`;
   if (Math.abs(points) < 0.2) {
     return {
       kind: "flat",
       text: "No change",
       direction: null,
-      explanation: `About the same as ${previous.toFixed(1)}% in ${priorLabel}`,
+      explanation: `About the same as ${previousText} in ${priorLabel}`,
       note: null,
+      previousText,
     };
   }
   const size = Math.abs(points).toFixed(1);
@@ -201,10 +207,9 @@ export function pointChange({
     kind: "change",
     text: `${points > 0 ? "+" : "-"}${size} pts`,
     direction: points > 0 ? "up" : "down",
-    explanation: `${points > 0 ? "Up" : "Down"} ${size} points from ${previous.toFixed(
-      1,
-    )}% in ${priorLabel}`,
+    explanation: `${points > 0 ? "Up" : "Down"} ${size} points from ${previousText} in ${priorLabel}`,
     note: null,
+    previousText,
   };
 }
 

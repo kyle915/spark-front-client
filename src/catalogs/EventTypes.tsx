@@ -68,7 +68,6 @@ const EventTypeForm = ({
       </div>
 
       <SparkPageHeader
-        eyebrow="Catalogs"
         title={isEdit ? "Edit Event Type" : "Create Event Type"}
         support={
           isEdit
@@ -207,7 +206,7 @@ export function EventTypesPage() {
             aria-hidden="true"
           />
           <input
-            className="spark-input text-xs rounded-[8px] pl-8 pr-3 py-2 w-full"
+            className="spark-input text-xs rounded-md pl-8 pr-3 py-2 w-full"
             placeholder="Search event types…"
             value={rawQ}
             onChange={(e) => {
@@ -251,7 +250,6 @@ export const EventTypesList = () => {
   return (
     <Layout>
       <SparkPageHeader
-        eyebrow="Catalogs"
         title="Event Types"
         support="Manage and organize activation event types for this workspace."
         className="mb-4"

@@ -138,15 +138,15 @@ export const TeachSparkModal: React.FC<{
       <div className="space-y-4 max-h-[82vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p
-              className="mono text-xs uppercase inline-flex items-center gap-1.5"
-              style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
-            >
-              <BookMarked size={12} strokeWidth={1.65} /> ADMIN ONLY · TEACH SPARK
-            </p>
-            <h2 className="display text-xl font-bold mt-0.5">
+            <h2 className="display text-xl font-bold">
               Save answer to Spark Knowledge
             </h2>
+            <p
+              className="mono text-xs inline-flex items-center gap-1.5 mt-1"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <BookMarked size={12} strokeWidth={1.65} /> Admin only · Teach Spark
+            </p>
             <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
               Review the PII-scrubbed product-help draft below and choose visibility. Internal Ignite financials and processes are blocked from Help Knowledge.
             </p>

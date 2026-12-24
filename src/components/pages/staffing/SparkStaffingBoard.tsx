@@ -162,7 +162,7 @@ const BulkBaPickerResults: React.FC<{
           onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
         >
           <span
-            className="grid place-items-center rounded-full text-xs font-bold shrink-0"
+            className="grid place-items-center rounded-md text-xs font-bold shrink-0"
             style={{
               width: 28,
               height: 28,
@@ -710,11 +710,11 @@ const Inner: React.FC<{
           <span
             className="label-mini"
             style={{
-              color: "var(--spark-orange)",
+              color: "var(--spark-flag-ink)",
               background: "rgba(239,90,42,0.12)",
               border: "1px solid rgba(239,90,42,0.35)",
               padding: "3px 10px",
-              borderRadius: 999,
+              borderRadius: "var(--spark-radius-control)",
             }}
           >
             {`${unstaffed} shift${unstaffed === 1 ? "" : "s"} unstaffed`}
@@ -749,7 +749,6 @@ const Inner: React.FC<{
             onClick={() => void handleCopyOpenBrief()}
             className="mono text-xs rounded-full inline-flex items-center gap-1.5 cursor-pointer"
             style={{
-              letterSpacing: "0.08em",
               padding: "4px 12px",
               color: "var(--spark-text)",
               background: "transparent",
@@ -769,7 +768,6 @@ const Inner: React.FC<{
             onClick={() => (bulkBarVisible ? exitBulk() : setBulkMode(true))}
             className="mono text-xs rounded-full cursor-pointer"
             style={{
-              letterSpacing: "0.1em",
               padding: "4px 12px",
               color: bulkBarVisible ? "var(--spark-selected-ink)" : "var(--spark-ok-ink)",
               background: bulkBarVisible ? "var(--spark-selected-bg)" : "transparent",
@@ -782,9 +780,10 @@ const Inner: React.FC<{
       </div>
 
       <div className="flex items-center gap-2 mb-4 flex-wrap">
-        <div className="spark-viewswitch" role="group" aria-label="Board view">
+        <div className="pill-group" role="group" aria-label="Board view">
           <button
             type="button"
+            className={`pill-btn ${view === "venue" ? "on" : ""}`}
             aria-pressed={view === "venue"}
             onClick={() => setView("venue")}
           >
@@ -792,6 +791,7 @@ const Inner: React.FC<{
           </button>
           <button
             type="button"
+            className={`pill-btn ${view === "person" ? "on" : ""}`}
             aria-pressed={view === "person"}
             onClick={() => {
               exitBulk();
@@ -802,10 +802,11 @@ const Inner: React.FC<{
           </button>
         </div>
         {view === "venue" ? (
-          <div className="spark-viewswitch" role="group" aria-label="Day layout">
+          <div className="pill-group" role="group" aria-label="Day layout">
             <button
               type="button"
-              aria-pressed={gridMode === "week"}
+              className={`pill-btn ${gridMode === "week" ? "on" : ""}`}
+            aria-pressed={gridMode === "week"}
               onClick={() => setGridMode("week")}
             >
               All days
@@ -813,7 +814,8 @@ const Inner: React.FC<{
             <button
               type="button"
               data-testid="staffing-active-days-toggle"
-              aria-pressed={gridMode === "active"}
+              className={`pill-btn ${gridMode === "active" ? "on" : ""}`}
+            aria-pressed={gridMode === "active"}
               onClick={() => setGridMode("active")}
             >
               Active days{activeDays.length > 0 && activeDays.length < 7 ? ` (${activeDays.length})` : ""}
@@ -821,6 +823,7 @@ const Inner: React.FC<{
             <button
               type="button"
               data-testid="staffing-agenda-toggle"
+              className={`pill-btn ${gridMode === "agenda" ? "on" : ""}`}
               aria-pressed={gridMode === "agenda"}
               onClick={() => setGridMode("agenda")}
             >
@@ -896,7 +899,7 @@ const Inner: React.FC<{
                 type="button"
                 onClick={() => setQuickFilter(pill.key)}
                 aria-pressed={active}
-                className="text-xs rounded-full px-3 py-1.5 font-semibold tab-num cursor-pointer transition"
+                className="text-xs rounded-md px-3 py-1.5 font-semibold tab-num cursor-pointer transition"
                 style={
                   active
                     ? {
@@ -925,7 +928,7 @@ const Inner: React.FC<{
             <Link
               to="/event-confirmation"
               data-testid="staffing-risk-24h-unconfirmed"
-              className="text-xs rounded-full px-3 py-1.5 font-semibold tab-num inline-flex items-center gap-1.5 no-underline transition hover:opacity-85"
+              className="text-xs rounded-md px-3 py-1.5 font-semibold tab-num inline-flex items-center gap-1.5 no-underline transition hover:opacity-85"
               style={{
                 color: "var(--spark-warn-badge-ink)",
                 background: "var(--spark-warn-bg)",
@@ -941,7 +944,7 @@ const Inner: React.FC<{
             <Link
               to="/live-board"
               data-testid="staffing-risk-24h-unstaffed"
-              className="text-xs rounded-full px-3 py-1.5 font-semibold tab-num inline-flex items-center gap-1.5 no-underline transition hover:opacity-85"
+              className="text-xs rounded-md px-3 py-1.5 font-semibold tab-num inline-flex items-center gap-1.5 no-underline transition hover:opacity-85"
               style={{
                 color: "var(--spark-danger-ink)",
                 background: "var(--spark-danger-bg)",
@@ -959,7 +962,7 @@ const Inner: React.FC<{
               data-testid="staffing-conflicts-filter"
               aria-pressed={effectiveConflictsOnly}
               onClick={() => setConflictsOnly((v) => !v)}
-              className="text-xs rounded-full px-3 py-1.5 font-semibold tab-num inline-flex items-center gap-1.5 cursor-pointer transition"
+              className="text-xs rounded-md px-3 py-1.5 font-semibold tab-num inline-flex items-center gap-1.5 cursor-pointer transition"
               style={
                 effectiveConflictsOnly
                   ? {
@@ -1178,7 +1181,7 @@ const Inner: React.FC<{
                             }}
                           >
                             <AlertTriangle size={11} strokeWidth={2} aria-hidden />
-                            CONFLICT
+                            Conflict
                           </span>
                         ) : null}
                         {hasShiftTightGap ? (
@@ -1198,7 +1201,7 @@ const Inner: React.FC<{
                             <span
                               key={a.ambassadorUuid}
                               title={a.name}
-                              className="inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-2 py-0.5"
+                              className="inline-flex items-center gap-1.5 text-xs font-medium rounded-md px-2 py-0.5"
                               style={
                                 a.isApproved
                                   ? {
@@ -1487,7 +1490,7 @@ const Inner: React.FC<{
                                     ) : (
                                       <span
                                         key={a.ambassadorUuid}
-                                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold max-w-full"
+                                        className="inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold max-w-full"
                                         style={{
                                           background: "rgba(255,196,0,0.2)",
                                           color: "var(--spark-gold)",
@@ -1701,7 +1704,6 @@ const Inner: React.FC<{
                     <p
                       className="mono text-xs leading-tight truncate m-0 mt-0.5"
                       style={{
-                        letterSpacing: "0.06em",
                         color: "var(--spark-text-meta)",
                       }}
                     >
@@ -1801,7 +1803,7 @@ const Inner: React.FC<{
                                     }}
                                   >
                                     <AlertTriangle size={9} strokeWidth={2.2} aria-hidden />
-                                    CONFLICT
+                                    Conflict
                                   </span>
                                 ) : null}
                                 {hasShiftTightGap ? (
@@ -1879,7 +1881,7 @@ const Inner: React.FC<{
                                   <span
                                     key={a.ambassadorUuid}
                                     title={`${a.name} (pending)${certTitle}`}
-                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold max-w-full"
+                                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold max-w-full"
                                     style={{
                                       background: "rgba(255,196,0,0.2)",
                                       color: "var(--spark-gold)",
@@ -1926,7 +1928,6 @@ const Inner: React.FC<{
                                   : ""
                               }`}
                               style={{
-                                letterSpacing: "0.08em",
                                 padding: "3px 0",
                                 color: bulkMode
                                   ? isSel
@@ -1970,7 +1971,6 @@ const Inner: React.FC<{
                                     : ""
                                 }`}
                                 style={{
-                                  letterSpacing: "0.06em",
                                   padding: "3px 0",
                                   color: "var(--spark-text-secondary)",
                                   background: "transparent",

@@ -26,15 +26,15 @@ import type { CampaignReportEventRow } from "./CampaignReportView";
 
 const C = {
   surface: "var(--recap-surface, #ffffff)",
-  border: "var(--recap-border, #e2e4d8)",
-  text: "var(--recap-text, #14160f)",
-  muted: "var(--recap-muted, #5c6154)",
+  border: "var(--recap-border, #e1e5e6)",
+  text: "var(--recap-text, #171a1c)",
+  muted: "var(--recap-muted, #5b6469)",
 } as const;
 
 const cardStyle: React.CSSProperties = {
   background: C.surface,
   border: `1px solid ${C.border}`,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
 };
 
 const formatEventDate = (raw: string | null | undefined): string => {

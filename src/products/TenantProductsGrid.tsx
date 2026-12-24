@@ -1169,31 +1169,31 @@ const TenantProductsGridInner = ({
                   }}
                 >
                   <th
-                    className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-xs font-semibold"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     SKU
                   </th>
                   <th
-                    className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-xs font-semibold"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Category
                   </th>
                   <th
-                    className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-xs font-semibold"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Packshot
                   </th>
                   <th
-                    className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-xs font-semibold"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Status
                   </th>
                   <th
-                    className="py-2.5 px-4 text-right text-xs font-semibold uppercase tracking-wider"
+                    className="py-2.5 px-4 text-right text-xs font-semibold"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Actions
@@ -1408,7 +1408,7 @@ const TenantProductsGridInner = ({
                     <span
                       className="absolute top-2.5 right-2.5 px-2 py-0.5 text-xs font-semibold inline-flex items-center gap-1"
                       style={{
-                        borderRadius: "6px",
+                        borderRadius: "var(--spark-radius-control)",
                         background: "var(--spark-surface)",
                         border: "1px solid var(--spark-border)",
                         color: "var(--spark-text-secondary)",
@@ -1431,7 +1431,7 @@ const TenantProductsGridInner = ({
                     <span
                       className="px-2 py-0.5 text-xs font-medium max-w-full truncate"
                       style={{
-                        borderRadius: "6px",
+                        borderRadius: "var(--spark-radius-control)",
                         background: "var(--spark-surface-2)",
                         border: "1px solid var(--spark-border)",
                         color: "var(--spark-text-secondary)",

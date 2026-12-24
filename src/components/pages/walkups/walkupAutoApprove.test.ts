@@ -11,7 +11,7 @@ describe("SparkWalkups auto-approve UI", () => {
   it("defaults the Walk-ups tab filter to 'all' and explains auto-approval", () => {
     expect(walkupsSrc).toContain('useState<Filter>("all")');
     expect(walkupsSrc).toContain(
-      "Walk-ups auto-approve so hours count immediately; reject any mistaken punch.",
+      "Walk-ups are approved right away, so their hours count. Reject one that is a mistake.",
     );
     expect(walkupsSrc).toContain(
       "All walk-ups are auto-approved — nothing waiting on review.",

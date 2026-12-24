@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { sidebarStartsCollapsed } from "@/layout/MobileNavContext";
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import { PrintNote } from "@/shared/PrintNote";
 import { useKeepEarlyPrint } from "@/shared/usePrintEverything";
@@ -38,9 +39,9 @@ export function AppShellSkeleton({
       aria-label="Loading"
     >
       <aside
-        className="spark-sidebar spark-dark-surface w-64 shrink-0 hidden md:flex flex-col h-dvh"
+        className={`spark-sidebar spark-dark-surface ${sidebarStartsCollapsed() ? "is-collapsed w-[4.5rem]" : "w-64"} shrink-0 hidden md:flex flex-col h-dvh`}
         style={{
-          background: "#0A0B0D",
+          background: "#111415",
           color: "#f2f3ee",
           borderRight: "1px solid rgba(255, 255, 255, 0.08)",
           ["--spark-ink-rgb" as string]: "255, 255, 255",
@@ -51,23 +52,23 @@ export function AppShellSkeleton({
           style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}
         >
           <Block style={{ height: 24, width: 108 }} />
-          <Block style={{ height: 24, width: 24, borderRadius: 6 }} />
+          <Block style={{ height: 24, width: 24, borderRadius: "var(--spark-radius-control)" }} />
         </div>
         <div
           className="px-3 py-2.5 shrink-0"
           style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}
         >
-          <Block style={{ height: 36, width: "100%", borderRadius: 8 }} />
+          <Block style={{ height: 36, width: "100%", borderRadius: "var(--spark-radius-control)" }} />
         </div>
         <div className="flex-1 px-3 py-3 space-y-2.5">
-          <Block style={{ height: 34, width: "100%", borderRadius: 8 }} />
+          <Block style={{ height: 34, width: "100%", borderRadius: "var(--spark-radius-control)" }} />
           <Block style={{ height: 12, width: 64, marginTop: 12 }} />
           {[0, 1, 2, 3, 4].map((i) => (
-            <Block key={i} style={{ height: 32, width: "100%", borderRadius: 8 }} />
+            <Block key={i} style={{ height: 32, width: "100%", borderRadius: "var(--spark-radius-control)" }} />
           ))}
           <Block style={{ height: 12, width: 84, marginTop: 14 }} />
           {[0, 1, 2].map((i) => (
-            <Block key={`b${i}`} style={{ height: 32, width: "100%", borderRadius: 8 }} />
+            <Block key={`b${i}`} style={{ height: 32, width: "100%", borderRadius: "var(--spark-radius-control)" }} />
           ))}
         </div>
         <div
@@ -88,8 +89,8 @@ export function AppShellSkeleton({
         >
           <Block style={{ height: 14, width: 136 }} />
           <div className="flex items-center gap-2">
-            <Block style={{ height: 32, width: 156, borderRadius: 8 }} />
-            <Block style={{ height: 32, width: 32, borderRadius: 8 }} />
+            <Block style={{ height: 32, width: 156, borderRadius: "var(--spark-radius-control)" }} />
+            <Block style={{ height: 32, width: 32, borderRadius: "var(--spark-radius-control)" }} />
           </div>
         </header>
         <main className="spark-main-scroll flex-1 overflow-y-auto">
@@ -175,7 +176,7 @@ export function RecommendedActionsSkeleton({
           <Block style={{ height: 16, width: 188 }} />
           <Block style={{ height: 12, width: 248 }} />
         </div>
-        <Block style={{ height: 30, width: 264, borderRadius: 8 }} />
+        <Block style={{ height: 30, width: 264, borderRadius: "var(--spark-radius-control)" }} />
       </div>
       <div className="divide-y divide-spark-hairline">
         {[0, 1, 2].map((row) => (
@@ -186,7 +187,7 @@ export function RecommendedActionsSkeleton({
             <div className="flex items-start gap-3 flex-1 min-w-0">
               <Block
                 className="shrink-0 mt-0.5"
-                style={{ height: 28, width: 28, borderRadius: 8 }}
+                style={{ height: 28, width: 28, borderRadius: "var(--spark-radius-control)" }}
               />
               <div className="space-y-1.5 flex-1 min-w-0">
                 <Block style={{ height: 14, width: row === 0 ? "58%" : row === 1 ? "46%" : "52%" }} />
@@ -195,7 +196,7 @@ export function RecommendedActionsSkeleton({
             </div>
             <Block
               className="shrink-0"
-              style={{ height: 30, width: 96, borderRadius: 8 }}
+              style={{ height: 30, width: 96, borderRadius: "var(--spark-radius-control)" }}
             />
           </div>
         ))}
@@ -216,8 +217,8 @@ export function DashboardSkeleton() {
           <Block style={{ height: 14, width: 148 }} />
         </div>
         <div className="flex items-center gap-2">
-          <Block style={{ height: 32, width: 184, borderRadius: 8 }} />
-          <Block style={{ height: 32, width: 108, borderRadius: 8 }} />
+          <Block style={{ height: 32, width: 184, borderRadius: "var(--spark-radius-control)" }} />
+          <Block style={{ height: 32, width: 108, borderRadius: "var(--spark-radius-control)" }} />
         </div>
       </div>
 
@@ -229,8 +230,8 @@ export function DashboardSkeleton() {
         >
           <Block style={{ height: 18, width: 184 }} />
           <div className="flex items-center gap-2">
-            <Block style={{ height: 28, width: 112, borderRadius: 8 }} />
-            <Block style={{ height: 28, width: 136, borderRadius: 8 }} />
+            <Block style={{ height: 28, width: 112, borderRadius: "var(--spark-radius-control)" }} />
+            <Block style={{ height: 28, width: 136, borderRadius: "var(--spark-radius-control)" }} />
           </div>
         </div>
         <div
@@ -281,7 +282,7 @@ export function RecapsListSkeleton() {
           key={i}
           className="spark-card p-4 flex items-center gap-4"
         >
-          <Block style={{ height: 56, width: 56, borderRadius: 10 }} />
+          <Block style={{ height: 56, width: 56, borderRadius: "var(--spark-radius-control)" }} />
           <div className="flex-1 space-y-2">
             <Block style={{ height: 16, width: "40%" }} />
             <Block style={{ height: 12, width: "24%" }} />
@@ -321,7 +322,7 @@ export function RecapsCardGridSkeleton({
                   i < 5 ? "1px solid var(--spark-hairline)" : undefined,
               }}
             >
-              <Block style={{ height: 40, width: 40, borderRadius: 8 }} />
+              <Block style={{ height: 40, width: 40, borderRadius: "var(--spark-radius-control)" }} />
               <div className="flex-1 space-y-1.5">
                 <Block style={{ height: 14, width: "42%" }} />
                 <Block style={{ height: 11, width: "26%" }} />
@@ -385,7 +386,7 @@ export function RecapDetailSkeleton() {
           <Block style={{ height: 32, width: "50%" }} />
           <Block style={{ height: 14, width: "30%" }} />
         </div>
-        <Block style={{ height: 40, width: 140, borderRadius: 12 }} />
+        <Block style={{ height: 40, width: 140, borderRadius: "var(--spark-radius-control)" }} />
       </div>
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 space-y-4">

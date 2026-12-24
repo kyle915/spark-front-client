@@ -56,9 +56,9 @@ describe("Unified Inbox & Activity hub + Full-width 2-pane triage", () => {
     expect(inbox).toContain("ApproveRequestMutation");
     expect(inbox).toContain("DeclineRequestMutation");
     expect(inbox).toContain("Inbox & Activity");
-    expect(inbox).toContain("Needs You");
-    expect(inbox).toContain("Recent Activity");
-    expect(inbox).toContain("Client Feedback");
+    expect(inbox).toContain("Needs you");
+    expect(inbox).toContain("Recent activity");
+    expect(inbox).toContain("Client feedback");
     expect(inbox).toContain("space-y-5 w-full");
     expect(inbox).not.toContain("max-w-4xl");
   });

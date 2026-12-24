@@ -288,7 +288,7 @@ function UpcomingHeader({
               className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs"
             >
               {briefCopied ? <Check size={13} /> : <Copy size={13} />}
-              {briefCopied ? "Brief copied" : "Copy Schedule Brief"}
+              {briefCopied ? "Schedule copied" : "Copy schedule"}
             </button>
           ) : null}
           {onExportIcs ? (
@@ -819,7 +819,7 @@ const Inner: React.FC<{
             value={viewMode}
             onChange={setViewMode}
             options={[
-              { key: "list", label: "Day List" },
+              { key: "list", label: "Day list" },
               { key: "table", label: "Table" },
             ]}
           />
@@ -910,7 +910,7 @@ const Inner: React.FC<{
                         type="button"
                         aria-pressed={active}
                         onClick={() => onHorizonChange(opt.days)}
-                        className="px-3 py-1.5 rounded-full text-xs font-semibold tab-num cursor-pointer transition"
+                        className="px-3 py-1.5 rounded-md text-xs font-semibold tab-num cursor-pointer transition"
                         style={
                           active
                             ? {

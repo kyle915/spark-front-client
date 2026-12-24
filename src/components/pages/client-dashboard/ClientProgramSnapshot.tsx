@@ -202,14 +202,36 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   const intent = ofSampled(m.purchaseIntent, m.purchaseIntentBase, willing);
   const hasPriorActivity = (prior.totalEvents ?? 0) > 0;
   const hasPriorConv = (convKpis?.previousRecaps ?? 0) > 0;
-  const priorIntentPctForSummary = normalizeDashboardRatePct(
+  const currentIntentPct = normalizeDashboardRatePct(
+    m.purchaseIntent,
+    m.purchaseIntentBase,
+    willing,
+  );
+  const priorIntentPct = normalizeDashboardRatePct(
     prior.purchaseIntent,
     prior.purchaseIntentBase,
     priorWilling,
   );
+  const comparedWith = `the prior ${spanDays} days`;
+  // An event has at least one approved recap, so the event count is a safe
+  // floor for the recaps behind these figures.
+  const activityCounts = {
+    currentCount: m.totalEvents,
+    previousCount: prior.totalEvents,
+    priorLabel: comparedWith,
+  };
+  const intentChange = pointChange({
+    current: currentIntentPct,
+    previous: priorIntentPct,
+    currentBase: m.purchaseIntentBase,
+    previousBase: prior.purchaseIntentBase,
+    ...activityCounts,
+  });
+  // Beside the rate, in the words the result tiles use: "from 69.5%". Left out
+  // when a side has too few recaps or answers to compare, as on the tiles.
   const priorIntentSummaryText =
-    hasPriorActivity && priorIntentPctForSummary != null
-      ? `${formatPriorRate(priorIntentPctForSummary)} ${priorLabel}`
+    hasPriorActivity && priorIntentPct != null && intentChange.kind !== "hidden"
+      ? (formatPriorRate(priorIntentPct)?.replace(/^prior/, "from") ?? null)
       : null;
 
   const hasActivity =
@@ -253,7 +275,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       >
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <span
-            className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold"
+            className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-semibold"
             style={{
               background: "rgba(var(--spark-accent-rgb), 0.14)",
               color: "var(--spark-text)",
@@ -340,36 +362,11 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
     );
   }
 
-  const currentIntentPct = normalizeDashboardRatePct(
-    m.purchaseIntent,
-    m.purchaseIntentBase,
-    willing,
-  );
-  const priorIntentPct = normalizeDashboardRatePct(
-    prior.purchaseIntent,
-    prior.purchaseIntentBase,
-    priorWilling,
-  );
-  const comparedWith = `the prior ${spanDays} days`;
-  // An event has at least one approved recap, so the event count is a safe
-  // floor for the recaps behind these figures.
-  const activityCounts = {
-    currentCount: m.totalEvents,
-    previousCount: prior.totalEvents,
-    priorLabel: comparedWith,
-  };
   const conversionCounts = {
     currentCount: convKpis?.recaps ?? 0,
     previousCount: convKpis?.previousRecaps ?? 0,
     priorLabel: comparedWith,
   };
-  const intentChange = pointChange({
-    current: currentIntentPct,
-    previous: priorIntentPct,
-    currentBase: m.purchaseIntentBase,
-    previousBase: prior.purchaseIntentBase,
-    ...activityCounts,
-  });
   const intentBadge = changeBadge(intentChange);
   const intentSub = intentBasis ?? "said they'd buy";
 
@@ -625,7 +622,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
           {!hideDuplicateKpis ? (
             <Link
               to="/reports"
-              className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline transition hover:opacity-90"
+              className="px-3.5 py-1.5 rounded-md text-xs font-semibold no-underline transition hover:opacity-90"
               style={{
                 background: "var(--spark-lime)",
                 color: "var(--spark-on-accent)",

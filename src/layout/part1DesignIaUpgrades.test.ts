@@ -177,7 +177,7 @@ describe("Part 1 — Design, Look/Feel & IA Craft", () => {
     expect(tracker).toContain("PanelRightOpen");
 
     expect(css).toContain("transform: scale(0.985)");
-    expect(css).toContain("border-radius: var(--spark-radius-card, 12px)");
+    expect(css).toContain("border-radius: var(--spark-radius-card)");
     expect(css).toContain("font-variant-numeric: tabular-nums");
   });
 });

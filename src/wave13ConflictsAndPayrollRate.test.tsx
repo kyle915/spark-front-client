@@ -488,7 +488,7 @@ describe("Feature #8 — CalendarByBaGrid, SparkCalendar, StaffingRoster & Spark
     expect(html).toContain("2 conflicts");
     expect(html).toContain('data-testid="ba-row-conflict-badge"');
     expect(html).toContain('data-testid="ba-shift-conflict-badge"');
-    expect(html).toContain("CONFLICT");
+    expect(html).toContain("Conflict");
     expect(html).toContain("Overlaps Brew Dr @ Whole Foods (2p–6p)");
     expect(html).toContain('data-testid="ba-overtime-badge"');
     expect(html).toContain("42.5h OT");
@@ -663,7 +663,7 @@ describe("Feature #10B — SetShiftPayrollRateMutation, TimesheetShiftRows & Spa
     expect(missingHtml).toContain('data-testid="payroll-shift-rate-btn"');
     expect(missingHtml).toContain("Set rate");
     expect(missingHtml).toContain("1px dashed var(--spark-orange)");
-    expect(missingHtml).toContain("rounded-[6px]");
+    expect(missingHtml).toContain("rounded-md");
 
     const existingHtml = renderToStaticMarkup(
       <MemoryRouter>
@@ -794,8 +794,8 @@ describe("Feature #10B — SetShiftPayrollRateMutation, TimesheetShiftRows & Spa
     expect(payrollSrc).toContain('data-testid="payroll-tools-trigger"');
     expect(payrollSrc).toContain('data-testid="payroll-review-only-pill"');
     expect(payrollSrc).toContain('data-testid="payroll-high-only-pill"');
-    expect(payrollSrc).toContain('reviewOnly ? "#ffffff" : "var(--spark-orange)"');
-    expect(payrollSrc).toContain('highOnly ? "#ffffff" : "var(--spark-orange)"');
+    expect(payrollSrc).toContain('reviewOnly ? "#ffffff" : "var(--spark-orange-ink)"');
+    expect(payrollSrc).toContain('highOnly ? "#ffffff" : "var(--spark-orange-ink)"');
     expect(payrollSrc).toContain('"var(--spark-badge-alert-bg, #c2410c)"');
 
     // Wave 13 inline rate refresh + missing-rate row affordance wired

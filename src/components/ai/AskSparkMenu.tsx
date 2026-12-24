@@ -28,7 +28,7 @@ export interface AskSparkMenuThread {
 }
 
 const ITEM =
-  "w-full flex items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-xs font-medium text-left transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 cursor-pointer";
+  "w-full flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium text-left transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 cursor-pointer";
 const ITEM_STYLE: React.CSSProperties = {
   background: "transparent",
   border: "none",
@@ -111,7 +111,7 @@ export const AskSparkMenu: React.FC<{
         aria-busy={switching || undefined}
         aria-label="Chat history and options"
         title="Chat history and options"
-        className="spark-focus-ring inline-flex h-7 w-7 items-center justify-center rounded-[8px] transition hover:bg-[var(--spark-surface-2)] cursor-pointer"
+        className="spark-focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-[var(--spark-surface-2)] cursor-pointer"
         style={{ background: "transparent", border: "none", color: "var(--spark-text-secondary)" }}
       >
         <History size={15} strokeWidth={1.85} aria-hidden="true" />
@@ -120,7 +120,7 @@ export const AskSparkMenu: React.FC<{
         <div
           role="dialog"
           aria-label="Chat history and options"
-          className="spark-popover absolute right-0 top-full mt-1.5 w-72 max-w-[calc(100vw-3rem)] max-h-[min(400px,56dvh)] overflow-y-auto spark-scroll-thin rounded-[14px] p-1.5 z-50"
+          className="spark-popover absolute right-0 top-full mt-1.5 w-72 max-w-[calc(100vw-3rem)] max-h-[min(400px,56dvh)] overflow-y-auto spark-scroll-thin rounded-md p-1.5 z-50"
           style={{
             background: "var(--spark-surface)",
             border: "1px solid var(--spark-border)",
@@ -176,7 +176,7 @@ export const AskSparkMenu: React.FC<{
               <select
                 value={resolveAskSparkDateWindow(period).reportingPeriod}
                 onChange={(e) => setPeriod(e.target.value as SharedReportingPeriod)}
-                className="rounded-[8px] px-2 py-1 text-xs"
+                className="rounded-md px-2 py-1 text-xs"
                 style={{
                   background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
@@ -207,7 +207,7 @@ export const AskSparkMenu: React.FC<{
                 return (
                   <div
                     key={t.conversationId}
-                    className="flex items-center gap-1 rounded-[8px]"
+                    className="flex items-center gap-1 rounded-md"
                     style={{ background: active ? "var(--spark-surface-2)" : undefined }}
                   >
                     <button
@@ -235,7 +235,7 @@ export const AskSparkMenu: React.FC<{
                       data-testid={`${testIdPrefix}-delete-thread-${t.conversationId}`}
                       disabled={busy || deletingThreadId === t.conversationId}
                       onClick={() => onDeleteThread(t.conversationId)}
-                      className="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-[8px] transition hover:bg-[rgba(var(--spark-ink-rgb),0.08)] disabled:opacity-40 cursor-pointer"
+                      className="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-[rgba(var(--spark-ink-rgb),0.08)] disabled:opacity-40 cursor-pointer"
                       style={{ ...META, background: "transparent", border: "none" }}
                       aria-label={`Delete chat ${title}`}
                       title="Delete chat"
@@ -263,7 +263,7 @@ export const AskSparkMenu: React.FC<{
                       clear.onConfirm();
                       close();
                     }}
-                    className="flex-1 rounded-[8px] px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-45"
+                    className="flex-1 rounded-md px-2.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-45"
                     style={{
                       background: "transparent",
                       border: "1px solid currentColor",
@@ -276,7 +276,7 @@ export const AskSparkMenu: React.FC<{
                     type="button"
                     data-testid={`${testIdPrefix}-cancel-clear-btn`}
                     onClick={() => setConfirmClear(false)}
-                    className="flex-1 rounded-[8px] px-2.5 py-2 text-xs font-medium cursor-pointer"
+                    className="flex-1 rounded-md px-2.5 py-2 text-xs font-medium cursor-pointer"
                     style={{
                       background: "transparent",
                       border: "1px solid var(--spark-border)",

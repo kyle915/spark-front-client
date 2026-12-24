@@ -824,7 +824,7 @@ export function RecapQuickPeekSheet({
                     <span
                       key={sig.code}
                       data-testid="quick-peek-merch-signal-pill"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium"
                       style={{
                         background: "var(--spark-warn-bg, rgba(217, 119, 6, 0.12))",
                         border: "1px solid var(--spark-warn-border, rgba(217, 119, 6, 0.34))",
@@ -861,8 +861,8 @@ export function RecapQuickPeekSheet({
             >
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className="mono text-xs font-semibold uppercase"
-                  style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+                  className="mono text-xs font-semibold"
+                  style={{ color: "var(--spark-text-meta)" }}
                 >
                   Quick fixes
                 </span>
@@ -1130,14 +1130,7 @@ export function RecapQuickPeekSheet({
 
           {displayHeroUrl ? (
             <div className="space-y-2">
-              <div
-                className="relative overflow-hidden rounded-xl group"
-                style={{
-                  aspectRatio: "16 / 10",
-                  border: "1px solid var(--spark-border)",
-                  background: "rgba(var(--spark-ink-rgb),0.04)",
-                }}
-              >
+              <div className="spark-peek-photo group">
                 <RecapPhotoImg
                   key={activePhoto?.rawUrl || displayHeroUrl}
                   displayUrl={activePhoto?.rawUrl || displayHeroUrl}
@@ -1153,7 +1146,7 @@ export function RecapQuickPeekSheet({
                     className="absolute left-2.5 bottom-2.5 px-2 py-0.5 rounded-md text-xs font-medium"
                     style={{
                       background: "rgba(15, 19, 16, 0.72)",
-                      color: "#f6f6f2",
+                      color: "#ffffff",
                       backdropFilter: "blur(6px)",
                     }}
                   >
@@ -1165,7 +1158,7 @@ export function RecapQuickPeekSheet({
                     className="absolute right-2.5 top-2.5 px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                     style={{
                       background: "rgba(15, 19, 16, 0.72)",
-                      color: "#f6f6f2",
+                      color: "#ffffff",
                       backdropFilter: "blur(6px)",
                     }}
                   >
@@ -1183,10 +1176,10 @@ export function RecapQuickPeekSheet({
                           cur <= 0 ? photos.length - 1 : cur - 1,
                         )
                       }
-                      className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition opacity-85 hover:opacity-100"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md flex items-center justify-center cursor-pointer transition opacity-85 hover:opacity-100"
                       style={{
                         background: "rgba(15, 19, 16, 0.68)",
-                        color: "#f6f6f2",
+                        color: "#ffffff",
                         border: "1px solid rgba(255,255,255,0.18)",
                       }}
                     >
@@ -1201,10 +1194,10 @@ export function RecapQuickPeekSheet({
                           cur >= photos.length - 1 ? 0 : cur + 1,
                         )
                       }
-                      className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition opacity-85 hover:opacity-100"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md flex items-center justify-center cursor-pointer transition opacity-85 hover:opacity-100"
                       style={{
                         background: "rgba(15, 19, 16, 0.68)",
-                        color: "#f6f6f2",
+                        color: "#ffffff",
                         border: "1px solid rgba(255,255,255,0.18)",
                       }}
                     >
@@ -1250,7 +1243,7 @@ export function RecapQuickPeekSheet({
                           eager={idx < 12}
                           alt={p.label}
                           className="w-full h-full"
-                          unavailableLabel="—"
+                          retryHere={false}
                         />
                       </button>
                     );
@@ -1835,15 +1828,15 @@ export function RecapQuickPeekSheet({
           }}
         >
           <div className="min-w-0">
+            <h2 className="display text-base font-bold truncate m-0">
+              {displayName}
+            </h2>
             <p
-              className="label-mini m-0"
+              className="label-mini m-0 mt-1"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Recap quick peek · {shortCode}
             </p>
-            <h2 className="display text-base font-bold truncate m-0 mt-0.5">
-              {displayName}
-            </h2>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {headerControls}

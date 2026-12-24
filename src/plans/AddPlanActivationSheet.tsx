@@ -79,7 +79,7 @@ type BulkDateMode = "same_date" | "spread_weekly";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const LABEL =
-  "block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5";
+  "block text-xs font-semibold mb-1.5";
 
 const CHANNEL_ICON: Record<PlanChannelKey, React.ReactNode> = {
   retail: <Store size={13} strokeWidth={2} />,
@@ -851,7 +851,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
-                className="text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                className="text-xs font-semibold inline-flex items-center gap-1.5"
                 style={{
                   color: needsBas
                     ? "var(--spark-ok-ink, #00795c)"
@@ -935,7 +935,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="text-xs font-semibold uppercase tracking-[0.06em] flex items-center gap-1.5"
+                    className="text-xs font-semibold flex items-center gap-1.5"
                     style={META}
                   >
                     <Search size={12} />
@@ -943,7 +943,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                   </span>
                   {pickedCoords ? (
                     <span
-                      className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"
+                      className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md"
                       style={{
                         background: "rgba(0, 121, 92, 0.12)",
                         color: "var(--spark-ok-ink, #00795c)",
@@ -1190,7 +1190,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                 }}
               >
                 <span
-                  className="text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                  className="text-xs font-semibold inline-flex items-center gap-1.5"
                   style={META}
                 >
                   <Users size={12} strokeWidth={2} aria-hidden="true" />

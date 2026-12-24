@@ -105,19 +105,19 @@ export const CalendarSubscribeModal: React.FC<CalendarSubscribeModalProps> = ({
         <div className="space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p
-                className="mono text-xs uppercase tracking-[0.16em]"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                LIVE CALENDAR FEED
-                {feed ? ` · V${feed.tokenVersion}` : ""}
-              </p>
               <h2
-                className="display text-lg font-bold mt-0.5"
+                className="display text-lg font-bold"
                 style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
               >
                 Subscribe / Sync Calendar
               </h2>
+              <p
+                className="mono text-xs mt-1"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Live calendar feed
+                {feed ? ` · V${feed.tokenVersion}` : ""}
+              </p>
             </div>
             <button
               type="button"
@@ -198,7 +198,7 @@ export const CalendarSubscribeModal: React.FC<CalendarSubscribeModalProps> = ({
               <div className="space-y-1.5">
                 <label
                   htmlFor="spark-calendar-ics-url"
-                  className="block mono text-xs uppercase tracking-[0.14em]"
+                  className="block mono text-xs"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Live .ics feed URL

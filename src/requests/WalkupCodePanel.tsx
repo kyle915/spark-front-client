@@ -98,14 +98,14 @@ export default function WalkupCodePanel({ eventUuid }: { eventUuid: string }) {
   return (
     <div
       className="spark-card p-5"
-      style={{ borderRadius: 16, marginTop: 16 }}
+      style={{ borderRadius: "var(--spark-radius-control)", marginTop: 16 }}
     >
       <div className="flex items-center justify-between gap-2 mb-1">
         <p
           className="mono text-xs"
-          style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
+          style={{ color: "var(--spark-lime)" }}
         >
-          WALK-UP ACCESS
+          Walk-up access
         </p>
       </div>
       <p className="text-sm mb-3" style={{ color: "var(--spark-text-meta)" }}>
@@ -135,7 +135,7 @@ export default function WalkupCodePanel({ eventUuid }: { eventUuid: string }) {
           {expiresAt ? (
             <p
               className="mono text-xs mb-3 text-center"
-              style={{ color: "var(--spark-text-meta)", letterSpacing: "0.08em" }}
+              style={{ color: "var(--spark-text-meta)" }}
             >
               Valid through {new Date(expiresAt).toLocaleDateString()}
             </p>
@@ -154,9 +154,9 @@ export default function WalkupCodePanel({ eventUuid }: { eventUuid: string }) {
             >
               <p
                 className="mono text-xs mb-1"
-                style={{ letterSpacing: "0.14em", color: "var(--spark-lime)" }}
+                style={{ color: "var(--spark-lime)" }}
               >
-                CHECK-IN LINK (NO APP)
+                Check-in link (no app)
               </p>
               <p
                 className="text-xs break-all"

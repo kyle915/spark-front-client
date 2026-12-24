@@ -319,7 +319,7 @@ export const TopbarInfoModal: React.FC<TopbarInfoModalProps> = ({
       size={panel === "whatsNew" ? "lg" : "md"}
       label={panel === "shortcuts" ? "Keyboard shortcuts" : "What's new"}
     >
-      <div className="max-h-[82vh] flex flex-col overflow-hidden -mx-[1.35rem] -mt-[1.25rem] -mb-[1.15rem] rounded-[17px]">
+      <div className="max-h-[82vh] flex flex-col overflow-hidden -mx-[1.35rem] -mt-[1.25rem] -mb-[1.15rem] rounded-md">
         <div
           className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b"
           style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}

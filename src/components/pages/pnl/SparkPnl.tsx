@@ -241,7 +241,7 @@ function billingBadgeMeta(row: PnlRow): {
       title: "Not yet invoiced — no active rate card matched",
       style: {
         background: "rgba(239, 90, 42, 0.12)",
-        color: "var(--spark-orange)",
+        color: "var(--spark-flag-ink)",
         border: "1px solid rgba(239, 90, 42, 0.35)",
       },
     };
@@ -786,7 +786,7 @@ export const EventPnlView: React.FC<{
                     {badge ? (
                       <span
                         title={badge.title}
-                        className="mono text-xs font-semibold px-2 py-0.5 rounded-full inline-block"
+                        className="mono text-xs font-semibold px-2 py-0.5 rounded-md inline-block"
                         style={badge.style}
                       >
                         {badge.label}
@@ -1165,7 +1165,7 @@ export const EventPnlView: React.FC<{
                         <div className="inline-flex items-center gap-1.5">
                           <span
                             title={badge.title}
-                            className="mono text-xs font-semibold px-2 py-0.5 rounded-full inline-block"
+                            className="mono text-xs font-semibold px-2 py-0.5 rounded-md inline-block"
                             style={badge.style}
                           >
                             {badge.label}
@@ -1206,7 +1206,7 @@ export const EventPnlView: React.FC<{
                 <td
                   className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-left text-xs font-semibold"
                 >
-                  TOTAL
+                  Total
                 </td>
                 <td
                   className="sticky bottom-0 z-10 spark-sticky-tfoot-cell px-3 py-2.5 text-left text-xs font-medium"

@@ -135,14 +135,16 @@ describe("Studio Wave 2 UI/UX upgrades", () => {
     expect(html).toContain("recap-doc-badge-dot");
   });
 
-  it("wires Jump smart handoffs, studio drawer inset CSS, and Create Request live summary rail", () => {
+  it("wires Jump smart handoffs, edge-to-edge drawer CSS, and Create Request live summary rail", () => {
     const palette = readRel("./CommandPalette.tsx");
     expect(palette).not.toContain("padIndex(");
     expect(palette).toContain("dispatchOpenAskSpark");
     expect(palette).toContain("/requests/create?mode=wave&prompt=");
 
     const css = readRel("../index.css");
-    expect(css).toContain("height: calc(100dvh - 12px);");
+    // The drawer stands against the edge of the window, not inset from it
+    expect(css).not.toContain("height: calc(100dvh - 12px);");
+    expect(css).toContain(".spark-sheet-content--right");
     expect(css).toContain(".recap-doc-badge-dot");
 
     const createReq = readRel("../requests/SparkRequestCreate.tsx");

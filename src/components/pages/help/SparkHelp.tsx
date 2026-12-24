@@ -343,7 +343,6 @@ export default function SparkHelp() {
     <Layout>
       <div className="space-y-6 max-w-4xl">
         <SparkPageHeader
-          eyebrow="Help & support"
           title="How can we help?"
           support={
             <>
@@ -375,10 +374,10 @@ export default function SparkHelp() {
             {/* Built-in Interactive Setup Guide callout */}
             <div className="spark-card p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1 max-w-2xl">
-                <p className="label-mini">Interactive playbook</p>
                 <h2 className="display text-lg font-semibold">
                   Spark Setup &amp; Feature Guide
                 </h2>
+                <p className="label-mini mt-1">Interactive playbook</p>
                 <p className="text-xs sm:text-sm" style={{ color: "var(--spark-text-meta)" }}>
                   Step-by-step instructions and copyable snippets for Shelf &amp; Voice,
                   Buyer packs (.pptx), Saved Views &amp; Friday Digests, Outbound
@@ -442,15 +441,14 @@ export default function SparkHelp() {
         {/* Status */}
         <div
           className="spark-card p-5"
-          style={{ borderColor: "rgba(95,184,239,0.25)" }}
         >
           <p
             className="text-xs font-semibold mb-2 inline-flex items-center gap-1.5"
-            style={{ color: "var(--spark-sky)" }}
+            style={{ color: "var(--spark-text)" }}
           >
             <span
               className="w-2 h-2 rounded-full shrink-0"
-              style={{ background: "var(--spark-sky)" }}
+              style={{ background: "var(--spark-ok-ink)" }}
               aria-hidden="true"
             />
             <span>System status</span>
@@ -460,7 +458,7 @@ export default function SparkHelp() {
             <Link
               to="/"
               className="underline"
-              style={{ color: "var(--spark-sky)" }}
+              style={{ color: "var(--spark-text)" }}
             >
               open workspace home
             </Link>

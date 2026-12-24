@@ -620,7 +620,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                         <span className="chip chip-sm chip-sky">{wireBadge}</span>
                       ) : null}
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold"
                         style={
                           ep.isActive
                             ? {
@@ -920,7 +920,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                   </div>
                                   {d.responseExcerpt ? (
                                     <div>
-                                      <p className="label-mini mb-1">RESPONSE EXCERPT</p>
+                                      <p className="label-mini mb-1">Response excerpt</p>
                                       <pre
                                         className="mono text-xs whitespace-pre-wrap break-all rounded p-2 max-h-32 overflow-y-auto m-0"
                                         style={{
@@ -934,7 +934,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                                   ) : null}
                                   {d.payloadJson ? (
                                     <div>
-                                      <p className="label-mini mb-1">SIGNED PAYLOAD</p>
+                                      <p className="label-mini mb-1">Signed payload</p>
                                       <pre
                                         className="mono text-xs whitespace-pre-wrap break-all rounded p-2 max-h-48 overflow-y-auto m-0"
                                         style={{

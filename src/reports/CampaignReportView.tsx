@@ -64,17 +64,17 @@ export type CampaignReportData = {
 
 const C = {
   surface: "var(--recap-surface, #ffffff)",
-  border: "var(--recap-border, #e2e4d8)",
-  text: "var(--recap-text, #14160f)",
-  accent: "var(--recap-heading, #3f5c12)",
-  muted: "var(--recap-muted, #5c6154)",
-  faint: "var(--recap-faint, #7a7f70)",
+  border: "var(--recap-border, #e1e5e6)",
+  text: "var(--recap-text, #171a1c)",
+  accent: "var(--recap-heading, #171a1c)",
+  muted: "var(--recap-muted, #5b6469)",
+  faint: "var(--recap-faint, #6b7479)",
 } as const;
 
 const cardStyle: React.CSSProperties = {
   background: C.surface,
   border: `1px solid ${C.border}`,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
 };
 
 const nf = (n: number | null | undefined): string =>
@@ -374,11 +374,6 @@ const CampaignReportView: React.FC<{
     <div className="space-y-6" style={{ color: C.text }}>
       {/* Editorial masthead (RecapDocument above already carries Brand × Spark mark) */}
       <header id="campaign-report-overview" className="px-1 pt-1">
-        <p className="text-xs font-medium m-0" style={{ color: C.muted }}>
-          Campaign report
-          {report.brandName ? ` · ${report.brandName}` : ""}
-          {` · ${nf(kpis.recaps)} filed ${kpis.recaps === 1 ? "recap" : "recaps"}`}
-        </p>
         <h1
           className="editorial-serif font-medium mt-1"
           style={{
@@ -390,6 +385,11 @@ const CampaignReportView: React.FC<{
         >
           {report.title}
         </h1>
+        <p className="text-xs font-medium mt-2 m-0" style={{ color: C.muted }}>
+          Campaign report
+          {report.brandName ? ` · ${report.brandName}` : ""}
+          {` · ${nf(kpis.recaps)} filed ${kpis.recaps === 1 ? "recap" : "recaps"}`}
+        </p>
         <p className="text-xs mt-1.5 m-0 tab-num" style={{ color: C.muted }}>
           {report.dateRange ? `${report.dateRange} · ` : ""}
           Generated {formatGeneratedAt(report.generatedAt)}
@@ -437,17 +437,12 @@ const CampaignReportView: React.FC<{
                   </span>
                 </div>
                 <div
-                  className="h-2 rounded-sm overflow-hidden"
-                  style={{ background: "rgba(20, 22, 15, 0.06)" }}
+                  className="spark-bar"
                   aria-hidden
                 >
                   <div
-                    className="h-full rounded-sm"
-                    style={{
-                      width: `${stage.barPct}%`,
-                      background:
-                        stage.key === "sold" ? C.accent : "rgba(20, 22, 15, 0.78)",
-                    }}
+                    style={{ width: `${stage.barPct}%`, background:
+                        stage.key === "sold" ? C.accent : "rgba(23, 26, 28, 0.78)" }}
                   />
                 </div>
               </div>
@@ -545,11 +540,11 @@ const CampaignReportView: React.FC<{
                         type="button"
                         onClick={() => setSelectedState(st)}
                         aria-pressed={active}
-                        className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                        className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition"
                         style={{
-                          background: active ? "#14160f" : C.surface,
-                          color: active ? "#f6f6f2" : C.text,
-                          border: `1px solid ${active ? "#14160f" : C.border}`,
+                          background: active ? "#171a1c" : C.surface,
+                          color: active ? "#ffffff" : C.text,
+                          border: `1px solid ${active ? "#171a1c" : C.border}`,
                         }}
                       >
                         {st || "All markets"}
@@ -797,11 +792,11 @@ const CampaignReportView: React.FC<{
             <button
               type="button"
               onClick={clearMarketFilter}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-85"
+              className="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-85"
               style={{
-                background: "#14160f",
-                color: "#f6f6f2",
-                border: "1px solid #14160f",
+                background: "#171a1c",
+                color: "#ffffff",
+                border: "1px solid #171a1c",
               }}
             >
               Show all markets
@@ -955,11 +950,11 @@ const CampaignReportView: React.FC<{
             <button
               type="button"
               onClick={clearMarketFilter}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-85"
+              className="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-85"
               style={{
-                background: "#14160f",
-                color: "#f6f6f2",
-                border: "1px solid #14160f",
+                background: "#171a1c",
+                color: "#ffffff",
+                border: "1px solid #171a1c",
               }}
             >
               Show all markets

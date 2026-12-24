@@ -136,20 +136,19 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
           className="p-5"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
+          <h2 className="display text-xl font-bold">
+            Add a new BA to the roster.
+          </h2>
           <p
-            className="mono text-xs mb-1"
+            className="mono text-xs mt-1"
             style={{
-              letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
             }}
           >
             {AMBASSADOR_SIGN_IN_ENABLED
-              ? "INVITE A BRAND AMBASSADOR"
+              ? "Invite a brand ambassador"
               : "New ambassador"}
           </p>
-          <h2 className="display text-xl font-bold">
-            Add a new BA to the roster.
-          </h2>
           <p
             className="text-[12px] mt-1.5"
             style={{ color: "var(--spark-text-meta)" }}

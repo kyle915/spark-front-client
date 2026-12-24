@@ -49,17 +49,13 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
   return (
     <div
       data-testid="rebook-top-stores-bar"
-      className={`print:hidden flex flex-wrap items-center justify-between gap-3 rounded-[12px] ${
-        compact ? "px-3.5 py-2.5" : "px-4 py-3"
+      className={`print:hidden flex flex-wrap items-center justify-between gap-3 border-t border-spark-border ${
+        compact ? "pt-3" : "pt-4"
       }`}
-      style={{
-        background: "var(--spark-surface-2)",
-        border: "1px solid var(--spark-border)",
-      }}
     >
       <div className="min-w-0 flex-1 basis-60">
         <p
-          className="text-xs font-semibold m-0"
+          className="text-sm font-semibold m-0"
           style={{ color: "var(--spark-text)" }}
         >
           Turn{" "}
@@ -95,12 +91,7 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
         </Link>
         <Link
           to={waveHref}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold no-underline whitespace-nowrap transition hover:opacity-90"
-          style={{
-            background: "var(--spark-lime)",
-            color: "var(--spark-on-accent)",
-            border: "1px solid var(--spark-lime)",
-          }}
+          className="spark-btn-primary !py-1.5 !px-3 !text-xs no-underline whitespace-nowrap"
           title={`Open Account Map Wave Builder pre-loaded with these doors for ${nextMonth.monthLabel}`}
         >
           <Repeat size={13} strokeWidth={2} aria-hidden="true" />

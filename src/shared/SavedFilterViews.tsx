@@ -295,7 +295,7 @@ function Inner<T>({
         >
           <div className="px-1.5 pb-1.5 flex items-center justify-between">
             <span
-              className="text-xs font-semibold uppercase tracking-wider"
+              className="text-xs font-semibold"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Saved views
@@ -467,7 +467,7 @@ function SavedFilterViews<T>(props: ExtendedSavedFilterViewsProps<T>) {
       fallback={
         <div
           aria-hidden="true"
-          className="rounded-full skeleton-block shrink-0"
+          className="rounded-md skeleton-block shrink-0"
           style={{ width: props.buildShareUrl ? 156 : 76, height: 30 }}
         />
       }

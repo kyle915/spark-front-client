@@ -195,7 +195,7 @@ export default function DismissRecapMenu({
                 id={`${noteId}-problem`}
                 role="alert"
                 className="text-xs mt-1"
-                style={{ color: "var(--spark-orange)" }}
+                style={{ color: "var(--spark-flag-ink)" }}
               >
                 {problem}
               </p>

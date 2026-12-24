@@ -79,9 +79,9 @@ const Inner: React.FC<{ eventUuid: string; refreshKey: number; bump: () => void 
     <div className="spark-card p-5">
       <p
         className="mono text-xs mb-3"
-        style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
+        style={{ color: "var(--spark-text-meta)" }}
       >
-        ATTENDANCE · CLOCK LOG
+        Attendance · Clock log
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>

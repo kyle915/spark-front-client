@@ -23,6 +23,7 @@ import {
 import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 import PaceToGoalHero from "@/components/insights/PaceToGoalHero";
 import ClientFieldProofStrip from "@/components/pages/client-dashboard/ClientFieldProofStrip";
+import { RecentPhotosSkeleton } from "@/components/pages/client-dashboard/RecentPhotosCarousel";
 import ClientProgramSnapshot, {
   type ClientPurchaseIntentSummary,
 } from "@/components/pages/client-dashboard/ClientProgramSnapshot";
@@ -44,7 +45,10 @@ import {
   ReportPartNotLoaded,
 } from "@/components/pages/reports/DeferredReportBand";
 import { computePriorDateWindow } from "@/components/pages/reports/programReportHelpers";
-import { ReportSectionNav } from "@/components/pages/reports/ReportSectionNav";
+import {
+  ReportSectionNav,
+  type ReportNavItem,
+} from "@/components/pages/reports/ReportSectionNav";
 import DashboardProgramSwitch from "@/field/DashboardProgramSwitch";
 import { isTorchTenant } from "@/field/torch";
 import { useDashboardProgram } from "@/field/useDashboardProgram";
@@ -72,6 +76,8 @@ import {
 } from "@/store/territoryStore";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { ExportMenu } from "./ExportMenu";
+import { createFlag } from "./flag";
+import { KeyFigures } from "./KeyFigures";
 import { findSection, sectionIdForHash } from "./programAnchors";
 import {
   periodOptions,
@@ -86,6 +92,7 @@ import {
 } from "./programSummary";
 import { useProgramPeriod } from "./useProgramPeriod";
 import { WeekAheadPanel } from "./WeekAheadPanel";
+import { WhatChangedBeside } from "./WhatChangedBeside";
 
 const LazyBrandComparePanel = lazy(
   () => import("@/components/brandGroup/BrandCompare"),
@@ -102,6 +109,7 @@ const ProgramReportBody = lazy(() =>
 const showAlert = (message: string, kind: "success" | "info" | "warning" | "error") =>
   useAlertStore.getState().showAlert(message, kind);
 
+const RESULTS_LINK: ReportNavItem = { id: "performance", label: "Results" };
 const STAFF_ONLY_LINK = [{ id: "staff-only", label: "Staff only", staffOnly: true }];
 
 /** What a section above or below the results needs to know about them. */
@@ -114,6 +122,8 @@ export interface ProgramDashboardProps {
   title: string;
   /** Staff get the 7-day range, target editing and brand access in the comparison. */
   staff?: boolean;
+  /** Links to what the page shows above its results. */
+  linksBefore?: readonly ReportNavItem[];
   /** Extra controls in the page's one control row. */
   controls?: ReactNode;
   /** What needs a decision, across the full width under the control row. */
@@ -263,6 +273,7 @@ function isFirstLook(): boolean {
 const ProgramPage: React.FC<ProgramDashboardProps> = ({
   title,
   staff = false,
+  linksBefore,
   controls,
   needsYou,
   today,
@@ -316,6 +327,9 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
   );
   const [linkedToResults, setLinkedToResults] = useState(hash === "#performance");
   const [exporting, setExporting] = useState(false);
+  // Goes up each time the reader asks for every photo.
+  const [allPhotosAsked, setAllPhotosAsked] = useState(0);
+  const showAllPhotos = useCallback(() => setAllPhotosAsked((n) => n + 1), []);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const { printing, loadAll, printNote } = usePrintEverything(pageRef);
   // A wide screen asks for the whole page at once, so no section waits for the
@@ -401,6 +415,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
     [resultsKey],
   );
   const purchaseIntent = intent?.resultsKey === resultsKey ? intent.summary : null;
+  const [intentFailed, setIntentFailed] = useState(false);
 
   // Kept with its brand, so the last brand's figures are never copied under the next one's name.
   const [published, setPublished] = useState<{
@@ -419,6 +434,12 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
   }, []);
   const summary = published?.tenantId === tenantId ? published.summary : null;
   const sentence = summary ? summarySentence(summary) : null;
+  const [tilesAway] = useState(createFlag);
+  // Never the last dates' figures while the next ones load.
+  const figures =
+    summary && !pending && summary.startDate === dates.startDate && summary.endDate === dates.endDate
+      ? summary
+      : null;
 
   const copyLink = useCallback(async () => {
     try {
@@ -486,16 +507,41 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
     }
   }, [brandLabel, dates, scope, purchaseIntent, sentence, resultsFailed, upcoming]);
 
+  const comingUp = (
+    <PhoneFold key="coming-up" title="Coming up" note="Events on the calendar" eager>
+      <section
+        data-testid="client-home-upcoming-and-pacing"
+        aria-label="Coming up"
+        className="empty:hidden has-[>[data-still-loading]]:hidden"
+      >
+        <RetryOnFailure what="Upcoming events" resetKey={resultsKey} className="spark-card px-5 py-4">
+          {(attempt, waiting) => (
+            <Suspense fallback={waiting ?? <StillLoading />}>
+              <WeekAheadPanel
+                tenantId={tenantId}
+                horizonDays={lookaheadDaysForHorizon(period.horizon)}
+                attempt={attempt}
+              />
+            </Suspense>
+          )}
+        </RetryOnFailure>
+      </section>
+    </PhoneFold>
+  );
+  // With no approved event in these dates, what is booked says more than a row of zeros.
+  const nothingYet = summary?.totalEvents === 0 && !summary.channelLabel && upcoming > 0;
+
   const stage = (
     <>
+      {nothingYet ? comingUp : null}
       {resultsFailed ? null : (
         <section aria-label="Program summary">
           {sentence ? (
             <p
               data-testid="client-home-plain-summary"
-              className="text-xl sm:text-2xl font-semibold leading-snug tracking-[-0.02em] m-0 tab-num text-spark-text"
+              className="text-xl font-medium leading-snug tracking-[-0.015em] m-0 tab-num text-spark-text"
             >
-              {sentence}
+              {summary ? summarySentence(summary, { aboveTheTiles: true }) : null}
             </p>
           ) : (
             <div className="skeleton-block h-7 w-72 max-w-full rounded" />
@@ -511,14 +557,41 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
         rangeLabel={dates.heading}
         sectionTitle="Program performance"
         purchaseIntent={purchaseIntent}
+        purchaseIntentPending={intent?.resultsKey !== resultsKey && !intentFailed}
+        photos={
+          <RetryOnFailure what="Recent photos" resetKey={resultsKey} className="py-4">
+            {(attempt, waiting) => (
+              <Suspense fallback={waiting ?? <RecentPhotosSkeleton />}>
+                <ClientFieldProofStrip
+                  tenantId={tenantId}
+                  startDate={dates.startDate}
+                  endDate={dates.endDate}
+                  horizon={period.horizon}
+                  layout="showcase"
+                  onSeeAll={showAllPhotos}
+                  attempt={attempt}
+                />
+              </Suspense>
+            )}
+          </RetryOnFailure>
+        }
+        aside={
+          <WhatChangedBeside
+            tenantId={tenantId}
+            startDate={dates.startDate}
+            endDate={dates.endDate}
+            rangeLabel={dates.heading}
+          />
+        }
         collapseWhenEmpty={!live && !linkedToResults}
         hideHeaderActions
         onSummaryChange={publishSummary}
+        onTilesAway={tilesAway.set}
         onFailed={noteResultsFailed}
       />
 
-      {/* Reads the purchase-intent figure for the tile above; draws nothing itself unless it fails. */}
-      <RetryOnFailure what="Purchase intent" resetKey={resultsKey}>
+      {/* Reads the purchase-intent figure for the row above; draws nothing itself unless it fails. */}
+      <RetryOnFailure what="Purchase intent" resetKey={resultsKey} onFailed={setIntentFailed}>
         {(attempt) => (
           <div className="sr-only" aria-hidden="true" inert>
             <Suspense fallback={<StillLoading />}>
@@ -555,42 +628,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
         )}
       </RetryOnFailure>
 
-      <div className="empty:hidden has-[>[data-still-loading]]:hidden">
-        <RetryOnFailure what="Recent photos" resetKey={resultsKey} className="spark-card px-5 py-4">
-          {(attempt, waiting) => (
-            <Suspense fallback={waiting ?? <StillLoading />}>
-              <ClientFieldProofStrip
-                tenantId={tenantId}
-                startDate={dates.startDate}
-                endDate={dates.endDate}
-                horizon={period.horizon}
-                layout="showcase"
-                attempt={attempt}
-              />
-            </Suspense>
-          )}
-        </RetryOnFailure>
-      </div>
-
-      <PhoneFold title="Coming up" note="Events on the calendar" eager>
-        <section
-          data-testid="client-home-upcoming-and-pacing"
-          aria-label="Coming up"
-          className="empty:hidden has-[>[data-still-loading]]:hidden"
-        >
-          <RetryOnFailure what="Upcoming events" resetKey={resultsKey} className="spark-card px-5 py-4">
-            {(attempt, waiting) => (
-              <Suspense fallback={waiting ?? <StillLoading />}>
-                <WeekAheadPanel
-                  tenantId={tenantId}
-                  horizonDays={lookaheadDaysForHorizon(period.horizon)}
-                  attempt={attempt}
-                />
-              </Suspense>
-            )}
-          </RetryOnFailure>
-        </section>
-      </PhoneFold>
+      {nothingYet ? null : comingUp}
     </>
   );
 
@@ -606,7 +644,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
           type="button"
           aria-pressed={selected === opt.key}
           onClick={() => choose(opt.key)}
-          className={`px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer transition border-0 ${
+          className={`px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer transition border-0 ${
             selected === opt.key
               ? "bg-[var(--spark-lime)] text-[var(--spark-on-accent)]"
               : "bg-transparent text-spark-secondary"
@@ -619,10 +657,17 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
   );
 
   return (
-    <div ref={pageRef} className="spark-dash spark-fade-in spark-scale">
+    <div
+      ref={pageRef}
+      data-printing={printing ? "" : undefined}
+      className="spark-dash spark-fade-in spark-scale"
+    >
       <PrintNote text={printNote} />
       <div className="spark-dash-bar" style={SOLID_STICKY_BAR} data-testid="dashboard-control-row">
-        <SparkPageHeader title={title} />
+        <div className="spark-dash-title">
+          <SparkPageHeader title={title} />
+          <KeyFigures summary={figures} tilesAway={tilesAway} />
+        </div>
         <div className="spark-dash-controls">
           {scope.active ? (
             <TerritoryScopeBadge
@@ -645,7 +690,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
                 aria-label="Overview date horizon"
                 value={selected}
                 onChange={(e) => choose(e.target.value as PeriodKey)}
-                className="spark-input rounded-[8px] px-2.5 py-1.5 text-xs font-semibold max-sm:min-h-[44px]"
+                className="spark-input rounded-md px-2.5 py-1.5 text-xs font-semibold max-sm:min-h-[44px]"
               >
                 {periodOptions(staff, selected).map((o) => (
                   <option key={o.key} value={o.key}>
@@ -670,7 +715,8 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
         {showResults && !comparing ? (
           <div className="spark-dash-links" style={SOLID_STICKY_BAR}>
             <ReportSectionNav
-              first={{ id: "performance", label: "Results" }}
+              before={linksBefore}
+              first={RESULTS_LINK}
               last={staffOnly ? STAFF_ONLY_LINK : undefined}
             />
           </div>
@@ -775,6 +821,7 @@ const ProgramPage: React.FC<ProgramDashboardProps> = ({
                       fixedWindow={reportWindow}
                       printing={printing}
                       loadAll={loadAll || loadTogether}
+                      allPhotosAsked={allPhotosAsked}
                     />
                   </Suspense>
                 </ErrorBoundary>

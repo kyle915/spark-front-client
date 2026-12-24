@@ -156,7 +156,7 @@ function CheckinStoreSuggestions({
       style={{
         marginTop: 6,
         border: "1px solid rgba(0,0,0,0.12)",
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         overflow: "hidden",
         background: "#fff",
         boxShadow: "0 8px 20px rgba(0,0,0,0.08)",
@@ -195,9 +195,9 @@ function CheckinStoreSuggestions({
                     fontSize: 12,
                     fontWeight: 700,
                     padding: "2px 7px",
-                    borderRadius: 999,
-                    background: nearby ? "rgba(63, 92, 18, 0.11)" : "rgba(239, 90, 42, 0.09)",
-                    color: nearby ? "#2b4c08" : "#9a3412",
+                    borderRadius: "var(--spark-radius-control)",
+                    background: nearby ? "rgba(23, 104, 62, 0.11)" : "rgba(239, 90, 42, 0.09)",
+                    color: nearby ? "#17683e" : "#9a3412",
                     fontVariantNumeric: "tabular-nums",
                   }}
                 >
@@ -206,7 +206,7 @@ function CheckinStoreSuggestions({
               ) : null}
             </div>
             {label !== store.address ? (
-              <div style={{ color: "#44403c", fontSize: 12, opacity: 1, marginTop: 2 }}>{store.address}</div>
+              <div style={{ color: "#434a4e", fontSize: 12, opacity: 1, marginTop: 2 }}>{store.address}</div>
             ) : null}
           </button>
         );
@@ -226,7 +226,7 @@ function CheckinStoreSuggestions({
             width: "100%",
             textAlign: "left",
             padding: "10px 12px",
-            background: "#fafaf9",
+            background: "#f8f9f9",
             border: 0,
             borderTop: "1px solid rgba(0,0,0,0.06)",
             cursor: "pointer",
@@ -235,7 +235,7 @@ function CheckinStoreSuggestions({
           <div style={{ fontSize: 14, fontWeight: 600, color: "#14181a" }}>
             Not listed. Use what I typed
           </div>
-          <div style={{ color: "#44403c", fontSize: 12, marginTop: 2 }}>{typed.trim()}</div>
+          <div style={{ color: "#434a4e", fontSize: 12, marginTop: 2 }}>{typed.trim()}</div>
         </button>
       ) : null}
     </div>
@@ -248,21 +248,21 @@ function CheckinStoreSuggestions({
 const shiftAskBox = {
   marginTop: 12,
   padding: "14px 14px 14px",
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid rgba(0,0,0,0.15)",
-  background: "#faf7f1",
+  background: "#f2f4f4",
 } as const;
 const shiftAskTitle = {
   margin: 0,
   fontSize: 16,
   fontWeight: 700,
-  color: "#1c1917",
+  color: "#171a1c",
   lineHeight: 1.35,
 } as const;
 const shiftAskBody = {
   margin: "6px 0 0",
   fontSize: 14,
-  color: "#44403c",
+  color: "#434a4e",
   lineHeight: 1.45,
 } as const;
 
@@ -270,7 +270,7 @@ const previewHint = {
   margin: "6px 0 0",
   fontSize: 13,
   lineHeight: 1.45,
-  color: "#57534e",
+  color: "#5b6469",
 } as const;
 
 // ── Step 1: identify ────────────────────────────────────────────────────────
@@ -1143,7 +1143,7 @@ export default function IdentifyStep({
       <label htmlFor="checkin-work-date" style={{ ...label, marginTop: 0 }}>
         {pastRecap || recapOnly ? "Date of this recap" : "Date you're working"}
       </label>
-      <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "0 0 6px" }}>
+      <p style={{ color: "#434a4e", fontSize: 12, opacity: 1, margin: "0 0 6px" }}>
         {pastRecap
           ? `Pick the day you worked (today or any day in the last ${CHECKIN_MAX_PAST_DAYS} days). ${TODAY_RECAP_ELSEWHERE}`
           : recapOnly
@@ -1169,7 +1169,7 @@ export default function IdentifyStep({
                 aria-pressed={active}
                 onClick={() => applyPickedDate(pill.value)}
                 style={{
-                  borderRadius: 999,
+                  borderRadius: "var(--spark-radius-control)",
                   padding: "8px 14px",
                   minHeight: 44,
                   fontSize: 13,
@@ -1177,9 +1177,9 @@ export default function IdentifyStep({
                   cursor: "pointer",
                   border: active
                     ? `1.5px solid ${safeButtonAccent(accent)}`
-                    : "1px solid rgba(28, 25, 23, 0.18)",
-                  background: active ? "#1c1917" : "#fafaf9",
-                  color: active ? "#ffffff" : "#1c1917",
+                    : "1px solid rgba(23, 26, 28, 0.18)",
+                  background: active ? "#171a1c" : "#f8f9f9",
+                  color: active ? "#ffffff" : "#171a1c",
                 }}
               >
                 {pill.label}
@@ -1193,10 +1193,10 @@ export default function IdentifyStep({
           pastRecap && eventDate === ""
             ? {
                 padding: "10px 12px 12px",
-                borderRadius: 12,
-                border: "1.5px solid #1c1917",
-                background: "#fafaf9",
-                boxShadow: "0 0 0 3px rgba(28, 25, 23, 0.06)",
+                borderRadius: "var(--spark-radius-control)",
+                border: "1.5px solid #171a1c",
+                background: "#f8f9f9",
+                boxShadow: "0 0 0 3px rgba(23, 26, 28, 0.06)",
               }
             : undefined
         }
@@ -1212,7 +1212,7 @@ export default function IdentifyStep({
               marginBottom: 8,
               fontSize: 12.5,
               fontWeight: 600,
-              color: "#1c1917",
+              color: "#171a1c",
             }}
           >
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -1225,7 +1225,7 @@ export default function IdentifyStep({
                 fontSize: 12,
                 fontWeight: 700,
                 padding: "2px 7px",
-                borderRadius: 999,
+                borderRadius: "var(--spark-radius-control)",
                 background: "#fff7ed",
                 color: "#9a3412",
                 border: "1px solid rgba(239, 90, 42, 0.3)",
@@ -1244,7 +1244,7 @@ export default function IdentifyStep({
             ...input,
             marginTop: 0,
             ...(pastRecap && eventDate !== ""
-              ? { border: "2px solid #1c1917", boxShadow: "0 0 0 3px rgba(28,25,23,0.08)" }
+              ? { border: "2px solid #171a1c", boxShadow: "0 0 0 3px rgba(23, 26, 28,0.08)" }
               : {}),
           }}
           type="date"
@@ -1273,14 +1273,14 @@ export default function IdentifyStep({
             data-testid="checkin-exit-past-recap"
             onClick={exitPastRecap}
             style={{
-              background: "#fafaf9",
-              border: "1px solid rgba(28, 25, 23, 0.22)",
-              borderRadius: 999,
+              background: "#f8f9f9",
+              border: "1px solid rgba(23, 26, 28, 0.22)",
+              borderRadius: "var(--spark-radius-control)",
               minHeight: 44,
               padding: "8px 14px",
               fontSize: 13,
               fontWeight: 700,
-              color: "#1c1917",
+              color: "#171a1c",
               cursor: "pointer",
             }}
           >
@@ -1297,14 +1297,14 @@ export default function IdentifyStep({
               setStartingNewStoreShift(false);
             }}
             style={{
-              background: "#fafaf9",
-              border: "1px solid rgba(28, 25, 23, 0.22)",
-              borderRadius: 999,
+              background: "#f8f9f9",
+              border: "1px solid rgba(23, 26, 28, 0.22)",
+              borderRadius: "var(--spark-radius-control)",
               minHeight: 44,
               padding: "8px 14px",
               fontSize: 13,
               fontWeight: 700,
-              color: "#1c1917",
+              color: "#171a1c",
               cursor: "pointer",
             }}
           >
@@ -1317,7 +1317,7 @@ export default function IdentifyStep({
           <h2 style={h2}>
             {pastRecap ? "File a past-day recap" : recapOnly ? "Your name" : "Who's working?"}
           </h2>
-          <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
+          <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
             {pastRecap
               ? FORGOT_PAST_RECAP_HINT
               : recapOnly
@@ -1364,7 +1364,7 @@ export default function IdentifyStep({
         />
       )}
       {recapOnly ? null : (
-        <p style={{ fontSize: 12, lineHeight: 1.45, margin: "6px 0 0", color: "#57534e" }}>
+        <p style={{ fontSize: 12, lineHeight: 1.45, margin: "6px 0 0", color: "#5b6469" }}>
           Ignite may text this number about your shift and recap. Msg frequency varies; msg &amp; data rates may
           apply. Reply STOP to opt out, HELP for help. By continuing you agree to the{" "}
           <a href="/terms-of-service#sms" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
@@ -1403,7 +1403,7 @@ export default function IdentifyStep({
           style={{
             marginTop: 14,
             padding: "14px 16px",
-            borderRadius: 14,
+            borderRadius: "var(--spark-radius-control)",
             border: `2px solid ${safeButtonAccent(accent)}`,
             background: "rgba(255,255,255,0.95)",
           }}
@@ -1412,21 +1412,19 @@ export default function IdentifyStep({
             style={{
               fontSize: 12,
               fontWeight: 700,
-              letterSpacing: "0.18em",
-              textTransform: "uppercase",
               margin: "0 0 4px",
-              color: "#57534e",
+              color: "#5b6469",
             }}
           >
             You're checked in
           </p>
-          <p style={{ fontSize: 17, fontWeight: 800, margin: "0 0 2px", color: "#1c1917" }}>
+          <p style={{ fontSize: 17, fontWeight: 800, margin: "0 0 2px", color: "#171a1c" }}>
             {activeOpenShift.clockInAt
               ? `Checked in at ${fmtTime(activeOpenShift.clockInAt)}`
               : "Checked in today"}
           </p>
           {activeOpenShift.address || activeOpenShift.name ? (
-            <p style={{ fontSize: 13, margin: "0 0 12px", color: "#57534e" }}>
+            <p style={{ fontSize: 13, margin: "0 0 12px", color: "#5b6469" }}>
               {activeOpenShift.address || activeOpenShift.name}
             </p>
           ) : null}
@@ -1456,13 +1454,13 @@ export default function IdentifyStep({
               fontSize: 13.5,
               fontWeight: 600,
               lineHeight: 1.35,
-              background: "#fafaf9",
+              background: "#f8f9f9",
               whiteSpace: "normal",
             }}
           >
             Working a second or different store? Start new store check-in
           </button>
-          <p style={{ fontSize: 12, margin: "8px 0 0", color: "#78716c" }}>
+          <p style={{ fontSize: 12, margin: "8px 0 0", color: "#5b6469" }}>
             Your hours are saved. No need to check in again.
           </p>
         </div>
@@ -1483,16 +1481,16 @@ export default function IdentifyStep({
             style={{
               margin: "22px -12px 0",
               padding: 10,
-              borderRadius: 16,
-              border: `2px solid ${pickerMissing ? "#EF5A2A" : "transparent"}`,
+              borderRadius: "var(--spark-radius-control)",
+              border: `2px solid ${pickerMissing ? "#ab3a0c" : "transparent"}`,
               background: pickerMissing ? "rgba(239,90,42,0.06)" : "transparent",
               outline: "none",
               transition: "border-color 160ms ease, background-color 160ms ease",
             }}
           >
           <h2 id="spark-checkin-program-title" style={h2}>{PROGRAM_STEP_TITLE}</h2>
-          <p style={{ fontSize: 13, margin: "2px 0 14px", color: "#57534e" }}>
-            <strong style={{ color: "#1c1917" }}>{programRequiredHint({ recapOnly })}</strong>{" "}
+          <p style={{ fontSize: 13, margin: "2px 0 14px", color: "#5b6469" }}>
+            <strong style={{ color: "#171a1c" }}>{programRequiredHint({ recapOnly })}</strong>{" "}
             This sets up the right recap for your shift.
           </p>
           {pickerMissing ? (
@@ -1525,10 +1523,10 @@ export default function IdentifyStep({
                       width: "100%",
                       textAlign: "left",
                       padding: "12px 14px",
-                      borderRadius: 12,
+                      borderRadius: "var(--spark-radius-control)",
                       border: selected
                         ? `2px solid ${safeButtonAccent(accent)}`
-                        : "1px solid #e7e5e4",
+                        : "1px solid #e1e5e6",
                       background: selected ? "rgba(255,255,255,0.95)" : "#fff",
                       boxShadow: selected
                         ? "0 0 0 1px rgba(0,0,0,0.04)"
@@ -1540,7 +1538,7 @@ export default function IdentifyStep({
                       style={{
                         fontSize: 15,
                         fontWeight: 700,
-                        color: "#1c1917",
+                        color: "#171a1c",
                         marginBottom: description ? 4 : 0,
                       }}
                     >
@@ -1551,7 +1549,7 @@ export default function IdentifyStep({
                         style={{
                           fontSize: 13,
                           lineHeight: 1.45,
-                          color: "#57534e",
+                          color: "#5b6469",
                         }}
                       >
                         {description}
@@ -1619,7 +1617,7 @@ export default function IdentifyStep({
               pick before they know where they'll end up. */}
           {marketPicker ? (
             <>
-              <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
+              <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
                 Pick your market. You'll log each spot you sample as you go.
               </p>
               <label htmlFor="checkin-market" style={label}>Market</label>
@@ -1640,7 +1638,7 @@ export default function IdentifyStep({
             </>
           ) : typedStore ? (
             <>
-          <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
+          <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
             Type the store name and address. Required.
           </p>
           <label htmlFor="checkin-store-name" style={label}>Store name</label>
@@ -1666,7 +1664,7 @@ export default function IdentifyStep({
             </>
           ) : (
             <>
-          <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
+          <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, margin: "0 0 14px" }}>
             {atVenue
               ? "Use the venue's address — anyone else working this event today lands on the same one."
               : needStoreName
@@ -1686,10 +1684,10 @@ export default function IdentifyStep({
                 textAlign: "left",
                 padding: "10px 12px",
                 marginBottom: 10,
-                borderRadius: 12,
-                border: "1px solid rgba(63, 92, 18, 0.32)",
-                background: "rgba(63, 92, 18, 0.08)",
-                color: "#2b4c08",
+                borderRadius: "var(--spark-radius-control)",
+                border: "1px solid rgba(23, 104, 62, 0.32)",
+                background: "rgba(23, 104, 62, 0.08)",
+                color: "#17683e",
                 fontSize: 13,
                 fontWeight: 600,
                 lineHeight: 1.35,
@@ -1743,10 +1741,10 @@ export default function IdentifyStep({
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   border: "none",
                   background: "transparent",
-                  color: "#57534e",
+                  color: "#5b6469",
                   cursor: "pointer",
                   touchAction: "manipulation",
                 }}
@@ -1765,7 +1763,7 @@ export default function IdentifyStep({
             />
           ) : null}
           {newLocationNote(address, addressHits) ? (
-            <p style={{ color: "#3f5c12", fontSize: 13, margin: "6px 0 10px" }}>
+            <p style={{ color: "#17683e", fontSize: 13, margin: "6px 0 10px" }}>
               {newLocationNote(address, addressHits)}
             </p>
           ) : null}
@@ -1780,10 +1778,10 @@ export default function IdentifyStep({
               alignItems: "center",
               justifyContent: "center",
               gap: 6,
-              background: "#fafaf9",
-              color: "#1c1917",
-              border: "1px solid rgba(28, 25, 23, 0.16)",
-              borderRadius: 10,
+              background: "#f8f9f9",
+              color: "#171a1c",
+              border: "1px solid rgba(23, 26, 28, 0.16)",
+              borderRadius: "var(--spark-radius-control)",
               minHeight: 44,
               padding: "9px 14px",
               fontSize: 13.5,
@@ -1831,7 +1829,7 @@ export default function IdentifyStep({
             <CheckinStoreSuggestions hits={nameHits} onPick={chooseStore} gps={gpsFix} />
           ) : null}
           {proximityChecking ? (
-            <p style={{ color: "#44403c", fontSize: 12, margin: "8px 0 0" }}>
+            <p style={{ color: "#434a4e", fontSize: 12, margin: "8px 0 0" }}>
               Checking how far that store is…
             </p>
           ) : null}
@@ -1842,7 +1840,7 @@ export default function IdentifyStep({
               style={{
                 marginTop: 12,
                 padding: "14px 14px 12px",
-                borderRadius: 12,
+                borderRadius: "var(--spark-radius-control)",
                 border: "1px solid rgba(239,90,42,0.45)",
                 background: "rgba(239,90,42,0.06)",
               }}
@@ -1853,7 +1851,7 @@ export default function IdentifyStep({
                   margin: 0,
                   fontSize: 14,
                   fontWeight: 600,
-                  color: "#1c1917",
+                  color: "#171a1c",
                   lineHeight: 1.4,
                 }}
               >
@@ -1862,7 +1860,7 @@ export default function IdentifyStep({
                   storeLabel: pendingProximity.label,
                 })}
               </p>
-              <p style={{ margin: "8px 0 0", fontSize: 12, color: "#44403c", lineHeight: 1.4 }}>
+              <p style={{ margin: "8px 0 0", fontSize: 12, color: "#434a4e", lineHeight: 1.4 }}>
                 GPS put you somewhere else. Continue only if this is the right stop.
               </p>
               <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
@@ -1887,7 +1885,7 @@ export default function IdentifyStep({
           )}
             </>
           ) : (
-            <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "14px 0 0" }}>
+            <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, margin: "14px 0 0" }}>
               Drop-off location and mileage are on the Product Seeding recap —
               no store step here.
             </p>
@@ -1898,7 +1896,7 @@ export default function IdentifyStep({
               <p style={{ fontSize: 13, fontWeight: 600, margin: "0 0 6px" }}>
                 Still need a recap
               </p>
-              <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "0 0 8px" }}>
+              <p style={{ color: "#434a4e", fontSize: 12, opacity: 1, margin: "0 0 8px" }}>
                 You already checked in on these days. Tap one to file it — even if it
                 was Friday.
               </p>
@@ -1949,7 +1947,7 @@ export default function IdentifyStep({
                   background: "#ffffff",
                   border: "1px solid rgba(154, 52, 18, 0.38)",
                   color: "#9a3412",
-                  borderRadius: 8,
+                  borderRadius: "var(--spark-radius-control)",
                   padding: "6px 12px",
                   fontSize: 12.5,
                   fontWeight: 700,
@@ -2077,9 +2075,9 @@ export default function IdentifyStep({
             fontSize: 14,
             fontWeight: 600,
             lineHeight: 1.35,
-            background: "#fafaf9",
-            border: "1px solid rgba(28, 25, 23, 0.14)",
-            color: "#44403c",
+            background: "#f8f9f9",
+            border: "1px solid rgba(23, 26, 28, 0.14)",
+            color: "#434a4e",
             whiteSpace: "normal",
           }}
           disabled={busy}

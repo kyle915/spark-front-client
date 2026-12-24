@@ -288,7 +288,7 @@ const SavedViewsInner: React.FC<{
               key={preset.label}
               type="button"
               onClick={() => openDigestPreset(preset)}
-              className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-90"
+              className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
               style={{
                 background: "var(--spark-surface-2)",
                 color: "var(--spark-text)",
@@ -332,7 +332,7 @@ const SavedViewsInner: React.FC<{
                   <span>{v.name}</span>
                   {v.scheduleEnabled ? (
                     <span
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-xs font-medium"
                       style={{
                         background: isSelected
                           ? "rgba(255,255,255,0.18)"

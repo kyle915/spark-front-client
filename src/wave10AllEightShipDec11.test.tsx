@@ -117,7 +117,6 @@ describe("Wave 10 Ship Verification (All 8 Upgrades)", () => {
     expect(tracker).toContain("TerritoryScopeBadge");
 
     const demoCosts = read("pilot/DemoCostsPage.tsx");
-    expect(demoCosts).toContain("Program economics");
     expect(demoCosts).not.toContain("Never exposes worker pay");
 
     const rebates = read("components/pages/reports/ClientRebatesPage.tsx");

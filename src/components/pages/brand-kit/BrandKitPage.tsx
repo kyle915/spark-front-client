@@ -4,20 +4,16 @@ import { toSafeHref } from "@/utils/safeUrl";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   Aperture,
-  BookOpen,
   Clock,
   Copy,
   Download,
   ExternalLink,
   FileText,
   GraduationCap,
-  HelpCircle,
   Image as ImageIcon,
   Link2,
   Loader2,
-  Package,
   PencilLine,
-  Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -122,16 +118,9 @@ const PendingFieldQaPanel: React.FC<{
       style={{ border: "1px solid var(--spark-warn-border, var(--spark-border))" }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <HelpCircle
-            size={17}
-            strokeWidth={1.85}
-            style={{ color: "var(--spark-warn-ink, var(--spark-orange))" }}
-          />
-          <h2 className="text-base font-semibold m-0">
-            Pending Field Q&amp;A &amp; FAQ Drafts ({unanswered.length})
-          </h2>
-        </div>
+        <h2 className="spark-section-title m-0">
+          Pending Field Q&amp;a &amp; FAQ Drafts ({unanswered.length})
+        </h2>
         <CanEdit>
         <button
           type="button"
@@ -203,12 +192,12 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const kit = data.brandKit;
   const combinedHistory = [...kit.pendingProposals, ...kit.recentProposals];
 
-  const allTabs: Array<{ id: BrandKitTab; label: string; icon: React.ReactNode }> = [
-    { id: "kit", label: "Pitch, SKUs & FAQs", icon: <BookOpen size={14} /> },
-    { id: "studio", label: "Visual Studio", icon: <Aperture size={14} strokeWidth={1.65} /> },
-    { id: "training", label: "Training & Quiz", icon: <GraduationCap size={14} /> },
-    { id: "qa", label: "BA Q&A & Gaps", icon: <HelpCircle size={14} /> },
-    { id: "roster", label: "Readiness Roster", icon: <Users size={14} /> },
+  const allTabs: Array<{ id: BrandKitTab; label: string }> = [
+    { id: "kit", label: "Pitch, SKUs & FAQs" },
+    { id: "studio", label: "Visual studio" },
+    { id: "training", label: "Training and quiz" },
+    { id: "qa", label: "Questions from the field" },
+    { id: "roster", label: "Readiness" },
   ];
   // The other tabs only build or edit the kit.
   const tabs = viewOnly
@@ -282,16 +271,15 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       await navigator.clipboard.writeText(lines.join("\n"));
       showAlert("BA Prep Brief copied.", "success");
     } catch {
-      showAlert("Could not copy BA Prep Brief.", "error");
+      showAlert("Could not copy the brief.", "error");
     }
   };
 
   return (
     <>
       <SparkPageHeader
-        eyebrow="Brand Training & Readiness Hub"
         title="Brand Kit & Training"
-        support="One source of truth for talking points, shopper FAQs, training media, readiness checks, and BA certification status."
+        support="Talking points, shopper questions, training and quizzes for the ambassadors who run your demos."
         action={
           <div className="flex flex-wrap items-center gap-2">
             {kit.trainingUrl && toSafeHref(kit.trainingUrl) ? (
@@ -302,7 +290,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 className="spark-btn-ghost px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 no-underline"
               >
                 <ExternalLink size={14} strokeWidth={1.9} />
-                Preview in Training Hub
+                See the training page
               </a>
             ) : null}
             <button
@@ -311,7 +299,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               className="spark-btn-ghost px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Copy size={14} strokeWidth={1.9} />
-              Copy BA Prep Brief
+              Copy ambassador brief
             </button>
             <button
               type="button"
@@ -328,7 +316,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               ) : (
                 <>
                   <Download size={14} strokeWidth={1.9} />
-                  Visual Pack (.zip)
+                  Pictures (.zip)
                 </>
               )}
             </button>
@@ -361,8 +349,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 active ? "is-active" : ""
               }`}
             >
-              {t.icon}
-              <span>{t.label}</span>
+              {t.label}
             </button>
           );
         })}
@@ -446,28 +433,15 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           {/* Talking Points + Target MSRP */}
           <section className="spark-card p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <BookOpen
-                  size={17}
-                  strokeWidth={1.85}
-                  style={{ color: "var(--spark-text-secondary)" }}
-                />
-                <h2 className="text-base font-semibold">
-                  Live field talking points
-                </h2>
-              </div>
-              <div
-                className="rounded-xl px-3.5 py-2 text-right"
-                style={{
-                  background: "var(--spark-surface-2)",
-                  border: "1px solid var(--spark-border)",
-                }}
-              >
+              <h2 className="spark-section-title">
+                Live field talking points
+              </h2>
+              <div className="text-right">
                 <span
-                  className="block text-xs font-semibold uppercase tracking-wide"
+                  className="block text-xs"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  Target MSRP
+                  Target price
                 </span>
                 <span className="text-lg font-bold tab-num">
                   {formatMsrpDisplay(kit.targetMsrp)}
@@ -504,14 +478,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           {/* Shopper FAQs */}
           <section className="spark-card p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <HelpCircle
-                  size={17}
-                  strokeWidth={1.85}
-                  style={{ color: "var(--spark-text-secondary)" }}
-                />
-                <h2 className="text-base font-semibold">Shopper FAQs</h2>
-              </div>
+              <h2 className="spark-section-title">Shopper questions</h2>
               <span
                 className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
@@ -551,14 +518,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           {/* Active SKUs */}
           <section className="spark-card p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Package
-                  size={17}
-                  strokeWidth={1.85}
-                  style={{ color: "var(--spark-text-secondary)" }}
-                />
-                <h2 className="text-base font-semibold">Active SKUs</h2>
-              </div>
+              <h2 className="spark-section-title">Products</h2>
               <span
                 className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
@@ -585,11 +545,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   return (
                     <div
                       key={sku.id}
-                      className="rounded-xl p-3 flex items-start gap-3"
-                      style={{
-                        background: "var(--spark-surface-2)",
-                        border: "1px solid var(--spark-border)",
-                      }}
+                      className="py-2 flex items-start gap-3"
                     >
                       <div
                         className="w-12 h-12 rounded-lg overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold"
@@ -654,16 +610,9 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           {/* Ideal Tasting Table Setup Visual Card */}
           <section className="spark-card p-6 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Aperture
-                  size={16}
-                  strokeWidth={1.65}
-                  style={{ color: "var(--spark-text-secondary)" }}
-                />
-                <h2 className="text-base font-semibold">
-                  Ideal Tasting Table Setup
-                </h2>
-              </div>
+              <h2 className="spark-section-title">
+                How the tasting table should look
+              </h2>
               <CanEdit>
               <button
                 type="button"
@@ -716,16 +665,9 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           {/* BA Prep PDFs & Materials */}
           <section className="spark-card p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <FileText
-                  size={17}
-                  strokeWidth={1.85}
-                  style={{ color: "var(--spark-text-secondary)" }}
-                />
-                <h2 className="text-base font-semibold">
-                  BA prep PDFs & links
-                </h2>
-              </div>
+              <h2 className="spark-section-title">
+                Prep PDFs and links
+              </h2>
               <span
                 className="text-xs tab-num"
                 style={{ color: "var(--spark-text-meta)" }}
@@ -739,12 +681,8 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 href={toSafeHref(kit.trainingUrl) ?? undefined}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-xl p-3 text-sm transition hover:opacity-90 no-underline"
-                style={{
-                  background: "var(--spark-ok-bg)",
-                  border: "1px solid var(--spark-ok-border)",
-                  color: "var(--spark-ok-ink)",
-                }}
+                className="flex items-center justify-between gap-3 py-2 text-sm hover:underline underline-offset-2"
+                style={{ color: "var(--spark-text)" }}
               >
                 <span className="inline-flex items-center gap-2 font-semibold min-w-0">
                   <GraduationCap size={16} strokeWidth={1.85} />
@@ -760,7 +698,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 attach one to the Store Prep Kit.
               </p>
             ) : (
-              <ul className="space-y-2 list-none p-0 m-0">
+              <ul className="divide-y divide-[var(--spark-hairline,var(--spark-border))] list-none p-0 m-0">
                 {kit.prepLinks.map((link, idx) => {
                   const safePrepHref = toSafeHref(link.url);
                   if (!safePrepHref) return null;
@@ -770,12 +708,8 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                       href={safePrepHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-start justify-between gap-3 rounded-xl p-3 transition hover:opacity-95 no-underline"
-                      style={{
-                        background: "var(--spark-surface-2)",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                      }}
+                      className="flex items-start justify-between gap-3 py-3 no-underline"
+                      style={{ color: "var(--spark-text)" }}
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
                         <span
@@ -820,23 +754,19 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           {/* Proposal History */}
           {viewOnly && combinedHistory.length === 0 ? null : (
           <section className="spark-card p-6 space-y-4">
-            <h2 className="text-base font-semibold">Proposal history</h2>
+            <h2 className="spark-section-title">Proposal history</h2>
             {combinedHistory.length === 0 ? (
               <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
                 No Brand Kit update proposals yet.
               </p>
             ) : (
-              <ul className="space-y-2.5 list-none p-0 m-0">
+              <ul className="divide-y divide-[var(--spark-hairline,var(--spark-border))] list-none p-0 m-0">
                 {combinedHistory.map((p) => {
                   const chip = proposalStatusChip(p.status);
                   return (
                     <li
                       key={p.id}
-                      className="rounded-xl p-3 space-y-1.5"
-                      style={{
-                        background: "var(--spark-surface-2)",
-                        border: "1px solid var(--spark-border)",
-                      }}
+                      className="py-3 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className={chip.className}>{chip.label}</span>
@@ -897,7 +827,7 @@ export default function BrandKitPage() {
   const { tenantId } = useAuthStore();
   return (
     <Layout>
-      <div className="space-y-6 max-w-7xl spark-scale">
+      <div className="spark-plain space-y-6 max-w-7xl spark-scale">
         {tenantId ? (
           <Suspense fallback={<BrandKitSkeleton />}>
             <BrandKitBody tenantId={String(tenantId)} />

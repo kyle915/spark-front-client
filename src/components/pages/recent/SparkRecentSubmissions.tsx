@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/utils/sentenceCase";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate } from "relay-runtime";
@@ -222,7 +223,7 @@ const Inner: React.FC = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="spark-card p-4">
-          <p className="label-mini">SUBMITTED · 7D</p>
+          <p className="label-mini">Submitted · 7D</p>
           <p
             className="tab-num text-3xl font-bold mt-1"
             style={{ color: "var(--spark-lime)" }}
@@ -231,7 +232,7 @@ const Inner: React.FC = () => {
           </p>
         </div>
         <div className="spark-card p-4">
-          <p className="label-mini">AWAITING APPROVAL</p>
+          <p className="label-mini">Awaiting approval</p>
           <p
             className="tab-num text-3xl font-bold mt-1"
             style={{ color: "var(--spark-orange)" }}
@@ -240,7 +241,7 @@ const Inner: React.FC = () => {
           </p>
         </div>
         <div className="spark-card p-4">
-          <p className="label-mini">APPROVED</p>
+          <p className="label-mini">Approved</p>
           <p
             className="tab-num text-3xl font-bold mt-1"
             style={{ color: "var(--spark-lime)" }}
@@ -249,10 +250,10 @@ const Inner: React.FC = () => {
           </p>
         </div>
         <div className="spark-card p-4">
-          <p className="label-mini">SCHEDULED</p>
+          <p className="label-mini">Scheduled</p>
           <p
             className="tab-num text-3xl font-bold mt-1"
-            style={{ color: "var(--spark-sky)" }}
+            style={{ color: "var(--spark-text)" }}
           >
             {rows.filter((r) => r.statusSlug === "scheduled").length}
           </p>
@@ -284,7 +285,7 @@ const Inner: React.FC = () => {
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-medium min-w-0 break-words">{r.venue}</p>
                   <span className={approved ? "chip chip-purple" : chipClass}>
-                    {approved ? "APPROVED" : r.status.toUpperCase()}
+                    {approved ? "Approved" : sentenceCase(r.status)}
                   </span>
                 </div>
                 <p
@@ -339,17 +340,16 @@ const Inner: React.FC = () => {
                 className="text-left mono"
                 style={{
                   fontSize: 12,
-                  letterSpacing: "0.14em",
                   color: "var(--spark-text-meta)",
                 }}
               >
-                <th className="px-4 py-3">SUBMITTED</th>
-                <th className="px-4 py-3">REQ ID</th>
-                <th className="px-4 py-3">STATUS</th>
-                <th className="px-4 py-3">VENUE</th>
-                <th className="px-4 py-3">MARKET</th>
-                <th className="px-4 py-3">EVENT DATE</th>
-                <th className="px-4 py-3">REQUESTOR</th>
+                <th className="px-4 py-3">Submitted</th>
+                <th className="px-4 py-3">Req ID</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Venue</th>
+                <th className="px-4 py-3">Market</th>
+                <th className="px-4 py-3">Event date</th>
+                <th className="px-4 py-3">Requestor</th>
               </tr>
             </thead>
             <tbody>
@@ -392,7 +392,6 @@ const Inner: React.FC = () => {
                     <td
                       className="px-4 py-3 mono text-xs whitespace-nowrap"
                       style={{
-                        letterSpacing: "0.14em",
                         color: "var(--spark-text-secondary)",
                       }}
                     >
@@ -400,11 +399,11 @@ const Inner: React.FC = () => {
                     </td>
                     <td className="px-4 py-3">
                       {approvedIds.has(r.uuid) ? (
-                        <span className="chip chip-purple">APPROVED</span>
+                        <span className="chip chip-purple">Approved</span>
                       ) : (
                         <span className="inline-flex items-center gap-2">
                           <span className={chipClass}>
-                            {r.status.toUpperCase()}
+                            {sentenceCase(r.status)}
                           </span>
                           {r.isPending && (
                             <CanEdit>
@@ -416,9 +415,8 @@ const Inner: React.FC = () => {
                                 approveRequestRow(r);
                               }}
                               title="Approve this request"
-                              className="mono text-xs px-2 py-1 rounded-full"
+                              className="mono text-xs px-2 py-1 rounded-md"
                               style={{
-                                letterSpacing: "0.1em",
                                 border: "1px solid var(--spark-lime)",
                                 color: "var(--spark-lime)",
                                 background: "transparent",
@@ -427,7 +425,7 @@ const Inner: React.FC = () => {
                                 opacity: busyId === r.uuid ? 0.6 : 1,
                               }}
                             >
-                              {busyId === r.uuid ? "APPROVING…" : "APPROVE"}
+                              {busyId === r.uuid ? "Approving…" : "Approve"}
                             </button>
                             </CanEdit>
                           )}
@@ -454,21 +452,20 @@ export default function SparkRecentSubmissions() {
     <Layout>
       <div className="space-y-6 max-w-7xl">
         <div>
-          <p
-            className="mono text-xs"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            LAST 7 DAYS
-          </p>
           <h1
-            className="display text-4xl font-bold mt-2"
+            className="display text-4xl font-bold"
             style={{ letterSpacing: "-0.04em" }}
           >
             Recent submissions.
           </h1>
+          <p
+            className="mono text-xs mt-1"
+            style={{
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            Last 7 days
+          </p>
           <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
             Every request that came in this week, sorted by submission
             time.{" "}

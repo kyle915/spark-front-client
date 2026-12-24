@@ -68,23 +68,12 @@
 
 .spark-ops-thinking {
   font-size: 0.8125rem;
-  letter-spacing: 0.01em;
-  background: linear-gradient(
-    90deg,
-    rgba(var(--spark-ink-rgb), 0.38) 0%,
-    rgba(var(--spark-ink-rgb), 0.88) 45%,
-    rgba(var(--spark-ink-rgb), 0.38) 90%
-  );
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: spark-ops-shimmer 1.4s linear infinite;
+  color: var(--spark-text-secondary);
+  animation: spark-ops-breathe 1.8s ease-in-out infinite;
 }
 
 .spark-ops-thought {
   font-size: 0.75rem;
-  letter-spacing: 0.04em;
   color: var(--spark-text-meta);
   animation: spark-ops-status-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -97,12 +86,12 @@
 }
 
 .spark-ops-chip {
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   padding: 0.35rem 0.7rem;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--spark-text-secondary);
-  background: rgba(var(--spark-ink-rgb), 0.04);
+  background: var(--spark-surface);
   border: 1px solid var(--spark-border);
   transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease, transform 0.12s ease;
 }
@@ -165,9 +154,10 @@
   }
 }
 
-@keyframes spark-ops-shimmer {
-  to {
-    background-position: 200% 0;
+/* Work in progress: the words fade down and back. */
+@keyframes spark-ops-breathe {
+  50% {
+    opacity: 0.55;
   }
 }
 
@@ -182,7 +172,7 @@
   }
 }
 
-/* Compact overlays — crisp light/dark scrim with subtle 4px backdrop blur. */
+/* Dialogs: a plain scrim, a flat panel, and the only shadow in the product. */
 .spark-overlay-scrim {
   position: fixed;
   inset: 0;
@@ -193,26 +183,22 @@
   align-items: flex-start;
   justify-content: center;
   padding: 12vh 1rem 2rem;
-  background: rgba(10, 11, 13, 0.56);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(17, 20, 21, 0.64);
 }
 [data-spark-mode="light"] .spark-overlay-scrim,
 [data-theme="spark-v2"][data-spark-mode="light"] .spark-overlay-scrim {
-  background: rgba(20, 22, 15, 0.28);
+  background: rgba(23, 26, 28, 0.36);
 }
 
 .spark-overlay-panel {
   width: 100%;
   max-width: 28rem;
-  border-radius: 18px;
+  border-radius: var(--spark-radius-sheet);
   padding: 1.25rem 1.35rem 1.15rem;
   background: var(--spark-surface);
   color: var(--spark-text);
   border: 1px solid var(--spark-border);
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.18),
-    0 24px 64px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--spark-elev-3);
 }
 .spark-overlay-panel:focus {
   outline: none;
@@ -231,17 +217,17 @@
 }
 
 .spark-overlay-kicker {
+  margin-top: 0.25rem;
   font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  margin-bottom: 0.25rem;
+  font-weight: 500;
+  color: var(--spark-text-meta);
 }
 
 .spark-overlay-title {
-  font-family: "Space Grotesk", sans-serif;
+  font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--spark-text);
 }
@@ -263,7 +249,7 @@
 .spark-overlay-action {
   width: 100%;
   min-height: 44px;
-  border-radius: 14px;
+  border-radius: var(--spark-radius-control);
   font-size: 0.875rem;
   font-weight: 600;
   transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
@@ -289,7 +275,7 @@
 }
 
 .spark-overlay-action-cancel {
-  background: rgba(var(--spark-ink-rgb), 0.04);
+  background: var(--spark-surface);
   color: var(--spark-text);
   border: 1px solid var(--spark-border);
 }
@@ -300,19 +286,19 @@
 }
 
 .spark-popover {
-  border-radius: 16px;
+  border-radius: var(--spark-radius-panel);
   border: 1px solid var(--spark-border);
   background: var(--spark-surface);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--spark-elev-2);
   transform-origin: top center;
   animation: spark-popover-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .spark-toast {
-  border-radius: 16px;
+  border-radius: var(--spark-radius-panel);
   border: 1px solid var(--spark-border);
   background: var(--spark-surface);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--spark-elev-2);
   animation: spark-toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -478,9 +464,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--spark-radius-control);
   background: #ffffff;
-  color: #14160f;
+  color: #171a1c;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   cursor: grab;
   will-change: transform;
@@ -518,29 +504,21 @@
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 6. Leaf Tabs (sliding active-pill indicator) */
+/* 6. Leaf Tabs: the ink line slides to the word you choose. */
 .spark-leaf-tabs {
   position: relative;
 }
 .spark-leaf-indicator {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
+  top: 0;
+  bottom: 0;
   left: 0;
-  border-radius: 6px;
   pointer-events: none;
-  background: rgba(255, 255, 255, 0.13);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 -2px 0 var(--spark-signal);
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
     width 220ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 150ms ease;
   will-change: transform, width;
-}
-[data-spark-mode="light"] .spark-leaf-indicator,
-[data-theme="spark-v2"][data-spark-mode="light"] .spark-leaf-indicator {
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(20, 22, 15, 0.08),
-    0 0 0 1px rgba(20, 22, 15, 0.06);
 }
 .spark-leaf-tab-btn {
   position: relative;
@@ -560,7 +538,6 @@
   bottom: 0;
   left: 0;
   height: 2px;
-  border-radius: 999px;
   background: var(--spark-text);
   pointer-events: none;
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -637,20 +614,8 @@
     box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.spark-plan-card:hover {
-  transform: translateY(-1px);
-}
 .spark-plan-card[data-selected="true"] {
-  box-shadow: 0 0 0 1px rgba(var(--spark-accent-rgb, 148, 224, 64), 0.28),
-    0 10px 24px -12px rgba(0, 0, 0, 0.24);
-}
-@keyframes spark-tide-shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(220%);
-  }
+  box-shadow: 0 0 0 1px var(--spark-text);
 }
 .spark-tide-fill {
   position: relative;
@@ -661,14 +626,8 @@
 .spark-tide-crest {
   position: absolute;
   inset: 0;
-  width: 45%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.28),
-    transparent
-  );
-  animation: spark-tide-shimmer 2.8s ease-in-out infinite;
+  background: rgba(255, 255, 255, 0.24);
+  animation: spark-ops-breathe 1.8s ease-in-out infinite;
   pointer-events: none;
 }
 
@@ -755,11 +714,11 @@ html[data-spark-present="true"] .spark-studio-frame > main .max-w-6xl {
 @keyframes spark-live-dot-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(var(--spark-accent-rgb, 148, 224, 64), 0.55);
+    box-shadow: 0 0 0 0 rgba(var(--spark-accent-rgb), 0.55);
     transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(var(--spark-accent-rgb, 148, 224, 64), 0);
+    box-shadow: 0 0 0 5px rgba(var(--spark-accent-rgb), 0);
     transform: scale(1.08);
   }
 }
@@ -790,10 +749,9 @@ html[data-spark-present="true"] .spark-studio-frame > main .max-w-6xl {
   align-items: center;
   gap: 0.6rem;
   padding: 0.4rem 0.85rem;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   background: var(--spark-surface);
-  border: 1px solid var(--spark-hairline, var(--spark-border));
-  box-shadow: 0 1px 2px rgba(20, 22, 15, 0.04);
+  border: 1px solid var(--spark-border);
   max-width: 100%;
   animation: spark-ops-status-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -804,7 +762,7 @@ html[data-spark-present="true"] .spark-studio-frame > main .max-w-6xl {
 }
 
 .spark-working-bars {
-  color: var(--spark-ok-ink, var(--spark-lime));
+  color: var(--spark-text);
   overflow: visible;
 }
 
@@ -832,19 +790,8 @@ html[data-spark-present="true"] .spark-studio-frame > main .max-w-6xl {
   font-weight: 500;
   line-height: 1.35;
   letter-spacing: -0.005em;
-  background: linear-gradient(
-    90deg,
-    rgba(var(--spark-ink-rgb, 20, 22, 15), 0.56) 0%,
-    rgba(var(--spark-ink-rgb, 20, 22, 15), 0.96) 45%,
-    rgba(var(--spark-ink-rgb, 20, 22, 15), 0.56) 90%
-  );
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation:
-    spark-ops-status-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both,
-    spark-ops-shimmer 1.8s linear infinite;
+  color: var(--spark-text-secondary);
+  animation: spark-ops-status-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .spark-working-pill.is-compact .spark-working-copy {

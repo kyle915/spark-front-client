@@ -84,13 +84,13 @@ export const ProductSampleEditor: React.FC<{
     <div className="mt-5">
       <label
         className="mono text-xs block mb-2"
-        style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+        style={{ color: "var(--recap-muted, #5b6469)" }}
       >
         Products sampled
       </label>
       <div className="space-y-2">
         {rows.length === 0 && (
-          <p className="text-xs" style={{ color: "var(--recap-faint, #7a7f70)" }}>
+          <p className="text-xs" style={{ color: "var(--recap-faint, #6b7479)" }}>
             No products added yet — add a line below.
           </p>
         )}
@@ -129,7 +129,7 @@ export const ProductSampleEditor: React.FC<{
               className="mono text-xs"
               style={{ color: "var(--spark-orange)" }}
             >
-              REMOVE
+              Remove
             </button>
           </div>
         ))}
@@ -140,7 +140,7 @@ export const ProductSampleEditor: React.FC<{
         className="mono text-xs mt-2"
         style={{ color: "var(--spark-lime)" }}
       >
-        + ADD PRODUCT LINE
+        + Add product line
       </button>
 
       {/* Inline add-a-product (admin): name only; the backend files it under
@@ -167,7 +167,7 @@ export const ProductSampleEditor: React.FC<{
             opacity: creating || !newName.trim() ? 0.5 : 1,
           }}
         >
-          {creating ? "ADDING…" : "+ ADD NEW PRODUCT"}
+          {creating ? "Adding…" : "+ Add new product"}
         </button>
       </div>
     </div>
@@ -214,11 +214,10 @@ export const BaSearch: React.FC<{
               <p
                 className="mono text-xs py-1"
                 style={{
-                  letterSpacing: "0.16em",
-                  color: "var(--recap-muted, #5c6154)",
+                  color: "var(--recap-muted, #5b6469)",
                 }}
               >
-                NO MATCHES
+                No matches
               </p>
               {/* Reconciliation fallback: let the admin save the typed
                   name as a free-text "external BA" when the worker
@@ -246,11 +245,10 @@ export const BaSearch: React.FC<{
                   <span
                     className="mono text-xs block mt-1"
                     style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--recap-muted, #5c6154)",
+                      color: "var(--recap-muted, #5b6469)",
                     }}
                   >
-                    USE WHEN THE WORKER ISN'T IN SPARK YET
+                    Use when the worker isn't in Spark yet
                   </span>
                 </button>
               )}
@@ -278,7 +276,7 @@ export const BaSearch: React.FC<{
                   {full && amb.user?.email && (
                     <span
                       className="mono text-xs ml-2"
-                      style={{ color: "var(--recap-muted, #5c6154)" }}
+                      style={{ color: "var(--recap-muted, #5b6469)" }}
                     >
                       {amb.user.email}
                     </span>

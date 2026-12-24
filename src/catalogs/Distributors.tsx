@@ -177,7 +177,6 @@ const DistributorForm = ({
       </div>
 
       <SparkPageHeader
-        eyebrow="Catalogs"
         title={isEdit ? "Edit Distributor" : "Create Distributor"}
         support={
           isEdit
@@ -315,7 +314,7 @@ const DistributorsPage = () => {
             aria-hidden="true"
           />
           <input
-            className="spark-input text-xs rounded-[8px] pl-8 pr-3 py-2 w-full"
+            className="spark-input text-xs rounded-md pl-8 pr-3 py-2 w-full"
             placeholder="Search distributors…"
             value={rawQ}
             onChange={(e) => {
@@ -359,7 +358,6 @@ export function DistributorsList() {
   return (
     <Layout>
       <SparkPageHeader
-        eyebrow="Catalogs"
         title="Distributors"
         support="Manage distributor partners, contacts, and territories for this workspace."
         className="mb-4"

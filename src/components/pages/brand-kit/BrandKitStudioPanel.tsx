@@ -158,8 +158,7 @@ const FIELD_STYLE: React.CSSProperties = {
 };
 
 const STUDIO_MAT_BG: React.CSSProperties = {
-  background:
-    "radial-gradient(circle at 50% 35%, rgba(255,255,255,0.92), rgba(242,240,234,0.88) 72%, rgba(232,229,221,0.9))",
+  background: "#f2f4f4",
   boxShadow: "inset 0 0 0 1px rgba(var(--spark-ink-rgb), 0.08)",
 };
 
@@ -208,7 +207,7 @@ const StudioSpecimenPlate: React.FC<{
           className={`w-full h-full object-cover ${objectPosition} block`}
         />
         <span
-          className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full mono text-xs font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
+          className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md mono text-xs font-semibold bg-[rgba(10,13,9,0.78)] text-white"
           style={{ border: "1px solid rgba(255,255,255,0.18)" }}
         >
           Example specimen
@@ -1045,7 +1044,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     <span
                       className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-xs font-semibold"
                       style={{
-                        background: "rgba(20,22,15,0.75)",
+                        background: "rgba(23, 26, 28,0.75)",
                         color: "#ffffff",
                       }}
                     >
@@ -1054,7 +1053,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     <span
                       className="absolute top-2 right-2 px-2 py-0.5 rounded-md text-xs font-semibold"
                       style={{
-                        background: "rgba(20,22,15,0.75)",
+                        background: "rgba(23, 26, 28,0.75)",
                         color: "#ffffff",
                       }}
                     >
@@ -1190,7 +1189,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                             className="w-full h-full object-cover object-[50%_58%] opacity-90"
                           />
                           <span
-                            className="absolute top-2 left-2 px-2 py-0.5 rounded-full mono text-xs font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
+                            className="absolute top-2 left-2 px-2 py-0.5 rounded-md mono text-xs font-semibold bg-[rgba(10,13,9,0.78)] text-white"
                             style={{ border: "1px solid rgba(255,255,255,0.18)" }}
                           >
                             Example specimen
@@ -1294,17 +1293,14 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   </p>
                   {batchItems.length > 0 ? (
                     <div className="space-y-1.5 pt-1">
-                      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--spark-surface)" }}>
+                      <div className="spark-bar">
                         <div
-                          className="h-full rounded-full transition-[width,background-color]"
-                          style={{
-                            width: `${Math.round(
+                          className="transition-[width,background-color]"
+                          style={{ width: `${Math.round(
                               (batchItems.filter((b) => b.status === "done" || b.status === "error").length /
                                 batchItems.length) *
                                 100,
-                            )}%`,
-                            background: "var(--spark-lime)",
-                          }}
+                            )}%` }}
                         />
                       </div>
                       <div className="flex flex-wrap gap-1.5">

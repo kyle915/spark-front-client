@@ -154,8 +154,8 @@ const WorkbenchLoadingSkeleton: React.FC<{ label?: string }> = ({
           <div className="skeleton-block h-3.5 w-3/4 rounded" />
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <div className="skeleton-block h-7 w-16 rounded-[8px]" />
-          <div className="skeleton-block h-7 w-16 rounded-[8px]" />
+          <div className="skeleton-block h-7 w-16 rounded-md" />
+          <div className="skeleton-block h-7 w-16 rounded-md" />
         </div>
       </div>
     ))}
@@ -381,17 +381,14 @@ const WorkbenchActionDrawer: React.FC<{
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-full p-0.5 border border-spark-border bg-spark-surface">
+        <div className="pill-group">
           {(["rebook", "hold", "restock"] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setActionType(t)}
-              className={
-                actionType === t
-                  ? "px-3 py-1 rounded-full font-semibold transition cursor-pointer bg-spark-lime text-[var(--spark-on-accent)] border border-spark-lime"
-                  : "px-3 py-1 rounded-full font-semibold transition cursor-pointer text-spark-meta bg-transparent border border-transparent hover:text-spark-text"
-              }
+              aria-pressed={actionType === t}
+              className={`pill-btn ${actionType === t ? "on" : ""}`}
             >
               {storeActionLabel(t)}
             </button>
@@ -591,7 +588,7 @@ const WorkbenchRecommendationRow: React.FC<{
           <PreviewDataBadge className="mb-1" />
         ) : null}
         {triaged && triageEntry ? (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium mb-1 bg-spark-surface-2 text-spark-meta border border-spark-border">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium mb-1 bg-spark-surface-2 text-spark-meta border border-spark-border">
             {triageEntry.status === "done" ? "Done" : "Snoozed"}
           </span>
         ) : null}
@@ -621,7 +618,7 @@ const WorkbenchRecommendationRow: React.FC<{
           {!nonStore && item.currentActionType ? (
             <Link
               to="/buyer-report"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold no-underline bg-[var(--spark-ok-bg)] text-[var(--spark-ok-ink)] border border-[var(--spark-ok-border)]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold no-underline bg-[var(--spark-ok-bg)] text-[var(--spark-ok-ink)] border border-[var(--spark-ok-border)]"
             >
               {storeActionLabel(item.currentActionType as StoreActionTypeKind)}{" "}
               · {item.currentActionStatus}
@@ -631,7 +628,7 @@ const WorkbenchRecommendationRow: React.FC<{
               <Link
                 to={newRequestHref}
                 data-testid="action-row-new-request-link"
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-[8px] text-xs font-semibold transition active:scale-[0.98] no-underline bg-spark-lime text-[var(--spark-on-accent)] border border-spark-lime"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-md text-xs font-semibold transition active:scale-[0.98] no-underline bg-spark-lime text-[var(--spark-on-accent)] border border-spark-lime"
               >
                 <span>Open in New Request →</span>
               </Link>
@@ -640,14 +637,14 @@ const WorkbenchRecommendationRow: React.FC<{
                   <button
                     type="button"
                     onClick={() => setOpenAction("rebook")}
-                    className="px-2.5 py-1 rounded-[8px] text-xs font-semibold transition hover:bg-spark-surface-2 active:scale-[0.98] cursor-pointer bg-spark-surface text-spark-text border border-spark-border"
+                    className="px-2.5 py-1 rounded-md text-xs font-semibold transition hover:bg-spark-surface-2 active:scale-[0.98] cursor-pointer bg-spark-surface text-spark-text border border-spark-border"
                   >
                     Rebook
                   </button>
                   <Link
                     to={waveHref}
                     data-testid="action-row-wave-link"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-xs font-semibold transition hover:bg-spark-surface-2 active:scale-[0.98] no-underline bg-spark-surface text-spark-text border border-spark-border"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition hover:bg-spark-surface-2 active:scale-[0.98] no-underline bg-spark-surface text-spark-text border border-spark-border"
                   >
                     <Calendar
                       size={12}
@@ -664,7 +661,7 @@ const WorkbenchRecommendationRow: React.FC<{
                   type="button"
                   data-testid="action-row-restore-btn"
                   onClick={() => onRestore(item.id)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
                 >
                   <RotateCcw size={12} strokeWidth={1.75} aria-hidden="true" />
                   <span>Restore</span>
@@ -674,7 +671,7 @@ const WorkbenchRecommendationRow: React.FC<{
                   type="button"
                   data-testid="action-row-done-btn"
                   onClick={() => onMarkDone(item.id)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition hover:bg-spark-surface-2 hover:text-spark-text active:scale-[0.98] cursor-pointer bg-transparent text-spark-secondary border border-spark-hairline"
                 >
                   <Check size={12} strokeWidth={1.75} aria-hidden="true" />
                   <span>Done</span>
@@ -819,7 +816,7 @@ const ActionRowOverflowMenu: React.FC<{
             closeMenu();
             onSnooze();
           }}
-          className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+          className="w-full text-left px-2.5 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
         >
           <Clock size={12} strokeWidth={1.75} aria-hidden="true" />
           <span>Snooze 7d</span>
@@ -830,7 +827,7 @@ const ActionRowOverflowMenu: React.FC<{
         role="menuitem"
         data-testid="action-row-rmm-email-link"
         onClick={closeMenu}
-        className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 no-underline transition-colors hover:bg-spark-surface-2 text-spark-text"
+        className="w-full text-left px-2.5 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 no-underline transition-colors hover:bg-spark-surface-2 text-spark-text"
       >
         <Mail size={12} strokeWidth={1.75} aria-hidden="true" />
         <span>Draft RMM email</span>
@@ -844,7 +841,7 @@ const ActionRowOverflowMenu: React.FC<{
               closeMenu();
               onOpenAction("hold");
             }}
-            className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+            className="w-full text-left px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
           >
             Hold
           </button>
@@ -855,7 +852,7 @@ const ActionRowOverflowMenu: React.FC<{
               closeMenu();
               onOpenAction("restock");
             }}
-            className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+            className="w-full text-left px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
           >
             Restock check
           </button>
@@ -872,7 +869,7 @@ const ActionRowOverflowMenu: React.FC<{
                   autoGenerate: true,
                 });
               }}
-              className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
+              className="w-full text-left px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors hover:bg-spark-surface-2 text-spark-text bg-transparent border-0"
               title={`Build a 1-click buyer pack for ${retailerBanner}`}
             >
               Buyer pack
@@ -1223,7 +1220,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
               <Link
                 to={bookWaveHref}
                 data-testid="where-next-book-wave-btn"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold no-underline transition hover:opacity-90 active:scale-[0.98] bg-spark-lime text-[var(--spark-on-accent)] border border-spark-lime"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold no-underline transition hover:opacity-90 active:scale-[0.98] bg-spark-lime text-[var(--spark-on-accent)] border border-spark-lime"
               >
                 <Calendar size={12.5} strokeWidth={1.75} aria-hidden="true" />
                 <span>
@@ -1323,7 +1320,7 @@ const WorkbenchInner: React.FC<ClientRecommendedActionsWorkbenchProps> = ({
               type="button"
               data-testid="recommended-actions-triaged-toggle"
               onClick={() => setShowTriaged((prev) => !prev)}
-              className="text-xs font-medium tab-num px-2 py-0.5 rounded-full transition hover:bg-spark-surface-2 hover:text-spark-text cursor-pointer bg-transparent text-spark-meta border border-spark-hairline"
+              className="text-xs font-medium tab-num px-2 py-0.5 rounded-md transition hover:bg-spark-surface-2 hover:text-spark-text cursor-pointer bg-transparent text-spark-meta border border-spark-hairline"
             >
               {triagedCount} done/snoozed · {showTriaged ? "Hide" : "Show"}
             </button>

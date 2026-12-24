@@ -144,34 +144,31 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-lime)",
           }}
         >
-          SMART STAFFING · {eventLabel.toUpperCase()}
+          Smart staffing · {eventLabel}
         </p>
         {needed != null ? (
           <span
             className="mono text-xs"
             style={{
-              letterSpacing: "0.16em",
               color:
                 ratio != null && ratio >= 1
                   ? "var(--spark-lime)"
                   : "rgba(var(--spark-ink-rgb),0.6)",
             }}
           >
-            CONFIRMED {confirmed} / NEEDED {needed}
+            Confirmed {confirmed} / needed {needed}
           </span>
         ) : (
           <span
             className="mono text-xs"
             style={{
-              letterSpacing: "0.16em",
               color: "var(--spark-text-secondary)",
             }}
           >
-            ASSIGNED {assigned} · CONFIRMED {confirmed}
+            Assigned {assigned} · Confirmed {confirmed}
           </span>
         )}
       </div>
@@ -179,17 +176,11 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
       {/* Progress bar — only when we know the target. */}
       {ratio != null && (
         <div
-          className="mb-4 h-1.5 w-full overflow-hidden rounded-full"
-          style={{ background: "rgba(var(--spark-ink-rgb),0.08)" }}
+          className="spark-bar mb-4"
           aria-hidden
         >
           <div
-            className="h-full rounded-full"
-            style={{
-              width: `${Math.round(ratio * 100)}%`,
-              background: "var(--spark-lime)",
-              transition: "width 240ms ease",
-            }}
+            style={{ width: `${Math.round(ratio * 100)}%`, transition: "width 240ms ease" }}
           />
         </div>
       )}
@@ -253,7 +244,6 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
                     <span
                       className="mono text-xs"
                       style={{
-                        letterSpacing: "0.12em",
                         color: "var(--spark-gold)",
                       }}
                       title={`${s.rating} / 5 rating`}
@@ -264,7 +254,6 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
                       <span
                         className="mono text-xs"
                         style={{
-                          letterSpacing: "0.12em",
                           color: "var(--spark-text-meta)",
                         }}
                       >
@@ -275,15 +264,14 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
                       <span
                         className="mono text-xs shrink-0"
                         style={{
-                          letterSpacing: "0.16em",
                           color: "var(--spark-lime)",
                           background: "rgba(var(--spark-accent-rgb),0.10)",
                           border: "1px solid rgba(var(--spark-accent-rgb),0.30)",
                           padding: "1px 6px",
-                          borderRadius: 999,
+                          borderRadius: "var(--spark-radius-control)",
                         }}
                       >
-                        AVAILABLE
+                        Available
                       </span>
                     )}
                   </div>
@@ -292,14 +280,13 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
                   <span
                     className="mono text-xs shrink-0"
                     style={{
-                      letterSpacing: "0.16em",
                       color: s.alreadyAssigned
                         ? "var(--spark-lime)"
                         : "var(--spark-gold)",
                       paddingRight: 4,
                     }}
                   >
-                    {s.alreadyAssigned ? "✓ ASSIGNED" : "✓ INVITED"}
+                    {s.alreadyAssigned ? "✓ Assigned" : "✓ Invited"}
                   </span>
                 )}
               </div>
@@ -310,7 +297,6 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
             <span
               className="mono text-xs"
               style={{
-                letterSpacing: "0.18em",
                 color:
                   selectedCount > 0
                     ? "var(--spark-lime)"
@@ -318,8 +304,8 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
               }}
             >
               {selectedCount === 0
-                ? "TAP ROWS TO SELECT"
-                : `${selectedCount} SELECTED`}
+                ? "Tap rows to select"
+                : `${selectedCount} selected`}
             </span>
             <button
               onClick={inviteSelected}

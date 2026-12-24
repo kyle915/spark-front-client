@@ -458,7 +458,10 @@ export default function ChartBlock({
 
     return (
       <div className="flex items-center gap-1.5 flex-wrap shrink-0 print:hidden">
-        {viewAction ? <div className="max-sm:hidden">{viewAction}</div> : null}
+        {/* A line between two sets of choices, or they read as one. */}
+        {viewAction ? (
+          <div className={`max-sm:hidden ${hasTable && !tableInMenu ? "border-e border-spark-border pe-2.5 me-1" : ""}`}>{viewAction}</div>
+        ) : null}
         {hasTable && !tableInMenu ? (
           <div className="pill-group max-sm:!hidden" role="group" aria-label={`${title} view`}>
             <button
@@ -645,24 +648,7 @@ export default function ChartBlock({
                 </td>
                 {showShare ? (
                   <td className="py-1.5 px-3 text-right tab-num whitespace-nowrap w-[92px]">
-                    <div className="relative inline-flex w-full items-center justify-end px-1.5 py-0.5 rounded-[4px] overflow-hidden">
-                      {sharePct > 0 ? (
-                        <span
-                          aria-hidden
-                          className="pointer-events-none absolute inset-y-0 right-0 rounded-[4px]"
-                          style={{
-                            width: `${Math.min(100, Math.max(4, sharePct))}%`,
-                            background: "rgba(var(--spark-ink-rgb), 0.14)",
-                          }}
-                        />
-                      ) : null}
-                      <span
-                        className="relative z-[1] text-xs font-medium"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                      >
-                        {sharePct.toFixed(1)}%
-                      </span>
-                    </div>
+                    <span className="text-spark-secondary">{sharePct.toFixed(1)}%</span>
                   </td>
                 ) : null}
                 {hasSecondary ? (

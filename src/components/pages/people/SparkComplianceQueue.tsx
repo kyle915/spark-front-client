@@ -288,7 +288,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
             <button
               type="button"
               disabled={!canPrev || busy || scanning}
@@ -376,7 +376,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
             {/* AI Scan section */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="label-mini">AI CREDENTIAL CHECK</span>
+                <span className="label-mini">AI credential check</span>
                 {canAiScan(doc) ? (
                   <button
                     type="button"
@@ -403,7 +403,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
                       className="label-mini font-semibold"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
-                      CONFIDENCE: {ai.confidence}
+                      Confidence: {ai.confidence}
                     </span>
                     {ai.holderNameMatches === true ? (
                       <span className="chip chip-sm chip-lime">Name matches</span>
@@ -467,7 +467,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
                 htmlFor="compliance-preview-expires-on"
                 className="label-mini block"
               >
-                EXPIRES ON
+                Expires on
               </label>
               <input
                 id="compliance-preview-expires-on"
@@ -529,7 +529,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
               style={{ borderTop: "1px solid var(--spark-border)" }}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="label-mini">REJECTION</span>
+                <span className="label-mini">Rejection</span>
                 <button
                   type="button"
                   disabled={busy}
@@ -551,7 +551,7 @@ const CompliancePreviewStudioModal: React.FC<PreviewStudioModalProps> = ({
                           key={preset}
                           type="button"
                           onClick={() => setRejectNote(preset)}
-                          className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition"
+                          className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition"
                           style={{
                             background: active
                               ? "color-mix(in srgb, var(--spark-orange) 16%, transparent)"
@@ -1624,7 +1624,7 @@ const ComplianceQueueInner: React.FC = () => {
                                 className="label-mini font-semibold"
                                 style={{ color: "var(--spark-text-meta)" }}
                               >
-                                AI CHECK ({ai.confidence})
+                                AI check ({ai.confidence})
                               </span>
                               {ai.holderNameMatches === true ? (
                                 <span className="chip chip-sm chip-lime">Name matches</span>
@@ -1791,7 +1791,7 @@ const ComplianceQueueInner: React.FC = () => {
                             key={preset}
                             type="button"
                             onClick={() => setRejectReason(preset)}
-                            className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition"
+                            className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition"
                             style={{
                               background:
                                 rejectReason.trim() === preset

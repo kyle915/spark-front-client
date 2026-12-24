@@ -40,17 +40,17 @@ type TrailPoint = {
 };
 
 const TRAIL_DARK = "#f2f3ee";
-const TRAIL_LIGHT = "#14160f";
+const TRAIL_LIGHT = "#171a1c";
 
 const startPinSvg = (fill: string, ring: string, size = 18): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 28 28" aria-hidden="true" focusable="false">` +
-  `<circle cx="14" cy="14" r="10.5" fill="none" stroke="rgba(20,22,15,0.7)" stroke-width="4.5"/>` +
+  `<circle cx="14" cy="14" r="10.5" fill="none" stroke="rgba(23, 26, 28,0.7)" stroke-width="4.5"/>` +
   `<circle cx="14" cy="14" r="9.5" fill="${fill}" stroke="${ring}" stroke-width="3"/>` +
   `</svg>`;
 
 const endPinSvg = (ring: string, size = 18): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 28 28" aria-hidden="true" focusable="false">` +
-  `<circle cx="14" cy="14" r="10.5" fill="none" stroke="rgba(20,22,15,0.7)" stroke-width="4.5"/>` +
+  `<circle cx="14" cy="14" r="10.5" fill="none" stroke="rgba(23, 26, 28,0.7)" stroke-width="4.5"/>` +
   `<circle cx="14" cy="14" r="9.5" fill="${STATUS_COLOR.unvisited}" stroke="${ring}" stroke-width="3"/>` +
   `<circle cx="14" cy="14" r="3.2" fill="#ffffff"/>` +
   `</svg>`;
@@ -63,19 +63,19 @@ const pingDotSvg = (fill: string, size = 10): string =>
 const DARK_MAP_STYLES = [
   { elementType: "geometry", stylers: [{ color: "#0a0d09" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#0a0d09" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8b8e84" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#1f2418" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#7b8488" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#24292b" }] },
   { featureType: "water", elementType: "geometry", stylers: [{ color: "#050605" }] },
 ];
 
 const LIGHT_MAP_STYLES = [
-  { elementType: "geometry", stylers: [{ color: "#f6f6f2" }] },
+  { elementType: "geometry", stylers: [{ color: "#ffffff" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#ffffff" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#4a4e42" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#434a4e" }] },
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#ffffff" }] },
-  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#dcddd5" }] },
+  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#d5d9da" }] },
   { featureType: "water", elementType: "geometry", stylers: [{ color: "#dfe7ee" }] },
-  { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#eaeee4" }] },
+  { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#eef1f1" }] },
 ];
 
 const fmtTimeLabel = (raw: string): string => {
@@ -227,21 +227,20 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
     <div className="spark-card p-6">
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div>
-          <p
-            className="mono text-xs"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            SHIFT REPLAY
-          </p>
           <h2
-            className="text-lg font-semibold mt-1"
+            className="text-lg font-semibold"
             style={{ color: "var(--spark-text)" }}
           >
             {points.length} ping{points.length === 1 ? "" : "s"} on the ground
           </h2>
+          <p
+            className="mono text-xs mt-1"
+            style={{
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            Shift replay
+          </p>
         </div>
         <div className="flex items-center gap-4 text-xs">
           <div>
@@ -251,13 +250,13 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
             >
               {stats.durationLabel}
             </p>
-            <p className="label-mini">ON-SITE</p>
+            <p className="label-mini">On-site</p>
           </div>
           <div>
             <p className="tab-num font-bold text-base">
               {fmtMeters(stats.distanceM)}
             </p>
-            <p className="label-mini">PATH</p>
+            <p className="label-mini">Path</p>
           </div>
         </div>
       </div>
@@ -280,7 +279,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
               defaultZoom={15}
               internalUsageAttributionIds={SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS}
               styles={(isLight ? LIGHT_MAP_STYLES : DARK_MAP_STYLES) as never}
-              backgroundColor={isLight ? "#f6f6f2" : "#0a0d09"}
+              backgroundColor={isLight ? "#f2f4f4" : "#0a0d09"}
               gestureHandling="greedy"
               onClick={() => setOpenIdx(null)}
               style={{ width: "100%", height: "100%" }}
@@ -361,7 +360,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
                 <div className="space-y-1.5">
                   {activePoint.source ? (
                     <p
-                      className="m-0 text-xs uppercase tracking-[0.08em] mono"
+                      className="m-0 text-xs mono"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {activePoint.source.replace(/_/g, " ")}

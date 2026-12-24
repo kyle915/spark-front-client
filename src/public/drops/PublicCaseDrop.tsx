@@ -18,7 +18,6 @@ import {
   safeButtonAccent,
 } from "@/components/pages/checkin/checkinStyles";
 import PublicDeadLink from "@/public/PublicDeadLink";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   RECEIPT_UPLOAD_PREP,
   prepareImageForUpload,
@@ -91,7 +90,7 @@ export const CaseDropCardView: React.FC<{
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const rawBrandColor = info.brandPrimaryColor || "#2b4c08";
+  const rawBrandColor = info.brandPrimaryColor || "#17683e";
   const ctaBg = safeButtonAccent(rawBrandColor);
   const ctaInk = inkOnAccent(ctaBg);
   const eyebrowInk = inkAccentOnLight(rawBrandColor);
@@ -111,41 +110,40 @@ export const CaseDropCardView: React.FC<{
       data-theme="spark-v2"
       data-spark-mode="light"
       className="min-h-[100dvh] flex items-start justify-center px-4 py-8 sm:py-12"
-      style={{ background: "#f6f6f2", color: "#14160f", colorScheme: "light" }}
+      style={{ background: "#ffffff", color: "#171a1c", colorScheme: "light" }}
     >
       <div
         data-testid="public-case-drop-card"
         className="w-full max-w-md rounded-2xl overflow-hidden shadow-sm"
         style={{
           background: "#ffffff",
-          border: "1px solid #e2e4d8",
+          border: "1px solid #e1e5e6",
         }}
       >
         <div
           className="px-5 py-4 flex items-center justify-between gap-3"
           style={{
-            borderBottom: "1px solid #e2e4d8",
-            background: "#f5f6f0",
+            borderBottom: "1px solid #e1e5e6",
+            background: "#f2f4f4",
           }}
         >
           <div className="space-y-1 min-w-0">
+            <h1 className="text-xl font-bold leading-snug m-0">
+              {info.venueName}
+            </h1>
             <p
-              className="text-xs font-semibold uppercase tracking-[0.14em] m-0"
+              className="text-xs font-semibold m-0 mt-1"
               style={{ color: eyebrowInk }}
             >
               {info.brandName || "Spark"} · Case Drop Delivery
             </p>
-            <h1 className="text-xl font-bold leading-snug m-0">
-              {info.venueName}
-            </h1>
             {locationLine ? (
-              <p className="text-xs flex items-start gap-1.5 m-0 pt-0.5" style={{ color: "#5c6154" }}>
+              <p className="text-xs flex items-start gap-1.5 m-0 pt-0.5" style={{ color: "#5b6469" }}>
                 <MapPin size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{locationLine}</span>
               </p>
             ) : null}
           </div>
-          <SparkIllustration kind="channel-field" size="xs" className="shrink-0" />
         </div>
 
         <div className="p-5 space-y-4">
@@ -153,8 +151,8 @@ export const CaseDropCardView: React.FC<{
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {info.casesCommitted > 0 ? (
               <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold"
-                style={{ background: "#f2f4ec", color: "#14160f" }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-semibold"
+                style={{ background: "#f2f4f4", color: "#171a1c" }}
               >
                 <PackageCheck size={13} aria-hidden="true" />
                 {info.casesCommitted}{" "}
@@ -164,11 +162,11 @@ export const CaseDropCardView: React.FC<{
             {info.productNames.slice(0, 3).map((sku) => (
               <span
                 key={sku}
-                className="px-2.5 py-1 rounded-full font-medium"
+                className="px-2.5 py-1 rounded-md font-medium"
                 style={{
-                  background: "#fafaf7",
-                  border: "1px solid #e2e4d8",
-                  color: "#43473c",
+                  background: "#f8f9f9",
+                  border: "1px solid #e1e5e6",
+                  color: "#434a4e",
                 }}
               >
                 {sku}
@@ -180,7 +178,7 @@ export const CaseDropCardView: React.FC<{
                   href={toSafeExternalHref(info.tracking.trackingUrl) ?? undefined}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold no-underline hover:underline"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold no-underline hover:underline"
                   style={{
                     background: "rgba(31, 95, 168, 0.1)",
                     color: "#1f5fa8",
@@ -196,7 +194,7 @@ export const CaseDropCardView: React.FC<{
                 </a>
               ) : (
                 <span
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium"
                   style={{
                     background: "rgba(31, 95, 168, 0.1)",
                     color: "#1f5fa8",
@@ -214,9 +212,9 @@ export const CaseDropCardView: React.FC<{
               data-testid="case-drop-confirmed-banner"
               className="rounded-xl p-4 space-y-2"
               style={{
-                background: "#ebf3e1",
-                border: "1px solid rgba(43, 76, 8, 0.25)",
-                color: "#2b4c08",
+                background: "#e8f2ec",
+                border: "1px solid rgba(23, 104, 62, 0.25)",
+                color: "#17683e",
               }}
             >
               <div className="flex items-center gap-2 font-bold text-sm">
@@ -246,7 +244,7 @@ export const CaseDropCardView: React.FC<{
                   src={confirmedPhoto}
                   alt="Confirmed box delivery"
                   className="w-full max-h-56 object-cover rounded-lg mt-2"
-                  style={{ border: "1px solid rgba(43, 76, 8, 0.2)" }}
+                  style={{ border: "1px solid rgba(23, 104, 62, 0.2)" }}
                 />
               ) : null}
             </div>
@@ -254,7 +252,7 @@ export const CaseDropCardView: React.FC<{
 
           {/* Photo picker (works both before initial 1-tap confirm and to add a photo right after) */}
           <div className="space-y-2">
-            <p className="text-xs font-semibold m-0" style={{ color: "#3f4438" }}>
+            <p className="text-xs font-semibold m-0" style={{ color: "#434a4e" }}>
               {info.alreadyConfirmed
                 ? confirmedPhoto
                   ? "Update delivery photo (optional)"
@@ -291,9 +289,9 @@ export const CaseDropCardView: React.FC<{
                 onClick={() => cameraInputRef.current?.click()}
                 className="flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-55"
                 style={{
-                  background: "#f5f6f0",
-                  border: "1px solid #d5d8cb",
-                  color: "#14160f",
+                  background: "#f2f4f4",
+                  border: "1px solid #d5d9da",
+                  color: "#171a1c",
                 }}
               >
                 <Camera size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -305,9 +303,9 @@ export const CaseDropCardView: React.FC<{
                 onClick={() => fileInputRef.current?.click()}
                 className="flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-55"
                 style={{
-                  background: "#f5f6f0",
-                  border: "1px solid #d5d8cb",
-                  color: "#14160f",
+                  background: "#f2f4f4",
+                  border: "1px solid #d5d9da",
+                  color: "#171a1c",
                 }}
               >
                 <ImageIcon size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -315,7 +313,7 @@ export const CaseDropCardView: React.FC<{
               </button>
             </div>
             {preparingPhoto ? (
-              <p className="text-xs m-0" style={{ color: "#5c6154" }}>
+              <p className="text-xs m-0" style={{ color: "#5b6469" }}>
                 Preparing photo…
               </p>
             ) : null}
@@ -326,7 +324,7 @@ export const CaseDropCardView: React.FC<{
                     src={photoPreviewUrl}
                     alt="Selected box photo preview"
                     className="w-full max-h-52 object-cover rounded-xl"
-                    style={{ border: "1px solid #e2e4d8" }}
+                    style={{ border: "1px solid #e1e5e6" }}
                   />
                 ) : null}
                 <button
@@ -353,8 +351,8 @@ export const CaseDropCardView: React.FC<{
             <div>
               <label
                 htmlFor="drop-recipient-name"
-                className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1"
-                style={{ color: "#5c6154" }}
+                className="block text-xs font-semibold mb-1"
+                style={{ color: "#5b6469" }}
               >
                 Your name (optional)
               </label>
@@ -367,9 +365,9 @@ export const CaseDropCardView: React.FC<{
                 maxLength={120}
                 className="w-full rounded-xl px-3 py-2.5 text-base"
                 style={{
-                  background: "#fafaf7",
-                  border: "1px solid #d5d8cb",
-                  color: "#14160f",
+                  background: "#f8f9f9",
+                  border: "1px solid #d5d9da",
+                  color: "#171a1c",
                 }}
               />
             </div>
@@ -377,8 +375,8 @@ export const CaseDropCardView: React.FC<{
             <div>
               <label
                 htmlFor="drop-note"
-                className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1"
-                style={{ color: "#5c6154" }}
+                className="block text-xs font-semibold mb-1"
+                style={{ color: "#5b6469" }}
               >
                 Quick note (optional)
               </label>
@@ -388,11 +386,11 @@ export const CaseDropCardView: React.FC<{
                     key={chip}
                     type="button"
                     onClick={() => onNoteChange(chip)}
-                    className="min-h-[44px] px-3 py-2 rounded-full text-xs font-medium cursor-pointer"
+                    className="min-h-[44px] px-3 py-2 rounded-md text-xs font-medium cursor-pointer"
                     style={{
-                      background: note === chip ? "#ebf3e1" : "#f5f6f0",
-                      border: "1px solid #d5d8cb",
-                      color: "#2b4c08",
+                      background: note === chip ? "#e8f2ec" : "#f2f4f4",
+                      border: "1px solid #d5d9da",
+                      color: "#17683e",
                     }}
                   >
                     {chip}
@@ -408,9 +406,9 @@ export const CaseDropCardView: React.FC<{
                 maxLength={500}
                 className="w-full rounded-xl px-3 py-2.5 text-base"
                 style={{
-                  background: "#fafaf7",
-                  border: "1px solid #d5d8cb",
-                  color: "#14160f",
+                  background: "#f8f9f9",
+                  border: "1px solid #d5d9da",
+                  color: "#171a1c",
                 }}
               />
             </div>
@@ -450,7 +448,7 @@ export const CaseDropCardView: React.FC<{
 
           <p
             className="text-xs text-center m-0"
-            style={{ color: "#5f6457" }}
+            style={{ color: "#5b6469" }}
           >
             No account or login needed · Powered by Spark
           </p>
@@ -626,17 +624,17 @@ const PublicCaseDrop: React.FC = () => {
         data-theme="spark-v2"
         data-spark-mode="light"
         className="min-h-[100dvh] flex items-start justify-center px-4 py-8 sm:py-12"
-        style={{ background: "#f6f6f2", color: "#14160f", colorScheme: "light" }}
+        style={{ background: "#ffffff", color: "#171a1c", colorScheme: "light" }}
         aria-busy="true"
         aria-label="Loading delivery card"
       >
         <div
           className="w-full max-w-md rounded-2xl overflow-hidden"
-          style={{ background: "#ffffff", border: "1px solid #e2e4d8" }}
+          style={{ background: "#ffffff", border: "1px solid #e1e5e6" }}
         >
           <div
             className="px-5 py-4 space-y-2"
-            style={{ borderBottom: "1px solid #e2e4d8", background: "#f5f6f0" }}
+            style={{ borderBottom: "1px solid #e1e5e6", background: "#f2f4f4" }}
           >
             <div className="skeleton-block rounded" style={{ height: 11, width: 150 }} />
             <div className="skeleton-block rounded-md" style={{ height: 24, width: "72%" }} />

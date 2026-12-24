@@ -34,8 +34,8 @@ export interface PublicExportMenuProps {
   chevronStrokeWidth?: number;
 }
 
-const DEFAULT_INK = "var(--recap-text, #14160f)";
-const DEFAULT_BORDER = "var(--recap-border, #e2e4d8)";
+const DEFAULT_INK = "var(--recap-text, #171a1c)";
+const DEFAULT_BORDER = "var(--recap-border, #e1e5e6)";
 
 /**
  * Shared dropdown menu shell for public leave-behind export / share actions.
@@ -50,12 +50,12 @@ export function PublicExportMenu({
   triggerAriaLabel,
   triggerTestId,
   menuTestId,
-  triggerClassName = "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap",
+  triggerClassName = "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap",
   triggerStyle,
   containerClassName = "relative sm:hidden",
   menuClassName = "absolute right-0 mt-1.5 rounded-xl p-1.5 z-30 space-y-0.5",
   menuWidthClassName = "w-48",
-  menuShadow = "0 12px 28px rgba(20, 22, 15, 0.12)",
+  menuShadow = "0 12px 28px rgba(23, 26, 28, 0.12)",
   showChevron = true,
   chevronStrokeWidth = 2,
 }: PublicExportMenuProps) {

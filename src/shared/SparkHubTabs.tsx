@@ -136,6 +136,19 @@ export const SparkHubTabs: React.FC<{
     return () => ro.disconnect();
   }, [measure]);
 
+  // On a phone the row is wider than the screen: show the page you are on in it.
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const rows = [navRef.current, ...(boxRef.current?.querySelectorAll("nav") ?? [])];
+    for (const row of rows) {
+      if (!row || !(row.scrollWidth > row.clientWidth)) continue;
+      const current = row.querySelector<HTMLElement>("[aria-current]");
+      if (!current) continue;
+      const { left, width } = current.getBoundingClientRect();
+      row.scrollLeft += left - row.getBoundingClientRect().left - (row.clientWidth - width) / 2;
+    }
+  }, [activeKey, visible]);
+
   if (visible.length <= 1) return null;
 
   const groups = groupHubTabs(visible);
@@ -143,7 +156,7 @@ export const SparkHubTabs: React.FC<{
     const current =
       groups.find((g) => g.tabs.some((t) => t.to === activeKey)) ?? null;
     return (
-      <div className="space-y-2 max-w-full print:hidden">
+      <div ref={boxRef} className="space-y-2 max-w-full print:hidden">
         <nav
           aria-label={ariaLabel}
           className="spark-hub-tabs max-w-full overflow-x-auto spark-scroll-fade"

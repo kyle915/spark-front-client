@@ -129,16 +129,15 @@ export default function BulkCloneModal({
         }}
       >
         <div className="p-5" style={{ borderBottom: "1px solid var(--spark-border)" }}>
+          <h2 className="display text-xl font-bold">Clone to new dates</h2>
           <p
-            className="mono text-xs mb-1"
+            className="mono text-xs mt-1"
             style={{
-              letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
             }}
           >
-            CLONE REQUEST
+            Clone request
           </p>
-          <h2 className="display text-xl font-bold">Clone to new dates</h2>
           <p
             className="text-xs mt-2"
             style={{ color: "var(--spark-text-meta)" }}
@@ -154,11 +153,10 @@ export default function BulkCloneModal({
               <label
                 className="mono text-xs block mb-1.5"
                 style={{
-                  letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
                 }}
               >
-                DATES *
+                Dates *
               </label>
               <textarea
                 value={datesText}
@@ -178,13 +176,10 @@ export default function BulkCloneModal({
               />
               <div
                 className="mono text-xs mt-1 flex items-center gap-2 flex-wrap"
-                style={{
-                  letterSpacing: "0.14em",
-                }}
               >
                 {ok.length > 0 ? (
                   <span style={{ color: "var(--spark-lime)" }}>
-                    {ok.length} VALID
+                    {ok.length} valid
                   </span>
                 ) : (
                   <span style={{ color: "var(--spark-text-meta)" }}>
@@ -193,13 +188,13 @@ export default function BulkCloneModal({
                 )}
                 {bad.length > 0 && (
                   <span style={{ color: "var(--spark-orange)" }}>
-                    · {bad.length} INVALID: {bad.slice(0, 3).join(", ")}
+                    · {bad.length} invalid: {bad.slice(0, 3).join(", ")}
                     {bad.length > 3 ? "…" : ""}
                   </span>
                 )}
                 {overCap && (
                   <span style={{ color: "var(--spark-orange)" }}>
-                    · MAX {MAX_COPIES} PER CLONE
+                    · Max {MAX_COPIES} Per clone
                   </span>
                 )}
               </div>
@@ -229,7 +224,6 @@ export default function BulkCloneModal({
           <span
             className="mono text-xs"
             style={{
-              letterSpacing: "0.18em",
               color:
                 ok.length > 0
                   ? "var(--spark-lime)"
@@ -237,8 +231,8 @@ export default function BulkCloneModal({
             }}
           >
             {ok.length === 0
-              ? "ADD AT LEAST ONE DATE"
-              : `WILL CREATE ${ok.length} REQUEST${ok.length === 1 ? "" : "S"}`}
+              ? "Add at least one date"
+              : `Will create ${ok.length} request${ok.length === 1 ? "" : "s"}`}
           </span>
           <div className="flex items-center gap-2">
             <button

@@ -8,6 +8,7 @@
  * migrated into the backend model.
  */
 
+import { sentenceCase } from "@/utils/sentenceCase";
 import React, { Suspense, useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
@@ -239,21 +240,20 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     <div className="space-y-6 max-w-5xl">
       <div className="flex items-end justify-between flex-wrap gap-3">
         <div>
-          <p
-            className="mono text-xs"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            ACADEMY · MANAGE
-          </p>
           <h1
-            className="display text-4xl font-bold mt-2"
+            className="display text-4xl font-bold"
             style={{ letterSpacing: "-0.04em" }}
           >
             Reference notes library
           </h1>
+          <p
+            className="mono text-xs mt-1"
+            style={{
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            Academy · Manage
+          </p>
           <p
             className="mt-2 text-sm"
             style={{ color: "var(--spark-text-meta)" }}
@@ -337,16 +337,15 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   <span
                     className="mono text-xs"
                     style={{
-                      letterSpacing: "0.16em",
                       color: "var(--spark-lime)",
                     }}
                   >
-                    {m.kind.toUpperCase()}
+                    {sentenceCase(m.kind)}
                   </span>
                   {m.published ? (
-                    <span className="chip chip-lime">PUBLISHED</span>
+                    <span className="chip chip-lime">Published</span>
                   ) : (
-                    <span className="chip chip-muted">DRAFT</span>
+                    <span className="chip chip-muted">Draft</span>
                   )}
                 </div>
                 <p className="font-bold text-sm truncate">{m.title}</p>
@@ -365,7 +364,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                     }`,
                   }}
                 >
-                  {m.published ? "UNPUBLISH" : "PUBLISH"}
+                  {m.published ? "Unpublish" : "Publish"}
                 </button>
                 <button
                   type="button"
@@ -378,7 +377,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  EDIT
+                  Edit
                 </button>
                 <button
                   type="button"
@@ -391,7 +390,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                     border: "1px solid rgba(255,90,42,0.4)",
                   }}
                 >
-                  DELETE
+                  Delete
                 </button>
               </div>
             </div>
@@ -432,11 +431,10 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 <span
                   className="mono text-xs"
                   style={{
-                    letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  TITLE
+                  Title
                 </span>
                 <input
                   type="text"
@@ -456,11 +454,10 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   <span
                     className="mono text-xs"
                     style={{
-                      letterSpacing: "0.16em",
                       color: "var(--spark-text-meta)",
                     }}
                   >
-                    KIND
+                    Kind
                   </span>
                   <select
                     value={draftKind}
@@ -483,7 +480,6 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   <span
                     className="mono text-xs"
                     style={{
-                      letterSpacing: "0.16em",
                       color: "var(--spark-text-meta)",
                     }}
                   >
@@ -508,11 +504,10 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 <span
                   className="mono text-xs"
                   style={{
-                    letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  BODY (MARKDOWN)
+                  Body (markdown)
                 </span>
                 <textarea
                   value={draftBody}
@@ -549,7 +544,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                CANCEL
+                Cancel
               </button>
               <button
                 type="button"
@@ -562,7 +557,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   border: "none",
                 }}
               >
-                {busy ? "SAVING…" : "SAVE"}
+                {busy ? "Saving…" : "Save"}
               </button>
             </div>
           </div>

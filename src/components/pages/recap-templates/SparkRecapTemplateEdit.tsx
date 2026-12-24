@@ -359,7 +359,6 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
   return (
     <div className="space-y-5 w-full max-w-[1440px]">
       <SparkPageHeader
-        eyebrow="Admin · Edit recap template"
         title={`Edit “${template.name}”`}
         support={`Used by the “${template.eventType?.name ?? "selected"}” recap form — changes apply to every recap on it.`}
         action={
@@ -529,25 +528,23 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
             <p
               className="mono text-xs mb-2"
               style={{
-                letterSpacing: "0.18em",
                 color: "var(--spark-text-meta)",
               }}
             >
-              SECTIONS · {sections.length}
+              Sections · {sections.length}
             </p>
             <div className="flex flex-wrap gap-2 mb-3">
               {sections.map((s) => (
                 <span
                   key={s.id}
-                  className="mono text-xs px-2.5 py-1 rounded-full"
+                  className="mono text-xs px-2.5 py-1 rounded-md"
                   style={{
-                    letterSpacing: "0.12em",
                     color: "var(--spark-ok-ink, var(--spark-lime))",
                     background: "rgba(var(--spark-accent-rgb), 0.08)",
                     border: "1px solid rgba(var(--spark-accent-rgb), 0.25)",
                   }}
                 >
-                  {s.name.toUpperCase()}
+                  {s.name}
                 </span>
               ))}
             </div>
@@ -584,11 +581,10 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
                 <p
                   className="mono text-xs"
                   style={{
-                    letterSpacing: "0.18em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  FIELDS · {fields.length}
+                  Fields · {fields.length}
                 </p>
                 <p
                   className="text-xs mt-1 m-0"

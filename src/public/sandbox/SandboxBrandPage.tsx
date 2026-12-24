@@ -53,24 +53,23 @@ import {
 type SandboxTab = "program" | "stores" | "shelf" | "photos" | "studio" | "deck";
 
 const STUDIO_PAPER_MAT_BG: React.CSSProperties = {
-  background:
-    "radial-gradient(circle at 50% 35%, #ffffff 0%, #f5f3ec 72%, #ece9df 100%)",
-  boxShadow: "inset 0 0 0 1px rgba(20, 22, 15, 0.06)",
+  background: "#f2f4f4",
+  boxShadow: "inset 0 0 0 1px rgba(23, 26, 28, 0.06)",
 };
 
 const CARD = {
   background: "#ffffff",
-  border: "1px solid #dcddd5",
+  border: "1px solid #d5d9da",
 } as const;
 const SOFT = {
-  background: "#f1f2ec",
-  border: "1px solid #dcddd5",
+  background: "#f2f4f4",
+  border: "1px solid #d5d9da",
 } as const;
-const INK = { color: "#14160f" } as const;
-const META = { color: "#5c6154" } as const;
+const INK = { color: "#171a1c" } as const;
+const META = { color: "#5b6469" } as const;
 const OK_PILL = {
-  background: "#ebf3e1",
-  color: "#2b4c08",
+  background: "#e8f2ec",
+  color: "#17683e",
   border: "1px solid #c5dca8",
 } as const;
 const WARN_PILL = {
@@ -315,10 +314,10 @@ export const SandboxBrandPage: React.FC = () => {
     return (
       <div
         className="min-h-[100dvh] flex items-center justify-center p-6"
-        style={{ background: "#f6f6f2", color: "#14160f" }}
+        style={{ background: "#ffffff", color: "#171a1c" }}
       >
         <div className="text-center space-y-2">
-          <p className="mono text-xs uppercase tracking-widest" style={META}>
+          <p className="mono text-xs" style={META}>
             Loading Interactive Live Demo…
           </p>
           <p className="display text-lg font-semibold">
@@ -333,7 +332,7 @@ export const SandboxBrandPage: React.FC = () => {
     return (
       <div
         className="min-h-[100dvh] flex items-center justify-center p-6"
-        style={{ background: "#f6f6f2", color: "#14160f" }}
+        style={{ background: "#ffffff", color: "#171a1c" }}
       >
         <div className="rounded-xl p-6 max-w-md w-full space-y-3" style={CARD}>
           <p className="display text-lg font-bold">Live Demo temporarily unavailable</p>
@@ -344,14 +343,14 @@ export const SandboxBrandPage: React.FC = () => {
             <a
               href="/showcase/"
               className="px-4 py-2 rounded-lg text-xs font-semibold no-underline"
-              style={{ background: "#14160f", color: "#ffffff" }}
+              style={{ background: "#171a1c", color: "#ffffff" }}
             >
               ← Back to Showcase
             </a>
             <Link
               to="/onboarding"
               className="px-4 py-2 rounded-lg text-xs font-semibold no-underline"
-              style={{ background: "#f1f2ec", color: "#14160f", border: "1px solid #dcddd5" }}
+              style={{ background: "#f2f4f4", color: "#171a1c", border: "1px solid #d5d9da" }}
             >
               Start Workspace
             </Link>
@@ -362,11 +361,11 @@ export const SandboxBrandPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-[100dvh]" style={{ background: "#f6f6f2", color: "#14160f" }}>
+    <div className="min-h-[100dvh]" style={{ background: "#ffffff", color: "#171a1c" }}>
       {/* Top Sandbox Banner */}
       <div
         className="sticky top-0 z-30 border-b"
-        style={{ background: "#14160f", color: "#f6f6f2", borderColor: "#2a2d22" }}
+        style={{ background: "#171a1c", color: "#ffffff", borderColor: "#23282a" }}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -374,14 +373,14 @@ export const SandboxBrandPage: React.FC = () => {
             <span
               className="px-2 py-0.5 rounded-md text-xs font-medium shrink-0"
               style={{
-                background: "rgba(246, 246, 242, 0.1)",
-                color: "#e6e7df",
-                border: "1px solid rgba(246, 246, 242, 0.16)",
+                background: "rgba(255, 255, 255, 0.1)",
+                color: "#e3e6e7",
+                border: "1px solid rgba(255, 255, 255, 0.16)",
               }}
             >
               Sample workspace
             </span>
-            <span className="text-xs truncate" style={{ color: "#d4d6cc" }}>
+            <span className="text-xs truncate" style={{ color: "#d5d9da" }}>
               Interactive sample workspace:{" "}
               <strong style={{ color: "#ffffff" }}>{payload.brand.name}</strong>{" "}
               · Fictional stores &amp; field data
@@ -393,9 +392,9 @@ export const SandboxBrandPage: React.FC = () => {
               onClick={() => setAskOpen(true)}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               style={{
-                background: "#26291f",
+                background: "#23282a",
                 color: "#ffffff",
-                border: "1px solid #3c4033",
+                border: "1px solid #434a4e",
               }}
             >
               <MessageSquare size={13} strokeWidth={1.65} />
@@ -405,9 +404,9 @@ export const SandboxBrandPage: React.FC = () => {
               href="/showcase/"
               className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 no-underline"
               style={{
-                background: "#26291f",
-                color: "#f6f6f2",
-                border: "1px solid #3c4033",
+                background: "#23282a",
+                color: "#ffffff",
+                border: "1px solid #434a4e",
               }}
             >
               Showcase
@@ -415,7 +414,7 @@ export const SandboxBrandPage: React.FC = () => {
             <Link
               to="/onboarding"
               className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 no-underline"
-              style={{ background: "#f6f6f2", color: "#14160f" }}
+              style={{ background: "#f2f4f4", color: "#171a1c" }}
             >
               Start Workspace
               <ArrowRight size={13} />
@@ -429,16 +428,16 @@ export const SandboxBrandPage: React.FC = () => {
         {/* Brand Workspace Header */}
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
-            <p className="mono text-xs uppercase tracking-wider" style={META}>
-              {payload.brand.category} · {payload.brand.periodStart} →{" "}
-              {payload.brand.periodEnd}
-            </p>
             <h1
               className="display text-2xl sm:text-3xl font-bold"
               style={{ letterSpacing: "-0.03em" }}
             >
               {payload.brand.name}
             </h1>
+            <p className="mono text-xs mt-1" style={META}>
+              {payload.brand.category} · {payload.brand.periodStart} →{" "}
+              {payload.brand.periodEnd}
+            </p>
             <p className="text-xs sm:text-sm" style={META}>
               {payload.brand.tagline}
             </p>
@@ -446,7 +445,7 @@ export const SandboxBrandPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setTab("studio")}
-                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-90"
+                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
                 style={CARD}
               >
                 <span className="inline-flex items-center -space-x-1">
@@ -464,7 +463,7 @@ export const SandboxBrandPage: React.FC = () => {
                 <span>
                   {studioPack.skuPackshots.length} SKU packshots · Table Setup · 16:9 Pitch Cover &amp; Cold-Box Concept
                 </span>
-                <span style={{ color: "#2b4c08" }}>Open Studio →</span>
+                <span style={{ color: "#17683e" }}>Open Studio →</span>
               </button>
             </div>
           </div>
@@ -485,14 +484,14 @@ export const SandboxBrandPage: React.FC = () => {
                   type="button"
                   onClick={() => applySavedView(sv.id)}
                   title={sv.schedule}
-                  className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors"
+                  className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors"
                   style={
                     active
-                      ? { background: "#14160f", color: "#ffffff" }
+                      ? { background: "#171a1c", color: "#ffffff" }
                       : {
                           background: "#ffffff",
-                          color: "#14160f",
-                          border: "1px solid #dcddd5",
+                          color: "#171a1c",
+                          border: "1px solid #d5d9da",
                         }
                   }
                 >
@@ -510,7 +509,7 @@ export const SandboxBrandPage: React.FC = () => {
                   setShelfFilter("all");
                   setStoreQuery("");
                 }}
-                className="px-2 py-1 rounded-full text-xs cursor-pointer"
+                className="px-2 py-1 rounded-md text-xs cursor-pointer"
                 style={META}
               >
                 Reset
@@ -534,11 +533,11 @@ export const SandboxBrandPage: React.FC = () => {
                 className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
                 style={
                   active
-                    ? { background: "#14160f", color: "#ffffff" }
+                    ? { background: "#171a1c", color: "#ffffff" }
                     : {
                         background: "#ffffff",
-                        color: "#3f4437",
-                        border: "1px solid #dcddd5",
+                        color: "#434a4e",
+                        border: "1px solid #d5d9da",
                       }
                 }
               >
@@ -556,7 +555,7 @@ export const SandboxBrandPage: React.FC = () => {
             <section
               aria-label="Program KPI summary"
               className="rounded-xl overflow-hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px"
-              style={{ background: "#dcddd5", border: "1px solid #dcddd5" }}
+              style={{ background: "#d5d9da", border: "1px solid #d5d9da" }}
             >
               {[
                 {
@@ -601,7 +600,7 @@ export const SandboxBrandPage: React.FC = () => {
                   </p>
                   <p
                     className="display text-2xl font-bold tab-num m-0"
-                    style={k.ok ? { color: "#2b4c08" } : INK}
+                    style={k.ok ? { color: "#17683e" } : INK}
                   >
                     {k.value}
                   </p>
@@ -629,7 +628,7 @@ export const SandboxBrandPage: React.FC = () => {
                     type="button"
                     onClick={() => setTab("deck")}
                     className="text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                    style={{ color: "#2b4c08" }}
+                    style={{ color: "#17683e" }}
                   >
                     Open buyer pack <ArrowRight size={13} />
                   </button>
@@ -671,7 +670,7 @@ export const SandboxBrandPage: React.FC = () => {
                   type="button"
                   onClick={() => setAskOpen(true)}
                   className="w-full py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  style={{ background: "#14160f", color: "#ffffff" }}
+                  style={{ background: "#171a1c", color: "#ffffff" }}
                 >
                   <MessageSquare size={13} strokeWidth={1.65} />
                   Ask Spark a question about {payload.brand.name}
@@ -709,7 +708,7 @@ export const SandboxBrandPage: React.FC = () => {
                     type="button"
                     onClick={() => setTab("stores")}
                     className="text-xs font-semibold cursor-pointer"
-                    style={{ color: "#2b4c08" }}
+                    style={{ color: "#17683e" }}
                   >
                     View all doors →
                   </button>
@@ -720,7 +719,7 @@ export const SandboxBrandPage: React.FC = () => {
                   <thead>
                     <tr
                       className="text-left"
-                      style={{ color: "#5c6154", borderBottom: "1px solid #dcddd5" }}
+                      style={{ color: "#5b6469", borderBottom: "1px solid #d5d9da" }}
                     >
                       <th className="py-2 pr-3 font-medium">Store</th>
                       <th className="py-2 px-2 font-medium">Market</th>
@@ -737,7 +736,7 @@ export const SandboxBrandPage: React.FC = () => {
                         key={s.storeKey}
                         onClick={() => setSelectedStore(s)}
                         className="cursor-pointer hover:bg-spark-bg transition-colors"
-                        style={{ borderBottom: "1px solid #ecece6" }}
+                        style={{ borderBottom: "1px solid #f2f4f4" }}
                       >
                         <td className="py-2.5 pr-3 font-semibold">
                           <span className="inline-flex items-center gap-1">
@@ -759,13 +758,13 @@ export const SandboxBrandPage: React.FC = () => {
                         </td>
                         <td
                           className="py-2.5 px-2 text-right tab-num font-semibold"
-                          style={{ color: "#2b4c08" }}
+                          style={{ color: "#17683e" }}
                         >
                           +{s.posLiftPct}%
                         </td>
                         <td className="py-2.5 pl-2 text-right tab-num">
                           <span
-                            className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                            className="px-2 py-0.5 rounded-md text-xs font-semibold"
                             style={s.osaRatePct >= 85 ? OK_PILL : WARN_PILL}
                           >
                             {s.osaRatePct}%
@@ -846,7 +845,7 @@ export const SandboxBrandPage: React.FC = () => {
                         </p>
                       </div>
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold shrink-0"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold shrink-0"
                         style={s.osaRatePct >= 85 ? OK_PILL : WARN_PILL}
                       >
                         OSA {s.osaRatePct}%
@@ -864,7 +863,7 @@ export const SandboxBrandPage: React.FC = () => {
                         <span className="block text-xs" style={META}>
                           POS Lift
                         </span>
-                        <strong className="tab-num" style={{ color: "#2b4c08" }}>
+                        <strong className="tab-num" style={{ color: "#17683e" }}>
                           +{s.posLiftPct}%
                         </strong>
                       </div>
@@ -992,10 +991,10 @@ export const SandboxBrandPage: React.FC = () => {
                       key={id}
                       type="button"
                       onClick={() => setShelfFilter(id)}
-                      className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer"
+                      className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer"
                       style={
                         shelfFilter === id
-                          ? { background: "#14160f", color: "#ffffff" }
+                          ? { background: "#171a1c", color: "#ffffff" }
                           : SOFT
                       }
                     >
@@ -1010,7 +1009,7 @@ export const SandboxBrandPage: React.FC = () => {
                   <thead>
                     <tr
                       className="text-left"
-                      style={{ color: "#5c6154", borderBottom: "1px solid #dcddd5" }}
+                      style={{ color: "#5b6469", borderBottom: "1px solid #d5d9da" }}
                     >
                       <th className="py-2 pr-3 font-medium">Store</th>
                       <th className="py-2 px-2 font-medium">Status</th>
@@ -1031,7 +1030,7 @@ export const SandboxBrandPage: React.FC = () => {
                           key={s.storeKey}
                           onClick={() => setSelectedStore(s)}
                           className="cursor-pointer hover:bg-spark-bg"
-                          style={{ borderBottom: "1px solid #ecece6" }}
+                          style={{ borderBottom: "1px solid #f2f4f4" }}
                         >
                           <td className="py-2.5 pr-3">
                             <p className="font-semibold">{s.storeName}</p>
@@ -1041,7 +1040,7 @@ export const SandboxBrandPage: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-2">
                             <span
-                              className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                              className="px-2 py-0.5 rounded-md text-xs font-semibold"
                               style={
                                 s.latestStatus === "on_shelf"
                                   ? OK_PILL
@@ -1062,7 +1061,7 @@ export const SandboxBrandPage: React.FC = () => {
                           <td className="py-2.5 px-2 tab-num">
                             {drift ? (
                               <span
-                                className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                                className="px-2 py-0.5 rounded-md text-xs font-semibold"
                                 style={drift.isDrift ? WARN_PILL : OK_PILL}
                               >
                                 {drift.deltaPct > 0 ? "+" : ""}
@@ -1076,7 +1075,7 @@ export const SandboxBrandPage: React.FC = () => {
                             <div className="flex flex-wrap gap-1">
                               {s.missingTagVisits > 0 && (
                                 <span
-                                  className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                                  className="px-2 py-0.5 rounded-md text-xs font-semibold"
                                   style={WARN_PILL}
                                 >
                                   Missing tag ({s.missingTagVisits})
@@ -1084,7 +1083,7 @@ export const SandboxBrandPage: React.FC = () => {
                               )}
                               {s.oosGapVisits > 0 && (
                                 <span
-                                  className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                                  className="px-2 py-0.5 rounded-md text-xs font-semibold"
                                   style={WARN_PILL}
                                 >
                                   OOS gap ({s.oosGapVisits})
@@ -1092,7 +1091,7 @@ export const SandboxBrandPage: React.FC = () => {
                               )}
                               {s.competitorPromo && (
                                 <span
-                                  className="px-2 py-0.5 rounded-full text-xs"
+                                  className="px-2 py-0.5 rounded-md text-xs"
                                   style={SOFT}
                                 >
                                   {s.competitorPromo}
@@ -1139,7 +1138,7 @@ export const SandboxBrandPage: React.FC = () => {
                               src={p.photoUrl}
                               alt={`${label} shelf at ${pair.storeName}`}
                               className="w-full rounded-lg border"
-                              style={{ borderColor: "#dcddd5" }}
+                              style={{ borderColor: "#d5d9da" }}
                             />
                             <p className="text-xs tab-num" style={META}>
                               <strong>{label}:</strong> {p.eventDate} ·{" "}
@@ -1186,7 +1185,7 @@ export const SandboxBrandPage: React.FC = () => {
                               {c.mentionCount} mentions
                             </span>
                             <span
-                              className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                              className="px-2 py-0.5 rounded-md text-xs font-semibold"
                               style={{
                                 background: badge.bg,
                                 color: badge.color,
@@ -1205,7 +1204,7 @@ export const SandboxBrandPage: React.FC = () => {
                             type="button"
                             onClick={() => setSelectedStore(storeObj)}
                             className="text-xs font-semibold cursor-pointer"
-                            style={{ color: "#2b4c08" }}
+                            style={{ color: "#17683e" }}
                           >
                             Inspect {storeObj.storeName} →
                           </button>
@@ -1244,10 +1243,10 @@ export const SandboxBrandPage: React.FC = () => {
                     key={k}
                     type="button"
                     onClick={() => setPhotoFilter(k)}
-                    className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer"
+                    className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer"
                     style={
                       photoFilter === k
-                        ? { background: "#14160f", color: "#ffffff" }
+                        ? { background: "#171a1c", color: "#ffffff" }
                         : SOFT
                     }
                   >
@@ -1297,12 +1296,12 @@ export const SandboxBrandPage: React.FC = () => {
             >
               <div className="space-y-1 max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Aperture size={15} strokeWidth={1.65} style={{ color: "#2b4c08" }} />
+                  <Aperture size={15} strokeWidth={1.65} style={{ color: "#17683e" }} />
                   <h2 className="display text-lg font-bold m-0">
                     Brand Visual Studio · Complete Meadowlark Pack
                   </h2>
                   <span
-                    className="px-2 py-0.5 rounded-full text-xs font-semibold mono"
+                    className="px-2 py-0.5 rounded-md text-xs font-semibold mono"
                     style={OK_PILL}
                   >
                     Instant Demo · Pre-Generated
@@ -1321,7 +1320,7 @@ export const SandboxBrandPage: React.FC = () => {
                   disabled={packingVisualZip}
                   onClick={() => void handleDownloadSandboxVisualPack()}
                   className="px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                  style={{ background: "#14160f", color: "#ffffff" }}
+                  style={{ background: "#171a1c", color: "#ffffff" }}
                 >
                   <Download size={14} />
                   {packingVisualZip
@@ -1331,7 +1330,7 @@ export const SandboxBrandPage: React.FC = () => {
                 {visualZipStatus && !packingVisualZip ? (
                   <span
                     className="text-xs font-semibold"
-                    style={{ color: "#2b4c08" }}
+                    style={{ color: "#17683e" }}
                   >
                     {visualZipStatus}
                   </span>
@@ -1357,7 +1356,7 @@ export const SandboxBrandPage: React.FC = () => {
                     </h3>
                   </div>
                   <span
-                    className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                    className="px-2 py-0.5 rounded-md text-xs font-semibold"
                     style={SOFT}
                   >
                     640×640 Transparent PNG
@@ -1376,7 +1375,7 @@ export const SandboxBrandPage: React.FC = () => {
                         className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
                         style={
                           active
-                            ? { background: "#14160f", color: "#ffffff" }
+                            ? { background: "#171a1c", color: "#ffffff" }
                             : SOFT
                         }
                       >
@@ -1390,7 +1389,7 @@ export const SandboxBrandPage: React.FC = () => {
                 {activeStudioSku?.beforeImageUrl ? (
                   <div className="rounded-xl p-3 space-y-2.5" style={SOFT}>
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold" style={{ color: "#2b4c08" }}>
+                      <span className="font-semibold" style={{ color: "#17683e" }}>
                         Drag to compare Phone Photo vs. Transparent Studio Cutout
                       </span>
                       <span className="mono tab-num" style={META}>
@@ -1401,7 +1400,7 @@ export const SandboxBrandPage: React.FC = () => {
                       className="relative aspect-square w-full max-w-[320px] mx-auto rounded-lg overflow-hidden select-none"
                       style={{
                         ...STUDIO_PAPER_MAT_BG,
-                        border: "1px solid #dcddd5",
+                        border: "1px solid #d5d9da",
                       }}
                     >
                       <img
@@ -1427,18 +1426,18 @@ export const SandboxBrandPage: React.FC = () => {
                         className="absolute top-0 bottom-0 w-0.5 pointer-events-none"
                         style={{
                           left: `${studioComparePct}%`,
-                          background: "#14160f",
+                          background: "#171a1c",
                         }}
                       />
                       <span
                         className="absolute top-2 left-2 px-2 py-0.5 rounded text-xs font-semibold"
-                        style={{ background: "rgba(20,22,15,0.78)", color: "#ffffff" }}
+                        style={{ background: "rgba(23, 26, 28,0.78)", color: "#ffffff" }}
                       >
                         Phone Photo
                       </span>
                       <span
                         className="absolute top-2 right-2 px-2 py-0.5 rounded text-xs font-semibold"
-                        style={{ background: "rgba(43,76,8,0.88)", color: "#ffffff" }}
+                        style={{ background: "rgba(23, 104, 62,0.88)", color: "#ffffff" }}
                       >
                         Studio Cutout
                       </span>
@@ -1462,7 +1461,7 @@ export const SandboxBrandPage: React.FC = () => {
                       className="aspect-square w-full max-w-[260px] rounded-lg overflow-hidden flex items-center justify-center p-4"
                       style={{
                         ...STUDIO_PAPER_MAT_BG,
-                        border: "1px solid #dcddd5",
+                        border: "1px solid #d5d9da",
                       }}
                     >
                       <img
@@ -1489,8 +1488,8 @@ export const SandboxBrandPage: React.FC = () => {
                         ...STUDIO_PAPER_MAT_BG,
                         border:
                           activeStudioSku?.id === sku.id
-                            ? "1.5px solid #14160f"
-                            : "1px solid #dcddd5",
+                            ? "1.5px solid #171a1c"
+                            : "1px solid #d5d9da",
                       }}
                     >
                       <img
@@ -1500,7 +1499,7 @@ export const SandboxBrandPage: React.FC = () => {
                       />
                       <span
                         className="block text-xs font-semibold truncate rounded px-1 py-0.5"
-                        style={{ background: "rgba(255,255,255,0.9)", color: "#14160f" }}
+                        style={{ background: "rgba(255,255,255,0.9)", color: "#171a1c" }}
                       >
                         {sku.name.replace(" 12oz", "")}
                       </span>
@@ -1525,7 +1524,7 @@ export const SandboxBrandPage: React.FC = () => {
                     </h3>
                   </div>
                   <span
-                    className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                    className="px-2 py-0.5 rounded-md text-xs font-semibold"
                     style={OK_PILL}
                   >
                     Offline-Cached in Check-In
@@ -1541,7 +1540,7 @@ export const SandboxBrandPage: React.FC = () => {
                     })
                   }
                   className="block w-full rounded-xl overflow-hidden editorial-photo-frame cursor-pointer p-0 bg-transparent"
-                  style={{ borderColor: "#dcddd5" }}
+                  style={{ borderColor: "#d5d9da" }}
                 >
                   <img
                     src={studioPack.idealSetup.imageUrl}
@@ -1554,7 +1553,7 @@ export const SandboxBrandPage: React.FC = () => {
                     <span className="text-xs font-bold">
                       Ambassador Merchandising Blueprint
                     </span>
-                    <span className="text-xs font-semibold" style={{ color: "#2b4c08" }}>
+                    <span className="text-xs font-semibold" style={{ color: "#17683e" }}>
                       Tap photo to zoom
                     </span>
                   </div>
@@ -1586,7 +1585,7 @@ export const SandboxBrandPage: React.FC = () => {
                     type="button"
                     onClick={() => setTab("deck")}
                     className="text-xs font-semibold inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
-                    style={{ color: "#2b4c08" }}
+                    style={{ color: "#17683e" }}
                   >
                     Open buyer pack →
                   </button>
@@ -1601,7 +1600,7 @@ export const SandboxBrandPage: React.FC = () => {
                     })
                   }
                   className="block w-full rounded-xl overflow-hidden editorial-photo-frame cursor-pointer p-0 bg-transparent"
-                  style={{ borderColor: "#dcddd5" }}
+                  style={{ borderColor: "#d5d9da" }}
                 >
                   <img
                     src={studioPack.pitchCover.imageUrl}
@@ -1630,7 +1629,7 @@ export const SandboxBrandPage: React.FC = () => {
                     </h3>
                   </div>
                   <span
-                    className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                    className="px-2 py-0.5 rounded-md text-xs font-semibold"
                     style={SOFT}
                   >
                     12-Facing Brand Block
@@ -1646,7 +1645,7 @@ export const SandboxBrandPage: React.FC = () => {
                     })
                   }
                   className="block w-full rounded-xl overflow-hidden editorial-photo-frame cursor-pointer p-0 bg-transparent"
-                  style={{ borderColor: "#dcddd5" }}
+                  style={{ borderColor: "#d5d9da" }}
                 >
                   <img
                     src={studioPack.shelfConcept.imageUrl}
@@ -1670,12 +1669,12 @@ export const SandboxBrandPage: React.FC = () => {
               style={CARD}
             >
               <div>
-                <p className="text-xs font-medium m-0" style={META}>
-                  Retail buyer pack
-                </p>
-                <h2 className="display text-xl font-bold mt-0.5">
+                <h2 className="display text-xl font-bold">
                   {pitchData.title}
                 </h2>
+                <p className="text-xs font-medium m-0 mt-1" style={META}>
+                  Retail buyer pack
+                </p>
                 <p className="text-xs mt-1" style={META}>
                   Export an editable 16:9 PowerPoint (.pptx) with native KPI
                   scorecards, US footprint choropleth, 4-week POS lift halo, and
@@ -1687,7 +1686,7 @@ export const SandboxBrandPage: React.FC = () => {
                 disabled={downloadingPptx}
                 onClick={() => void handleDownloadPptx()}
                 className="px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                style={{ background: "#14160f", color: "#ffffff" }}
+                style={{ background: "#171a1c", color: "#ffffff" }}
               >
                 <Download size={14} />
                 {downloadingPptx
@@ -1705,7 +1704,7 @@ export const SandboxBrandPage: React.FC = () => {
                 {pitchData.brand?.pitchCoverImageUrl ? (
                   <div
                     className="rounded-lg overflow-hidden border"
-                    style={{ borderColor: "#dcddd5" }}
+                    style={{ borderColor: "#d5d9da" }}
                   >
                     <img
                       src={pitchData.brand.pitchCoverImageUrl}
@@ -1735,7 +1734,7 @@ export const SandboxBrandPage: React.FC = () => {
                     <span className="text-xs block" style={META}>
                       Demo Week Lift
                     </span>
-                    <strong className="display text-xl tab-num" style={{ color: "#2b4c08" }}>
+                    <strong className="display text-xl tab-num" style={{ color: "#17683e" }}>
                       +{pitchData.posHalo?.demoWeekLiftPct}%
                     </strong>
                   </div>
@@ -1743,7 +1742,7 @@ export const SandboxBrandPage: React.FC = () => {
                     <span className="text-xs block" style={META}>
                       Post-Demo Halo
                     </span>
-                    <strong className="display text-xl tab-num" style={{ color: "#2b4c08" }}>
+                    <strong className="display text-xl tab-num" style={{ color: "#17683e" }}>
                       +{pitchData.posHalo?.postDemoHaloPct}%
                     </strong>
                   </div>
@@ -1771,7 +1770,7 @@ export const SandboxBrandPage: React.FC = () => {
                         </p>
                       </div>
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold shrink-0"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold shrink-0"
                         style={OK_PILL}
                       >
                         {w.posCoverageLabel}
@@ -1789,24 +1788,24 @@ export const SandboxBrandPage: React.FC = () => {
       {selectedStore && (
         <div
           className="fixed inset-0 z-50 flex justify-end"
-          style={{ background: "rgba(20, 22, 15, 0.42)" }}
+          style={{ background: "rgba(23, 26, 28, 0.42)" }}
           onClick={() => setSelectedStore(null)}
         >
           <aside
             role="dialog"
             aria-label={`Store profile for ${selectedStore.storeName}`}
             className="w-full max-w-lg h-full overflow-y-auto p-6 space-y-5"
-            style={{ background: "#ffffff", color: "#14160f" }}
+            style={{ background: "#ffffff", color: "#171a1c" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium m-0" style={META}>
-                  StoreSheet · {selectedStore.retailerBanner}
-                </p>
-                <h2 className="display text-xl font-bold mt-0.5">
+                <h2 className="display text-xl font-bold">
                   {selectedStore.storeName}
                 </h2>
+                <p className="text-xs font-medium m-0 mt-1" style={META}>
+                  StoreSheet · {selectedStore.retailerBanner}
+                </p>
                 <p className="text-xs mt-0.5" style={META}>
                   {selectedStore.address}
                 </p>
@@ -1835,7 +1834,7 @@ export const SandboxBrandPage: React.FC = () => {
                 <span className="block text-xs" style={META}>
                   POS Lift
                 </span>
-                <strong className="display text-lg tab-num" style={{ color: "#2b4c08" }}>
+                <strong className="display text-lg tab-num" style={{ color: "#17683e" }}>
                   +{selectedStore.posLiftPct}%
                 </strong>
               </div>
@@ -1894,7 +1893,7 @@ export const SandboxBrandPage: React.FC = () => {
               ))}
             </div>
 
-            <div className="pt-2 border-t flex items-center justify-between gap-2" style={{ borderColor: "#dcddd5" }}>
+            <div className="pt-2 border-t flex items-center justify-between gap-2" style={{ borderColor: "#d5d9da" }}>
               <span className="text-xs" style={META}>
                 Lead SKU: <strong>{selectedStore.topSku}</strong>
               </span>
@@ -1906,7 +1905,7 @@ export const SandboxBrandPage: React.FC = () => {
                   runAskQuestion(`How is ${name} performing on shelf and POS lift?`);
                 }}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                style={{ background: "#14160f", color: "#ffffff" }}
+                style={{ background: "#171a1c", color: "#ffffff" }}
               >
                 <MessageSquare size={12} strokeWidth={1.65} />
                 Ask Spark about this store
@@ -1920,24 +1919,24 @@ export const SandboxBrandPage: React.FC = () => {
       {askOpen && (
         <div
           className="fixed inset-0 z-50 flex justify-end"
-          style={{ background: "rgba(20, 22, 15, 0.42)" }}
+          style={{ background: "rgba(23, 26, 28, 0.42)" }}
           onClick={() => setAskOpen(false)}
         >
           <aside
             role="dialog"
             aria-label="Ask Spark sample brand assistant"
             className="w-full max-w-lg h-full flex flex-col p-6 space-y-4"
-            style={{ background: "#ffffff", color: "#14160f" }}
+            style={{ background: "#ffffff", color: "#171a1c" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="mono text-xs uppercase tracking-wider" style={META}>
-                  Ask Spark · Sandbox Mode
-                </p>
-                <h2 className="display text-xl font-bold mt-0.5">
+                <h2 className="display text-xl font-bold">
                   Ask about {payload.brand.name}
                 </h2>
+                <p className="mono text-xs mt-1" style={META}>
+                  Ask Spark · Sandbox Mode
+                </p>
               </div>
               <button
                 type="button"
@@ -1968,7 +1967,7 @@ export const SandboxBrandPage: React.FC = () => {
               {askHistory.length === 0 ? (
                 <div className="rounded-xl p-4 text-xs space-y-1.5" style={SOFT}>
                   <p className="font-semibold inline-flex items-center gap-1.5">
-                    <CheckCircle2 size={14} style={{ color: "#2b4c08" }} />
+                    <CheckCircle2 size={14} style={{ color: "#17683e" }} />
                     Grounded strictly in approved {payload.brand.name} data
                   </p>
                   <p style={META}>
@@ -1984,7 +1983,7 @@ export const SandboxBrandPage: React.FC = () => {
                     style={SOFT}
                   >
                     <p className="text-xs font-bold">{item.question}</p>
-                    <p className="text-xs font-semibold" style={{ color: "#2b4c08" }}>
+                    <p className="text-xs font-semibold" style={{ color: "#17683e" }}>
                       {item.answer.headline}
                     </p>
                     <ul className="list-disc pl-4 space-y-1 text-xs" style={META}>
@@ -2007,7 +2006,7 @@ export const SandboxBrandPage: React.FC = () => {
                                 setAskOpen(false);
                                 setSelectedStore(st);
                               }}
-                              className="px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer"
+                              className="px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer"
                               style={CARD}
                             >
                               Open {st.storeName} →
@@ -2027,7 +2026,7 @@ export const SandboxBrandPage: React.FC = () => {
                 runAskQuestion(askInput);
               }}
               className="flex items-center gap-2 pt-2 border-t"
-              style={{ borderColor: "#dcddd5" }}
+              style={{ borderColor: "#d5d9da" }}
             >
               <input
                 type="text"
@@ -2040,7 +2039,7 @@ export const SandboxBrandPage: React.FC = () => {
               <button
                 type="submit"
                 className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                style={{ background: "#14160f", color: "#ffffff" }}
+                style={{ background: "#171a1c", color: "#ffffff" }}
               >
                 <Send size={13} />
                 Ask
@@ -2067,22 +2066,22 @@ export const SandboxBrandPage: React.FC = () => {
           aria-label={studioZoomAsset.title}
           onClick={() => setStudioZoomAsset(null)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: "rgba(20, 22, 15, 0.84)" }}
+          style={{ background: "rgba(23, 26, 28, 0.84)" }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-4xl rounded-2xl overflow-hidden"
-            style={{ background: "#ffffff", color: "#14160f" }}
+            style={{ background: "#ffffff", color: "#171a1c" }}
           >
             <div
               className="px-4 py-3 flex items-center justify-between gap-2 border-b"
-              style={{ borderColor: "#dcddd5" }}
+              style={{ borderColor: "#d5d9da" }}
             >
               <strong className="text-sm">{studioZoomAsset.title}</strong>
               <button
                 type="button"
                 onClick={() => setStudioZoomAsset(null)}
-                className="px-3 py-1 rounded-full text-xs font-semibold cursor-pointer"
+                className="px-3 py-1 rounded-md text-xs font-semibold cursor-pointer"
                 style={SOFT}
               >
                 Close
@@ -2092,7 +2091,7 @@ export const SandboxBrandPage: React.FC = () => {
               src={studioZoomAsset.url}
               alt={studioZoomAsset.title}
               className="w-full max-h-[72vh] object-contain block"
-              style={{ background: "#14160f" }}
+              style={{ background: "#171a1c" }}
             />
             <p className="px-4 py-3 text-xs m-0" style={META}>
               {studioZoomAsset.note}

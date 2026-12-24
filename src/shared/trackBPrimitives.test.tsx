@@ -102,7 +102,7 @@ describe("Track B design primitives, dock mapping, and command palette routes", 
         ]}
       />,
     );
-    expect(openHtml).toContain("KEYBOARD SHORTCUTS");
+    expect(openHtml).toContain("Keyboard shortcuts");
     expect(openHtml).toContain("Next item");
     expect(openHtml).toContain("j / ↓");
   });

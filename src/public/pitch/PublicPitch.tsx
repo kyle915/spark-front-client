@@ -28,7 +28,6 @@ import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { PublicPaperAppearanceGuard } from "@/public/PublicPaperAppearanceGuard";
 import { PublicShareHeader } from "@/public/shared/PublicShareHeader";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   SharedPhotoGallerySheet,
   type SharedPhotoGalleryItem,
@@ -68,12 +67,12 @@ import {
   type PitchWinningSku,
 } from "./pitchDeckTypes";
 
-const muted = "var(--recap-muted, #5c6154)";
-const ink = "var(--recap-text, #14160f)";
-const border = "var(--recap-border, #e2e4d8)";
-const okInk = "#2b4c08";
-const okBg = "#ebf3e1";
-const okBorder = "rgba(43, 76, 8, 0.24)";
+const muted = "var(--recap-muted, #5b6469)";
+const ink = "var(--recap-text, #171a1c)";
+const border = "var(--recap-border, #e1e5e6)";
+const okInk = "#17683e";
+const okBg = "#e8f2ec";
+const okBorder = "rgba(23, 104, 62, 0.24)";
 const warnInk = "#a8340f";
 
 function sectionLabel(section: string): string {
@@ -398,9 +397,9 @@ export function PitchSlideFilmstrip({
 
   const navBg = isDarkStage ? "rgba(255, 255, 255, 0.06)" : "#ffffff";
   const navBorder = isDarkStage ? "rgba(255, 255, 255, 0.14)" : border;
-  const primaryText = isDarkStage ? "#f4f5ef" : ink;
-  const secondaryText = isDarkStage ? "rgba(244, 245, 239, 0.72)" : muted;
-  const ctrlBg = isDarkStage ? "rgba(255, 255, 255, 0.1)" : "#f6f6f2";
+  const primaryText = isDarkStage ? "#f2f4f4" : ink;
+  const secondaryText = isDarkStage ? "rgba(242, 244, 244, 0.72)" : muted;
+  const ctrlBg = isDarkStage ? "rgba(255, 255, 255, 0.1)" : "#f2f4f4";
 
   return (
     <nav
@@ -412,7 +411,7 @@ export function PitchSlideFilmstrip({
         border: `1px solid ${navBorder}`,
         boxShadow: isDarkStage
           ? "0 12px 32px rgba(0, 0, 0, 0.45)"
-          : "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
+          : "var(--spark-elev-1, 0 8px 24px rgba(23, 26, 28, 0.08))",
       }}
     >
       <div className="flex items-center justify-between gap-2 px-1">
@@ -443,23 +442,23 @@ export function PitchSlideFilmstrip({
             <button
               type="button"
               onClick={onTogglePresent}
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
               style={{
                 background: presenting
                   ? isDarkStage
-                    ? "#f4f5ef"
-                    : "#14160f"
+                    ? "#f2f4f4"
+                    : "#171a1c"
                   : ctrlBg,
                 color: presenting
                   ? isDarkStage
-                    ? "#0e100c"
+                    ? "#111415"
                     : "#ffffff"
                   : primaryText,
                 border: `1px solid ${
                   presenting
                     ? isDarkStage
-                      ? "#f4f5ef"
-                      : "#14160f"
+                      ? "#f2f4f4"
+                      : "#171a1c"
                     : navBorder
                 }`,
               }}
@@ -517,12 +516,12 @@ export function PitchSlideFilmstrip({
                   border: active
                     ? isDarkStage
                       ? `2px solid ${accentHex}`
-                      : "2px solid #14160f"
-                    : "1px solid #e2e4d8",
+                      : "2px solid #171a1c"
+                    : "1px solid #e1e5e6",
                   boxShadow: active
                     ? isDarkStage
                       ? "0 0 0 2px rgba(255, 255, 255, 0.22)"
-                      : "0 0 0 2px rgba(20, 22, 15, 0.14)"
+                      : "0 0 0 2px rgba(23, 26, 28, 0.14)"
                     : "var(--spark-elev-0, none)",
                 }}
               >
@@ -1059,27 +1058,22 @@ const PublicPitch: React.FC = () => {
                   style={{
                     background: "#ffffff",
                     border: `1px solid ${border}`,
-                    boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
+                    boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(23, 26, 28, 0.08))",
                   }}
                 >
                   <div className="h-1.5 w-full" style={{ background: gateAccent }} />
                   <div className="p-6 sm:p-8 space-y-4">
-                    <SparkIllustration
-                      kind="pitch-folio"
-                      size="md"
-                      className="mx-auto mb-2"
-                    />
-                    <p
-                      className="text-xs font-medium text-center text-recap-muted"
-                    >
-                      {brandDisplayName || "Brand"} · Private Client Dossier
-                    </p>
                     <h1
                       className="editorial-serif text-2xl sm:text-3xl font-medium text-center"
                       style={{ color: ink, letterSpacing: "-0.02em", lineHeight: 1.12 }}
                     >
                       {data.title || "Buyer pack"}
                     </h1>
+                    <p
+                      className="text-xs font-medium text-center text-recap-muted mt-1"
+                    >
+                      {brandDisplayName || "Brand"} · Private Client Dossier
+                    </p>
                     {data.subtitle ? (
                       <p className="text-sm text-center text-recap-muted">
                         {data.subtitle}
@@ -1651,7 +1645,7 @@ const PublicPitch: React.FC = () => {
             : `1px solid ${border}`,
           boxShadow: presenting
             ? "0 24px 64px -16px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08)"
-            : "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
+            : "var(--spark-elev-1, 0 8px 24px rgba(23, 26, 28, 0.08))",
         }}
       >
         <div className="h-1.5 w-full" style={{ background: accentHex }} />
@@ -1663,12 +1657,6 @@ const PublicPitch: React.FC = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                   <div className="lg:col-span-7 space-y-4">
                     <div className="space-y-2.5">
-                      <p
-                        className="text-xs font-medium text-recap-muted"
-                      >
-                        {brandDisplayName || "Brand"} · Buyer pack
-                        {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
-                      </p>
                       <h1
                         className="editorial-serif text-3xl sm:text-4xl font-medium"
                         style={{
@@ -1679,6 +1667,12 @@ const PublicPitch: React.FC = () => {
                       >
                         {data.title || "Buyer pack"}
                       </h1>
+                      <p
+                        className="text-xs font-medium text-recap-muted mt-1"
+                      >
+                        {brandDisplayName || "Brand"} · Buyer pack
+                        {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
+                      </p>
                       {data.subtitle ? (
                         <p className="text-base sm:text-lg text-recap-muted">
                           {data.subtitle}
@@ -1695,7 +1689,7 @@ const PublicPitch: React.FC = () => {
                       <div
                         className="rounded-xl p-4"
                         style={{
-                          background: "#f8f8f4",
+                          background: "#f8f9f9",
                           border: `1px solid ${border}`,
                         }}
                       >
@@ -1712,9 +1706,9 @@ const PublicPitch: React.FC = () => {
                       data-testid="public-pitch-deck-cover-hero"
                       className="aspect-[16/9] w-full rounded-xl overflow-hidden editorial-photo-frame"
                       style={{
-                        background: "#14160f",
+                        background: "#171a1c",
                         border: `1px solid ${border}`,
-                        boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
+                        boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(23, 26, 28, 0.08))",
                       }}
                     >
                       <img
@@ -1734,12 +1728,6 @@ const PublicPitch: React.FC = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                   <div className="lg:col-span-7 space-y-4">
                     <div className="space-y-2.5">
-                      <p
-                        className="text-xs font-medium text-recap-muted"
-                      >
-                        {brandDisplayName || "Brand"} · Buyer pack
-                        {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
-                      </p>
                       <h1
                         className="editorial-serif text-3xl sm:text-5xl font-medium"
                         style={{
@@ -1750,6 +1738,12 @@ const PublicPitch: React.FC = () => {
                       >
                         {data.title || "Buyer pack"}
                       </h1>
+                      <p
+                        className="text-xs font-medium text-recap-muted mt-1"
+                      >
+                        {brandDisplayName || "Brand"} · Buyer pack
+                        {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
+                      </p>
                       {data.subtitle ? (
                         <p className="text-base sm:text-lg text-recap-muted">
                           {data.subtitle}
@@ -1764,7 +1758,7 @@ const PublicPitch: React.FC = () => {
                       <div
                         className="rounded-xl p-5"
                         style={{
-                          background: "#f8f8f4",
+                          background: "#f8f9f9",
                           border: `1px solid ${border}`,
                         }}
                       >
@@ -1783,10 +1777,7 @@ const PublicPitch: React.FC = () => {
                       data-testid="public-pitch-editorial-fallback-cover"
                       className="aspect-[16/10] w-full rounded-xl overflow-hidden flex flex-col justify-between p-5 sm:p-6"
                       style={{
-                        backgroundColor: "#f7f7f2",
-                        backgroundImage:
-                          "linear-gradient(to right, rgba(20, 22, 15, 0.055) 1px, transparent 1px), linear-gradient(to bottom, rgba(20, 22, 15, 0.055) 1px, transparent 1px)",
-                        backgroundSize: "24px 24px",
+                        backgroundColor: "#f2f4f4",
                         border: `1px solid ${border}`,
                       }}
                     >
@@ -1859,7 +1850,7 @@ const PublicPitch: React.FC = () => {
                     key={stat.label}
                     className="rounded-xl p-4"
                     style={{
-                      background: "#fafaf6",
+                      background: "#f8f9f9",
                       border: `1px solid ${border}`,
                     }}
                   >
@@ -1882,18 +1873,18 @@ const PublicPitch: React.FC = () => {
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <p
-                    className="text-xs font-medium text-recap-muted"
-                  >
-                    {brandDisplayName || "Brand"} · {slide.label}
-                    {data.deckType === "post_wave_followup" ? " · Post-Wave Follow-Up" : ""}
-                  </p>
                   <h2
-                    className="display text-2xl font-bold mt-1"
+                    className="display text-2xl font-bold"
                     style={{ color: ink, letterSpacing: "-0.025em" }}
                   >
                     {slide.title}
                   </h2>
+                  <p
+                    className="text-xs font-medium text-recap-muted mt-1"
+                  >
+                    {brandDisplayName || "Brand"} · {slide.label}
+                    {data.deckType === "post_wave_followup" ? " · Post-Wave Follow-Up" : ""}
+                  </p>
                 </div>
                 {slide.id.startsWith("photos-") && photos.length > 0 ? (
                   <button
@@ -2012,7 +2003,7 @@ const PublicPitch: React.FC = () => {
                                       Number(row.samplesDistributed ?? 0),
                                       retailerMaxSamples,
                                     )}
-                                    color="rgba(20, 22, 15, 0.32)"
+                                    color="rgba(23, 26, 28, 0.32)"
                                     kind="retailer-samples"
                                   />
                                 </div>
@@ -2062,7 +2053,7 @@ const PublicPitch: React.FC = () => {
                         <tfoot>
                           <tr
                             className="font-semibold tab-num"
-                            style={{ background: "#f8f8f4", color: ink }}
+                            style={{ background: "#f8f9f9", color: ink }}
                           >
                             <td className="py-2 pr-3">
                               Total ({sortedRetailers.length}{" "}
@@ -2138,7 +2129,7 @@ const PublicPitch: React.FC = () => {
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr
-                            className="border-b border-recap-border text-recap-muted uppercase tracking-wider"
+                            className="border-b border-recap-border text-recap-muted"
                           >
                             <PitchSortTh
                               label="State"
@@ -2204,7 +2195,7 @@ const PublicPitch: React.FC = () => {
                                       st.visits,
                                       footprintMaxVisits,
                                     )}
-                                    color="rgba(20, 22, 15, 0.32)"
+                                    color="rgba(23, 26, 28, 0.32)"
                                     kind="footprint-visits"
                                   />
                                 </div>
@@ -2234,7 +2225,7 @@ const PublicPitch: React.FC = () => {
                           <tfoot>
                             <tr
                               className="font-semibold tab-num"
-                              style={{ background: "#f8f8f4", color: ink }}
+                              style={{ background: "#f8f9f9", color: ink }}
                             >
                               <td className="py-2 pr-2">
                                 Total ({sortedFootprintStates.length})
@@ -2305,7 +2296,7 @@ const PublicPitch: React.FC = () => {
                           className="rounded-xl p-3.5"
                           style={{
                             border: `1px solid ${border}`,
-                            background: "#fafaf6",
+                            background: "#f8f9f9",
                           }}
                         >
                           <p
@@ -2327,7 +2318,7 @@ const PublicPitch: React.FC = () => {
                       className="rounded-xl p-5 space-y-4"
                       style={{
                         border: `1px solid ${border}`,
-                        background: "#fafaf6",
+                        background: "#f8f9f9",
                       }}
                     >
                       <p className="text-xs font-medium text-recap-muted">
@@ -2355,7 +2346,7 @@ const PublicPitch: React.FC = () => {
                                     className="text-xs font-semibold px-1.5 py-0.5 rounded tab-num"
                                     style={{
                                       background:
-                                        w.liftPct >= 0 ? okBg : "#f3f4ef",
+                                        w.liftPct >= 0 ? okBg : "#f2f4f4",
                                       color: w.liftPct >= 0 ? okInk : muted,
                                     }}
                                   >
@@ -2377,7 +2368,7 @@ const PublicPitch: React.FC = () => {
                                     height: pct,
                                     background: isDemoOrPost
                                       ? accentHex
-                                      : "#c8ccbe",
+                                      : "#c5cbcd",
                                   }}
                                 />
                                 <span
@@ -2403,7 +2394,7 @@ const PublicPitch: React.FC = () => {
                       className="rounded-xl p-5 space-y-3"
                       style={{
                         border: `1px solid ${border}`,
-                        background: "#fafaf6",
+                        background: "#f8f9f9",
                       }}
                     >
                       <p className="text-xs font-medium text-recap-muted">
@@ -2450,11 +2441,9 @@ const PublicPitch: React.FC = () => {
                                     </span>
                                   </div>
                                   <div
-                                    className="h-2.5 w-full rounded-full overflow-hidden"
-                                    style={{ background: "#e8eae1" }}
+                                    className="spark-bar w-full"
                                   >
                                     <div
-                                      className="h-full rounded-full"
                                       style={{
                                         width: `${widthPct}%`,
                                         background: accentHex,
@@ -2500,7 +2489,7 @@ const PublicPitch: React.FC = () => {
                         className="rounded-xl p-5 space-y-3"
                         style={{
                           border: `1px solid ${border}`,
-                          background: "#fafaf6",
+                          background: "#f8f9f9",
                         }}
                       >
                         <div className="flex items-baseline justify-between gap-2">
@@ -2517,11 +2506,9 @@ const PublicPitch: React.FC = () => {
                           </span>
                         </div>
                         <div
-                          className="h-3 w-full rounded-full overflow-hidden"
-                          style={{ background: "#e5e7dd" }}
+                          className="spark-bar w-full"
                         >
                           <div
-                            className="h-full rounded-full"
                             style={{
                               width: `${Math.min(100, Math.max(0, meter.pct))}%`,
                               background: meter.ok ? okInk : warnInk,
@@ -2682,9 +2669,9 @@ const PublicPitch: React.FC = () => {
                           <table className="w-full text-xs sm:text-sm border-collapse">
                             <thead>
                               <tr
-                                className="text-left text-xs uppercase tracking-wider"
+                                className="text-left text-xs"
                                 style={{
-                                  background: "#f8f8f4",
+                                  background: "#f8f9f9",
                                   color: muted,
                                   borderBottom: `1px solid ${border}`,
                                 }}
@@ -2781,7 +2768,7 @@ const PublicPitch: React.FC = () => {
                             <tfoot>
                               <tr
                                 className="font-semibold tab-num"
-                                style={{ background: "#f8f8f4", color: ink }}
+                                style={{ background: "#f8f9f9", color: ink }}
                               >
                                 <td className="py-2.5 px-3">Weighted avg / total</td>
                                 <td className="py-2.5 px-3 text-right">
@@ -2835,7 +2822,7 @@ const PublicPitch: React.FC = () => {
                                     key={`${cand.storeName}-${cIdx}`}
                                     type="button"
                                     onClick={() => setMerchPairIdx(cIdx)}
-                                    className="px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer"
+                                    className="px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer"
                                     style={
                                       cIdx === safeIdx
                                         ? {
@@ -2843,7 +2830,7 @@ const PublicPitch: React.FC = () => {
                                             color: "#ffffff",
                                           }
                                         : {
-                                            background: "#f4f5ef",
+                                            background: "#f2f4f4",
                                             color: muted,
                                             border: `1px solid ${border}`,
                                           }
@@ -2878,9 +2865,9 @@ const PublicPitch: React.FC = () => {
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
+                      className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold"
                       style={{
-                        background: "#f4f5ef",
+                        background: "#f2f4f4",
                         color: ink,
                         border: `1px solid ${border}`,
                       }}
@@ -2895,9 +2882,9 @@ const PublicPitch: React.FC = () => {
                     data-testid="public-pitch-shelf-concept-plate"
                     className="aspect-[16/9] w-full rounded-xl overflow-hidden editorial-photo-frame"
                     style={{
-                      background: "#14160f",
+                      background: "#171a1c",
                       border: `1px solid ${border}`,
-                      boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
+                      boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(23, 26, 28, 0.08))",
                     }}
                   >
                     <img
@@ -2910,7 +2897,7 @@ const PublicPitch: React.FC = () => {
                     <div
                       className="rounded-xl p-4"
                       style={{
-                        background: "#fafaf6",
+                        background: "#f8f9f9",
                         border: `1px solid ${border}`,
                       }}
                     >
@@ -2935,7 +2922,7 @@ const PublicPitch: React.FC = () => {
                       className="rounded-xl p-4 space-y-1.5"
                       style={{
                         border: `1px solid ${border}`,
-                        background: "#fafaf6",
+                        background: "#f8f9f9",
                       }}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -2983,7 +2970,7 @@ const PublicPitch: React.FC = () => {
                   <table className="w-full text-sm border-collapse">
                     <thead>
                       <tr
-                        className="text-left text-xs uppercase tracking-wider border-b border-recap-border text-recap-muted"
+                        className="text-left text-xs border-b border-recap-border text-recap-muted"
                       >
                         <PitchSortTh
                           label="SKU"
@@ -3064,7 +3051,7 @@ const PublicPitch: React.FC = () => {
                                   sku.samplesCount,
                                   skuMaxSamples,
                                 )}
-                                color="rgba(20, 22, 15, 0.32)"
+                                color="rgba(23, 26, 28, 0.32)"
                                 kind="sku-samples"
                               />
                             </div>
@@ -3110,7 +3097,7 @@ const PublicPitch: React.FC = () => {
                     <tfoot>
                       <tr
                         className="font-semibold tab-num text-xs sm:text-sm"
-                        style={{ background: "#f8f8f4", color: ink }}
+                        style={{ background: "#f8f9f9", color: ink }}
                       >
                         <td className="py-2.5 pr-3">
                           Total ({sortedWinningSkus.length}{" "}
@@ -3152,7 +3139,7 @@ const PublicPitch: React.FC = () => {
                         type="button"
                         aria-pressed={voiceThemeFilter === null}
                         onClick={() => setVoiceThemeFilter(null)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition"
                         style={
                           voiceThemeFilter === null
                             ? {
@@ -3168,7 +3155,7 @@ const PublicPitch: React.FC = () => {
                         }
                       >
                         <span>All</span>
-                        <span className="tab-num opacity-75">
+                        <span className="tab-num">
                           · {allVoiceQuotes.length}
                         </span>
                       </button>
@@ -3184,7 +3171,7 @@ const PublicPitch: React.FC = () => {
                                 prev === t.label ? null : t.label,
                               )
                             }
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition"
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium cursor-pointer transition"
                             style={
                               active
                                 ? {
@@ -3193,7 +3180,7 @@ const PublicPitch: React.FC = () => {
                                     border: `1px solid ${ink}`,
                                   }
                                 : {
-                                    background: t.section === "liked" ? okBg : "#f4f5ef",
+                                    background: t.section === "liked" ? okBg : "#f2f4f4",
                                     color: t.section === "liked" ? okInk : ink,
                                     border: `1px solid ${
                                       t.section === "liked" ? okBorder : border
@@ -3203,7 +3190,7 @@ const PublicPitch: React.FC = () => {
                           >
                             <span>{t.label}</span>
                             {t.recapCount > 0 ? (
-                              <span className="tab-num opacity-75">
+                              <span className="tab-num">
                                 · {t.recapCount}
                               </span>
                             ) : null}
@@ -3225,7 +3212,7 @@ const PublicPitch: React.FC = () => {
                   {filteredVoiceQuotes.length === 0 ? (
                     <div
                       className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
-                      style={{ background: "#fafaf6", border: `1px solid ${border}` }}
+                      style={{ background: "#f8f9f9", border: `1px solid ${border}` }}
                     >
                       <span className="text-recap-muted">
                         No verbatim quotes tagged to “{voiceThemeFilter}”.
@@ -3246,7 +3233,7 @@ const PublicPitch: React.FC = () => {
                           className="rounded-xl p-4 space-y-2 m-0"
                           style={{
                             border: `1px solid ${border}`,
-                            background: "#fafaf6",
+                            background: "#f8f9f9",
                           }}
                         >
                           <p
@@ -3289,7 +3276,7 @@ const PublicPitch: React.FC = () => {
                         type="button"
                         aria-pressed={photoCategoryFilter === null}
                         onClick={() => setPhotoCategoryFilter(null)}
-                        className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                        className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition"
                         style={
                           photoCategoryFilter === null
                             ? {
@@ -3318,7 +3305,7 @@ const PublicPitch: React.FC = () => {
                                 prev === pill.label ? null : pill.label,
                               )
                             }
-                            className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition tab-num"
+                            className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition tab-num"
                             style={
                               active
                                 ? {
@@ -3327,7 +3314,7 @@ const PublicPitch: React.FC = () => {
                                     border: `1px solid ${ink}`,
                                   }
                                 : {
-                                    background: "#f4f5ef",
+                                    background: "#f2f4f4",
                                     color: ink,
                                     border: `1px solid ${border}`,
                                   }
@@ -3357,7 +3344,7 @@ const PublicPitch: React.FC = () => {
                         <div
                           className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
                           style={{
-                            background: "#fafaf6",
+                            background: "#f8f9f9",
                             border: `1px solid ${border}`,
                           }}
                         >
@@ -3501,9 +3488,9 @@ const PublicPitch: React.FC = () => {
                 onClick={() => void handleDownloadPptx()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap"
                 style={{
-                  background: "#14160f",
+                  background: "#171a1c",
                   color: "#ffffff",
-                  border: "1px solid #14160f",
+                  border: "1px solid #171a1c",
                 }}
               >
                 <Download size={13.5} strokeWidth={1.75} aria-hidden />
@@ -3537,7 +3524,7 @@ const PublicPitch: React.FC = () => {
                     style={{
                       background: "#ffffff",
                       border: `1px solid ${border}`,
-                      boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(20, 22, 15, 0.1))",
+                      boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(23, 26, 28, 0.1))",
                     }}
                   >
                     <button
@@ -3725,7 +3712,7 @@ const PublicPitch: React.FC = () => {
                         prev === item.id ? null : item.id,
                       )
                     }
-                    className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                    className="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition"
                     style={
                       active
                         ? {
@@ -3734,7 +3721,7 @@ const PublicPitch: React.FC = () => {
                             border: `1px solid ${ink}`,
                           }
                         : {
-                            background: "#f8f8f4",
+                            background: "#f8f9f9",
                             color: ink,
                             border: `1px solid ${border}`,
                           }
@@ -3796,7 +3783,7 @@ const PublicPitch: React.FC = () => {
             style={{
               background: "#ffffff",
               border: `1px solid ${border}`,
-              boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
+              boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(23, 26, 28, 0.08))",
             }}
           >
             <div className="h-1.5 w-full" style={{ background: accentHex }} />
@@ -3805,7 +3792,7 @@ const PublicPitch: React.FC = () => {
                 data-testid="public-pitch-hero-cover"
                 className="relative w-full aspect-[16/9] max-h-[340px] print:max-h-56 overflow-hidden editorial-photo-frame"
                 style={{
-                  background: "#14160f",
+                  background: "#171a1c",
                   borderBottom: `1px solid ${border}`,
                 }}
               >
@@ -3839,7 +3826,7 @@ const PublicPitch: React.FC = () => {
                     <span
                       className="text-xs font-medium px-2.5 py-1 rounded-md tab-num"
                       style={{
-                        background: "#f4f5ef",
+                        background: "#f2f4f4",
                         color: ink,
                         border: `1px solid ${border}`,
                       }}
@@ -3887,7 +3874,7 @@ const PublicPitch: React.FC = () => {
                       aria-label="US activation footprint summary"
                       className="rounded-xl p-4 sm:p-5 space-y-3 break-inside-avoid spark-print-keep-together"
                       style={{
-                        background: "#fafaf6",
+                        background: "#f8f9f9",
                         border: `1px solid ${border}`,
                       }}
                     >
@@ -3953,9 +3940,9 @@ const PublicPitch: React.FC = () => {
                         <table className="w-full text-xs border-collapse">
                           <thead>
                             <tr
-                              className="text-left text-xs uppercase tracking-wider"
+                              className="text-left text-xs"
                               style={{
-                                background: "#f8f8f4",
+                                background: "#f8f9f9",
                                 color: muted,
                                 borderBottom: `1px solid ${border}`,
                               }}
@@ -4018,7 +4005,7 @@ const PublicPitch: React.FC = () => {
                                         st.visits,
                                         footprintMaxVisits,
                                       )}
-                                      color="rgba(20, 22, 15, 0.32)"
+                                      color="rgba(23, 26, 28, 0.32)"
                                       kind="readout-state-visits"
                                     />
                                   </div>
@@ -4047,7 +4034,7 @@ const PublicPitch: React.FC = () => {
                           <tfoot>
                             <tr
                               className="font-semibold tab-num"
-                              style={{ background: "#f8f8f4", color: ink }}
+                              style={{ background: "#f8f9f9", color: ink }}
                             >
                               <td className="py-2 px-3">
                                 Total ({sortedFootprintStates.length}{" "}
@@ -4095,7 +4082,7 @@ const PublicPitch: React.FC = () => {
                             : ""
                         }`}
                         style={{
-                          background: "#fafaf6",
+                          background: "#f8f9f9",
                           border: `1px solid ${border}`,
                         }}
                       >
@@ -4167,7 +4154,7 @@ const PublicPitch: React.FC = () => {
                                   w.avgUnits,
                                   haloMaxAvgUnits,
                                 )}
-                                color={w.offset >= 0 ? accentHex : "#c8ccbe"}
+                                color={w.offset >= 0 ? accentHex : "#c5cbcd"}
                                 kind="readout-halo-week"
                               />
                               {w.offset >= 0 && w.liftPct != null ? (
@@ -4190,7 +4177,7 @@ const PublicPitch: React.FC = () => {
                             : ""
                         }`}
                         style={{
-                          background: "#fafaf6",
+                          background: "#f8f9f9",
                           border: `1px solid ${border}`,
                         }}
                       >
@@ -4231,11 +4218,9 @@ const PublicPitch: React.FC = () => {
                                 </span>
                               </div>
                               <div
-                                className="h-2 rounded-full overflow-hidden"
-                                style={{ background: "#e5e7dd" }}
+                                className="spark-bar w-full"
                               >
                                 <div
-                                  className="h-full rounded-full"
                                   style={{
                                     width: `${Math.min(100, Math.max(0, m.pct))}%`,
                                     background: m.ok ? okInk : warnInk,
@@ -4299,9 +4284,9 @@ const PublicPitch: React.FC = () => {
                     <table className="w-full text-sm border-collapse">
                       <thead>
                         <tr
-                          className="text-left text-xs uppercase tracking-wider"
+                          className="text-left text-xs"
                           style={{
-                            background: "#f8f8f4",
+                            background: "#f8f9f9",
                             color: muted,
                             borderBottom: `1px solid ${border}`,
                           }}
@@ -4376,7 +4361,7 @@ const PublicPitch: React.FC = () => {
                                     Number(row.samplesDistributed ?? 0),
                                     retailerMaxSamples,
                                   )}
-                                  color="rgba(20, 22, 15, 0.32)"
+                                  color="rgba(23, 26, 28, 0.32)"
                                   kind="readout-retailer-samples"
                                 />
                               </div>
@@ -4424,7 +4409,7 @@ const PublicPitch: React.FC = () => {
                       <tfoot>
                         <tr
                           className="font-semibold tab-num"
-                          style={{ background: "#f8f8f4", color: ink }}
+                          style={{ background: "#f8f9f9", color: ink }}
                         >
                           <td className="py-2.5 px-3">
                             Total ({sortedRetailers.length}{" "}
@@ -4495,7 +4480,7 @@ const PublicPitch: React.FC = () => {
                     {data.merchandisingLift.promoTag?.unitsMultiplier != null ? (
                       <div
                         className="rounded-lg p-3.5"
-                        style={{ background: "#fafaf6", border: `1px solid ${border}` }}
+                        style={{ background: "#f8f9f9", border: `1px solid ${border}` }}
                       >
                         <p className="text-xs font-medium m-0 text-recap-muted">
                           Promo-Tag Lift
@@ -4508,7 +4493,7 @@ const PublicPitch: React.FC = () => {
                     {data.merchandisingLift.priceElasticity?.optimalTierLabel ? (
                       <div
                         className="rounded-lg p-3.5"
-                        style={{ background: "#fafaf6", border: `1px solid ${border}` }}
+                        style={{ background: "#f8f9f9", border: `1px solid ${border}` }}
                       >
                         <p className="text-xs font-medium m-0 text-recap-muted">
                           Top Converting Price Tier
@@ -4526,9 +4511,9 @@ const PublicPitch: React.FC = () => {
                       <table className="w-full text-sm border-collapse">
                         <thead>
                           <tr
-                            className="text-left text-xs uppercase tracking-wider"
+                            className="text-left text-xs"
                             style={{
-                              background: "#f8f8f4",
+                              background: "#f8f9f9",
                               color: muted,
                               borderBottom: `1px solid ${border}`,
                             }}
@@ -4624,7 +4609,7 @@ const PublicPitch: React.FC = () => {
                         <tfoot>
                           <tr
                             className="font-semibold tab-num"
-                            style={{ background: "#f8f8f4", color: ink }}
+                            style={{ background: "#f8f9f9", color: ink }}
                           >
                             <td className="py-2.5 px-3">Weighted avg / total</td>
                             <td className="py-2.5 px-3 text-right">
@@ -4672,9 +4657,9 @@ const PublicPitch: React.FC = () => {
                     <table className="w-full text-sm border-collapse">
                       <thead>
                         <tr
-                          className="text-left text-xs uppercase tracking-wider"
+                          className="text-left text-xs"
                           style={{
-                            background: "#f8f8f4",
+                            background: "#f8f9f9",
                             color: muted,
                             borderBottom: `1px solid ${border}`,
                           }}
@@ -4756,7 +4741,7 @@ const PublicPitch: React.FC = () => {
                                     sku.samplesCount,
                                     skuMaxSamples,
                                   )}
-                                  color="rgba(20, 22, 15, 0.32)"
+                                  color="rgba(23, 26, 28, 0.32)"
                                   kind="readout-sku-samples"
                                 />
                               </div>
@@ -4802,7 +4787,7 @@ const PublicPitch: React.FC = () => {
                       <tfoot>
                         <tr
                           className="font-semibold tab-num"
-                          style={{ background: "#f8f8f4", color: ink }}
+                          style={{ background: "#f8f9f9", color: ink }}
                         >
                           <td className="py-2.5 px-3">
                             Total ({sortedWinningSkus.length}{" "}
@@ -4881,7 +4866,7 @@ const PublicPitch: React.FC = () => {
                             className="inline-flex rounded-md p-0.5"
                             style={{
                               border: `1px solid ${border}`,
-                              background: "#fafaf6",
+                              background: "#f8f9f9",
                             }}
                           >
                             <button
@@ -4925,9 +4910,9 @@ const PublicPitch: React.FC = () => {
                           <table className="w-full text-xs border-collapse">
                             <thead>
                               <tr
-                                className="text-left text-xs uppercase tracking-wider"
+                                className="text-left text-xs"
                                 style={{
-                                  background: "#f8f8f4",
+                                  background: "#f8f9f9",
                                   color: muted,
                                   borderBottom: `1px solid ${border}`,
                                 }}
@@ -4993,7 +4978,7 @@ const PublicPitch: React.FC = () => {
                                           Number(row.samplesDistributed ?? 0),
                                           doorMaxSamples,
                                         )}
-                                        color="rgba(20, 22, 15, 0.32)"
+                                        color="rgba(23, 26, 28, 0.32)"
                                         kind="readout-door-samples"
                                       />
                                     </div>
@@ -5026,7 +5011,7 @@ const PublicPitch: React.FC = () => {
                             <tfoot>
                               <tr
                                 className="font-semibold tab-num"
-                                style={{ background: "#f8f8f4", color: ink }}
+                                style={{ background: "#f8f9f9", color: ink }}
                               >
                                 <td className="py-2 px-3">
                                   Total ({filteredSortedDoors.length}{" "}
@@ -5138,7 +5123,7 @@ const PublicPitch: React.FC = () => {
                             type="button"
                             aria-pressed={voiceThemeFilter === null}
                             onClick={() => setVoiceThemeFilter(null)}
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold cursor-pointer transition"
                             style={
                               voiceThemeFilter === null
                                 ? {
@@ -5167,7 +5152,7 @@ const PublicPitch: React.FC = () => {
                                     prev === t.label ? null : t.label,
                                   )
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer transition"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium cursor-pointer transition"
                                 style={
                                   active
                                     ? {
@@ -5177,7 +5162,7 @@ const PublicPitch: React.FC = () => {
                                       }
                                     : {
                                         background:
-                                          t.section === "liked" ? okBg : "#f4f5ef",
+                                          t.section === "liked" ? okBg : "#f2f4f4",
                                         color: t.section === "liked" ? okInk : ink,
                                         border: `1px solid ${
                                           t.section === "liked" ? okBorder : border
@@ -5187,7 +5172,7 @@ const PublicPitch: React.FC = () => {
                               >
                                 <span>{t.label}</span>
                                 {t.recapCount > 0 ? (
-                                  <span className="tab-num opacity-75">
+                                  <span className="tab-num">
                                     · {t.recapCount}
                                   </span>
                                 ) : null}
@@ -5209,7 +5194,7 @@ const PublicPitch: React.FC = () => {
                         <div
                           className="rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                           style={{
-                            background: "#fafaf6",
+                            background: "#f8f9f9",
                             border: `1px solid ${border}`,
                           }}
                         >
@@ -5231,7 +5216,7 @@ const PublicPitch: React.FC = () => {
                               key={`${q.label}-${idx}`}
                               className="rounded-lg px-3.5 py-2.5 m-0"
                               style={{
-                                background: "#fafaf6",
+                                background: "#f8f9f9",
                                 border: `1px solid ${border}`,
                               }}
                             >
@@ -5262,22 +5247,22 @@ const PublicPitch: React.FC = () => {
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
-                      <p
-                        className="text-xs font-medium text-recap-muted"
-                      >
-                        Fixture &amp; Merchandising Concept
-                      </p>
                       <h2
                         className="editorial-serif text-2xl font-medium text-recap-text"
                       >
                         Proposed Shelf &amp; Cold-Box Placement
                       </h2>
+                      <p
+                        className="text-xs font-medium text-recap-muted mt-1"
+                      >
+                        Fixture &amp; Merchandising Concept
+                      </p>
                     </div>
                     {data.brand.shelfConceptFormat ? (
                       <span
-                        className="text-xs font-medium px-2.5 py-0.5 rounded-full"
+                        className="text-xs font-medium px-2.5 py-0.5 rounded-md"
                         style={{
-                          background: "#f4f5ef",
+                          background: "#f2f4f4",
                           color: ink,
                           border: `1px solid ${border}`,
                         }}
@@ -5289,7 +5274,7 @@ const PublicPitch: React.FC = () => {
                   <div
                     className="aspect-[16/9] w-full rounded-xl overflow-hidden editorial-photo-frame"
                     style={{
-                      background: "#14160f",
+                      background: "#171a1c",
                       border: `1px solid ${border}`,
                     }}
                   >
@@ -5348,7 +5333,7 @@ const PublicPitch: React.FC = () => {
                         type="button"
                         aria-pressed={photoCategoryFilter === null}
                         onClick={() => setPhotoCategoryFilter(null)}
-                        className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                        className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition"
                         style={
                           photoCategoryFilter === null
                             ? {
@@ -5377,7 +5362,7 @@ const PublicPitch: React.FC = () => {
                                 prev === pill.label ? null : pill.label,
                               )
                             }
-                            className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition tab-num"
+                            className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition tab-num"
                             style={
                               active
                                 ? {
@@ -5386,7 +5371,7 @@ const PublicPitch: React.FC = () => {
                                     border: `1px solid ${ink}`,
                                   }
                                 : {
-                                    background: "#f4f5ef",
+                                    background: "#f2f4f4",
                                     color: ink,
                                     border: `1px solid ${border}`,
                                   }
@@ -5411,7 +5396,7 @@ const PublicPitch: React.FC = () => {
                     <div
                       className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
                       style={{
-                        background: "#fafaf6",
+                        background: "#f8f9f9",
                         border: `1px solid ${border}`,
                       }}
                     >
@@ -5472,7 +5457,7 @@ const PublicPitch: React.FC = () => {
                                 <span
                                   className="no-print print:hidden absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
                                   style={{
-                                    background: "rgba(20, 22, 15, 0.58)",
+                                    background: "rgba(23, 26, 28, 0.58)",
                                     backdropFilter: "blur(4px)",
                                     WebkitBackdropFilter: "blur(4px)",
                                     color: "#ffffff",
@@ -5593,8 +5578,8 @@ const PublicPitch: React.FC = () => {
               style={
                 presenting
                   ? {
-                      background: "#0e100c",
-                      color: "#f4f5ef",
+                      background: "#111415",
+                      color: "#ffffff",
                     }
                   : undefined
               }
@@ -5613,13 +5598,13 @@ const PublicPitch: React.FC = () => {
                     />
                     <span
                       className="mono text-xs font-semibold tab-num shrink-0"
-                      style={{ color: "#f4f5ef" }}
+                      style={{ color: "#ffffff" }}
                     >
                       {clampedSlide + 1} / {slides.length}
                     </span>
                     <span
                       className="text-xs font-medium truncate"
-                      style={{ color: "rgba(244, 245, 239, 0.72)" }}
+                      style={{ color: "rgba(242, 244, 244, 0.72)" }}
                     >
                       {slides[clampedSlide]?.title || data.title || "Buyer pack"}
                     </span>
@@ -5627,7 +5612,7 @@ const PublicPitch: React.FC = () => {
                   <div className="flex items-center gap-2 shrink-0">
                     <span
                       className="hidden md:inline mono text-xs mr-1"
-                      style={{ color: "rgba(244, 245, 239, 0.56)" }}
+                      style={{ color: "rgba(242, 244, 244, 0.56)" }}
                     >
                       ← / → · Esc
                     </span>
@@ -5642,7 +5627,7 @@ const PublicPitch: React.FC = () => {
                           style={{
                             background: "rgba(255, 255, 255, 0.1)",
                             border: "1px solid rgba(255, 255, 255, 0.16)",
-                            color: "#f4f5ef",
+                            color: "#ffffff",
                           }}
                         >
                           <ChevronLeft size={15} />
@@ -5658,7 +5643,7 @@ const PublicPitch: React.FC = () => {
                           style={{
                             background: "rgba(255, 255, 255, 0.1)",
                             border: "1px solid rgba(255, 255, 255, 0.16)",
-                            color: "#f4f5ef",
+                            color: "#ffffff",
                           }}
                         >
                           <ChevronRight size={15} />
@@ -5668,12 +5653,12 @@ const PublicPitch: React.FC = () => {
                           aria-expanded={projectorFilmstripOpen}
                           aria-controls="pitch-projector-filmstrip"
                           onClick={() => setProjectorFilmstripOpen((v) => !v)}
-                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
+                          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
                           style={{
                             background: projectorFilmstripOpen
                               ? "rgba(255, 255, 255, 0.2)"
                               : "rgba(255, 255, 255, 0.08)",
-                            color: "#f4f5ef",
+                            color: "#ffffff",
                             border: "1px solid rgba(255, 255, 255, 0.18)",
                           }}
                         >
@@ -5687,11 +5672,11 @@ const PublicPitch: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleTogglePresent}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
+                      className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
                       style={{
-                        background: "#f4f5ef",
-                        color: "#0e100c",
-                        border: "1px solid #f4f5ef",
+                        background: "#f2f4f4",
+                        color: "#111415",
+                        border: "1px solid #f2f4f4",
                       }}
                     >
                       <Minimize2 size={12.5} strokeWidth={2} aria-hidden="true" />
@@ -5716,7 +5701,7 @@ const PublicPitch: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleTogglePresent}
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer bg-recap-surface text-recap-text border border-recap-border"
+                    className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer bg-recap-surface text-recap-text border border-recap-border"
                   >
                     <Maximize2 size={12.5} strokeWidth={2} aria-hidden="true" />
                     <span>Present</span>
@@ -5755,11 +5740,11 @@ const PublicPitch: React.FC = () => {
                   role="region"
                   aria-label="Mobile slide controls"
                   data-no-print="true"
-                  className="sm:hidden no-print print:hidden sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-20 rounded-full px-2.5 py-2 flex items-center justify-between gap-2"
+                  className="sm:hidden no-print print:hidden sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-20 rounded-md px-2.5 py-2 flex items-center justify-between gap-2"
                   style={{
                     background: "#ffffff",
                     border: `1px solid ${border}`,
-                    boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(20, 22, 15, 0.1))",
+                    boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(23, 26, 28, 0.1))",
                   }}
                 >
                   <button
@@ -5769,9 +5754,9 @@ const PublicPitch: React.FC = () => {
                       setMobileSlideJumpOpen(false);
                       setActiveSlide((i) => Math.max(0, i - 1));
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold disabled:opacity-35 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold disabled:opacity-35 cursor-pointer"
                     style={{
-                      background: "#f6f6f2",
+                      background: "#f2f4f4",
                       border: `1px solid ${border}`,
                       color: ink,
                     }}
@@ -5787,7 +5772,7 @@ const PublicPitch: React.FC = () => {
                       aria-expanded={mobileSlideJumpOpen}
                       aria-label={`Jump to slide (currently slide ${clampedSlide + 1} of ${slides.length})`}
                       onClick={() => setMobileSlideJumpOpen((v) => !v)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full mono text-xs font-semibold tab-num text-recap-text cursor-pointer transition hover:opacity-80"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md mono text-xs font-semibold tab-num text-recap-text cursor-pointer transition hover:opacity-80"
                       style={{ background: "transparent", border: "none" }}
                     >
                       <span>
@@ -5809,7 +5794,7 @@ const PublicPitch: React.FC = () => {
                         style={{
                           background: "#ffffff",
                           border: `1px solid ${border}`,
-                          boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(20, 22, 15, 0.1))",
+                          boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(23, 26, 28, 0.1))",
                         }}
                       >
                         {slides.map((s, slideIdx) => {
@@ -5826,7 +5811,7 @@ const PublicPitch: React.FC = () => {
                               }}
                               className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition hover:bg-spark-bg cursor-pointer"
                               style={{
-                                background: isCurrent ? "#f4f5ef" : "transparent",
+                                background: isCurrent ? "#f2f4f4" : "transparent",
                                 color: ink,
                                 fontWeight: isCurrent ? 600 : 500,
                               }}
@@ -5859,10 +5844,10 @@ const PublicPitch: React.FC = () => {
                       setMobileSlideJumpOpen(false);
                       setActiveSlide((i) => Math.min(slides.length - 1, i + 1));
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold disabled:opacity-35 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold disabled:opacity-35 cursor-pointer"
                     style={{
-                      background: "#14160f",
-                      border: "1px solid #14160f",
+                      background: "#171a1c",
+                      border: "1px solid #171a1c",
                       color: "#ffffff",
                     }}
                   >

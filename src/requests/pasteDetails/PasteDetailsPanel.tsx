@@ -101,7 +101,7 @@ function DraftSummary({
             {draft.couldNotRead.map((label) => (
               <li
                 key={label}
-                className="inline-flex items-center rounded-full text-[13px] px-3 py-1"
+                className="inline-flex items-center rounded-md text-[13px] px-3 py-1"
                 style={{ border: "1px solid var(--spark-border)", ...flag }}
               >
                 {label}

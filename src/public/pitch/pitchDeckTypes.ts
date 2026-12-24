@@ -391,7 +391,7 @@ export function resolveDeckAccentHex(data: PitchPayload): string {
       return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
     }
   }
-  return "#14160F";
+  return "#171a1c";
 }
 
 const SLIDE_CONFIG_ALIAS_MAP: Record<string, string> = {

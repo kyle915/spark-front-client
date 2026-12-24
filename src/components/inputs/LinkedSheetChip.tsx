@@ -40,9 +40,9 @@ const Inner: React.FC<Props> = ({
       rel="noopener noreferrer"
       className={cls}
       style={{
-        background: "rgba(95,184,239,0.10)",
-        color: "var(--spark-sky)",
-        border: "1px solid rgba(95,184,239,0.35)",
+        background: "var(--spark-surface)",
+        color: "var(--spark-text)",
+        border: "1px solid var(--spark-border)",
         textDecoration: "none",
       }}
       title={title}

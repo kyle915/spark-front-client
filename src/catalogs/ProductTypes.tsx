@@ -70,7 +70,6 @@ const ProductTypeForm = ({
       </div>
 
       <SparkPageHeader
-        eyebrow="Catalogs"
         title={isEdit ? "Edit Product Type" : "Create Product Type"}
         support={
           isEdit
@@ -201,7 +200,7 @@ export function ProductTypesPage() {
             aria-hidden="true"
           />
           <input
-            className="spark-input text-xs rounded-[8px] pl-8 pr-3 py-2 w-full"
+            className="spark-input text-xs rounded-md pl-8 pr-3 py-2 w-full"
             placeholder="Search product types…"
             value={rawQ}
             onChange={(e) => {
@@ -245,7 +244,6 @@ export const ProductTypesList = () => {
   return (
     <Layout>
       <SparkPageHeader
-        eyebrow="Catalogs"
         title="Product Types"
         support="Manage and organize SKU categories for this workspace."
         className="mb-4"

@@ -363,8 +363,8 @@ const PlanScheduleSkeleton: React.FC = () => (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <div className="spark-skeleton skeleton-block h-8 w-44 rounded-lg" />
-        <div className="spark-skeleton skeleton-block h-8 w-24 rounded-full" />
-        <div className="spark-skeleton skeleton-block h-8 w-24 rounded-full" />
+        <div className="spark-skeleton skeleton-block h-8 w-24 rounded-md" />
+        <div className="spark-skeleton skeleton-block h-8 w-24 rounded-md" />
       </div>
       <div className="spark-skeleton skeleton-block h-8 w-36 rounded-lg" />
     </div>
@@ -379,7 +379,7 @@ const PlanScheduleSkeleton: React.FC = () => (
             <div className="spark-skeleton skeleton-block h-4 w-56 max-w-full rounded" />
             <div className="spark-skeleton skeleton-block h-3 w-36 rounded" />
           </div>
-          <div className="spark-skeleton skeleton-block h-5 w-20 rounded-full shrink-0" />
+          <div className="spark-skeleton skeleton-block h-5 w-20 rounded-md shrink-0" />
           <div className="spark-skeleton skeleton-block h-4 w-24 rounded shrink-0 hidden sm:block" />
         </div>
       ))}
@@ -479,7 +479,7 @@ const PlanDetailSkeleton: React.FC = () => (
         ))}
       </div>
       <div className="p-5 sm:p-6 space-y-3">
-        <div className="spark-skeleton skeleton-block h-3 w-full rounded-full" />
+        <div className="spark-skeleton skeleton-block h-3 w-full rounded-md" />
         <div className="spark-skeleton skeleton-block h-12 w-full rounded-xl" />
       </div>
     </div>
@@ -1632,14 +1632,14 @@ const PlanScheduleSection: React.FC<{
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Search stops"
               aria-label="Search stops"
-              className="spark-input rounded-[8px] px-3 py-1.5 text-sm w-full sm:w-56"
+              className="spark-input rounded-md px-3 py-1.5 text-sm w-full sm:w-56"
             />
             {PLAN_CHANNEL_ORDER.filter((ch) => channelCounts[ch] > 0).length > 1 ? (
               <select
                 aria-label="Filter by channel"
                 value={channelFilter}
                 onChange={(e) => setChannelFilter(e.target.value as ChannelFilter)}
-                className="spark-input rounded-[8px] px-2.5 py-1.5 text-sm max-sm:flex-1"
+                className="spark-input rounded-md px-2.5 py-1.5 text-sm max-sm:flex-1"
               >
                 <option value="all">All channels</option>
                 {PLAN_CHANNEL_ORDER.filter((ch) => channelCounts[ch] > 0).map((ch) => (
@@ -1653,7 +1653,7 @@ const PlanScheduleSection: React.FC<{
               aria-label="Filter by stop status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              className="spark-input rounded-[8px] px-2.5 py-1.5 text-sm max-sm:flex-1"
+              className="spark-input rounded-md px-2.5 py-1.5 text-sm max-sm:flex-1"
             >
               <option value="all">All statuses</option>
               <option value="pending">Pending</option>
@@ -1837,7 +1837,7 @@ const PlanScheduleSection: React.FC<{
                   </button>
                   <div className="flex shrink-0 flex-col items-end gap-2">
                     <span
-                      className="rounded-full px-2 py-0.5 text-xs font-semibold"
+                      className="rounded-md px-2 py-0.5 text-xs font-semibold"
                       style={{ background: badge.bg, color: badge.color }}
                     >
                       {badge.label}
@@ -2106,7 +2106,7 @@ const PlanScheduleSection: React.FC<{
                       ) : null}
                       <td className="px-2 py-3 align-top">
                         <span
-                          className="inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
+                          className="inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap"
                           style={{
                             background: statusBadge.bg,
                             color: statusBadge.color,
@@ -2242,7 +2242,7 @@ const PlanScheduleSection: React.FC<{
               }}
             >
               <span
-                className="block text-xs font-semibold uppercase tracking-[0.06em]"
+                className="block text-xs font-semibold"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 Ignite Brand Ambassadors (BAs)
@@ -2281,7 +2281,7 @@ const PlanScheduleSection: React.FC<{
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="block text-sm">
                 <span
-                  className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
+                  className="block text-xs font-semibold mb-1.5"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Date
@@ -2300,7 +2300,7 @@ const PlanScheduleSection: React.FC<{
                 <>
                   <label className="block text-sm">
                     <span
-                      className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      className="block text-xs font-semibold mb-1.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Shift start
@@ -2314,7 +2314,7 @@ const PlanScheduleSection: React.FC<{
                   </label>
                   <label className="block text-sm">
                     <span
-                      className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      className="block text-xs font-semibold mb-1.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Shift end
@@ -2335,7 +2335,7 @@ const PlanScheduleSection: React.FC<{
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block text-sm">
                     <span
-                      className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      className="block text-xs font-semibold mb-1.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Brand Ambassadors needed
@@ -2352,7 +2352,7 @@ const PlanScheduleSection: React.FC<{
                   </label>
                   <label className="block text-sm">
                     <span
-                      className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      className="block text-xs font-semibold mb-1.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       Load-in / arrival
@@ -2368,7 +2368,7 @@ const PlanScheduleSection: React.FC<{
 
                 <label className="block text-sm">
                   <span
-                    className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
+                    className="block text-xs font-semibold mb-1.5"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     Gear &amp; event assets needed
@@ -2383,7 +2383,7 @@ const PlanScheduleSection: React.FC<{
 
                 <label className="block text-sm">
                   <span
-                    className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
+                    className="block text-xs font-semibold mb-1.5"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
                     BA role, dress code &amp; team details
@@ -2400,7 +2400,7 @@ const PlanScheduleSection: React.FC<{
 
             <label className="block text-sm">
               <span
-                className="block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5"
+                className="block text-xs font-semibold mb-1.5"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 On-site POC
@@ -2443,7 +2443,7 @@ const PlanScheduleSection: React.FC<{
                   style={{
                     background: "#ffffff",
                     border: "1px solid var(--spark-border)",
-                    color: "#14160f",
+                    color: "#171a1c",
                   }}
                 >
                   <Suspense
@@ -2468,13 +2468,13 @@ const PlanScheduleSection: React.FC<{
               <div>
                 <p className="text-sm font-bold m-0">{qrTarget.venue}</p>
                 {qrTarget.cases > 0 ? (
-                  <p className="text-xs m-0 mt-0.5" style={{ color: "#5c6154" }}>
+                  <p className="text-xs m-0 mt-0.5" style={{ color: "#5b6469" }}>
                     {qrTarget.cases}{" "}
                     {qrTarget.cases === 1 ? "case" : "cases"} · Scan to confirm
                     delivery
                   </p>
                 ) : (
-                  <p className="text-xs m-0 mt-0.5" style={{ color: "#5c6154" }}>
+                  <p className="text-xs m-0 mt-0.5" style={{ color: "#5b6469" }}>
                     Scan on arrival to confirm box received
                   </p>
                 )}
@@ -3247,7 +3247,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 value={stageKey}
                 disabled={updatingStage}
                 onChange={(e) => handleQuickStageChange(e.target.value as PlanStageKey)}
-                className="spark-input rounded-[8px] px-2.5 py-1 text-sm"
+                className="spark-input rounded-md px-2.5 py-1 text-sm"
               >
                 {STAGE_ORDER.map((stage) => (
                   <option key={stage} value={stage}>

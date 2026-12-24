@@ -731,12 +731,12 @@ const PortfolioInner: React.FC<{
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search plans, retailers, products"
           aria-label="Search plans"
-          className="spark-input rounded-[8px] px-3 py-1.5 text-sm w-full sm:w-64"
+          className="spark-input rounded-md px-3 py-1.5 text-sm w-full sm:w-64"
         />
         <select
           value={channelFilter}
           onChange={(e) => setChannelFilter(e.target.value as ChannelFilter)}
-          className="spark-input rounded-[8px] px-2.5 py-1.5 text-sm max-sm:flex-1"
+          className="spark-input rounded-md px-2.5 py-1.5 text-sm max-sm:flex-1"
           aria-label="Filter by channel"
           data-testid="plans-channel-filter"
         >
@@ -750,7 +750,7 @@ const PortfolioInner: React.FC<{
         <select
           value={windowFilter}
           onChange={(e) => setWindowFilter(e.target.value as WindowFilter)}
-          className="spark-input rounded-[8px] px-2.5 py-1.5 text-sm max-sm:flex-1"
+          className="spark-input rounded-md px-2.5 py-1.5 text-sm max-sm:flex-1"
           aria-label="Filter by dates"
         >
           <option value="all">All dates</option>

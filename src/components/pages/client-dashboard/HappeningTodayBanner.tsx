@@ -50,7 +50,7 @@ const TodayCompletionChip: React.FC<{
   return (
     <span
       data-testid="client-today-completion-chip"
-      className="text-xs font-medium tab-num px-2 py-0.5 rounded-full"
+      className="text-xs font-medium tab-num px-2 py-0.5 rounded-md"
       style={{
         background: "var(--spark-surface-2)",
         color: "var(--spark-text-secondary)",
@@ -171,7 +171,7 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
           <span className="spark-live-clock-dot" aria-hidden="true" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--spark-ok-ink,var(--spark-text))]">
+              <span className="text-xs font-semibold text-[var(--spark-ok-ink,var(--spark-text))]">
                 Happening today
               </span>
               <span

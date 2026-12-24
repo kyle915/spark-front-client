@@ -19,9 +19,7 @@ import type { TalentPoolsAndNotesMutationsDeleteReviewMutation as DeleteReviewTy
 const labelMini: React.CSSProperties = {
   fontFamily: "var(--font-mono, monospace)",
   fontSize: 12,
-  letterSpacing: "0.16em",
   color: "var(--spark-text-meta)",
-  textTransform: "uppercase",
 };
 
 export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
@@ -162,7 +160,7 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
       {/* Internal Ops Notes */}
       <div className="space-y-2">
         <p style={labelMini} className="inline-flex items-center gap-1.5">
-          <FileText size={12} /> INTERNAL OPS NOTES · {notes.length}
+          <FileText size={12} /> Internal ops notes · {notes.length}
         </p>
         <form onSubmit={handleAddNote} className="flex items-center gap-2">
           <input
@@ -222,7 +220,7 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
       {/* Post-Shift Reviews */}
       <div className="space-y-2">
         <p style={labelMini} className="inline-flex items-center gap-1.5">
-          <Star size={12} /> POST-SHIFT REVIEWS · {reviews.length}
+          <Star size={12} /> Post-shift reviews · {reviews.length}
         </p>
         <form onSubmit={handleAddReview} className="flex flex-wrap items-center gap-2">
           <select

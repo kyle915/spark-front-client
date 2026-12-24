@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useInRouterContext, useNavigate } from "react-router";
+import { TrendingDown, TrendingUp } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { TenantActivationBreakdownQuery } from "@/api/queries/TenantActivationBreakdownQuery";
 import type { TenantActivationBreakdownQuery as TenantActivationBreakdownQueryType } from "@api/queries/__generated__/TenantActivationBreakdownQuery.graphql";
@@ -36,8 +37,19 @@ import {
   type SkuRow,
 } from "@/components/insights/programPulseCopy";
 import { conversionBasePhrase } from "@/components/charts/programPerformanceHelpers";
+import {
+  CHANGE_SHARE_NOTE,
+  driverFacts,
+  driverGroups,
+  driverShare,
+  driverValues,
+  formatDriverDelta,
+  signedFigure,
+  type ChangeDriverItem,
+} from "@/components/insights/whatChangedDrivers";
 import { useFoldNumber } from "@/shared/foldOnPhone";
 import { RetryOnFailure } from "@/shared/RetryOnFailure";
+import SparkInfoTip from "@/shared/SparkInfoTip";
 
 /**
  * Executive Insights strip: conversion (Retail+On-Prem), trial quality,
@@ -142,17 +154,7 @@ type CompareValue = TenantKpiComparisonQueryType["response"]["tenantKpiCompariso
 type MixValue = TenantActivationBreakdownQueryType["response"]["tenantActivationBreakdown"];
 type WhatChangedValue = TenantWhatChangedQueryType["response"]["tenantWhatChanged"];
 
-export type ChangeDriverItem = {
-  readonly dimension: string;
-  readonly key: string;
-  readonly label: string;
-  readonly metric: string;
-  readonly delta: number;
-  readonly priorValue: number;
-  readonly currentValue: number;
-  readonly direction: string;
-  readonly shareOfChangePct?: number | null;
-};
+export type { ChangeDriverItem };
 
 export type WhatChangedPayload = {
   readonly text: string;
@@ -162,23 +164,6 @@ export type WhatChangedPayload = {
   readonly conversionDeltaPts?: number | null;
   readonly drivers: ReadonlyArray<ChangeDriverItem>;
 };
-
-function formatDriverDelta(driver: ChangeDriverItem): string {
-  if (driver.metric === "conversion") {
-    const sign = driver.delta > 0 ? "+" : "";
-    return `${sign}${driver.delta.toFixed(1)} pts`;
-  }
-  const rounded = Math.round(driver.delta);
-  const sign = rounded > 0 ? "+" : "";
-  return `${sign}${rounded.toLocaleString("en-US")} sampled`;
-}
-
-function driverDimensionTag(dimension: string): string {
-  if (dimension === "state") return "State";
-  if (dimension === "chain") return "Retailer";
-  if (dimension === "sku") return "Product";
-  return dimension;
-}
 
 type DriverFilters = {
   onCrossFilterChain?: (chain: string) => void;
@@ -193,25 +178,14 @@ function driverHasAction(driver: ChangeDriverItem, filters: DriverFilters): bool
 }
 
 function driverChipTooltip(driver: ChangeDriverItem, hasAction: boolean): string {
-  const unit = driver.metric === "conversion" ? "%" : "";
-  const prior =
-    driver.metric === "conversion"
-      ? `${driver.priorValue.toFixed(1)}${unit}`
-      : Math.round(driver.priorValue).toLocaleString("en-US");
-  const curr =
-    driver.metric === "conversion"
-      ? `${driver.currentValue.toFixed(1)}${unit}`
-      : Math.round(driver.currentValue).toLocaleString("en-US");
+  const { prior, current } = driverValues(driver);
   const action = !hasAction
     ? ""
     : driver.dimension === "sku"
       ? ` · Click to inspect ${driver.label} on SKU Scorecard`
       : ` · Click to filter report by ${driver.label}`;
-  const share =
-    typeof driver.shareOfChangePct === "number" && Number.isFinite(driver.shareOfChangePct)
-      ? ` · ${Math.round(driver.shareOfChangePct)}% of change`
-      : "";
-  return `${prior} → ${curr}${share}${action}`;
+  const share = driverShare(driver);
+  return `${prior} to ${current}${share ? ` · ${share}` : ""}${action}`;
 }
 
 function skuDriverHref(key: string): string {
@@ -220,57 +194,45 @@ function skuDriverHref(key: string): string {
 
 const DriverLedgerRowContent: React.FC<{
   driver: ChangeDriverItem;
-  barPct: number;
+  barPct: number | null;
 }> = ({ driver, barPct }) => (
   <>
-    <span className="flex items-center gap-2 min-w-0">
+    <span className="flex items-baseline justify-between gap-3">
       <span
-        className="text-xs font-medium shrink-0"
-        style={{ color: "var(--spark-text-meta)" }}
-      >
-        {driverDimensionTag(driver.dimension)}
-      </span>
-      {" "}
-      <span
-        className="text-xs font-medium break-words min-w-0"
+        className="text-sm font-medium break-words min-w-0"
         style={{ color: "var(--spark-text)" }}
       >
         {driver.label}
-      </span>
-    </span>
-    {" "}
-    <span className="flex items-center gap-2.5 shrink-0 tab-num">
+      </span>{" "}
       <span
-        aria-hidden="true"
-        className="hidden sm:inline-block w-12 h-1.5 rounded-full overflow-hidden shrink-0"
-        style={{ background: "var(--spark-surface-2)" }}
+        className="inline-flex items-center gap-1 text-sm font-semibold whitespace-nowrap shrink-0 tab-num"
+        style={{ color: driver.delta > 0 ? "var(--spark-better)" : "var(--spark-text-secondary)" }}
       >
-        <span
-          className="block h-full rounded-full"
-          style={{
-            width: `${barPct}%`,
-            background: "rgba(var(--spark-ink-rgb),0.45)",
-          }}
-        />
-      </span>
-      <span
-        className="text-xs font-semibold whitespace-nowrap"
-        style={{ color: "var(--spark-text)" }}
-      >
+        {driver.delta > 0 ? (
+          <TrendingUp size={12} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+        ) : (
+          <TrendingDown size={12} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+        )}
         {formatDriverDelta(driver)}
       </span>
+    </span>{" "}
+    <span
+      className="block text-xs mt-0.5 leading-snug tab-num"
+      style={{ color: "var(--spark-text-meta)" }}
+    >
+      {driverFacts(driver)}
     </span>
+    {barPct === null ? null : (
+      <span aria-hidden="true" className="spark-bar mt-1.5" data-fell={driver.delta < 0 || undefined}>
+        <span style={{ width: `${barPct}%` }} />
+      </span>
+    )}
   </>
 );
 
-type DriverRowProps = DriverFilters & { driver: ChangeDriverItem; barPct: number };
+type DriverRowProps = DriverFilters & { driver: ChangeDriverItem; barPct: number | null };
 
-const DRIVER_ROW_CLASS =
-  "w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[8px] text-left";
-const DRIVER_ROW_STYLE: React.CSSProperties = {
-  background: "transparent",
-  border: "1px solid var(--spark-hairline, var(--spark-border))",
-};
+const DRIVER_ROW_CLASS = "block w-full py-1.5 text-left bg-transparent";
 
 /** A driver row: a button where it leads somewhere, plain text where it does not. */
 const DriverRow: React.FC<DriverRowProps & { openSku: (key: string) => void }> = ({
@@ -286,7 +248,6 @@ const DriverRow: React.FC<DriverRowProps & { openSku: (key: string) => void }> =
     "data-driver-dimension": driver.dimension,
     "data-driver-key": driver.key,
     title: driverChipTooltip(driver, hasAction),
-    style: DRIVER_ROW_STYLE,
   };
   if (!hasAction) {
     return (
@@ -305,7 +266,7 @@ const DriverRow: React.FC<DriverRowProps & { openSku: (key: string) => void }> =
         else if (driver.dimension === "state") onCrossFilterState?.(driver.key);
         else openSku(driver.key);
       }}
-      className={`${DRIVER_ROW_CLASS} cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]`}
+      className={`${DRIVER_ROW_CLASS} border-0 px-2 -mx-2 !w-[calc(100%+1rem)] rounded-md cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]`}
     >
       <DriverLedgerRowContent driver={driver} barPct={barPct} />
     </button>
@@ -321,15 +282,19 @@ const StaticDriverRow: React.FC<DriverRowProps> = (props) => (
   <DriverRow {...props} openSku={(key) => window.location.assign(skuDriverHref(key))} />
 );
 
-export const ExecutiveInsightsSkeleton: React.FC<{ chromeless?: boolean }> = ({
+export const ExecutiveInsightsSkeleton: React.FC<{ chromeless?: boolean; beside?: boolean }> = ({
   chromeless = false,
+  beside = false,
 }) => (
   <div
     data-testid="executive-insights-skeleton"
     aria-busy="true"
     aria-label="Loading program pulse"
+    data-beside={beside || undefined}
     className={
-      chromeless
+      beside
+        ? "min-h-[280px]"
+        : chromeless
         ? "min-h-[84px] rounded-xl p-4 spark-skeleton-bar border border-spark-hairline"
         : "spark-card spark-data-card rounded-xl min-h-[84px] spark-skeleton-bar"
     }
@@ -348,12 +313,18 @@ export const ExecutiveInsightsSkeleton: React.FC<{ chromeless?: boolean }> = ({
 export const WhatChangedDriversCard: React.FC<{
   whatChanged: WhatChangedPayload | null | undefined;
   chromeless?: boolean;
+  /** Beside the main chart, inside its card. */
+  beside?: boolean;
+  /** The figures it stands beside are for one sales channel, and these are not. */
+  allChannelsNote?: boolean;
   hideText?: boolean;
   onCrossFilterChain?: (chain: string) => void;
   onCrossFilterState?: (state: string) => void;
 }> = ({
   whatChanged,
   chromeless = false,
+  beside = false,
+  allChannelsNote = false,
   hideText = false,
   onCrossFilterChain,
   onCrossFilterState,
@@ -361,6 +332,8 @@ export const WhatChangedDriversCard: React.FC<{
   const inRouter = useInRouterContext();
   const text = whatChanged?.text?.trim() ?? "";
   const drivers = whatChanged?.drivers ?? [];
+  const groups = driverGroups(drivers);
+  const firstShared = groups.find(({ rows }) => rows.some((row) => driverShare(row.driver) !== null));
   const convPts = whatChanged?.conversionDeltaPts;
   const hasConvPts =
     typeof convPts === "number" &&
@@ -368,7 +341,7 @@ export const WhatChangedDriversCard: React.FC<{
     Math.abs(convPts) >= 0.1;
 
   const moved = hasConvPts
-    ? `Conversion ${convPts > 0 ? "+" : ""}${convPts.toFixed(1)} pts`
+    ? `Conversion ${signedFigure(convPts, 1)} pts`
     : null;
   useFoldNumber(moved);
 
@@ -377,16 +350,13 @@ export const WhatChangedDriversCard: React.FC<{
   const content = (
     <>
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="spark-section-title" data-fold-title>What changed</h2>
+        {beside ? (
+          <h3 className="spark-section-subtitle" data-fold-title>What changed</h3>
+        ) : (
+          <h2 className="spark-section-title" data-fold-title>What changed</h2>
+        )}
         {moved ? (
-          <span
-            className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
-            style={{
-              background: "var(--spark-surface-2)",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-hairline, var(--spark-border))",
-            }}
-          >
+          <span className="text-xs font-semibold tab-num" style={{ color: "var(--spark-text)" }}>
             {moved}
           </span>
         ) : null}
@@ -399,49 +369,57 @@ export const WhatChangedDriversCard: React.FC<{
           {text}
         </p>
       ) : null}
-      {drivers.length > 0 ? (
-        (() => {
-          const maxAbsDelta = Math.max(
-            1,
-            ...drivers.map((d) => Math.abs(d.delta || 0)),
-          );
+      {allChannelsNote ? (
+        <p className="text-xs m-0 mt-1.5" style={{ color: "var(--spark-text-meta)" }}>
+          All channels, not only the one chosen above.
+        </p>
+      ) : null}
+      {groups.length > 0 ? (
+        <div
+          data-testid="what-changed-driver-ledger"
           // Two columns only where a row has room for its name.
-          return (
-            <div
-              data-testid="what-changed-driver-ledger"
-              className="grid grid-cols-1 @3xl:grid-cols-2 gap-x-4 gap-y-1.5 mt-2.5"
-              role="group"
-              aria-label="What changed drivers"
-            >
-              {drivers.map((driver) => {
-                const barPct = Math.max(
-                  10,
-                  Math.round((Math.abs(driver.delta || 0) / maxAbsDelta) * 100),
-                );
-                return inRouter ? (
-                  <RouterDriverRow
-                    key={`${driver.dimension}|${driver.key}|${driver.metric}`}
-                    driver={driver}
-                    barPct={barPct}
-                    onCrossFilterChain={onCrossFilterChain}
-                    onCrossFilterState={onCrossFilterState}
-                  />
-                ) : (
-                  <StaticDriverRow
-                    key={`${driver.dimension}|${driver.key}|${driver.metric}`}
-                    driver={driver}
-                    barPct={barPct}
-                    onCrossFilterChain={onCrossFilterChain}
-                    onCrossFilterState={onCrossFilterState}
-                  />
-                );
-              })}
+          className={`grid grid-cols-1 gap-x-8 gap-y-4 mt-3 ${groups.length > 1 ? "@2xl:grid-cols-2" : ""}`}
+          role="group"
+          aria-label="What changed drivers"
+        >
+          {groups.map((group) => (
+            <div key={group.label} className="min-w-0">
+              <p
+                className="flex items-center gap-1 text-xs font-medium m-0 mb-1"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {group.label}
+                {group === firstShared ? (
+                  <SparkInfoTip label="How the shares are counted" note={CHANGE_SHARE_NOTE} />
+                ) : null}
+              </p>
+              <div className={groups.length > 1 ? "" : "grid grid-cols-1 gap-x-8 @2xl:grid-cols-2"}>
+                {group.rows.map((row) => {
+                  const Row = inRouter ? RouterDriverRow : StaticDriverRow;
+                  return (
+                    <Row
+                      key={`${row.driver.dimension}|${row.driver.key}|${row.driver.metric}`}
+                      {...row}
+                      onCrossFilterChain={onCrossFilterChain}
+                      onCrossFilterState={onCrossFilterState}
+                    />
+                  );
+                })}
+              </div>
             </div>
-          );
-        })()
+          ))}
+        </div>
       ) : null}
     </>
   );
+
+  if (beside) {
+    return (
+      <section className="@container" aria-label="What changed" data-beside>
+        {content}
+      </section>
+    );
+  }
 
   if (chromeless) {
     return (
@@ -492,6 +470,8 @@ const WhatChangedOnlyCard: React.FC<{
   endDate: string;
   attempt: number;
   chromeless?: boolean;
+  beside?: boolean;
+  allChannelsNote?: boolean;
   onCrossFilterChain?: (chain: string) => void;
   onCrossFilterState?: (state: string) => void;
 }> = ({
@@ -500,6 +480,8 @@ const WhatChangedOnlyCard: React.FC<{
   endDate,
   attempt,
   chromeless = false,
+  beside = false,
+  allChannelsNote = false,
   onCrossFilterChain,
   onCrossFilterState,
 }) => {
@@ -514,6 +496,8 @@ const WhatChangedOnlyCard: React.FC<{
     <WhatChangedDriversCard
       whatChanged={data.tenantWhatChanged}
       chromeless={chromeless}
+      beside={beside}
+      allChannelsNote={allChannelsNote}
       onCrossFilterChain={onCrossFilterChain}
       onCrossFilterState={onCrossFilterState}
     />
@@ -941,18 +925,11 @@ const PulseCard: React.FC<{
                     {row.product}
                   </p>
                   <div
-                    className="hidden sm:block h-1.5 rounded-full overflow-hidden"
-                    style={{
-                      width: 96,
-                      background: "rgba(var(--spark-ink-rgb),0.06)",
-                    }}
+                    className="spark-bar hidden sm:block"
+                    style={{ width: 96 }}
                   >
                     <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${pct}%`,
-                        background: "rgba(var(--spark-accent-rgb),0.55)",
-                      }}
+                      style={{ width: `${pct}%` }}
                     />
                   </div>
                   <p
@@ -991,6 +968,9 @@ type PulseProps = {
   comparisonPeriod: "month" | "quarter" | "year";
   /** Skip outer spark-card when nested in a connected bento. */
   chromeless?: boolean;
+  /** See WhatChangedDriversCard: beside the main chart, for one channel or all. */
+  beside?: boolean;
+  allChannelsNote?: boolean;
   /** False keeps just the one-liner; tiles and Top SKUs stay collapsed. */
   detail?: boolean;
   /** "what-changed" loads only TenantWhatChangedQuery (used on Reports Hub). */
@@ -1079,16 +1059,22 @@ function PulseQueries(props: PulseProps) {
       <RetryOnFailure
         what="What changed"
         resetKey={JSON.stringify([tenantId, startDate, endDate, territoryFilterArgs(scope)])}
-        className={props.chromeless ? "" : "spark-card px-5 py-4"}
+        className={props.chromeless || props.beside ? "" : "spark-card px-5 py-4"}
       >
         {(attempt) => (
-          <Suspense fallback={<ExecutiveInsightsSkeleton chromeless={props.chromeless} />}>
+          <Suspense
+            fallback={
+              <ExecutiveInsightsSkeleton chromeless={props.chromeless} beside={props.beside} />
+            }
+          >
             <WhatChangedOnlyCard
               tenantId={tenantId}
               startDate={startDate}
               endDate={endDate}
               attempt={attempt}
               chromeless={props.chromeless}
+              beside={props.beside}
+              allChannelsNote={props.allChannelsNote}
               onCrossFilterChain={props.onCrossFilterChain}
               onCrossFilterState={props.onCrossFilterState}
             />

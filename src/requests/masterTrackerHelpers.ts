@@ -82,6 +82,7 @@ export const SCHEDULING_LABEL: Record<string, string> = {
 
 // "Active" = anything not yet completed. Default landing for admins.
 // Status slugs sent server-side via masterTrackerFilters.ts.
+/** A dot only where it says something: orange waits for someone, green is done. */
 export const STATUS_FILTERS: {
   key: string;
   label: string;
@@ -89,9 +90,9 @@ export const STATUS_FILTERS: {
 }[] = [
   { key: "active", label: "Active" },
   { key: "pending", label: "Pending", dotColor: "var(--spark-orange)" },
-  { key: "queue", label: "Queue", dotColor: "var(--spark-amber)" },
-  { key: "approved", label: "Approved", dotColor: "var(--spark-purple)" },
-  { key: "scheduled", label: "Scheduled", dotColor: "var(--spark-sky)" },
+  { key: "queue", label: "Queue" },
+  { key: "approved", label: "Approved" },
+  { key: "scheduled", label: "Scheduled" },
   { key: "done", label: "Done", dotColor: "var(--spark-ok-ink)" },
   { key: "all", label: "All" },
 ];

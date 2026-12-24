@@ -1,4 +1,5 @@
 import React from "react";
+import { PART_WEEK_KEY } from "./weeklyPlotBars";
 
 /**
  * The one line under the main chart: what the reader needs to read the bars
@@ -6,7 +7,7 @@ import React from "react";
  */
 export const ChartNoteLine: React.FC<{
   text: string | null;
-  /** Show the lighter fill the text is about. */
+  /** Show the striped fill the text is about. */
   partWeekKey?: boolean;
   noteCount: number;
   notesOpen: boolean;
@@ -26,11 +27,8 @@ export const ChartNoteLine: React.FC<{
           {partWeekKey ? (
             <span
               aria-hidden="true"
-              className="inline-block w-2.5 h-2.5 rounded-[2px] shrink-0"
-              style={{
-                background: "rgba(var(--spark-ink-rgb), 0.26)",
-                border: "1px solid rgba(var(--spark-ink-rgb), 0.55)",
-              }}
+              className="inline-block w-3 h-3 rounded-[2px] shrink-0"
+              style={PART_WEEK_KEY}
             />
           ) : null}
           <span>{text}</span>

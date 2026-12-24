@@ -409,7 +409,7 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
                   {unlistedCleanup.unlistedLabels.map((lbl) => (
                     <span
                       key={lbl}
-                      className="px-2 py-0.5 rounded-full text-xs"
+                      className="px-2 py-0.5 rounded-md text-xs"
                       style={{
                         border: "1px solid rgba(239, 90, 42, 0.32)",
                         background: "rgba(239, 90, 42, 0.08)",

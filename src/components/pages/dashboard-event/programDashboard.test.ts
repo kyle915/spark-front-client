@@ -130,6 +130,13 @@ describe("the summary sentence", () => {
     );
     expect(summarySentence({ ...s, sold: 40, sellingApplies: false })).not.toContain("sold");
     expect(summarySentence({ ...s, totalEvents: 0 })).toBe("No approved events in these dates yet.");
+    // Over the tiles it does not say the largest figure twice.
+    expect(summarySentence({ ...s, sold: 40 }, { aboveTheTiles: true })).toBe(
+      "1 event in 2 states, 40 units sold.",
+    );
+    expect(summarySentence({ ...s, totalEvents: 0 }, { aboveTheTiles: true })).toBe(
+      "No approved events in these dates yet.",
+    );
   });
 
   it("leaves units sold off the card where nothing is sold", () => {

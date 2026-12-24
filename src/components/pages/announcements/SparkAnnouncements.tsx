@@ -241,7 +241,6 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         ariaLabel="Inbox sections"
       />
       <SparkPageHeader
-        eyebrow="Communication"
         title="Announcements"
         support={
           AMBASSADOR_APP_TOOLS_ENABLED
@@ -411,11 +410,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 <p
                   className="mono text-xs mt-2"
                   style={{
-                    letterSpacing: "0.12em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  {fmtWhen(r.publishedAt).toUpperCase()} · {r.createdByName}
+                  {fmtWhen(r.publishedAt)} · {r.createdByName}
                 </p>
               </div>
               <button
@@ -430,7 +428,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                     "1px solid color-mix(in srgb, var(--spark-orange) 40%, transparent)",
                 }}
               >
-                DELETE
+                Delete
               </button>
             </div>
           ))
@@ -473,11 +471,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               <span
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
                 }}
               >
-                TITLE
+                Title
               </span>
               <input
                 type="text"
@@ -497,11 +494,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               <span
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
                 }}
               >
-                MESSAGE
+                Message
               </span>
               <textarea
                 value={body}
@@ -519,11 +515,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               <span
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
                 }}
               >
-                AUDIENCE
+                Audience
               </span>
               <select
                 value={audience}
@@ -568,7 +563,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                {hasUnsavedDraft ? "DISCARD" : "CANCEL"}
+                {hasUnsavedDraft ? "Discard" : "Cancel"}
               </button>
               <button
                 type="button"
@@ -582,11 +577,11 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 }}
               >
                 {busy
-                  ? "SENDING…"
+                  ? "Sending…"
                   : audience === "all_clients"
-                    ? "SEND TO CLIENTS"
+                    ? "Send to clients"
                     : audience === "all"
-                      ? "SEND TO EVERYONE"
+                      ? "Send to everyone"
                       : "SEND TO ALL BAs"}
               </button>
             </div>

@@ -106,7 +106,7 @@ describe("All-5 Spark Studio & Ops Upgrades (Dec 5)", () => {
     expect(approve).toContain("google.com/maps/search");
     expect(approve).toContain("Approve request");
     expect(approve).toContain("min-h-dvh");
-    expect(approve).toContain("#f6f6f2");
+    expect(approve).toContain("#f2f4f4");
     expect(approve).not.toContain("NEEDS YOUR APPROVAL");
     expect(approve).not.toContain("Loading request…");
     expect(approve).not.toContain("rounded-3xl");

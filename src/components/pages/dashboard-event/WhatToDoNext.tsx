@@ -26,7 +26,7 @@ const SHOWN = 5;
 const PATIENCE_MS = 4000;
 const TITLE = "What to do next";
 const MENU_ITEM =
-  "w-full block text-left px-2.5 py-2 max-sm:py-3 rounded-[6px] text-sm font-medium cursor-pointer bg-transparent border-0 text-spark-text no-underline hover:bg-[rgba(var(--spark-ink-rgb),0.06)]";
+  "w-full block text-left px-2.5 py-2 max-sm:py-3 rounded-md text-sm font-medium cursor-pointer bg-transparent border-0 text-spark-text no-underline hover:bg-[rgba(var(--spark-ink-rgb),0.06)]";
 
 interface Source<T> {
   data: T | null;
@@ -155,7 +155,7 @@ const StepMenu: React.FC<{
       <PopoverContent
         sideOffset={6}
         collisionPadding={{ top: 72, right: 12, bottom: 72, left: 12 }}
-        className="w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-[14px] p-1.5"
+        className="w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-md p-1.5"
       >
         {step.evidence.map((e, i) => (
           <div key={i} className="px-2.5 pt-1.5 pb-2.5 mb-1 border-b border-spark-hairline">
@@ -191,10 +191,11 @@ const StepRow: React.FC<{ step: NextStep; onSaved: () => void }> = ({ step, onSa
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const { store, recommendation } = step;
   return (
-    <li className="py-3.5 border-t border-spark-hairline first:border-t-0 first:pt-0 last:pb-0">
-      <div className="flex max-sm:flex-col sm:items-start gap-x-6 gap-y-2.5">
-        <div className="min-w-0 flex-1">
-          <h3 className="spark-section-subtitle break-words">
+    <li className="py-3.5 @3xl:py-2.5 border-t border-spark-hairline last:pb-0 @3xl:col-span-3 @3xl:grid @3xl:grid-cols-subgrid">
+      {/* Text, dates, action: three columns, level down the list, once the card has room. */}
+      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] @3xl:col-span-3 @3xl:grid-cols-subgrid gap-x-6 gap-y-2.5 @3xl:gap-y-0 items-start @3xl:items-center">
+        <div className="min-w-0 leading-[19px] sm:row-span-2 @3xl:row-span-1">
+          <h3 className="spark-section-subtitle !leading-[19px] inline break-words">
             {store ? (
               <button
                 type="button"
@@ -207,28 +208,25 @@ const StepRow: React.FC<{ step: NextStep; onSaved: () => void }> = ({ step, onSa
             ) : (
               step.subject
             )}
-          </h3>
-          <p className="text-sm leading-relaxed m-0 mt-0.5 max-w-3xl text-spark-text">{step.text}</p>
-          <p className="text-xs m-0 mt-1 text-spark-meta">
-            {step.label !== step.subject ? (
-              <>
-                <span
-                  className={
-                    step.group === "stock_or_price"
-                      ? "font-medium text-[color:var(--spark-flag-ink,#a8340f)]"
-                      : undefined
-                  }
-                >
-                  {step.label}
-                </span>
-                {" · "}
-              </>
-            ) : null}
-            <span className="tab-num">{step.dates}</span>
-            {step.draft ? " · Draft" : null}
-          </p>
+          </h3>{" "}
+          {step.label !== step.subject ? (
+            <span
+              className={`ml-1 text-xs ${
+                step.group === "stock_or_price"
+                  ? "font-medium text-[color:var(--spark-flag-ink,#a8340f)]"
+                  : "text-spark-meta"
+              }`}
+            >
+              {step.label}
+            </span>
+          ) : null}
+          <p className="text-sm leading-snug m-0 mt-0.5 @3xl:mt-0 max-w-3xl text-spark-text">{step.text}</p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <p className="text-xs leading-snug m-0 text-spark-meta max-sm:-mt-1.5 sm:max-w-3xl sm:row-start-3 sm:col-start-1 @3xl:row-start-1 @3xl:col-start-2">
+          <span className="tab-num">{step.dates}</span>
+          {step.draft ? " · Draft" : null}
+        </p>
+        <div className="flex items-center @3xl:justify-end gap-2 shrink-0 sm:row-start-1 sm:col-start-2 @3xl:col-start-3">
           <ActionControl
             action={step.main}
             subject={step.subject}
@@ -240,16 +238,18 @@ const StepRow: React.FC<{ step: NextStep; onSaved: () => void }> = ({ step, onSa
         </div>
       </div>
       {decision && recommendation ? (
-        <StoreDecisionForm
-          key={decision}
-          item={recommendation}
-          initial={decision}
-          onClose={() => setDecision(null)}
-          onSaved={() => {
-            setDecision(null);
-            onSaved();
-          }}
-        />
+        <div className="@3xl:col-span-3">
+          <StoreDecisionForm
+            key={decision}
+            item={recommendation}
+            initial={decision}
+            onClose={() => setDecision(null)}
+            onSaved={() => {
+              setDecision(null);
+              onSaved();
+            }}
+          />
+        </div>
       ) : null}
     </li>
   );
@@ -288,18 +288,23 @@ export const WhatToDoNextView: React.FC<WhatToDoNextViewProps> = ({
     </p>
   ) : null;
 
+  const none = steps.length === 0 && !failed.length && !loading;
   useFoldNumber(
-    steps.length > 0 ? `${steps.length} ${steps.length === 1 ? "finding" : "findings"}` : null,
+    steps.length > 0
+      ? `${steps.length} ${steps.length === 1 ? "finding" : "findings"}`
+      : none
+        ? "Nothing stands out"
+        : null,
   );
 
-  if (steps.length === 0 && !failed.length && !loading) {
+  if (none) {
     return <EmptySection title={TITLE}>Nothing stands out for these dates.</EmptySection>;
   }
   const rows = all ? steps : steps.slice(0, SHOWN);
   const drafts = steps.some((s) => s.draft);
   return (
-    <section aria-labelledby="what-next-title" className="spark-card p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 mb-4">
+    <section aria-labelledby="what-next-title" className="@container spark-card p-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 mb-2.5">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <h2 id="what-next-title" className="spark-section-title" data-fold-title>
@@ -333,7 +338,7 @@ export const WhatToDoNextView: React.FC<WhatToDoNextViewProps> = ({
         </div>
       </div>
 
-      <ul className="m-0 p-0 list-none">
+      <ul className="m-0 p-0 list-none @3xl:grid @3xl:grid-cols-[minmax(0,1fr)_150px_auto] @3xl:gap-x-6">
         {rows.map((step) => (
           <StepRow key={step.id} step={step} onSaved={onSaved} />
         ))}
@@ -344,13 +349,13 @@ export const WhatToDoNextView: React.FC<WhatToDoNextViewProps> = ({
           type="button"
           aria-expanded={all}
           onClick={() => setAll((v) => !v)}
-          className="spark-btn-ghost !py-1.5 !px-3 !text-xs mt-4"
+          className="spark-btn-ghost !py-1.5 !px-3 !text-xs mt-3"
         >
           {all ? "Show fewer" : `Show all ${steps.length}`}
         </button>
       ) : null}
       {drafts ? (
-        <p className="text-xs m-0 mt-4 text-spark-meta">
+        <p className="text-xs m-0 mt-3 text-spark-meta">
           Includes drafts. The brand sees a finding only once it is published.{" "}
           <Link to="/weekly-summaries?view=insights" className="underline underline-offset-2">
             Review them
@@ -363,11 +368,15 @@ export const WhatToDoNextView: React.FC<WhatToDoNextViewProps> = ({
 
 /** Holds the card's place while it loads, so the results below do not move much. */
 const WhatToDoNextSkeleton: React.FC = () => (
-  <div className="spark-card p-5 sm:p-6" aria-busy="true" aria-label="Loading what to do next">
-    <h2 className="spark-section-title mb-4">{TITLE}</h2>
+  <div className="@container spark-card p-5" aria-busy="true" aria-label="Loading what to do next">
+    <h2 className="spark-section-title mb-8">{TITLE}</h2>
     {Array.from({ length: SHOWN }, (_, i) => (
-      <div key={i} className="py-3.5 space-y-2" aria-hidden="true">
-        <div className="skeleton-block h-4 w-40 rounded" />
+      <div
+        key={i}
+        className="py-3.5 @3xl:py-2.5 space-y-2 border-t border-spark-hairline"
+        aria-hidden="true"
+      >
+        <div className="skeleton-block h-3.5 w-40 rounded" />
         <div className="skeleton-block h-4 w-full max-w-xl rounded" />
       </div>
     ))}

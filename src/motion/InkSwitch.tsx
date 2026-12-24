@@ -104,7 +104,7 @@ export const BellToggle: React.FC<BellToggleProps> = ({
       disabled={disabled}
       onClick={onToggle}
       title={title}
-      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold cursor-pointer transition hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
+      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold cursor-pointer transition hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
       style={{
         background: active ? "var(--spark-ok-bg)" : "var(--spark-surface)",
         color: active ? "var(--spark-ok-ink)" : "var(--spark-text-meta)",

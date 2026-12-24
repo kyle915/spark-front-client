@@ -329,11 +329,11 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                 <img
                   src={request.createdBy?.image.url}
                   alt={createdByLabel}
-                  className="w-7 h-7 rounded-full object-cover"
+                  className="w-7 h-7 rounded-md object-cover"
                 />
               ) : (
                 <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                  className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
@@ -366,11 +366,11 @@ const RequestCard: React.FC<Props> = ({ request, backTo }) => {
                 <img
                   src={request.approvedBy?.image.url}
                   alt={approvedByLabel}
-                  className="w-7 h-7 rounded-full object-cover"
+                  className="w-7 h-7 rounded-md object-cover"
                 />
               ) : (
                 <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                  className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",

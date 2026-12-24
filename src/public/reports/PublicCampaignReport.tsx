@@ -433,7 +433,7 @@ const PublicCampaignReport: React.FC = () => {
                 className="rounded-xl p-4 space-y-2"
                 style={{
                   background: "var(--recap-surface, #ffffff)",
-                  border: "1px solid var(--recap-border, #e2e4d8)",
+                  border: "1px solid var(--recap-border, #e1e5e6)",
                 }}
               >
                 <div
@@ -534,13 +534,13 @@ const PublicCampaignReport: React.FC = () => {
             type="button"
             onClick={() => scrollToSection(sec.key)}
             aria-current={active ? "location" : undefined}
-            className="px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap"
+            className="px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap"
             style={{
-              background: active ? "#14160f" : "transparent",
-              color: active ? "#f6f6f2" : "var(--recap-muted, #5c6154)",
+              background: active ? "#171a1c" : "transparent",
+              color: active ? "#ffffff" : "var(--recap-muted, #5b6469)",
               border: active
-                ? "1px solid #14160f"
-                : "1px solid var(--recap-border, #e2e4d8)",
+                ? "1px solid #171a1c"
+                : "1px solid var(--recap-border, #e1e5e6)",
             }}
           >
             {sec.label}
@@ -585,9 +585,9 @@ const PublicCampaignReport: React.FC = () => {
                       title="Copy a plain-text executive summary of KPIs, rebates, and highlights"
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold"
                       style={{
-                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        border: "1px solid var(--recap-border, #e1e5e6)",
                         background: "transparent",
-                        color: "var(--recap-text, #14160f)",
+                        color: "var(--recap-text, #171a1c)",
                       }}
                     />
                   </span>
@@ -598,9 +598,9 @@ const PublicCampaignReport: React.FC = () => {
                       onClick={handleDownloadActivationsCsv}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer"
                       style={{
-                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        border: "1px solid var(--recap-border, #e1e5e6)",
                         background: "transparent",
-                        color: "var(--recap-text, #14160f)",
+                        color: "var(--recap-text, #171a1c)",
                         transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
                       }}
                       title="Download activations table as CSV"
@@ -616,9 +616,9 @@ const PublicCampaignReport: React.FC = () => {
                       onClick={() => void handleDownloadPhotosZip()}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-60"
                       style={{
-                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        border: "1px solid var(--recap-border, #e1e5e6)",
                         background: "transparent",
-                        color: "var(--recap-text, #14160f)",
+                        color: "var(--recap-text, #171a1c)",
                         transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
                       }}
                       title="Download field photos in this report as a .zip archive"
@@ -727,8 +727,8 @@ const PublicCampaignReport: React.FC = () => {
             rel="noreferrer"
             className="group inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1 rounded-lg text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-95 active:scale-[0.98]"
             style={{
-              background: "#14160f",
-              color: "#f6f6f2",
+              background: "#171a1c",
+              color: "#ffffff",
               textDecoration: "none",
               transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
             }}
@@ -758,7 +758,7 @@ const PublicCampaignReport: React.FC = () => {
             kind="report"
             token={token}
             brandName={report.brandName || "Brand"}
-            accentHex={brandPrimary || "#14160f"}
+            accentHex={brandPrimary || "#171a1c"}
           />
         </div>
       ) : null}

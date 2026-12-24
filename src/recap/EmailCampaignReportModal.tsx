@@ -104,25 +104,24 @@ export default function EmailCampaignReportModal({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg spark-card overflow-hidden"
         style={{
-          borderRadius: 20,
+          borderRadius: "var(--spark-radius-control)",
           maxHeight: "85vh",
           display: "flex",
           flexDirection: "column",
         }}
       >
         <div className="p-5" style={{ borderBottom: "1px solid var(--spark-border)" }}>
-          <p
-            className="mono text-xs mb-1"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            EMAIL CAMPAIGN REPORT
-          </p>
           <h2 className="display text-xl font-bold">
             Send the {recapIds.length}-recap PDF to a client
           </h2>
+          <p
+            className="mono text-xs mt-1"
+            style={{
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            Email campaign report
+          </p>
         </div>
 
         <div className="overflow-y-auto" style={{ flex: 1 }}>
@@ -131,11 +130,10 @@ export default function EmailCampaignReportModal({
               <label
                 className="mono text-xs block mb-1.5"
                 style={{
-                  letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
                 }}
               >
-                RECIPIENTS *
+                Recipients *
               </label>
               <textarea
                 value={recipientsText}
@@ -157,7 +155,6 @@ export default function EmailCampaignReportModal({
               <div
                 className="mono text-xs mt-1 flex items-center gap-2"
                 style={{
-                  letterSpacing: "0.14em",
                   color:
                     invalid.length > 0
                       ? "var(--spark-orange)"
@@ -167,7 +164,7 @@ export default function EmailCampaignReportModal({
                 {recipients.length > 0 ? (
                   invalid.length > 0 ? (
                     <span>
-                      {invalid.length} INVALID · {recipients.length - invalid.length}{" "}
+                      {invalid.length} invalid · {recipients.length - invalid.length}{" "}
                       OK
                     </span>
                   ) : (
@@ -176,7 +173,7 @@ export default function EmailCampaignReportModal({
                     </span>
                   )
                 ) : (
-                  <span>COMMA OR NEWLINE SEPARATED</span>
+                  <span>Comma or newline separated</span>
                 )}
               </div>
             </div>
@@ -186,11 +183,10 @@ export default function EmailCampaignReportModal({
                 <label
                   className="mono text-xs block mb-1.5"
                   style={{
-                    letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  TITLE (OPTIONAL)
+                  Title (optional)
                 </label>
                 <input
                   value={title}
@@ -210,11 +206,10 @@ export default function EmailCampaignReportModal({
                 <label
                   className="mono text-xs block mb-1.5"
                   style={{
-                    letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  SUBTITLE (OPTIONAL)
+                  Subtitle (optional)
                 </label>
                 <input
                   value={subtitle}
@@ -236,11 +231,10 @@ export default function EmailCampaignReportModal({
               <label
                 className="mono text-xs block mb-1.5"
                 style={{
-                  letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
                 }}
               >
-                COVER MESSAGE (OPTIONAL)
+                Cover message (optional)
               </label>
               <textarea
                 value={message}
@@ -293,11 +287,10 @@ export default function EmailCampaignReportModal({
           <span
             className="mono text-xs"
             style={{
-              letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
             }}
           >
-            {recapIds.length} RECAP{recapIds.length === 1 ? "" : "S"} ATTACHED
+            {recapIds.length} recap{recapIds.length === 1 ? "" : "s"} attached
           </span>
           <div className="flex items-center gap-2">
             <button

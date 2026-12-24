@@ -315,9 +315,9 @@ describe("R12 SparkHubTabs longest-match fix & route wiring", () => {
     }
 
     const pageCode = readSrc("./SkuScorecardPage.tsx");
-    expect(pageCode).toContain("max-w-[1600px]");
-    expect(pageCode).toContain("Top Theme");
-    expect(pageCode).toContain("SKU-Attributed Sold");
+    expect(pageCode).toContain("spark-dash");
+    expect(pageCode).toContain("Top theme");
+    expect(pageCode).toContain("Sold, by SKU");
     expect(pageCode).toContain('aria-label="Filter SKUs"');
 
     expect(filterSkuScorecardItems(SAMPLE_ITEMS, "tropical whole")).toHaveLength(1);

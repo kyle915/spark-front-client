@@ -390,7 +390,6 @@ const RecapCustomList = () => {
   return (
     <Layout>
       <SparkPageHeader
-        eyebrow="Field recaps"
         title="Custom Recaps"
         support="Browse and filter approved custom activation recaps."
         className="mb-4"

@@ -368,7 +368,7 @@ describe("Wave 16 Track F2 — Repeat Booking, Mobile Map, Admin Ops Cockpit & T
 
     // Restraint: neutral active nav indicators and table selection do not misuse --spark-orange
     expect(css).not.toMatch(/\.nav-item\.active::before\s*\{[^}]*var\(--spark-orange\)/s);
-    expect(css).toMatch(/\.nav-item\.active::before\s*\{[^}]*background:\s*var\(--spark-lime\)/s);
+    expect(css).toMatch(/\.nav-item\.active\s*\{[^}]*background:\s*var\(--spark-rail-active\)/s);
 
     // Phones keep only menu, brand and search in the top bar; notifications,
     // territory and account live in the menu, which shows the unread dot.

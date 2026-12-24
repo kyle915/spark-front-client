@@ -10,9 +10,9 @@
   align-items: flex-start;
   justify-content: center;
   padding: 48px 16px;
-  background: var(--spark-bg, #f6f6f2);
-  color: var(--spark-text, #14160f);
-  font-family: var(--font-body, 'Space Grotesk', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  background: var(--spark-bg, #ffffff);
+  color: var(--spark-text, #171a1c);
+  font-family: var(--font-body, 'Geist', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   font-size: 15px;
   line-height: 1.55;
 }
@@ -26,7 +26,7 @@
   flex-direction: column;
   gap: 16px;
   background: var(--spark-surface, #ffffff);
-  border: 1px solid var(--spark-border, #dcddd5);
+  border: 1px solid var(--spark-border, #d5d9da);
   border-radius: 12px;
 }
 
@@ -34,20 +34,20 @@
 
 .legal-gate-title {
   margin: 0;
-  font-family: var(--font-display, 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif);
+  font-family: var(--font-display, 'Geist', 'Helvetica Neue', Arial, sans-serif);
   font-weight: 700;
   font-size: 28px;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
 
-.legal-gate-lede { margin: 0; color: var(--spark-text-secondary, rgba(20, 22, 15, 0.78)); }
+.legal-gate-lede { margin: 0; color: var(--spark-text-secondary, rgba(23, 26, 28, 0.78)); }
 
 .legal-gate-changed {
   margin: 0;
   padding: 12px 14px;
-  border-left: 3px solid var(--spark-text, #14160f);
-  background: var(--spark-surface-2, #f1f1ec);
+  border-left: 3px solid var(--spark-text, #171a1c);
+  background: var(--spark-surface-2, #f2f4f4);
   border-radius: 0 8px 8px 0;
 }
 .legal-gate-changed-label { font-weight: 600; }
@@ -59,7 +59,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: var(--spark-text-secondary, rgba(20, 22, 15, 0.78));
+  color: var(--spark-text-secondary, rgba(23, 26, 28, 0.78));
 }
 
 .legal-gate-links {
@@ -71,7 +71,7 @@
   gap: 8px 20px;
 }
 .legal-gate-links a {
-  color: var(--spark-text, #14160f);
+  color: var(--spark-text, #171a1c);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -81,7 +81,7 @@
 .legal-gate-effective {
   margin: -6px 0 0;
   font-size: 13px;
-  color: var(--spark-text-meta, rgba(20, 22, 15, 0.64));
+  color: var(--spark-text-meta, rgba(23, 26, 28, 0.64));
 }
 
 .legal-gate-agree {
@@ -89,7 +89,7 @@
   align-items: flex-start;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--spark-border, #dcddd5);
+  border: 1px solid var(--spark-border, #d5d9da);
   border-radius: 8px;
 }
 .legal-gate-agree input {
@@ -97,7 +97,7 @@
   width: 20px;
   height: 20px;
   margin-top: 2px;
-  accent-color: var(--spark-text, #14160f);
+  accent-color: var(--spark-text, #171a1c);
   cursor: pointer;
 }
 .legal-gate-agree label { cursor: pointer; font-weight: 500; }
@@ -114,8 +114,8 @@
   border-radius: 8px;
   font-size: 16px;
   font-weight: 600;
-  background: var(--spark-text, #14160f);
-  color: var(--spark-bg, #f6f6f2);
+  background: var(--spark-text, #171a1c);
+  color: var(--spark-bg, #ffffff);
   cursor: pointer;
   transition: opacity 0.15s;
 }
@@ -127,7 +127,7 @@
   border: 0;
   background: none;
   font-size: 14px;
-  color: var(--spark-text-secondary, rgba(20, 22, 15, 0.78));
+  color: var(--spark-text-secondary, rgba(23, 26, 28, 0.78));
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -136,7 +136,7 @@
 .legal-gate a:focus-visible,
 .legal-gate button:focus-visible,
 .legal-gate input:focus-visible {
-  outline: 2px solid var(--spark-text, #14160f);
+  outline: 2px solid var(--spark-text, #171a1c);
   outline-offset: 3px;
 }
 

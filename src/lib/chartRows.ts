@@ -88,3 +88,15 @@ export const seriesLayout = (
   if (seriesCount === 1) return "single";
   return seriesCount <= maxSeries ? "shared" : "multiples";
 };
+
+/** Breaks a label between words so that every line fits. A word is never cut. */
+export function wrapWords(text: string, fits: (line: string) => boolean): string | string[] {
+  if (fits(text)) return text;
+  const lines: string[] = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const longer = lines.length > 0 ? `${lines[lines.length - 1]} ${word}` : word;
+    if (lines.length > 0 && fits(longer)) lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  return lines.length > 1 ? lines : text;
+}

@@ -54,7 +54,7 @@ export const KpiDeltaBadge: React.FC<{
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 max-w-full">
       <span
-        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs tab-num whitespace-nowrap ${isPositive === true ? "font-semibold" : "font-medium"}`}
+        className={`spark-delta inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs tab-num whitespace-nowrap ${isPositive === true ? "font-semibold" : "font-medium"}`}
         style={style}
         title={explanation}
         aria-hidden={explanation ? true : undefined}

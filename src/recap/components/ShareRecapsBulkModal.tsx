@@ -160,7 +160,7 @@ export default function ShareRecapsBulkModal({
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md spark-card overflow-hidden"
-        style={{ borderRadius: 20 }}
+        style={{ borderRadius: "var(--spark-radius-control)" }}
         role="dialog"
         aria-modal="true"
         aria-label="Share selected recaps"
@@ -169,18 +169,17 @@ export default function ShareRecapsBulkModal({
           className="p-5"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
-          <p
-            className="mono text-xs mb-1"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            SHARE RECAPS
-          </p>
           <h2 className="display text-xl font-bold">
             {shareable.length} selected
           </h2>
+          <p
+            className="mono text-xs mt-1"
+            style={{
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            Share recaps
+          </p>
           <div
             className="mt-3 space-y-1 overflow-y-auto"
             style={{ maxHeight: 140 }}
@@ -195,7 +194,6 @@ export default function ShareRecapsBulkModal({
                   className="mono mr-2"
                   style={{
                     fontSize: 12,
-                    letterSpacing: "0.12em",
                     color: "var(--spark-lime)",
                   }}
                 >
@@ -213,11 +211,10 @@ export default function ShareRecapsBulkModal({
             <p
               className="mono text-xs mb-2"
               style={{
-                letterSpacing: "0.18em",
                 color: "var(--spark-lime)",
               }}
             >
-              PUBLIC LINKS
+              Public links
             </p>
             <button
               type="button"
@@ -254,11 +251,10 @@ export default function ShareRecapsBulkModal({
             <p
               className="mono text-xs mb-2"
               style={{
-                letterSpacing: "0.18em",
                 color: "var(--spark-lime)",
               }}
             >
-              EMAIL THEM
+              Email them
             </p>
             {sentTo === null ? (
               <div className="space-y-2">

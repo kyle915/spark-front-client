@@ -10,9 +10,9 @@ export interface TableHairlineMeterProps {
 }
 
 const TONE_COLORS: Record<NonNullable<TableHairlineMeterProps["tone"]>, string> = {
-  default: "rgba(var(--spark-ink-rgb), 0.42)",
-  ok: "var(--spark-ok-ink, #2b4c08)",
-  warn: "var(--spark-orange, #ef5a2a)",
+  default: "var(--spark-text)",
+  ok: "var(--spark-ok-ink, #17683e)",
+  warn: "var(--spark-orange, #ab3a0c)",
 };
 
 export const TableHairlineMeter: React.FC<TableHairlineMeterProps> = ({
@@ -30,7 +30,7 @@ export const TableHairlineMeter: React.FC<TableHairlineMeterProps> = ({
     <div
       aria-hidden="true"
       className={cn(
-        "h-[2px] w-full rounded-full mt-1 overflow-hidden bg-[rgba(var(--spark-ink-rgb),0.08)]",
+        "spark-bar w-full mt-1",
         className,
       )}
     >
@@ -38,7 +38,7 @@ export const TableHairlineMeter: React.FC<TableHairlineMeterProps> = ({
         <div
           data-magnitude-bar={name}
           className={cn(
-            "h-full w-full rounded-full transition-transform duration-200",
+            "h-full w-full transition-transform duration-200",
             align === "right" ? "origin-right" : "origin-left",
           )}
           style={{

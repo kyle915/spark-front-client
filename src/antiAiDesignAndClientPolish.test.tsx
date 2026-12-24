@@ -32,7 +32,7 @@ function collectProductionSourceFiles(dir: string): string[] {
 }
 
 describe("Anti-AI Design & Client/Buyer UX Upgrades", () => {
-  it("1. Self-hosts valid WOFF2 Geist and Newsreader fonts while keeping Space Grotesk & JetBrains Mono CLS fallbacks", () => {
+  it("1. Self-hosts valid WOFF2 Geist and Newsreader fonts with Geist as the one family for headings and words", () => {
     for (const fontFile of [
       "public/fonts/geist-latin-wght-normal.woff2",
       "public/fonts/newsreader-latin-wght-normal.woff2",
@@ -59,10 +59,12 @@ describe("Anti-AI Design & Client/Buyer UX Upgrades", () => {
     const indexCss = read("src/index.css");
     expect(indexCss).toContain("'Geist', 'Geist Fallback'");
     expect(indexCss).toContain("'Newsreader', 'Newsreader Fallback'");
-    expect(indexCss).toContain("'Space Grotesk', 'Space Grotesk Fallback'");
+    // One family for headings and words: Space Grotesk is no longer in the app's tokens.
+    expect(indexCss).toContain("--font-display: var(--font-body)");
+    expect(indexCss).not.toContain("Space Grotesk");
     expect(indexCss).toContain(".editorial-serif");
     expect(indexCss).toContain(".editorial-photo-frame");
-    expect(indexCss).toContain("#f8f7f2");
+    expect(indexCss).not.toContain("#f8f7f2");
   });
 
   it("2. Eliminates every remaining Sparkles icon and AI-Powered Insights label across non-test production files", () => {
@@ -191,7 +193,7 @@ describe("Anti-AI Design & Client/Buyer UX Upgrades", () => {
     const recap = read("src/public/recaps/PublicRecap.tsx");
     expect(recap).toContain("editorial-serif");
     expect(recap).toContain("editorial-photo-frame");
-    expect(recap).toContain('aspectRatio: "4 / 3"');
+    expect(recap).toContain('aspectRatio: "3 / 4"');
 
     const pitch = read("src/public/pitch/PublicPitch.tsx");
     expect(pitch).toContain("editorial-serif");
@@ -210,7 +212,7 @@ describe("Anti-AI Design & Client/Buyer UX Upgrades", () => {
         ]}
       />,
     );
-    expect(photoHtml).toContain("editorial-photo-frame");
+    expect(photoHtml).toContain("spark-photo-grid");
 
     const dossier = read("src/public/store/PublicStoreDossier.tsx");
     expect(dossier).toContain("editorial-serif");

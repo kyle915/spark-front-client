@@ -88,11 +88,11 @@ export default function CheckinInstallBanner({ accent }: { accent: string }) {
       role="region"
       aria-label={tf(lang, "Add to Home Screen")}
       style={{
-        borderRadius: 14,
+        borderRadius: "var(--spark-radius-control)",
         padding: "10px 12px",
         marginBottom: 12,
         background: "#ffffff",
-        border: "1px solid rgba(28, 25, 23, 0.14)",
+        border: "1px solid rgba(23, 26, 28, 0.14)",
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
@@ -101,10 +101,10 @@ export default function CheckinInstallBanner({ accent }: { accent: string }) {
       }}
     >
       <div style={{ minWidth: 0, flex: "1 1 200px" }}>
-        <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#1c1917" }}>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#171a1c" }}>
           {tf(lang, "Add to Home Screen")}
         </p>
-        <p style={{ margin: "2px 0 0", fontSize: 12, color: "#57534e", lineHeight: 1.35 }}>
+        <p style={{ margin: "2px 0 0", fontSize: 12, color: "#5b6469", lineHeight: 1.35 }}>
           {iosHint
             ? tf(lang, 'On iPhone: tap Share then "Add to Home Screen".')
             : tf(lang, "Install Spark Check-In for instant 1-tap access & offline shifts.")}
@@ -117,10 +117,10 @@ export default function CheckinInstallBanner({ accent }: { accent: string }) {
             onClick={() => void triggerInstall()}
             style={{
               padding: "7px 12px",
-              borderRadius: 10,
+              borderRadius: "var(--spark-radius-control)",
               border: "none",
-              background: accent || "#1c1917",
-              color: "#1c1917",
+              background: accent || "#171a1c",
+              color: "#171a1c",
               fontSize: 12,
               fontWeight: 700,
               cursor: "pointer",
@@ -134,10 +134,10 @@ export default function CheckinInstallBanner({ accent }: { accent: string }) {
           onClick={dismiss}
           style={{
             padding: "7px 10px",
-            borderRadius: 10,
-            border: "1px solid rgba(28, 25, 23, 0.16)",
+            borderRadius: "var(--spark-radius-control)",
+            border: "1px solid rgba(23, 26, 28, 0.16)",
             background: "transparent",
-            color: "#57534e",
+            color: "#5b6469",
             fontSize: 12,
             fontWeight: 600,
             cursor: "pointer",

@@ -89,6 +89,8 @@ const RankedListCard: React.FC<{
   title: string;
   categoryHeader: string;
   valueHeader: string;
+  /** What the column says on screen, when that needs more words than the file's column name. */
+  valueLabel?: string;
   secondaryHeader?: string;
   rows: ReadonlyArray<StageListRow>;
   /** "stores", for "Show all 23 stores". */
@@ -109,6 +111,7 @@ const RankedListCard: React.FC<{
   title,
   categoryHeader,
   valueHeader,
+  valueLabel = valueHeader,
   secondaryHeader,
   rows,
   plural,
@@ -157,7 +160,7 @@ const RankedListCard: React.FC<{
           {title}
         </h3>
         <span className="text-xs whitespace-nowrap" style={META}>
-          {valueHeader}
+          {valueLabel}
         </span>
       </div>
       <RankedBarList
@@ -170,14 +173,14 @@ const RankedListCard: React.FC<{
         onRowSelect={onRowSelect}
         renderRowAction={renderRowAction}
         rowButtons={rowButtons}
+        nameOnOwnLine={categoryHeader === "Product"}
       />
       {totalNamedCount > TOP_ROWS ? (
         <button
           type="button"
           aria-expanded={showAll}
           onClick={() => setShowAll((v) => !v)}
-          className="self-start text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4"
-          style={SECONDARY}
+          className="spark-btn-text self-start"
         >
           {showAll ? `Show top ${TOP_ROWS}` : `Show all ${count(totalNamedCount)} ${plural}`}
         </button>
@@ -425,6 +428,9 @@ const StateList: React.FC<PlaceListsProps> = ({ metric, mode, noun, breakdown, r
       title="States"
       categoryHeader="State"
       valueHeader={metric === "events" ? "Events" : "Sampled"}
+      valueLabel={
+        metric === "sampled" && mode !== "perDemo" ? "Sampled, share of all sampled" : undefined
+      }
       secondaryHeader={mode === "perDemo" ? `Per ${noun}` : undefined}
       rows={list.rows}
       plural="states"
@@ -493,37 +499,39 @@ const SampledProductList: React.FC<
     document.getElementById(PRODUCT_LIST_ID)?.scrollIntoView({ block: "center" });
   }, [jumpRef]);
   return (
-    <RankedListCard
-      id={PRODUCT_LIST_ID}
-      listKey="products"
-      order={3}
-      register={register}
-      title="Samples handed out by product"
-      categoryHeader="Product"
-      valueHeader="Samples"
-      rows={rows}
-      plural="products"
-      total={total}
-      empty="No recap in these dates logged samples by product."
-      note={beyond > 0 ? `${count(beyond)} samples of other products.` : null}
-      onRowSelect={(row) => {
-        const href = buildSalesRowDrilldownHref(
-          "products",
-          extractCleanSkuFocusName(row.label) ?? "",
-          startDate,
-          endDate,
-        );
-        if (href) navigate(href);
-      }}
-      renderRowAction={(row) => (
-        <SkuBuyerPackButton
-          tenantId={tenantId}
-          startDate={startDate}
-          endDate={endDate}
-          product={row.label}
-        />
-      )}
-    />
+    <>
+      <RankedListCard
+        id={PRODUCT_LIST_ID}
+        listKey="products"
+        order={3}
+        register={register}
+        title="Samples handed out by product"
+        categoryHeader="Product"
+        valueHeader="Samples"
+        rows={rows}
+        plural="products"
+        total={total}
+        empty="No recap in these dates logged samples by product."
+        note={beyond > 0 ? `${count(beyond)} samples of other products.` : null}
+        onRowSelect={(row) => {
+          const href = buildSalesRowDrilldownHref(
+            "products",
+            extractCleanSkuFocusName(row.label) ?? "",
+            startDate,
+            endDate,
+          );
+          if (href) navigate(href);
+        }}
+        renderRowAction={(row) => (
+          <SkuBuyerPackButton
+            tenantId={tenantId}
+            startDate={startDate}
+            endDate={endDate}
+            product={row.label}
+          />
+        )}
+      />
+    </>
   );
 };
 
@@ -802,6 +810,7 @@ export const StageRankedLists: React.FC<StageRankedListsProps> = ({
   return (
     <div
       data-testid="stage-ranked-lists"
+      data-stage-lists=""
       className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-7"
     >
       {metric === "sold" || metric === "conversion" ? (

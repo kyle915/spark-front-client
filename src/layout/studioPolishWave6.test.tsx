@@ -143,7 +143,7 @@ describe("6-part visual & workflow upgrades", () => {
       "../public/receipts/CampaignUpload.tsx",
     ]) {
       const src = readFileSync(resolve(__dirname, rel), "utf8");
-      expect(src, `${rel} should use warm-stone #f6f6f2 ground`).toContain("#f6f6f2");
+      expect(src, `${rel} should use the grey page ground #f2f4f4`).toContain("#f2f4f4");
       expect(src, `${rel} should drop legacy rounded-3xl`).not.toContain("rounded-3xl");
       expect(src, `${rel} should drop legacy Georgia serif`).not.toContain("Georgia");
       expect(src, `${rel} should drop legacy #faf7f1 cream`).not.toContain("#faf7f1");

@@ -8,7 +8,7 @@
  * navigation, so it gets the same shell; its API answer is kept in
  * PREVIEW_CACHE so the preview reopens offline.
  */
-const CACHE = "spark-checkin-shell-v5";
+const CACHE = "spark-checkin-shell-v6";
 // Background Sync tag registered whenever check-in queues work offline.
 const SYNC_TAG = "spark-checkin-sync";
 // The read-only recap preview's answer (GET /api/public/checkin/<code>/preview),
@@ -39,7 +39,7 @@ const SHELL = [
   "/index.html",
   "/checkin/manifest.webmanifest",
   "/fonts/fonts.css",
-  "/fonts/V8mDoQDjQSkFtoMM3T6r8E7mPbF4C_k3HqU.woff2",
+  "/fonts/geist-latin-wght-normal.woff2",
   "/fonts/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwgknk-4.woff2",
   "/fonts/N0bU2SZBIuF2PU_0DXR1C9zfmQ.woff2",
   "/checkin/icon-192.png",

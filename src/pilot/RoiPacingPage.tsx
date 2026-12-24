@@ -457,18 +457,13 @@ const PacingBody: React.FC<{
           ))}
         </div>
 
-        <div
-          className="relative h-2.5 rounded-md overflow-hidden"
-          style={{ background: "var(--spark-surface-2, #e8e8e8)" }}
-        >
-          <div
-            className="absolute inset-y-0 left-0"
-            style={{
-              width: `${Math.min(spendPct * 100, 100)}%`,
-              background: "var(--spark-lime)",
-            }}
-            title={`Projected ${money(String(projected))}`}
-          />
+        <div className="relative py-1">
+          <div className="spark-bar">
+            <div
+              style={{ width: `${Math.min(spendPct * 100, 100)}%` }}
+              title={`Projected ${money(String(projected))}`}
+            />
+          </div>
           <div
             className="absolute inset-y-0 w-0.5"
             style={{
@@ -929,18 +924,13 @@ const PacingBody: React.FC<{
                         )}
                       </div>
                       <div
-                        className="h-1.5 rounded-full overflow-hidden"
-                        style={{ background: "var(--spark-border)" }}
+                        className="spark-bar"
                       >
                         <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${Math.min(100, pct)}%`,
-                            background:
+                          style={{ width: `${Math.min(100, pct)}%`, background:
                               pct > 100
                                 ? "var(--spark-orange)"
-                                : "var(--spark-lime)",
-                          }}
+                                : "var(--spark-lime)" }}
                         />
                       </div>
                       {t.notes ? <p style={META}>{t.notes}</p> : null}
@@ -1167,7 +1157,7 @@ const PacingBody: React.FC<{
                       {eff.badgeLabel ? (
                         <span
                           data-efficiency-badge="true"
-                          className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num whitespace-nowrap"
+                          className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold tab-num whitespace-nowrap"
                           style={
                             !isLowSample && eff.tone === "positive"
                               ? {
@@ -1193,7 +1183,7 @@ const PacingBody: React.FC<{
                       ) : null}
                       {isLowSample ? (
                         <span
-                          className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium tab-num whitespace-nowrap"
+                          className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium tab-num whitespace-nowrap"
                           style={{
                             background: "var(--spark-surface)",
                             color: "var(--spark-text-meta)",
@@ -1257,23 +1247,16 @@ const PacingBody: React.FC<{
 
                     {eff.barPct > 0 ? (
                       <div
-                        className="h-1.5 rounded-sm overflow-hidden"
-                        style={{
-                          background: "rgba(var(--spark-ink-rgb),0.07)",
-                        }}
+                        className="spark-bar"
                         title={`Efficiency index: ${eff.badgeLabel ?? ""}`}
                       >
                         <div
-                          className="h-full rounded-sm"
-                          style={{
-                            width: `${eff.barPct}%`,
-                            background:
+                          style={{ width: `${eff.barPct}%`, background:
                               eff.tone === "below"
                                 ? "var(--spark-orange, #d97706)"
                                 : isLowSample
                                   ? "var(--spark-text-meta)"
-                                  : "var(--spark-lime)",
-                          }}
+                                  : "var(--spark-lime)" }}
                         />
                       </div>
                     ) : null}
@@ -1478,7 +1461,7 @@ const PacingBody: React.FC<{
                             {eff.badgeLabel ? (
                               <span
                                 data-efficiency-badge="true"
-                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num whitespace-nowrap"
+                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold tab-num whitespace-nowrap"
                                 style={
                                   !isLowSample && eff.tone === "positive"
                                     ? {
@@ -1505,7 +1488,7 @@ const PacingBody: React.FC<{
                             {isLowSample ? (
                               <span
                                 data-testid="roi-low-sample-badge"
-                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium tab-num whitespace-nowrap"
+                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium tab-num whitespace-nowrap"
                                 style={{
                                   background: "var(--spark-surface-2)",
                                   color: "var(--spark-text-meta)",
@@ -1559,23 +1542,16 @@ const PacingBody: React.FC<{
                           </div>
                           {eff.barPct > 0 ? (
                             <div
-                              className="mt-1.5 h-1.5 rounded-sm overflow-hidden max-w-[160px]"
-                              style={{
-                                background: "rgba(var(--spark-ink-rgb),0.07)",
-                              }}
+                              className="spark-bar mt-1.5 max-w-[160px]"
                               title={`Efficiency index: ${eff.badgeLabel ?? ""}`}
                             >
                               <div
-                                className="h-full rounded-sm"
-                                style={{
-                                  width: `${eff.barPct}%`,
-                                  background:
+                                style={{ width: `${eff.barPct}%`, background:
                                     eff.tone === "below"
                                       ? "var(--spark-orange, #d97706)"
                                       : isLowSample
                                         ? "var(--spark-text-meta)"
-                                        : "var(--spark-lime)",
-                                }}
+                                        : "var(--spark-lime)" }}
                               />
                             </div>
                           ) : null}

@@ -104,13 +104,12 @@ const fieldStyle: CSSProperties = {
   background: "var(--spark-surface)",
   color: "var(--spark-text)",
   border: "1px solid var(--spark-border)",
-  borderRadius: 10,
+  borderRadius: "var(--spark-radius-control)",
   padding: "8px 10px",
   fontSize: 13,
 };
 
 const labelMeta: CSSProperties = {
-  letterSpacing: "0.14em",
   color: "var(--spark-text-meta)",
   fontSize: 12,
   marginBottom: 6,
@@ -129,7 +128,7 @@ function BucketEditor({
         <div key={idx} className="grid gap-2 md:grid-cols-[1.4fr_1.2fr_0.5fr_auto]">
           <input
             value={row.name}
-            placeholder="Bucket name"
+            placeholder="Photo, for example the display"
             style={fieldStyle}
             onChange={(e) => {
               const next = rows.slice();
@@ -175,7 +174,7 @@ function BucketEditor({
         style={{ color: "var(--spark-text)", background: "transparent", border: "none" }}
         onClick={() => onChange([...rows, emptyBucket()])}
       >
-        + Add bucket
+        + Add a photo
       </button>
     </div>
   );
@@ -288,15 +287,10 @@ function StudioEditor({
     <div className="spark-card p-4 space-y-5">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <p className="mono" style={labelMeta}>
-            STANDING CHECK-IN STUDIO
-          </p>
-          <p className="text-sm font-semibold mb-1">
-            {tenant.name} · configure once, share forever
-          </p>
-          <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-            Edit programs, photo buckets, BA PDFs, and location mode. The live
-            check-in code never changes once issued.
+          <h2 className="spark-section-title">Check-in link for {tenant.name}</h2>
+          <p className="spark-section-note">
+            Set the programs, the photos to ask for, the PDFs and how a store is
+            picked. The link and its code stay the same.
           </p>
         </div>
         {code ? (
@@ -306,7 +300,7 @@ function StudioEditor({
                 {code}
               </p>
               <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
-                Immutable · do not remint
+                This code never changes
               </p>
             </div>
             <button
@@ -350,9 +344,9 @@ function StudioEditor({
 
       <section>
         <p className="mono" style={labelMeta}>
-          LOCATION MODE
+          How a store is picked
         </p>
-        <div className="flex gap-2">
+        <div className="pill-group" role="group" aria-label="How a store is picked">
           {(
             [
               ["address", "Store address"],
@@ -363,17 +357,8 @@ function StudioEditor({
               key={value}
               type="button"
               onClick={() => setLocationMode(value)}
-              className="px-3 py-2 rounded-xl text-xs font-semibold"
-              style={{
-                background:
-                  locationMode === value ? "var(--spark-selected-bg)" : "transparent",
-                color:
-                  locationMode === value
-                    ? "var(--spark-selected-ink)"
-                    : "var(--spark-text)",
-                border:
-                  locationMode === value ? "none" : "1px solid var(--spark-border)",
-              }}
+              aria-pressed={locationMode === value}
+              className={`pill-btn ${locationMode === value ? "on" : ""}`}
             >
               {label}
             </button>
@@ -383,7 +368,7 @@ function StudioEditor({
 
       <section>
         <p className="mono" style={labelMeta}>
-          PROGRAMS
+          Programs
         </p>
         {allPrograms.length === 0 ? (
           <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
@@ -430,7 +415,7 @@ function StudioEditor({
                       }}
                       onClick={() => setDefaultProgramId(p.id)}
                     >
-                      {defaultProgramId === p.id ? "DEFAULT" : "Make default"}
+                      {defaultProgramId === p.id ? "Default" : "Make default"}
                     </button>
                   ) : null}
                 </li>
@@ -439,17 +424,17 @@ function StudioEditor({
           </ul>
         )}
         <p className="text-xs mt-2" style={{ color: "var(--spark-text-meta)" }}>
-          First / default program pins the recap form when the BA does not pick.
-          Two or more programs show a picker on the link.
+          The first program is used when an ambassador does not pick one. With
+          two or more, the link asks which.
         </p>
       </section>
 
       <section>
         <div className="flex items-center justify-between gap-3 flex-wrap mb-2">
           <p className="mono mb-0" style={labelMeta}>
-            PHOTO BUCKETS
+            Photos to ask for
           </p>
-          <div className="flex gap-2">
+          <div className="pill-group" role="group" aria-label="Photos to ask for">
             {(
               [
                 ["flat", "One list"],
@@ -460,17 +445,8 @@ function StudioEditor({
                 key={value}
                 type="button"
                 onClick={() => setBucketMode(value)}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold"
-                style={{
-                  background:
-                    bucketMode === value ? "var(--spark-selected-bg)" : "transparent",
-                  color:
-                    bucketMode === value
-                      ? "var(--spark-selected-ink)"
-                      : "var(--spark-text)",
-                  border:
-                    bucketMode === value ? "none" : "1px solid var(--spark-border)",
-                }}
+                aria-pressed={bucketMode === value}
+                className={`pill-btn ${bucketMode === value ? "on" : ""}`}
               >
                 {label}
               </button>
@@ -498,7 +474,7 @@ function StudioEditor({
             })}
             {selectedProgramIds.length === 0 ? (
               <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                Select at least one program to attach per-program buckets.
+                Pick at least one program to ask for photos by program.
               </p>
             ) : null}
           </div>
@@ -507,7 +483,7 @@ function StudioEditor({
 
       <section>
         <p className="mono" style={labelMeta}>
-          BA MATERIALS (PDF / LINK / IMAGE)
+          BA materials (PDF / link / image)
         </p>
         <div className="space-y-3">
           {resources.map((row, idx) => (
@@ -581,7 +557,7 @@ function StudioEditor({
                     setResources(next);
                   }}
                 />
-                Hide on agency / recap-only twin (keep on BA clock link)
+                Leave out on the recap-only link
               </label>
             </div>
           ))}
@@ -607,7 +583,7 @@ function StudioEditor({
           {busy ? "Saving…" : "Save standing check-in"}
         </button>
         <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-          Saving never remints or rotates the live code.
+          Saving does not change the code.
         </p>
       </div>
     </div>
@@ -725,7 +701,7 @@ const StandingCheckinStudio: React.FC = () => {
         <Suspense
           fallback={
             <div className="spark-card p-4 text-sm" style={{ color: "var(--spark-text-meta)" }}>
-              Loading studio…
+              Loading…
             </div>
           }
         >
@@ -740,11 +716,11 @@ const StandingCheckinStudio: React.FC = () => {
 
       <div className="spark-card p-4">
         <p className="mono mb-3" style={labelMeta}>
-          {activeCode ? "OTHER STANDING CODES" : "ALL STANDING CODES"}
+          {activeCode ? "Other standing codes" : "All standing codes"}
         </p>
         {coded.length === 0 ? (
           <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-            No standing codes yet. Issue one from the studio above for the active
+            No standing codes yet. Create one above for the active
             brand.
           </p>
         ) : (
@@ -822,7 +798,7 @@ const StandingCheckinStudio: React.FC = () => {
                               {" · "}
                               {buckets.length
                                 ? buckets.join(" · ")
-                                : "No photo buckets"}
+                                : "No photos asked for"}
                             </p>
                           </details>
                         </div>

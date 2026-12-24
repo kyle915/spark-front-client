@@ -1,29 +1,36 @@
 import { createContext, useContext, useLayoutEffect, useSyncExternalStore } from "react";
+import { useMobileNav } from "@/layout/MobileNavContext";
 
-/** The width below which the results page folds its sections. */
-const PHONE = "(max-width: 639.98px)";
+/** The results page folds its sections where it has less than about 700px, beside the icon rail or the open sidebar. */
+const PHONE = "(max-width: 771.98px)";
+const BESIDE_OPEN_SIDEBAR = "(max-width: 955.98px)";
 const OPEN_EVENT = "spark:open-fold";
 
-const media = () =>
-  typeof window === "undefined" || typeof window.matchMedia !== "function"
-    ? null
-    : window.matchMedia(PHONE);
-
-const watch = (onChange: () => void) => {
-  const query = media();
-  query?.addEventListener("change", onChange);
-  return () => query?.removeEventListener("change", onChange);
+const store = (width: string) => {
+  const media = () =>
+    typeof window === "undefined" || typeof window.matchMedia !== "function"
+      ? null
+      : window.matchMedia(width);
+  return {
+    watch: (onChange: () => void) => {
+      const query = media();
+      query?.addEventListener("change", onChange);
+      return () => query?.removeEventListener("change", onChange);
+    },
+    matches: () => media()?.matches ?? false,
+  };
 };
-
-const isPhone = () => media()?.matches ?? false;
+const RAIL = store(PHONE);
+const OPEN = store(BESIDE_OPEN_SIDEBAR);
 
 /** Turned on by the results page. Anywhere else a fold is only its content. */
 export const PhoneFoldPage = createContext(false);
 
-/** True on a phone, inside the results page. */
+/** True where the results page is as narrow as on a phone, inside that page. */
 export function useFoldsOnPhone(): boolean {
-  const phone = useSyncExternalStore(watch, isPhone, () => false);
-  return useContext(PhoneFoldPage) && phone;
+  const { watch, matches } = useMobileNav().collapsed ? RAIL : OPEN;
+  const narrow = useSyncExternalStore(watch, matches, () => false);
+  return useContext(PhoneFoldPage) && narrow;
 }
 
 export interface PhoneFoldState {
@@ -51,9 +58,11 @@ export function useFoldNumber(text: string | null | undefined): void {
   }, [setNumber, text]);
 }
 
-/** Opens the folded section that holds this element. False while there is no such section on the page. */
+/** Opens the folded section that holds this element, or the first in a group of them. False while there is no such section on the page. */
 export function openFoldAt(element: Element | null): boolean {
-  const fold = element?.closest("[data-phone-fold]");
+  const fold =
+    element?.closest("[data-phone-fold]") ??
+    element?.querySelector(":scope > [data-phone-fold]");
   fold?.dispatchEvent(new Event(OPEN_EVENT));
   return Boolean(fold);
 }

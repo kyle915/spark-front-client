@@ -26,11 +26,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       <p
         className="mono text-xs"
         style={{
-          letterSpacing: "0.16em",
           color: "var(--spark-text-meta)",
         }}
       >
-        ACTIVATION PLANS · PIPELINE
+        Activation plans · Pipeline
       </p>
       <div className="space-y-4">
         {plans.slice(0, 5).map((plan) => (
@@ -46,11 +45,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 to={`/requests/list?plan=${encodeURIComponent(plan.id)}`}
                 className="mono text-xs shrink-0"
                 style={{
-                  letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
                 }}
               >
-                TRACKER
+                Tracker
               </Link>
             </div>
             <ActivationPlanPipelineStrip

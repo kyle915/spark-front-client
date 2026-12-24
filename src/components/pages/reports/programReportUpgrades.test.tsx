@@ -231,8 +231,8 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     const publicReportSrc = readRel(
       "../../../public/reports/PublicCampaignReport.tsx",
     );
-    expect(publicReportSrc).toContain('background: "#14160f"');
-    expect(publicReportSrc).toContain('color: "#f6f6f2"');
+    expect(publicReportSrc).toContain('background: "#171a1c"');
+    expect(publicReportSrc).toContain('color: "#ffffff"');
 
     const campaignViewSrc = readRel("../../../reports/CampaignReportView.tsx");
     expect(campaignViewSrc).not.toContain("<SparkMark");
@@ -281,12 +281,12 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     expect(reportsSrc).not.toContain('type="date"');
     expect(reportsSrc).not.toContain("ReportSubscriptionToggle");
 
-    // 2-tier KPI card: --spark-surface-2 inset headline tier above hairline-divided supporting tier
+    // 2-tier KPI card: headline tier under one line, above hairline-divided supporting tier
     const kpiSection = reportsSrc.slice(kpisIdx, briefIdx);
-    expect(kpiSection).toContain('background: "var(--spark-surface-2)"');
+    expect(kpiSection).toContain("border-t border-spark-border pt-4");
     expect(kpiSection).toContain("PeriodUnitsSoldHeadline");
     expect(kpiSection).toContain("PeriodConversionSupport");
-    expect(kpiSection).toContain('eventsOnlyProgram ? "md:grid-cols-3" : "md:grid-cols-4"');
+    expect(kpiSection).toContain('eventsOnlyProgram ? "lg:grid-cols-3" : "lg:grid-cols-4"');
 
     // Duplicate pre-KPI ShotsCard removed from ReportEvidenceStrip
     const evidenceSrc = readRel("./ReportEvidenceStrip.tsx");

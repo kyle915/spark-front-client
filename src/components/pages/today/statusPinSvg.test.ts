@@ -23,13 +23,13 @@ describe("statusPinSvg", () => {
 
   it("draws 'nobody booked' as a hollow ring with a dark edge", () => {
     const ring = statusPinSvg("unstaffed");
-    expect(ring).toContain('fill="#ffffff" stroke="#14160f"');
+    expect(ring).toContain('fill="#ffffff" stroke="#171a1c"');
     expect(ring).toContain("M10 14h8");
   });
 
   it("puts dark ink on the light fills and white on the rest", () => {
-    expect(statusPinSvg("late")).toContain('<g stroke="#14160f"');
-    expect(statusPinSvg("unstaffed")).toContain('<g stroke="#14160f"');
+    expect(statusPinSvg("late")).toContain('<g stroke="#171a1c"');
+    expect(statusPinSvg("unstaffed")).toContain('<g stroke="#171a1c"');
     expect(statusPinSvg("done")).toContain('<g stroke="#ffffff"');
   });
 

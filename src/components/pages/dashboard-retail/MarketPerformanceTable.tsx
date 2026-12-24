@@ -163,7 +163,7 @@ export default memo(function MarketPerformanceTable({
 
                 <td>
                   <span
-                    className="px-3 py-1 rounded-full text-white text-sm font-semibold"
+                    className="px-3 py-1 rounded-md text-white text-sm font-semibold"
                     style={{
                       backgroundColor:
                         m.conversion >= 30

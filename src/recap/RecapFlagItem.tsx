@@ -67,7 +67,7 @@ export const RecapFlagItem: React.FC<{
     >
       <div className="flex items-center gap-2 flex-wrap">
         <span
-          className="text-[12px] px-2.5 py-0.5 rounded-full font-medium"
+          className="text-[12px] px-2.5 py-0.5 rounded-md font-medium"
           style={{ color: tone.color, background: tone.background, border: `1px solid ${tone.border}` }}
         >
           {flag.kindLabel}

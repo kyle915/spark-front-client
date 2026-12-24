@@ -234,18 +234,17 @@ const TriggerBackupAlertButton: React.FC<{
           className="chip chip-sm chip-orange whitespace-nowrap"
           title="Backup cascade open for this shift"
         >
-          CASCADE
+          Cascade
         </span>
       ) : null}
       <button
         type="button"
         disabled={busy || hasCascade}
         onClick={() => setConfirmOpen(true)}
-        className="mono text-xs uppercase disabled:opacity-50"
+        className="mono text-xs disabled:opacity-50"
         style={{
-          letterSpacing: "0.08em",
           padding: "3px 8px",
-          borderRadius: 6,
+          borderRadius: "var(--spark-radius-control)",
           border: "1px solid var(--spark-border)",
           background: "transparent",
           color: "var(--spark-text-secondary)",
@@ -335,14 +334,14 @@ const BARow: React.FC<{
             className="chip chip-sm chip-gold whitespace-nowrap"
             title="Brand updated quiz — re-certification needed"
           >
-            RE-CERT
+            Re-cert
           </span>
         ) : ba.certStatus === "uncertified" ? (
           <span
             className="chip chip-sm chip-orange whitespace-nowrap"
             title="Has not passed this brand's readiness check yet"
           >
-            UNCERTIFIED
+            Uncertified
           </span>
         ) : null}
         {ba.pendingApproval ? (
@@ -350,7 +349,7 @@ const BARow: React.FC<{
             className="chip chip-sm chip-gold whitespace-nowrap"
             title="Walk-up — hours log when you approve their recap"
           >
-            PENDING RECAP
+            Pending recap
           </span>
         ) : null}
         <GeofenceBadge miles={ba.geofenceMismatchMiles} compact />
@@ -372,9 +371,9 @@ const BARow: React.FC<{
 
       <span
         className="spark-live-ba-status mono text-xs"
-        style={{ letterSpacing: "0.1em", color: s.fg }}
+        style={{ color: s.fg }}
       >
-        {s.label.toUpperCase()}
+        {s.label}
       </span>
 
       <span
@@ -692,9 +691,8 @@ const NoShowCascadeAlertsPanel: React.FC<{
                       </span>
                     )}
                     <span
-                      className="mono text-xs uppercase px-2 py-0.5 rounded-md"
+                      className="mono text-xs px-2 py-0.5 rounded-md"
                       style={{
-                        letterSpacing: "0.08em",
                         background: "var(--spark-surface-2)",
                         color: "var(--spark-text-meta)",
                         border: "1px solid var(--spark-border)",
@@ -1248,7 +1246,7 @@ const Inner: React.FC<{
                   </Link>
                   <p
                     className="mono text-xs"
-                    style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
+                    style={{ color: "var(--spark-text-meta)" }}
                   >
                     {s.brandName}
                     {s.startTime ? ` · ${shiftTime(s.startLocal ?? s.startTime)}` : ""}
@@ -1262,11 +1260,10 @@ const Inner: React.FC<{
                       text={checkinUrl(s.checkinCode)}
                       label="Check-in link"
                       copiedLabel="Copied link"
-                      className="mono text-xs uppercase cursor-pointer"
+                      className="mono text-xs cursor-pointer"
                       style={{
-                        letterSpacing: "0.08em",
                         padding: "3px 8px",
-                        borderRadius: 6,
+                        borderRadius: "var(--spark-radius-control)",
                         border: "1px solid var(--spark-border)",
                         background: "transparent",
                         color: "var(--spark-text-secondary)",

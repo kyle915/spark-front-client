@@ -34,7 +34,7 @@ describe("Studio Design Wave — Public co-branding, Client Home rhythm, Photo B
         <p>Body</p>
       </RecapDocument>,
     );
-    expect(darkPlateDoc).toContain("background:#0A0B0D");
+    expect(darkPlateDoc).toContain("background:#111415");
     expect(darkPlateDoc).toContain("/brands/luckin-coffee-logo.png");
   });
 
@@ -55,7 +55,7 @@ describe("Studio Design Wave — Public co-branding, Client Home rhythm, Photo B
     expect(buyerReport).toContain('<PanelSkeleton label="Loading buyer report" />');
   });
 
-  it("renders asymmetric 1+4 Hero Bento with +N overflow pill in CampaignPhotoHighlights and SparkEmptyState on PhotoWallPage", () => {
+  it("renders an even photo grid in CampaignPhotoHighlights and SparkEmptyState on PhotoWallPage", () => {
     const samplePhotos = Array.from({ length: 8 }, (_, idx) => ({
       url: `https://cdn.example.com/photo-${idx + 1}.jpg`,
       caption: `Activation shot ${idx + 1}`,
@@ -64,7 +64,7 @@ describe("Studio Design Wave — Public co-branding, Client Home rhythm, Photo B
       <CampaignPhotoHighlights photos={samplePhotos} />,
     );
     expect(html).toContain("Photo highlights · 8");
-    expect(html).toContain("+3 more");
+    expect(html.match(/spark-photo-frame/g)).toHaveLength(8);
     expect(html).toContain("Show all 8 photos");
 
     const photoWall = read("src/pilot/PhotoWallPage.tsx");

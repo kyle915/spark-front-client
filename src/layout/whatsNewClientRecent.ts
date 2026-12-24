@@ -14,6 +14,31 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s132",
+    date: "December 24, 2026",
+    title: "A clearer look across Spark",
+    items: [
+      "Every page has the same plain look now: white page, dark words, large figures and thin lines between sections. Pages and links are where they were, and you can still choose dark in the account menu.",
+      "The newest demo photos stand beside your main number, one from each demo. Swipe or use the arrows, choose a photo to see it large, or go on to all the photos from the same dates. If one does not load, the next takes its place.",
+      "The map names every state that has a figure. In What changed, a fall is drawn differently from a rise. The weekly chart keeps every holiday name.",
+      "Reports has the same sections as the dashboard, and how a number is counted is behind the small i beside its title. Printed, the report is about a dozen pages, with your products in one table.",
+      "Dates without results start with what is booked next. On a phone, store and product names show in full.",
+      "Best day, best time and best store now say how many demos a place on the list needs, and a tie has no winner. The product table says when its total differs from the units sold above it, and why.",
+      "No number changed, and neither did what any number counts.",
+    ],
+  },
+  {
+    id: "2026-12-24s130",
+    date: "December 24, 2026",
+    title: "A dashboard that starts with the answer",
+    items: [
+      "Your results open with one large number. Beside every change you see what the number was before, and the reasons for it stand next to the weekly chart.",
+      "On the chart, the period before is a lighter bar next to each week, and a striped bar covers only part of a week. The week in progress says This week, so far, and a week with nothing recorded yet is an empty outline, not a zero.",
+      "The rest of the page reads in four parts: Products and repeat visits, Where and when, Shoppers and shelf, All numbers and photos. Every section and number from before is still there, and on paper each heading stays with its section.",
+      "As you scroll, your key figures stay in the bar at the top. What waits for your decision stands side by side in one row, each with its button.",
+    ],
+  },
+  {
     id: "2026-12-24s131",
     date: "December 24, 2026",
     title: "The dashboard fills in faster",

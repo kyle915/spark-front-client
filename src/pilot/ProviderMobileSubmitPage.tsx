@@ -547,10 +547,10 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             border: "1px solid var(--spark-danger-border)",
           }}
         >
-          <p className="text-xs uppercase tracking-wider mono mb-2" style={{ color: "var(--spark-orange)" }}>
+          <h1 className="text-lg font-bold">{loadError}</h1>
+          <p className="text-xs mono mt-1 mb-2" style={{ color: "var(--spark-text-meta)" }}>
             Assignment unavailable
           </p>
-          <h1 className="text-lg font-bold mb-2">{loadError}</h1>
           <p className="text-xs text-spark-meta">
             Contact your agency coordinator or brand workspace admin for an active assignment link.
           </p>
@@ -572,12 +572,12 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             border: "1px solid var(--spark-ok-border)",
           }}
         >
-          <p className="text-xs uppercase tracking-wider mono mb-1" style={{ color: "var(--spark-ok-ink)" }}>
-            Submitted for review
-          </p>
-          <h1 className="text-xl font-bold mb-2">
+          <h1 className="text-xl font-bold">
             {ctx.brand_name} recap received
           </h1>
+          <p className="text-xs mono mt-1 mb-2" style={{ color: "var(--spark-ok-ink)" }}>
+            Submitted for review
+          </p>
           <p className="text-sm text-spark-secondary mb-4">
             Filed under {ctx.provider_name} ({photos.length} photo
             {photos.length === 1 ? "" : "s"}, {receipts.length} receipt
@@ -613,7 +613,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
             <span
-              className="text-xs mono px-2 py-0.5 rounded-full"
+              className="text-xs mono px-2 py-0.5 rounded-md"
               style={{
                 background: "var(--spark-ok-bg)",
                 color: "var(--spark-ok-ink)",
@@ -635,7 +635,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
           </p>
           <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
             <span
-              className="px-2 py-0.5 rounded-full text-xs font-semibold"
+              className="px-2 py-0.5 rounded-md text-xs font-semibold"
               style={
                 isOnline
                   ? { background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)" }
@@ -874,7 +874,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                       type="button"
                       aria-label={`Remove ${p.file.name}`}
                       onClick={() => removePhoto(p.id)}
-                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[rgba(10,13,9,0.78)] text-[#f2f3ee] text-xs leading-none flex items-center justify-center border-0 cursor-pointer"
+                      className="absolute top-1 right-1 w-5 h-5 rounded-md bg-[rgba(10,13,9,0.78)] text-[#f2f3ee] text-xs leading-none flex items-center justify-center border-0 cursor-pointer"
                     >
                       ×
                     </button>

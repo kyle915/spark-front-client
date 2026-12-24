@@ -224,7 +224,7 @@ export function StaffingRoster<T extends RosterShiftLike>({
                                     }}
                                   >
                                     <AlertTriangle size={9} strokeWidth={2.2} aria-hidden />
-                                    CONFLICT
+                                    Conflict
                                   </span>
                                 ) : null}
                                 {hasTightGap ? (

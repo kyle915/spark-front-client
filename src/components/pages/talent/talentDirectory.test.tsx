@@ -347,7 +347,7 @@ describe("TalentDirectoryTable & ComplianceReadinessBadges", () => {
       SAMPLE_READINESS.get("QW1iYXNzYWRvcjox")!,
     );
     expect(ready.badges).toEqual([
-      { key: "ready", label: "READY", tone: "ready" },
+      { key: "ready", label: "Ready", tone: "ready" },
     ]);
 
     const missing = describeComplianceBadges(
@@ -365,7 +365,7 @@ describe("TalentDirectoryTable & ComplianceReadinessBadges", () => {
     expect(missing.tooltip).toContain("Brand readiness certification");
   });
 
-  it("renders checkboxes, READY & warning pills, timezone tags, Walk-up badge, ratings, gigs, college tag, and View action", () => {
+  it("renders checkboxes, Ready & warning pills, timezone tags, Walk-up badge, ratings, gigs, college tag, and View action", () => {
     const html = renderToStaticMarkup(
       <TalentDirectoryTable
         rows={SAMPLE_ROWS}
@@ -384,7 +384,7 @@ describe("TalentDirectoryTable & ComplianceReadinessBadges", () => {
     expect(html).toContain('aria-label="Select Jordan Brooks"');
 
     // Compliance pills & full tooltip
-    expect(html).toContain(">READY<");
+    expect(html).toContain(">Ready<");
     expect(html).toContain(">Missing ICA<");
     expect(html).toContain(">No Wingspan<");
     expect(html).toContain(">Cert needed<");

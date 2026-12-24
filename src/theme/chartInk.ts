@@ -16,7 +16,7 @@ export const inkRgba = (alpha: number): string =>
 export const accentRgba = (alpha: number): string =>
   `rgba(${light() ? "20,22,15" : "242,243,238"},${alpha})`;
 
-export const accentHex = (): string => (light() ? "#14160f" : "#f2f3ee");
+export const accentHex = (): string => (light() ? "#171a1c" : "#f2f3ee");
 
 /** Text that sits on the accent colour. */
 export const onAccentHex = (): string => (light() ? "#ffffff" : "#0a0d09");

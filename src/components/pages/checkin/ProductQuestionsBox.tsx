@@ -88,10 +88,10 @@ export function ProductQuestionsView({
                 width: "100%",
                 minHeight: 48,
                 marginTop: 8,
-                borderRadius: 12,
+                borderRadius: "var(--spark-radius-control)",
                 border: `2px solid ${canAsk ? safeButtonAccent(accent) : inkAccentOnLight(accent)}`,
                 background: canAsk ? safeButtonAccent(accent) : "#fff",
-                color: canAsk ? inkOnAccent(safeButtonAccent(accent)) : "#1c1917",
+                color: canAsk ? inkOnAccent(safeButtonAccent(accent)) : "#171a1c",
                 fontSize: 16,
                 fontWeight: 700,
                 opacity: canAsk || busy ? 1 : 0.6,
@@ -108,12 +108,12 @@ export function ProductQuestionsView({
               style={{
                 marginTop: 12,
                 padding: "12px 14px",
-                borderRadius: 12,
-                background: result.answered ? `${accent}14` : "#f5f5f4",
+                borderRadius: "var(--spark-radius-control)",
+                background: result.answered ? `${accent}14` : "#f2f4f4",
                 border: `1px solid ${result.answered ? `${accent}55` : "rgba(0,0,0,0.08)"}`,
               }}
             >
-              <p style={{ fontSize: 15, lineHeight: 1.45, margin: 0, color: "#1c1917" }}>
+              <p style={{ fontSize: 15, lineHeight: 1.45, margin: 0, color: "#171a1c" }}>
                 {result.answer}
               </p>
               {result.answered && result.source ? (

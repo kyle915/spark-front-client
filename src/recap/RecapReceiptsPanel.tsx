@@ -122,7 +122,6 @@ const ReadingRow: React.FC<{ r: Reading }> = ({ r }) => {
             alt="Receipt photo"
             className="w-14 h-20 rounded-md"
             style={{ border: "1px solid var(--spark-border)" }}
-            unavailableLabel="—"
           />
         </a>
       ) : null}

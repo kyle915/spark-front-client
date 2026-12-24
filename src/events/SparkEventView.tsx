@@ -1249,7 +1249,7 @@ const Inner: React.FC<{
                   >
                     <div
                       aria-hidden="true"
-                      className="w-9 h-9 rounded-full grid place-items-center text-xs font-semibold shrink-0"
+                      className="w-9 h-9 rounded-md grid place-items-center text-xs font-semibold shrink-0"
                       style={{
                         background: a.isApproved
                           ? "var(--spark-ok-bg)"

@@ -427,12 +427,12 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub readout & prior-wind
     const guards = attachCrashGuards(page);
     await openR2Route(page, {
       path: "/reports",
-      readyText: "No approved recaps in these weeks yet.",
+      readyText: "No approved recaps in these dates yet.",
       mocks: { chartMode: "empty" },
     });
 
     await expect(
-      page.getByText("No approved recaps in these weeks yet."),
+      page.getByRole("figure", { name: "Consumers sampled per week" }).getByText("No approved recaps in these dates yet."),
     ).toBeVisible();
     await expect(
       page.locator('canvas[aria-label*="Consumers sampled per week"]'),
@@ -1322,7 +1322,7 @@ test.describe("F26: R1-Ported-Polish (.spark-card/Space Grotesk/signed-out redir
   }
 
   for (const mode of ["light", "dark"] as const) {
-    test(`.spark-card box-shadow & Geist / Space Grotesk / Newsreader font tokens apply in ${mode} mode`, async ({
+    test(`flat .spark-card & Geist / Newsreader font tokens apply in ${mode} mode`, async ({
       page,
     }) => {
       const guards = attachCrashGuards(page);
@@ -1347,10 +1347,10 @@ test.describe("F26: R1-Ported-Polish (.spark-card/Space Grotesk/signed-out redir
       });
 
       expect(styles.fontBody).toContain("Geist");
-      expect(styles.fontDisplay).toContain("Space Grotesk");
+      // One typeface on every signed-in page, and lines instead of raised cards.
+      expect(styles.fontDisplay).toContain("Geist");
       expect(styles.fontEditorial).toContain("Newsreader");
-      expect(styles.boxShadow).toBeTruthy();
-      expect(styles.boxShadow).not.toBe("none");
+      expect(styles.boxShadow).toBe("none");
       expect(styles.dataTheme).not.toMatch(/fantajia|bijinesu/i);
 
       assertNoCrashes(guards);

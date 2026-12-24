@@ -108,7 +108,7 @@ const Inner: React.FC<{
 
   const conversionChip = (
     <span
-      className="text-xs px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5"
+      className="text-xs px-2.5 py-0.5 rounded-md inline-flex items-center gap-1.5"
       style={{
         color: convTint.color,
         background: convTint.background,
@@ -128,7 +128,7 @@ const Inner: React.FC<{
     return (
       <span
         key={check.code}
-        className="text-xs px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5"
+        className="text-xs px-2.5 py-0.5 rounded-md inline-flex items-center gap-1.5"
         style={{
           color: tint.color,
           background: tint.background,

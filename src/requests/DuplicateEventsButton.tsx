@@ -129,9 +129,7 @@ const Inner: React.FC<{
               <p
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.16em",
                   color: "var(--spark-text-meta)",
-                  textTransform: "uppercase",
                 }}
               >
                 {c.events.length} × {c.key}
@@ -260,7 +258,7 @@ const DuplicateEventsButton: React.FC = () => {
       >
         <div
           className="p-4 border-b"
-          style={{ borderColor: "var(--spark-border, #1f2418)" }}
+          style={{ borderColor: "var(--spark-border, #24292b)" }}
         >
           <h2 className="text-lg font-semibold">Duplicate events</h2>
           <p

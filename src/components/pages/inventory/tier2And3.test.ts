@@ -83,7 +83,7 @@ describe("Tier 2 (#4, #5, #6) & Tier 3 (#7) frontend integration guardrails", ()
     const webhooks = read("src/pilot/WebhooksPanel.tsx");
     expect(webhooks).toContain("ReplayWebhookDeliveryMutation");
     expect(webhooks).toContain("Auto-paused after");
-    expect(webhooks).toContain("SIGNED PAYLOAD");
+    expect(webhooks).toContain("Signed payload");
     expect(webhooks).toContain("SparkConfirm");
     expect(webhooks).toContain("Edit webhook endpoint");
   });

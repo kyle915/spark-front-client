@@ -76,7 +76,7 @@ const CHANNEL_ICONS: Record<PlanChannelKey, React.ReactNode> = {
 };
 
 const LABEL_CLS =
-  "block text-xs font-semibold uppercase tracking-[0.06em] mb-1.5";
+  "block text-xs font-semibold mb-1.5";
 const META_STYLE = { color: "var(--spark-text-meta)" } as const;
 
 export interface PlanFormSheetProps {
@@ -733,7 +733,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span
-                className="text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                className="text-xs font-semibold inline-flex items-center gap-1.5"
                 style={META_STYLE}
               >
                 <CalendarRange size={12} strokeWidth={1.65} aria-hidden="true" />

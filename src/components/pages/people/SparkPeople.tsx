@@ -1373,7 +1373,7 @@ const Inner: React.FC<{
                       <button
                         type="button"
                         onClick={() => togglePeopleSort("name")}
-                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
+                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
                         style={{ color: "inherit", letterSpacing: "inherit" }}
                       >
                         <span>Person</span>
@@ -1399,7 +1399,7 @@ const Inner: React.FC<{
                       <button
                         type="button"
                         onClick={() => togglePeopleSort("email")}
-                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
+                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
                         style={{ color: "inherit", letterSpacing: "inherit" }}
                       >
                         <span>Contact</span>
@@ -1425,7 +1425,7 @@ const Inner: React.FC<{
                       <button
                         type="button"
                         onClick={() => togglePeopleSort("role")}
-                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
+                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
                         style={{ color: "inherit", letterSpacing: "inherit" }}
                       >
                         <span>Role</span>
@@ -1614,7 +1614,7 @@ const Inner: React.FC<{
               {!tenantId && sortedTenantOptions.length > 0 ? (
                 <div className="spark-card p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="label-mini m-0">BRAND WORKSPACE</p>
+                    <p className="label-mini m-0">Brand workspace</p>
                     <p
                       className="text-xs m-0 mt-0.5"
                       style={{ color: "var(--spark-text-meta)" }}
@@ -1663,13 +1663,13 @@ const Inner: React.FC<{
               className="spark-card p-6 sm:p-8 flex flex-col items-start gap-4"
             >
               <div className="space-y-1.5 max-w-xl">
-                <p className="label-mini m-0">OPS STAFFING INTELLIGENCE</p>
                 <h2
                   className="display text-lg font-bold m-0"
                   style={{ letterSpacing: "-0.02em" }}
                 >
                   Select a brand workspace to view BA Leaderboard
                 </h2>
+                <p className="label-mini m-0 mt-1">Ops staffing intelligence</p>
                 <p
                   className="text-xs sm:text-sm m-0"
                   style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
@@ -1705,7 +1705,7 @@ const Inner: React.FC<{
               a person overrides territory routing — every public request
               for this tenant lands on them. "None" restores territory rules. */}
           <div className="spark-card p-4">
-            <p className="label-mini">DEFAULT RECIPIENT FOR EXTERNAL REQUESTS</p>
+            <p className="label-mini">Default recipient for external requests</p>
             <p
               className="text-xs mt-1 mb-3"
               style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))", lineHeight: 1.5 }}
@@ -1726,7 +1726,7 @@ const Inner: React.FC<{
               client users, and requestor. Free-form text, saved on the
               button press. */}
           <div className="spark-card p-4">
-            <p className="label-mini">RECAP EMAIL RECIPIENTS</p>
+            <p className="label-mini">Recap email recipients</p>
             <p
               className="text-xs mt-1 mb-3"
               style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))", lineHeight: 1.5 }}
@@ -1773,7 +1773,7 @@ const Inner: React.FC<{
           <div className="spark-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-                <p className="label-mini">MONTHLY CLIENT REPORT</p>
+                <p className="label-mini">Monthly client report</p>
                 <p
                   className="text-xs mt-1"
                   style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))", lineHeight: 1.5 }}
@@ -1836,7 +1836,7 @@ const Inner: React.FC<{
           <div className="spark-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-                <p className="label-mini">WEEKLY CLIENT DIGEST</p>
+                <p className="label-mini">Weekly client digest</p>
                 <p
                   className="text-xs mt-1"
                   style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))", lineHeight: 1.5 }}
@@ -1880,20 +1880,20 @@ const Inner: React.FC<{
             label={`Remove ${removing.name}`}
           >
           <div>
-            <p
-              className="label-mini mb-1"
-              style={{
-                color: "var(--spark-orange)",
-              }}
-            >
-              REMOVE FROM WORKSPACE
-            </p>
             <h2
               className="display text-2xl font-bold"
               style={{ letterSpacing: "-0.03em" }}
             >
               Remove {removing.name}?
             </h2>
+            <p
+              className="label-mini mt-1"
+              style={{
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              Remove from workspace
+            </p>
             <p
               className="text-sm mt-2"
               style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
@@ -1917,7 +1917,7 @@ const Inner: React.FC<{
                   color: "var(--spark-orange)",
                 }}
               >
-                WHAT HAPPENS
+                What happens
               </p>
               1. They lose access to the workspace immediately.
               <br />
@@ -2024,7 +2024,7 @@ export default function SparkPeople() {
                   {typeof pendingApprovalsCount === "number" &&
                   pendingApprovalsCount > 0 ? (
                     <span
-                      className="tab-num text-xs font-semibold px-1.5 py-0.5 rounded-full"
+                      className="tab-num text-xs font-semibold px-1.5 py-0.5 rounded-md"
                       style={{
                         background: "var(--spark-badge-alert-bg, #c2410c)",
                         color: "var(--spark-badge-alert-ink, #ffffff)",

@@ -783,7 +783,6 @@ export default function SparkJobs() {
       <div className="space-y-6 w-full max-w-[1600px]">
         <SparkHubTabs tabs={PEOPLE_HUB_TABS} ariaLabel="People sections" />
         <SparkPageHeader
-          eyebrow="People & talent"
           title="Job board"
           support="Open shifts posted to the Brand Ambassador board for applicants."
           action={

@@ -1,4 +1,7 @@
-/* Self-hosted brand fonts (Space Grotesk / JetBrains Mono / Bungee).
+/* Self-hosted fonts. Geist is the app's typeface, for headings, words and
+   figures (licence: Geist-OFL.txt). Newsreader is for public documents,
+   JetBrains Mono for codes, Bungee for one brand's training page, and Space
+   Grotesk only for /showcase, the sign-in screen and exported decks.
    Generated from the Google Fonts css2 payload with URLs rewritten to
    /fonts/* so first paint makes zero third-party requests. Served with
    the same immutable cache headers as the other static assets. */
@@ -22,12 +25,24 @@
   line-gap-override: 0%;
 }
 
+/* Same width and same line height as Geist (measured in Chromium: within 0.5%
+   at 400 and 600), so nothing moves when the real file arrives. */
 @font-face {
   font-family: 'Geist Fallback';
+  font-weight: 300 500;
   src: local('Helvetica Neue'), local('Arial');
   size-adjust: 100.8%;
-  ascent-override: 93%;
-  descent-override: 23%;
+  ascent-override: 99.7%;
+  descent-override: 29.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 600 700;
+  src: local('HelveticaNeue-Bold'), local('Helvetica Neue Bold'), local('Arial Bold');
+  size-adjust: 99.7%;
+  ascent-override: 100.8%;
+  descent-override: 29.6%;
   line-gap-override: 0%;
 }
 

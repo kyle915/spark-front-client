@@ -30,6 +30,37 @@ describe("percentChange", () => {
   });
 });
 
+describe("the earlier value beside a change", () => {
+  it.each([
+    [1493, 1204, ok, "1,204"],
+    [600, 1200, ok, "1,200"],
+    [1000, 1001, ok, "1,001"],
+    [70.4, 61.25, ok, "61.3"],
+  ] as const)("%s from %s prints it", (current, previous, counts, previousText) => {
+    expect(percentChange({ current, previous, ...counts }).previousText).toBe(previousText);
+  });
+
+  it.each([
+    ["a jump that already names it", 1100, 80, ok],
+    ["the first period with recaps", 120, 0, { ...ok, previousCount: 0 }],
+    ["too few recaps", 120, 30, { ...ok, previousCount: 9 }],
+    ["nothing before", 50, 0, ok],
+    ["nothing at all", 0, 0, ok],
+  ] as const)("leaves it out for %s", (_why, current, previous, counts) => {
+    expect(percentChange({ current, previous, ...counts })).not.toHaveProperty("previousText");
+  });
+
+  it("does the same for a rate, with its percent sign", () => {
+    const base = { currentBase: 2045, previousBase: 1500, ...ok };
+    expect(pointChange({ current: 22.4, previous: 21, ...base }).previousText).toBe("21.0%");
+    expect(pointChange({ current: 20, previous: 20.1, ...base }).previousText).toBe("20.1%");
+    expect(
+      pointChange({ current: 20, previous: 40, ...base, previousBase: 99 }),
+    ).not.toHaveProperty("previousText");
+    expect(pointChange({ current: null, previous: 40, ...base })).not.toHaveProperty("previousText");
+  });
+});
+
 describe("pointChange", () => {
   it.each([
     [22.4, 21, 2045, 1500, "change", "+1.4 pts"],

@@ -28,9 +28,9 @@ export { RecapPreviewButton } from "./RecapPreviewButton";
 import { timedFetch } from "./timedFetch";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
-const ink = "#1c1917";
-const muted = "#57534e";
-const hair = "#e7e5e4";
+const ink = "#171a1c";
+const muted = "#5b6469";
+const hair = "#e1e5e6";
 
 const groupTitle: CSSProperties = {
   fontSize: 13,
@@ -64,7 +64,7 @@ function ChecklistGroup({ title, items }: { title: string; items: ChecklistItem[
                 height: 16,
                 marginTop: 2,
                 borderRadius: 4,
-                border: `1.5px solid #a8a29e`,
+                border: `1.5px solid #8a9397`,
               }}
             />
             <span style={{ fontSize: 15, lineHeight: 1.4, color: ink }}>
@@ -89,9 +89,9 @@ function RequiredTag({ required }: { required: boolean }) {
         fontWeight: 700,
         lineHeight: "20px",
         padding: "0 8px",
-        borderRadius: 999,
+        borderRadius: "var(--spark-radius-control)",
         color: required ? "#9a3412" : muted,
-        background: required ? "#fff1eb" : "#f5f5f4",
+        background: required ? "#fff1eb" : "#f2f4f4",
       }}
     >
       {required ? "Required" : "Optional"}
@@ -132,7 +132,7 @@ export function RecapPreviewContent({
                   textAlign: "left",
                   padding: "12px 14px",
                   minHeight: 48,
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   border: `1px solid ${hair}`,
                   background: "#fff",
                   cursor: "pointer",
@@ -179,7 +179,7 @@ export function RecapPreviewContent({
             color: "#92400e",
             background: "#fffbeb",
             border: "1px solid #fde68a",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             padding: "8px 10px",
             margin: "0 0 12px",
           }}
@@ -238,7 +238,7 @@ export function RecapPreviewContent({
             {payload.photoBuckets.map((b) => (
               <li
                 key={b.name}
-                style={{ ...card, padding: "10px 12px", marginBottom: 8, borderRadius: 12 }}
+                style={{ ...card, padding: "10px 12px", marginBottom: 8, borderRadius: "var(--spark-radius-control)" }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
                   <span style={{ fontSize: 15, fontWeight: 600, color: ink }}>{b.name}</span>
@@ -280,7 +280,7 @@ export function RecapPreviewContent({
               return (
                 <li
                   key={f.id}
-                  style={{ ...card, padding: "10px 12px", marginBottom: 8, borderRadius: 12 }}
+                  style={{ ...card, padding: "10px 12px", marginBottom: 8, borderRadius: "var(--spark-radius-control)" }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
                     <span style={{ fontSize: 15, fontWeight: 600, color: ink, lineHeight: 1.35 }}>
@@ -301,9 +301,9 @@ export function RecapPreviewContent({
                             fontSize: 13,
                             lineHeight: "22px",
                             padding: "0 8px",
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             border: `1px solid ${hair}`,
-                            background: "#fafaf9",
+                            background: "#f8f9f9",
                             color: ink,
                           }}
                         >
@@ -395,7 +395,7 @@ export function RecapPreviewSheet({
         position: "fixed",
         inset: 0,
         zIndex: 60,
-        background: "rgba(28,25,23,0.45)",
+        background: "rgba(23, 26, 28,0.45)",
         display: "flex",
         alignItems: "flex-end",
         justifyContent: "center",
@@ -411,11 +411,10 @@ export function RecapPreviewSheet({
           maxHeight: "92dvh",
           display: "flex",
           flexDirection: "column",
-          background: "#faf7f1",
+          background: "#ffffff",
           color: ink,
-          borderRadius: "18px 18px 0 0",
-          boxShadow: "0 -8px 30px rgba(0,0,0,0.18)",
-          fontFamily: "system-ui, -apple-system, sans-serif",
+          borderTop: "1px solid #171a1c",
+          fontFamily: "var(--font-body)",
         }}
       >
         <div
@@ -438,7 +437,7 @@ export function RecapPreviewSheet({
             style={{
               minWidth: 72,
               minHeight: 44,
-              borderRadius: 10,
+              borderRadius: "var(--spark-radius-control)",
               border: "1px solid rgba(0,0,0,0.18)",
               background: "#fff",
               fontSize: 15,

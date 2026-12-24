@@ -47,9 +47,9 @@ const Card: React.FC<{
           <span>{kindLabel(m.kind)}</span>
         </span>
         {m.published ? (
-          <span className="chip chip-lime">PUBLISHED</span>
+          <span className="chip chip-lime">Published</span>
         ) : (
-          <span className="chip chip-muted">DRAFT</span>
+          <span className="chip chip-muted">Draft</span>
         )}
       </div>
       <h3
@@ -141,7 +141,7 @@ const AcademyInner: React.FC<{ tenantId: string; isAdmin: boolean }> = ({
       <SparkPageHeader
         eyebrow={`Legacy Reference Notes · ${filtered.length.toLocaleString("en-US")} module${filtered.length === 1 ? "" : "s"}`}
         title="Brand Training Modules"
-        support="Public BA Brand Hubs, Shopper FAQs, AI Brand Coach, and Readiness Quizzes now live in Brand Kit → Training & Quiz."
+        support="Ambassador training pages, shopper questions and quizzes are now in Brand kit, under Training and quiz."
         action={
           <div className="flex items-center gap-2">
             <SparkPrimaryButton onClick={() => navigate("/brand-kit?tab=training")}>

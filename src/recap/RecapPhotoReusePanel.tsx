@@ -70,7 +70,7 @@ export function RecapPhotoReusePanel({
     <div
       className="spark-card p-5"
       style={{
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         background: "var(--spark-surface)",
         border: "1px solid var(--spark-border)",
       }}

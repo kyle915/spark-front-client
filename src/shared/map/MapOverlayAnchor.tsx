@@ -19,10 +19,10 @@ function popoverToneColors(tone: MapPopoverTone): {
   if (tone === "light") {
     return {
       surface: "#ffffff",
-      border: "rgba(20, 22, 15, 0.14)",
-      text: "#14160f",
-      secondary: "#3f4338",
-      meta: "#5c6154",
+      border: "rgba(23, 26, 28, 0.14)",
+      text: "#171a1c",
+      secondary: "#434a4e",
+      meta: "#5b6469",
       shadow: "0 16px 36px rgba(10, 12, 10, 0.16)",
     };
   }
@@ -30,20 +30,20 @@ function popoverToneColors(tone: MapPopoverTone): {
     return {
       surface: "#121417",
       border: "rgba(255, 255, 255, 0.14)",
-      text: "#f4f5f0",
-      secondary: "#c8ccc2",
-      meta: "#92978c",
+      text: "#f2f4f4",
+      secondary: "#c5cbcd",
+      meta: "#8b9498",
       shadow: "0 20px 44px rgba(0, 0, 0, 0.48)",
     };
   }
   if (tone === "paper") {
     return {
       surface: "var(--recap-surface, #ffffff)",
-      border: "var(--recap-border, #e2e4d8)",
-      text: "var(--recap-text, #14160f)",
-      secondary: "var(--recap-text, #14160f)",
-      meta: "var(--recap-muted, #5c6154)",
-      shadow: "0 16px 36px rgba(20, 22, 15, 0.15)",
+      border: "var(--recap-border, #e1e5e6)",
+      text: "var(--recap-text, #171a1c)",
+      secondary: "var(--recap-text, #171a1c)",
+      meta: "var(--recap-muted, #5b6469)",
+      shadow: "0 16px 36px rgba(23, 26, 28, 0.15)",
     };
   }
   return {
@@ -247,7 +247,7 @@ export function SparkMapPopoverShell({
         border: `1px solid ${palette.border}`,
         color: palette.text,
         boxShadow: palette.shadow,
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         padding: "12px 13px",
       }}
     >
@@ -255,7 +255,7 @@ export function SparkMapPopoverShell({
         <div className="min-w-0">
           {eyebrow ? (
             <div
-              className="text-xs font-semibold uppercase tracking-[0.12em] mb-0.5"
+              className="text-xs font-semibold mb-0.5"
               style={{ color: palette.meta }}
             >
               {eyebrow}

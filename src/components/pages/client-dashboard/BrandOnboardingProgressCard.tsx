@@ -10,7 +10,6 @@ import {
   X,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import ClientWelcomeBanner from "./ClientWelcomeBanner";
 import { fetchBrandOnboardingSnapshot } from "@/components/pages/help/brandOnboardingClient";
 import {
@@ -87,7 +86,7 @@ export const BrandOnboardingProgressView: React.FC<
       <section
         aria-label="Brand workspace onboarding progress"
         data-testid="brand-onboarding-compact-bar"
-        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-full px-3.5 py-1.5 text-xs"
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-md px-3.5 py-1.5 text-xs"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -139,7 +138,7 @@ export const BrandOnboardingProgressView: React.FC<
             onClick={onToggleExpanded}
             aria-expanded={false}
             data-testid="brand-onboarding-expand-btn"
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium cursor-pointer transition spark-row-hover"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium cursor-pointer transition spark-row-hover"
             style={{
               color: "var(--spark-text-secondary)",
               background: "transparent",
@@ -176,19 +175,7 @@ export const BrandOnboardingProgressView: React.FC<
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <SparkIllustration
-            kind="brand-setup"
-            size="sm"
-            className="hidden md:block shrink-0"
-            style={{ width: 92, height: 69 }}
-          />
           <div className="min-w-0 space-y-0.5">
-            <p
-              className="text-xs font-medium tab-num m-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Workspace setup · {summary.doneCount} of {summary.totalCount} complete
-            </p>
             <h2
               className="display text-base sm:text-lg font-bold m-0"
               style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
@@ -197,6 +184,12 @@ export const BrandOnboardingProgressView: React.FC<
                 ? `Finish setting up ${brandName}`
                 : "Finish setting up your brand workspace"}
             </h2>
+            <p
+              className="text-xs font-medium tab-num m-0 mt-1"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Workspace setup · {summary.doneCount} of {summary.totalCount} complete
+            </p>
           </div>
         </div>
 
@@ -234,19 +227,15 @@ export const BrandOnboardingProgressView: React.FC<
       </div>
 
       <div
-        className="h-1.5 w-full rounded-full overflow-hidden"
-        style={{ background: "var(--spark-surface-2)" }}
+        className="spark-bar"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={summary.totalCount}
         aria-valuenow={summary.doneCount}
       >
         <div
-          className="h-full w-full rounded-full origin-left transition-transform duration-300"
-          style={{
-            transform: `scaleX(${Math.max(0, Math.min(1, summary.pct / 100))})`,
-            background: "var(--spark-ok-ink)",
-          }}
+          className="w-full origin-left transition-transform duration-300"
+          style={{ transform: `scaleX(${Math.max(0, Math.min(1, summary.pct / 100))})` }}
         />
       </div>
 
@@ -262,7 +251,7 @@ export const BrandOnboardingProgressView: React.FC<
             <Link
               key={step.id}
               to="/setup-guide#brand-onboarding"
-              className="px-2.5 py-0.5 rounded-full text-xs font-medium no-underline transition"
+              className="px-2.5 py-0.5 rounded-md text-xs font-medium no-underline transition"
               style={{
                 background: "var(--spark-surface-2)",
                 color: "var(--spark-text-secondary)",
@@ -283,7 +272,7 @@ export const BrandOnboardingProgressView: React.FC<
         >
           <Link
             to="/requests/create"
-            className="rounded-[8px] px-3 py-2.5 transition hov flex items-start gap-2.5 no-underline"
+            className="rounded-md px-3 py-2.5 transition hov flex items-start gap-2.5 no-underline"
             style={{
               background: "var(--spark-bg)",
               border: "1px solid var(--spark-border)",
@@ -309,7 +298,7 @@ export const BrandOnboardingProgressView: React.FC<
 
           <Link
             to="/account-map"
-            className="rounded-[8px] px-3 py-2.5 transition hov flex items-start gap-2.5 no-underline"
+            className="rounded-md px-3 py-2.5 transition hov flex items-start gap-2.5 no-underline"
             style={{
               background: "var(--spark-bg)",
               border: "1px solid var(--spark-border)",
@@ -320,7 +309,7 @@ export const BrandOnboardingProgressView: React.FC<
               size={15}
               strokeWidth={1.75}
               className="shrink-0 mt-0.5"
-              style={{ color: "var(--spark-sky)" }}
+              style={{ color: "var(--spark-text-meta)" }}
               aria-hidden="true"
             />
             <div className="min-w-0">
@@ -335,7 +324,7 @@ export const BrandOnboardingProgressView: React.FC<
 
           <Link
             to="/email-preferences"
-            className="rounded-[8px] px-3 py-2.5 transition hov flex items-start gap-2.5 no-underline"
+            className="rounded-md px-3 py-2.5 transition hov flex items-start gap-2.5 no-underline"
             style={{
               background: "var(--spark-bg)",
               border: "1px solid var(--spark-border)",
@@ -466,7 +455,7 @@ export const BrandOnboardingProgressCard: React.FC<{
       <section
         aria-label="Brand workspace onboarding progress"
         data-testid="brand-onboarding-compact-bar"
-        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-full px-3.5 py-1.5 text-xs"
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-md px-3.5 py-1.5 text-xs"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -502,7 +491,7 @@ export const BrandOnboardingProgressCard: React.FC<{
             onClick={() => setExpanded(true)}
             aria-expanded={false}
             data-testid="brand-onboarding-expand-btn"
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium cursor-pointer transition spark-row-hover"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium cursor-pointer transition spark-row-hover"
             style={{
               color: "var(--spark-text-secondary)",
               background: "transparent",

@@ -91,6 +91,7 @@ function tileDelta(change: PeriodChange): FusedKpiDelta | null {
     direction: change.direction ?? "flat",
     label: change.text,
     explanation: change.explanation,
+    previousText: change.previousText,
   };
 }
 
@@ -191,6 +192,8 @@ export interface ProgramStageSummary {
   readonly avgPerEvent: number | null;
   readonly eventsOnly: boolean;
   readonly sellingApplies: boolean;
+  /** The sales channel chosen on the results, or null for all of them. */
+  readonly channelLabel?: string | null;
   readonly friendlyDates: string;
   readonly startDate: string;
   readonly endDate: string;
@@ -208,8 +211,19 @@ export interface ProgramPerformanceStageProps {
   sectionTitle?: string;
   /** Optional right-aligned controls in the top header strip (e.g. synced horizon pills + deep-dive link). */
   headerControls?: React.ReactNode;
-  /** Optional Purchase Intent summary surfaced cleanly beside the top KPI header strip. */
+  /** Purchase intent for the same dates, in its own row under the tiles. */
   purchaseIntent?: ProgramStagePurchaseIntent | null;
+  /** Purchase intent is still being read: its row keeps its place, so nothing below moves when it arrives. */
+  purchaseIntentPending?: boolean;
+  /** Told true while the result tiles are out of sight, above or below, and false while they show. */
+  onTilesAway?: (away: boolean) => void;
+  /**
+   * Recent photos: beside the headline figure on a wide screen, between the
+   * tiles and the chart on others. They stay when the results do not load.
+   */
+  photos?: React.ReactNode;
+  /** Stands beside the chart where the card is wide enough, and under it where it is not. */
+  aside?: React.ReactNode;
   /** When true and totalEvents === 0, collapse the empty stage behind a disclosure (new brand workspaces). */
   collapseWhenEmpty?: boolean;
   /** Client Home mode: hides header Copy brief / CSV / Ask Spark buttons and secondary funnel strip. */
@@ -424,7 +438,7 @@ export const ChannelComparisonStrip: React.FC<{
           type="button"
           data-testid={lane.testId}
           onClick={() => onSelectLens(lane.lens)}
-          className={`group w-full text-left py-1.5 ${lane.padClass} flex flex-wrap items-center justify-between gap-x-3 gap-y-1 cursor-pointer bg-transparent border-0 rounded-[6px] transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]`}
+          className={`group w-full text-left py-1.5 ${lane.padClass} flex flex-wrap items-center justify-between gap-x-3 gap-y-1 cursor-pointer bg-transparent border-0 rounded-md transition-colors hover:bg-[var(--spark-surface-2)] active:scale-[0.995]`}
           title={`Focus on ${lane.title} metrics`}
         >
           {inner}
@@ -562,6 +576,60 @@ const RecentWeeksPlot: React.FC<
 const plural = (n: number, noun: string) =>
   `${n.toLocaleString("en-US")} ${noun}${n === 1 ? "" : "s"}`;
 
+/** People's answer to one question, not a chart to switch to: a row of its own, under the tiles. */
+const PurchaseIntentRow: React.FC<{
+  intent?: ProgramStagePurchaseIntent | null;
+  pending: boolean;
+}> = ({ intent, pending }) => {
+  if (!intent && !pending) return null;
+  const line = { borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" };
+  const place = "min-h-[44px] max-sm:min-h-[76px] px-4 sm:px-5 flex items-center";
+  if (!intent) {
+    return (
+      <div aria-hidden="true" className={`${place} print:hidden`} style={line}>
+        <span className="skeleton-block h-4 w-72 max-w-full rounded" />
+      </div>
+    );
+  }
+  return (
+    <div
+      data-testid="stage-purchase-intent-badge"
+      className={`${place} justify-between gap-3 py-2 text-xs tab-num`}
+      style={{ ...line, color: "var(--spark-text-meta)" }}
+    >
+      <p className="m-0 min-w-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <span className="font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+          Purchase intent
+        </span>{" "}
+        <span
+          className="display text-lg font-semibold leading-6 tracking-[-0.02em]"
+          style={{ color: "var(--spark-text)" }}
+        >
+          {intent.rate}
+        </span>
+        {intent.asked ? (
+          <span className="max-sm:order-1 max-sm:basis-full"> {intent.asked}</span>
+        ) : null}
+        {intent.priorText ? <span> {intent.priorText}</span> : null}
+      </p>
+      <SparkInfoTip label="How purchase intent is counted" note={PURCHASE_INTENT_BASE_NOTE} />
+    </div>
+  );
+};
+
+/** The chart, with what moved it at its side when there is room (see .spark-stage-split). */
+const StageSplit: React.FC<{ aside?: React.ReactNode; children: React.ReactNode }> = ({
+  aside,
+  children,
+}) => (
+  <div className="spark-stage-split-frame">
+    <div className="spark-stage-split">
+      <div className="min-w-0 space-y-3">{children}</div>
+      {aside ? <div className="spark-stage-aside">{aside}</div> : null}
+    </div>
+  </div>
+);
+
 const ProgramPerformanceStageInner: React.FC<
   ProgramPerformanceStageProps & { attempt: number }
 > = ({
@@ -574,6 +642,10 @@ const ProgramPerformanceStageInner: React.FC<
   sectionTitle,
   headerControls,
   purchaseIntent,
+  purchaseIntentPending = false,
+  onTilesAway,
+  photos,
+  aside,
   collapseWhenEmpty = false,
   hideHeaderActions = false,
   onSummaryChange,
@@ -887,15 +959,32 @@ const ProgramPerformanceStageInner: React.FC<
       explainSlot: source("consumers_reached", "Consumers sampled"),
     };
     const eventsLabel = hideSalesMetrics ? "Field events" : "Events run";
+    // With sales to show, units per demo says more than samples per event.
+    const showsAvgTile = hideSalesMetrics || !(sellingApplies && unitsPerDemo != null);
+    const eventsNote =
+      approvedRecaps > totalEvents
+        ? `across ${plural(approvedRecaps, "approved recap")}`
+        : "each with an approved recap";
     const eventsTile: FusedKpiTabItem = {
       key: "activations",
       label: eventsLabel,
       figure: <CountReel value={totalEvents} />,
       delta: tileDelta(changes.events),
       note:
-        approvedRecaps > totalEvents
-          ? `across ${plural(approvedRecaps, "approved recap")}`
-          : "each with an approved recap",
+        showsAvgTile || avgPerEvent == null ? (
+          eventsNote
+        ) : (
+          <>
+            <span className="block">{eventsNote}</span>
+            <span className="block mt-0.5" data-testid="events-per-event-note">
+              {`${
+                avgPerEvent < 10
+                  ? formatStageValue(avgPerEvent, "sampled", "perDemo")
+                  : Math.round(avgPerEvent).toLocaleString("en-US")
+              } consumers per event${sampledEvents < totalEvents ? " with a count" : ""}`}
+            </span>
+          </>
+        ),
       title: `Show ${eventsLabel.toLowerCase()} by ${unit}`,
       infoTip: STAGE_KPI_INFO_TIPS.activations,
       explainSlot: source("total_engagements", eventsLabel),
@@ -978,7 +1067,7 @@ const ProgramPerformanceStageInner: React.FC<
                 sold <= 0
                   ? "No units recorded on approved recaps"
                   : unitsPerDemo != null
-                    ? `${formatStageValue(unitsPerDemo, "sold", "perDemo")} per demo · ${unitsSoldNote}`
+                    ? `${formatStageValue(unitsPerDemo, "sold", "perDemo")} per demo counted for sales · ${unitsSoldNote}`
                     : unitsSoldNote,
               title: `Show units sold by ${unit}, product and retailer`,
               infoTip: STAGE_KPI_INFO_TIPS.sold,
@@ -1003,8 +1092,7 @@ const ProgramPerformanceStageInner: React.FC<
           ]
         : []),
       eventsTile,
-      // With sales to show, units per demo says more than samples per event.
-      ...(sellingApplies && unitsPerDemo != null ? [] : [avgTile]),
+      ...(showsAvgTile ? [avgTile] : []),
     ];
   }, [
     hideSalesMetrics,
@@ -1196,6 +1284,8 @@ const ProgramPerformanceStageInner: React.FC<
     hideAskAboutChart: hideHeaderActions,
     menuTools: chartTools,
     toolsSlot: chartToolsSlot,
+    height: 280,
+    plotClassName: "spark-stage-plot h-[240px] sm:h-[280px]",
   };
 
   const territoryScopeLabel = scope.active
@@ -1238,6 +1328,7 @@ const ProgramPerformanceStageInner: React.FC<
       avgPerEvent,
       eventsOnly,
       sellingApplies,
+      channelLabel: activeChannel === "all" ? null : channelLensLabel(activeChannel),
       friendlyDates,
       startDate,
       endDate,
@@ -1254,10 +1345,28 @@ const ProgramPerformanceStageInner: React.FC<
     avgPerEvent,
     eventsOnly,
     sellingApplies,
+    activeChannel,
     friendlyDates,
     startDate,
     endDate,
   ]);
+
+  // The tiles count as on screen while at least half of them shows below the bar that stays.
+  // Held as state: an empty program is drawn in another frame, with new tiles to watch.
+  const [tiles, setTiles] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!tiles || !onTilesAway || typeof IntersectionObserver === "undefined") return;
+    const bar = parseInt(getComputedStyle(tiles).getPropertyValue("--spark-dash-bar-h"), 10) || 0;
+    const observer = new IntersectionObserver(
+      (entries) => onTilesAway(entries[entries.length - 1].intersectionRatio < 0.5),
+      { root: tiles.closest(".spark-main-scroll"), rootMargin: `-${bar}px 0px 0px 0px`, threshold: 0.5 },
+    );
+    observer.observe(tiles);
+    return () => {
+      observer.disconnect();
+      onTilesAway(false);
+    };
+  }, [tiles, onTilesAway]);
 
   const shouldCollapseEmpty = collapseWhenEmpty && totalEvents === 0;
 
@@ -1265,7 +1374,7 @@ const ProgramPerformanceStageInner: React.FC<
     <section
       data-program-performance-stage="true"
       aria-label={sectionTitle || "Program performance"}
-      className={shouldCollapseEmpty ? "w-full overflow-hidden" : "spark-card w-full overflow-hidden"}
+      className={shouldCollapseEmpty ? "w-full overflow-clip" : "spark-card w-full overflow-clip"}
     >
       <div
         className="px-4 py-2.5 sm:px-5"
@@ -1288,38 +1397,13 @@ const ProgramPerformanceStageInner: React.FC<
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {purchaseIntent ? (
-              <div
-                data-testid="stage-purchase-intent-badge"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs tab-num max-w-full"
-                style={{
-                  background: "var(--spark-surface-2)",
-                  border: "1px solid var(--spark-hairline, var(--spark-border))",
-                }}
-                title={`Purchase intent: ${[purchaseIntent.rate, purchaseIntent.asked, purchaseIntent.priorText].filter(Boolean).join(" · ")}`}
-              >
-                <span className="min-w-0" style={{ color: "var(--spark-text-secondary)" }}>
-                  Purchase intent{" "}
-                  <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
-                    {purchaseIntent.rate}
-                  </span>
-                  {purchaseIntent.asked ? (
-                    <span style={{ color: "var(--spark-text-meta)" }}> {purchaseIntent.asked}</span>
-                  ) : null}
-                </span>
-                <SparkInfoTip
-                  label="How purchase intent is counted"
-                  note={PURCHASE_INTENT_BASE_NOTE}
-                />
-              </div>
-            ) : null}
             {hideHeaderActions ? null : (
               <>
                 <button
                   type="button"
                   data-testid="stage-copy-brief-btn"
                   onClick={() => void handleCopyBrief()}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md cursor-pointer transition hover:opacity-80 whitespace-nowrap"
                   style={{
                     color: "var(--spark-text-secondary)",
                     border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -1343,7 +1427,7 @@ const ProgramPerformanceStageInner: React.FC<
                   type="button"
                   data-testid="stage-export-csv-btn"
                   onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md cursor-pointer transition hover:opacity-80 whitespace-nowrap"
                   style={{
                     color: "var(--spark-text-secondary)",
                     border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -1358,7 +1442,7 @@ const ProgramPerformanceStageInner: React.FC<
                   type="button"
                   data-testid="stage-ask-spark-btn"
                   onClick={handleAskSpark}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md cursor-pointer transition hover:opacity-80 whitespace-nowrap"
                   style={{
                     color: "var(--spark-text-secondary)",
                     border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -1428,68 +1512,79 @@ const ProgramPerformanceStageInner: React.FC<
         ) : null}
       </div>
 
-      <FusedKpiHeaderBand
-        items={kpiTabs}
-        activeKey={effectiveKpi}
-        onSelect={(key) => setActiveKpi(key as StageKpiTabKey)}
-        ariaLabel="Program KPI chart switcher"
-      />
-
-      <div className="p-4 lg:px-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="min-w-0 max-sm:w-full sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-3">
-            <h3 className="spark-section-subtitle">{chartCopy.title}</h3>
-            {chartNote ? (
-              <p
-                data-testid="stage-chart-period-note"
-                className="text-xs max-sm:mt-0.5 m-0 leading-relaxed tab-num"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                {chartNote}
-              </p>
-            ) : null}
-          </div>
-          <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
-            {canSwitchMode && (totalEvents > 0 || range === "7d") ? (
-              <LeafTabs
-                size="sm"
-                ariaLabel="Chart values"
-                value={mode}
-                onChange={setMode}
-                options={[
-                  { key: "total", label: "Total" },
-                  { key: "perDemo", label: noun === "event" ? "Per event" : "Per demo" },
-                ]}
-              />
-            ) : null}
-            <div ref={setChartToolsSlot} className="ml-auto" />
-          </div>
+      <div ref={setTiles} className="spark-stage-tiles">
+        <FusedKpiHeaderBand
+          items={kpiTabs}
+          activeKey={effectiveKpi}
+          onSelect={(key) => setActiveKpi(key as StageKpiTabKey)}
+          ariaLabel="Program KPI chart switcher"
+          lead
+        />
+      </div>
+      <PurchaseIntentRow intent={purchaseIntent} pending={purchaseIntentPending} />
+      {photos ? (
+        <div className={totalEvents > 0 ? "spark-stage-photos is-beside" : "spark-stage-photos"}>
+          {photos}
         </div>
+      ) : null}
 
-        <Suspense fallback={<PanelSkeleton label="Loading chart" />}>
-          {range === "7d" ? (
-            <RecentWeeksPlot
-              {...chartProps}
-              comparePrior={comparePrior}
-              channel={activeChannel}
-              showBenchmark={showBenchmark}
-            />
-          ) : (
-            <WeeklyPlot
-              {...chartProps}
-              startDate={startDate}
-              endDate={endDate}
-              unit={unit}
-              breakdown={breakdown ? { byWeek: trend.current } : null}
-              priorBreakdown={comparePrior && priorBreakdown ? { byWeek: trend.prior } : null}
-              priorDates={priorWin}
-              salesWeeks={trend.sales}
-              priorSalesWeeks={comparePrior ? trend.priorSales : []}
-              priorShortLabel={priorShortLabel}
-              showBenchmark={showBenchmark}
-            />
-          )}
-        </Suspense>
+      <div className="p-4 sm:px-5 space-y-3">
+        <StageSplit aside={aside}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="min-w-0 max-sm:w-full sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-3">
+              <h3 className="spark-section-subtitle">{chartCopy.title}</h3>
+              {chartNote ? (
+                <p
+                  data-testid="stage-chart-period-note"
+                  className="text-xs max-sm:mt-0.5 m-0 leading-relaxed tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {chartNote}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between print:hidden">
+              {canSwitchMode && (totalEvents > 0 || range === "7d") ? (
+                <LeafTabs
+                  size="sm"
+                  ariaLabel="Chart values"
+                  value={mode}
+                  onChange={setMode}
+                  options={[
+                    { key: "total", label: "Total" },
+                    { key: "perDemo", label: noun === "event" ? "Per event" : "Per demo" },
+                  ]}
+                />
+              ) : null}
+              <div ref={setChartToolsSlot} className="ml-auto" />
+            </div>
+          </div>
+
+          <Suspense fallback={<PanelSkeleton label="Loading chart" />}>
+            {range === "7d" ? (
+              <RecentWeeksPlot
+                {...chartProps}
+                comparePrior={comparePrior}
+                channel={activeChannel}
+                showBenchmark={showBenchmark}
+              />
+            ) : (
+              <WeeklyPlot
+                {...chartProps}
+                startDate={startDate}
+                endDate={endDate}
+                unit={unit}
+                breakdown={breakdown ? { byWeek: trend.current } : null}
+                priorBreakdown={comparePrior && priorBreakdown ? { byWeek: trend.prior } : null}
+                priorDates={priorWin}
+                salesWeeks={trend.sales}
+                priorSalesWeeks={comparePrior ? trend.priorSales : []}
+                priorShortLabel={priorShortLabel}
+                showBenchmark={showBenchmark}
+              />
+            )}
+          </Suspense>
+        </StageSplit>
 
         {/* With nothing approved, the chart's one sentence says it all. */}
         {totalEvents > 0 ? (
@@ -1536,7 +1631,7 @@ const ProgramPerformanceStageInner: React.FC<
     return (
       <details
         data-testid="empty-program-stage-disclosure"
-        className="group spark-card w-full overflow-hidden"
+        className="group spark-card w-full overflow-clip"
       >
         <summary className="px-4 py-3 sm:px-5 list-none cursor-pointer flex flex-wrap items-center justify-between gap-2.5 [&::-webkit-details-marker]:hidden">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
@@ -1584,20 +1679,38 @@ export const ProgramPerformanceStage: React.FC<ProgramPerformanceStageProps> = (
   props,
 ) => {
   const scope = useActiveTerritoryScope();
+  const { onFailed, photos, aside } = props;
+  const [failed, setFailed] = useState(false);
+  const noteFailed = useCallback(
+    (next: boolean) => {
+      setFailed(next);
+      onFailed?.(next);
+    },
+    [onFailed],
+  );
   return (
-    <RetryOnFailure
-      key={`${props.tenantId}|${props.startDate}|${props.endDate}`}
-      what="Results"
-      resetKey={JSON.stringify(territoryFilterArgs(scope))}
-      onFailed={props.onFailed}
-      className="spark-card px-5 py-4"
-    >
-      {(attempt) => (
-        <Suspense fallback={<PanelSkeleton label="Loading program KPIs & chart" />}>
-          <ProgramPerformanceStageInner {...props} attempt={attempt} />
-        </Suspense>
-      )}
-    </RetryOnFailure>
+    <>
+      <RetryOnFailure
+        key={`${props.tenantId}|${props.startDate}|${props.endDate}`}
+        what="Results"
+        resetKey={JSON.stringify(territoryFilterArgs(scope))}
+        onFailed={noteFailed}
+        className="spark-card px-5 py-4"
+      >
+        {(attempt) => (
+          <Suspense fallback={<PanelSkeleton label="Loading program KPIs & chart" />}>
+            <ProgramPerformanceStageInner {...props} attempt={attempt} />
+          </Suspense>
+        )}
+      </RetryOnFailure>
+      {/* These two ask for their own data, so they stay when the results do not load. */}
+      {failed ? (
+        <>
+          {photos}
+          {aside}
+        </>
+      ) : null}
+    </>
   );
 };
 

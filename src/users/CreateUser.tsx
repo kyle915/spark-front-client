@@ -199,7 +199,6 @@ const CreateUser = () => {
         className="w-full max-w-4xl space-y-6"
       >
         <SparkPageHeader
-          eyebrow="System"
           title="Create user"
           support="Add a client account and optional profile image for the active workspace."
           action={

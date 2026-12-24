@@ -15,9 +15,7 @@ import type { ComplianceDocumentsMutationsDeleteAdminMutation as DeleteAdminType
 const labelMini: React.CSSProperties = {
   fontFamily: "var(--font-mono, monospace)",
   fontSize: 12,
-  letterSpacing: "0.16em",
   color: "var(--spark-text-meta)",
-  textTransform: "uppercase",
 };
 
 function expiryChip(state: string): { label: string; className: string } | null {
@@ -114,7 +112,7 @@ export const BAComplianceVaultSection: React.FC<{ ambassadorId: string }> = ({
     <div className="mt-5">
       <div className="flex items-center justify-between gap-2 mb-2">
         <p style={labelMini} className="inline-flex items-center gap-1.5">
-          <ShieldCheck size={12} /> COMPLIANCE CREDENTIALS · {docs.length}
+          <ShieldCheck size={12} /> Compliance credentials · {docs.length}
         </p>
       </div>
       {docs.length === 0 ? (

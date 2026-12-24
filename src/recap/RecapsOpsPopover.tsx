@@ -299,11 +299,10 @@ export default function RecapsOpsPopover({
         <span
           className="mono text-xs"
           style={{
-            letterSpacing: "0.14em",
             color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
           }}
         >
-          EXPORT / IMPORT
+          Export / import
         </span>
         <button
           type="button"

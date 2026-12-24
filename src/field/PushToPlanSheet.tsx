@@ -163,7 +163,7 @@ export default function PushToPlanSheet({
       <SparkSheet
         open={open}
         onOpenChange={onOpenChange}
-        eyebrow={`RECAP → PLAN${picker ? ` · ${picker.executionLabel.toUpperCase()}` : ""}`}
+        eyebrow={`Recap → plan${picker ? ` · ${picker.executionLabel}` : ""}`}
         title={recapName ? `Push “${recapName}” to a plan` : "Push to plan"}
       >
         <div className="max-w-3xl mx-auto px-5 py-4 space-y-5">
@@ -257,7 +257,7 @@ export default function PushToPlanSheet({
                           </div>
                           <span
                             aria-hidden
-                            className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full"
+                            className="mt-1 h-3.5 w-3.5 shrink-0 rounded-md"
                             style={{
                               border: "1px solid rgba(var(--spark-ink-rgb),0.35)",
                               background: on ? "var(--spark-lime)" : "transparent",

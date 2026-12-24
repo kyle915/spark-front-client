@@ -328,9 +328,11 @@ describe("cohortAndRepeatHelpers", () => {
       resolve(__dirname, "./ProgramInsightsPanels.tsx"),
       "utf8",
     );
-    expect(insightsPanels).toContain("Build SKU buyer pack");
     expect(insightsPanels).toContain("/reports/sku-scorecard?sku=");
-    expect(insightsPanels).toContain("useBuyerPackStore");
+    const skuTable = readFileSync(resolve(__dirname, "./SkuResultsTable.tsx"), "utf8");
+    expect(skuTable).toContain("Build SKU buyer pack");
+    expect(skuTable).toContain("/reports/sku-scorecard?sku=");
+    expect(skuTable).toContain("useBuyerPackStore");
 
     const skuScorecard = readFileSync(
       resolve(__dirname, "./SkuScorecardPage.tsx"),

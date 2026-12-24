@@ -92,7 +92,7 @@ describe("userActivationStatus and self-serve client onboarding UX", () => {
     expect(detail).toContain("SparkClientDetailTenantQuery");
     expect(detail).toContain("Brand stakeholders");
     expect(detail).toContain("+ Invite client");
-    expect(detail).toContain("RESEND INVITE");
+    expect(detail).toContain("Resend invite");
 
     const team = read("src/components/pages/team/SparkTeam.tsx");
     expect(team).not.toContain('href="/users/create"');

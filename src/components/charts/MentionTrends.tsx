@@ -21,6 +21,7 @@ import {
 } from "@/lib/mentionTrends";
 import { ScrollTable } from "@/shared/ScrollTable";
 import { useFoldNumber } from "@/shared/foldOnPhone";
+import { TitleNote } from "@/shared/TitleNote";
 
 const TEXT = { color: "var(--spark-text)" } as const;
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -34,18 +35,17 @@ const MARK = "var(--spark-text)";
 const MARK_QUIET = "rgba(var(--spark-ink-rgb), 0.24)";
 
 const TITLE = "What consumers mention";
+const SCALE_NOTE = "Column height is share of that month's recaps, on one scale per list.";
 const SPARK_W = 132;
 const SPARK_H = 32;
 
 type Props = { tenantId: string; endDate?: string };
 
-const Heading: React.FC = () => (
-  <>
+const Heading: React.FC<{ note?: string }> = ({ note }) => (
+  <div className="flex flex-wrap items-center gap-x-1">
     <h2 className="spark-section-title" data-fold-title>{TITLE}</h2>
-    <p className="spark-section-note">
-      Always the last six months, not the dates picked for the page.
-    </p>
-  </>
+    {note ? <TitleNote note={note} /> : null}
+  </div>
 );
 
 const Quiet: React.FC<{ children: ReactNode }> = ({ children }) => (
@@ -239,7 +239,6 @@ const Legend: React.FC<{ trends: Trends }> = ({ trends }) => (
       <span aria-hidden className="inline-block w-2 h-3 rounded-t-sm" style={{ background: MARK_QUIET }} />
       {trends.compareMonth ? "Other months" : "Each month"}
     </span>
-    <span>Column height is share of that month's recaps, on one scale per list.</span>
   </p>
 );
 
@@ -333,21 +332,22 @@ export const MentionTrendsView: React.FC<{ result: Result }> = ({ result }) => {
   return (
     <section aria-label={TITLE} className="flex flex-col gap-5">
       <div>
-        <Heading />
+        <Heading
+          note={`${trendsBasis(trends, result.minMonthRecaps, result.minTrendMentions)} ${SCALE_NOTE}`}
+        />
+        {result.headlines.length > 0 ? (
+          <ul className="mt-1 mb-0 p-0 list-none flex flex-col gap-1">
+            {result.headlines.map((line) => (
+              <li key={line} className="text-sm" style={TEXT}>
+                {line}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <p className="spark-section-note">
-          {trendsBasis(trends, result.minMonthRecaps, result.minTrendMentions)}
+          Always the last six months, not the dates picked for the page.
         </p>
       </div>
-
-      {result.headlines.length > 0 ? (
-        <ul className="m-0 p-0 list-none flex flex-col gap-1">
-          {result.headlines.map((line) => (
-            <li key={line} className="text-sm" style={TEXT}>
-              {line}
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       <Legend trends={trends} />
 

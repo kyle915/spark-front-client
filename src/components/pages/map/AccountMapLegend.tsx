@@ -39,7 +39,7 @@ export function CoverageLegend({
 }) {
   if (pinColorMode === "health") {
     const items: Array<{ label: string; color: string }> = [
-      { label: "Active / Repeat healthy", color: "#2b4c08" },
+      { label: "Active / Repeat healthy", color: "#17683e" },
       { label: "Overdue (>60d)", color: "#b45309" },
       { label: "OOS / Reorder signal", color: "#c2410c" },
       { label: "Unvisited door", color: "#6b7280" },

@@ -33,11 +33,10 @@ export function RecapReviewFlagBadges({
           key={badge.code}
           className={`mono font-bold whitespace-nowrap ${
             compact
-              ? "text-xs px-2 py-0.5 rounded-full"
-              : "text-xs px-2.5 py-0.5 rounded-full"
+              ? "text-xs px-2 py-0.5 rounded-md"
+              : "text-xs px-2.5 py-0.5 rounded-md"
           }`}
           style={{
-            letterSpacing: "0.04em",
             color: "var(--spark-flag-ink, #ffb59d)",
             background: "color-mix(in srgb, var(--spark-surface, #141416) 86%, rgba(239, 90, 42, 0.22))",
             border: "1px solid color-mix(in srgb, var(--spark-flag-ink, #ef5a2a) 55%, transparent)",

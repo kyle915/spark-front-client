@@ -176,15 +176,15 @@ const WingspanReconcileModal: React.FC<{
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <div>
-            <p
-              className="mono text-xs mb-0.5"
-              style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
-            >
-              WINGSPAN AUTO-RECONCILIATION
-            </p>
             <h2 className="display text-lg font-bold m-0">
               Reconcile Wingspan Payouts
             </h2>
+            <p
+              className="mono text-xs mt-1"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Wingspan auto-reconciliation
+            </p>
             <p className="text-xs mt-1 m-0" style={{ color: "var(--spark-text-meta)" }}>
               Matches paid Wingspan disbursements against approved-but-unpaid rows for{" "}
               <span className="mono">{startDate}</span> to{" "}
@@ -726,15 +726,15 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
               </p>
               {sheet.totalHighHoursCheckWarnings > 0 ? (
                 <span
-                  className="mono text-xs font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
+                  className="mono text-xs font-bold px-2 py-0.5 rounded-md inline-flex items-center gap-1"
                   style={{
                     background: "rgba(239, 90, 42, 0.14)",
-                    color: "var(--spark-orange)",
+                    color: "var(--spark-flag-ink)",
                     border: "1px solid rgba(239, 90, 42, 0.4)",
                   }}
                 >
                   <AlertTriangle size={11} strokeWidth={2.2} aria-hidden />
-                  HIGH
+                  High
                 </span>
               ) : null}
             </div>
@@ -743,7 +743,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
               style={{
                 color:
                   sheet.totalHighHoursCheckWarnings > 0
-                    ? "var(--spark-orange)"
+                    ? "var(--spark-orange-ink)"
                     : "var(--spark-text)",
               }}
             >
@@ -823,7 +823,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                   type="button"
                   onClick={() => setStatusFilter(pill.key)}
                   aria-pressed={active}
-                  className="text-xs rounded-full px-3 py-1 font-semibold tab-num cursor-pointer transition"
+                  className="text-xs rounded-md px-3 py-1 font-semibold tab-num cursor-pointer transition"
                   style={
                     active
                       ? {
@@ -848,9 +848,9 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                 data-testid="payroll-review-only-pill"
                 aria-pressed={reviewOnly}
                 onClick={() => setReviewOnly((v) => !v)}
-                className="text-xs rounded-full px-3 py-1 font-semibold tab-num cursor-pointer transition"
+                className="text-xs rounded-md px-3 py-1 font-semibold tab-num cursor-pointer transition"
                 style={{
-                  color: reviewOnly ? "#ffffff" : "var(--spark-orange)",
+                  color: reviewOnly ? "#ffffff" : "var(--spark-orange-ink)",
                   background: reviewOnly
                     ? "var(--spark-badge-alert-bg, #c2410c)"
                     : "rgba(239,90,42,0.12)",
@@ -870,9 +870,9 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                 data-testid="payroll-high-only-pill"
                 aria-pressed={highOnly}
                 onClick={() => setHighOnly((v) => !v)}
-                className="text-xs rounded-full px-3 py-1 font-semibold tab-num inline-flex items-center gap-1.5 cursor-pointer transition"
+                className="text-xs rounded-md px-3 py-1 font-semibold tab-num inline-flex items-center gap-1.5 cursor-pointer transition"
                 style={{
-                  color: highOnly ? "#ffffff" : "var(--spark-orange)",
+                  color: highOnly ? "#ffffff" : "var(--spark-orange-ink)",
                   background: highOnly
                     ? "var(--spark-badge-alert-bg, #c2410c)"
                     : "rgba(239,90,42,0.14)",
@@ -1061,7 +1061,6 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                   aria-sort={h.key ? ariaSortFor(h.key) : undefined}
                   className="mono text-xs px-3 py-2 whitespace-nowrap"
                   style={{
-                    letterSpacing: "0.12em",
                     color: "var(--spark-text-meta)",
                     textAlign: h.align,
                   }}
@@ -1070,7 +1069,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                     <button
                       type="button"
                       onClick={() => toggleSort(h.key)}
-                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.12em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                     >
                       {h.label}
                       {sortArrow(h.key)}
@@ -1159,13 +1158,13 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                             className="mono text-xs font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1"
                             style={{
                               background: "rgba(239, 90, 42, 0.16)",
-                              color: "var(--spark-orange)",
+                              color: "var(--spark-flag-ink)",
                               border: "1px solid rgba(239, 90, 42, 0.45)",
                             }}
                             title={`${r.highHoursCheckWarnings} high-severity hours-check warning(s) — expand row to review before approving`}
                           >
                             <AlertTriangle size={10} strokeWidth={2.2} aria-hidden />
-                            HIGH {r.highHoursCheckWarnings}
+                            High {r.highHoursCheckWarnings}
                           </span>
                         ) : null}
                         {r.needsReview ? (
@@ -1299,10 +1298,10 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                             data-testid="payroll-row-missing-rate-btn"
                             onClick={() => setOpenUuid(r.ambassadorUuid)}
                             title="Expand shifts to set missing hourly rate inline"
-                            className="inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-xs font-semibold cursor-pointer transition hover:opacity-90"
+                            className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold cursor-pointer transition hover:opacity-90"
                             style={{
                               border: "1px dashed var(--spark-orange)",
-                              color: "var(--spark-orange)",
+                              color: "var(--spark-flag-ink)",
                               background: "rgba(239, 90, 42, 0.08)",
                             }}
                           >
@@ -1485,7 +1484,7 @@ const Body: React.FC<{
     background: "var(--spark-bg, #0d0f10)",
     border: "1px solid var(--spark-border)",
     color: "var(--spark-text)",
-    borderRadius: 8,
+    borderRadius: "var(--spark-radius-control)",
     padding: "6px 10px",
   } as const;
 
@@ -1546,7 +1545,6 @@ const Body: React.FC<{
     <>
       <SparkPageHeader
         className="mb-5"
-        eyebrow="WORKSPACE"
         title="Payroll timesheet"
         support="Close-out hours, base pay, reimbursements, and referral bonuses per BA. Export a Wingspan-ready CSV or auto-reconcile paid disbursements."
         action={headerControls}
@@ -1595,7 +1593,6 @@ export default function SparkPayroll() {
             <>
               <SparkPageHeader
                 className="mb-5"
-                eyebrow="WORKSPACE"
                 title="Payroll timesheet"
                 support="Close-out hours, base pay, reimbursements, and referral bonuses per BA. Export a Wingspan-ready CSV or auto-reconcile paid disbursements."
               />

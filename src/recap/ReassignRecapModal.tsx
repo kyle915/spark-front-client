@@ -109,23 +109,22 @@ const Inner: React.FC<Props> = ({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg spark-card overflow-hidden"
         style={{
-          borderRadius: 20,
+          borderRadius: "var(--spark-radius-control)",
           maxHeight: "80vh",
           display: "flex",
           flexDirection: "column",
         }}
       >
         <div className="p-5" style={{ borderBottom: "1px solid var(--spark-border)" }}>
+          <h2 className="display text-xl font-bold">Move this recap to a different event</h2>
           <p
-            className="mono text-xs mb-1"
+            className="mono text-xs mt-1"
             style={{
-              letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
             }}
           >
-            REASSIGN RECAP
+            Reassign recap
           </p>
-          <h2 className="display text-xl font-bold">Move this recap to a different event</h2>
           {currentEventName && (
             <p
               className="text-xs mt-2"
@@ -208,7 +207,6 @@ const Inner: React.FC<Props> = ({
                     <p
                       className="mono text-xs truncate"
                       style={{
-                        letterSpacing: "0.14em",
                         color: "var(--spark-text-meta)",
                       }}
                     >
@@ -219,11 +217,10 @@ const Inner: React.FC<Props> = ({
                 <span
                   className="mono text-xs shrink-0"
                   style={{
-                    letterSpacing: "0.18em",
                     color: "var(--spark-lime)",
                   }}
                 >
-                  MOVE →
+                  Move →
                 </span>
               </button>
             );

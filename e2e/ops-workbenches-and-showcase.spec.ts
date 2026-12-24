@@ -570,7 +570,7 @@ test.describe("Admin Workbenches: Calendar By-BA, Talent Table/Bulk, Inbox Split
   });
 });
 
-test.describe("Public /showcase/, /sandbox Live Demo, and Transparent /illustrations/*.webp", () => {
+test.describe("Public /showcase/, /sandbox Live Demo, and the 404 page", () => {
   test("/showcase/ loads 4K scenes cleanly and Explore Live Demo opens public /sandbox with all 8 Meadowlark photos", async ({
     page,
   }) => {
@@ -673,7 +673,7 @@ test.describe("Public /showcase/, /sandbox Live Demo, and Transparent /illustrat
   });
 
   for (const mode of MODES) {
-    test(`Transparent /illustrations/empty-dead-link.webp renders cleanly on 404 in ${mode} mode`, async ({
+    test(`The 404 page renders cleanly without an illustration in ${mode} mode`, async ({
       page,
     }) => {
       const crashes = attachCrashGuards(page);
@@ -688,16 +688,14 @@ test.describe("Public /showcase/, /sandbox Live Demo, and Transparent /illustrat
       await page.goto("/this-page-does-not-exist-404-e2e", {
         waitUntil: "domcontentloaded",
       });
-      const deadImg = page.locator('img[src="/illustrations/empty-dead-link.webp"]');
-      await expect(deadImg).toBeVisible({ timeout: 15_000 });
-      const loaded = await deadImg.evaluate(
-        (el: HTMLImageElement) => el.complete && el.naturalWidth > 100,
-      );
-      expect(loaded).toBe(true);
+      await expect(
+        page.getByRole("heading", { name: "There's no page at this address." }),
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator("[data-spark-illustration]")).toHaveCount(0);
 
       await waitForStablePaint(page);
       const audit = await auditPage(page, {
-        route: "/404 (transparent illustration)",
+        route: "/404",
         mode,
         viewport: "desktop",
       });

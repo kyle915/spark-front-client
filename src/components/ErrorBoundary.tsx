@@ -114,14 +114,8 @@ class ErrorBoundary extends Component<Props, State> {
         className="spark-card p-10 max-w-2xl mx-auto text-center"
         style={{ marginTop: "4vh" }}
       >
-        <p
-          className="mono text-xs"
-          style={{ letterSpacing: "0.18em", color: "var(--spark-orange)" }}
-        >
-          SOMETHING WENT WRONG
-        </p>
         <h1
-          className="display text-3xl font-bold mt-3"
+          className="display text-3xl font-bold"
           style={{ letterSpacing: "-0.03em" }}
         >
           {isGuardrail

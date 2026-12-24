@@ -1,7 +1,7 @@
 /* ========================================================================
  * Spark Cockpit Shell Helpers
  * ------------------------------------------------------------------------
- * Clean-tech ops pills and fused KPI band utilities for `/today` and
+ * Small status labels and fused KPI band utilities for `/today` and
  * `/insights` parity across dark and light Spark modes.
  * ====================================================================== */
 
@@ -10,12 +10,12 @@
   align-items: center;
   gap: 0.375rem;
   padding: 0.25rem 0.625rem;
-  border-radius: 9999px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-hairline, var(--spark-border));
   background: var(--spark-surface-2);
   color: var(--spark-text-secondary);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -37,8 +37,8 @@
 }
 
 .spark-ops-pill.is-warn {
-  background: rgba(239, 90, 42, 0.12);
-  color: var(--spark-warn-ink, #ef5a2a);
+  background: rgba(239, 90, 42, 0.1);
+  color: var(--spark-flag-ink);
   border-color: rgba(239, 90, 42, 0.28);
 }
 
@@ -46,7 +46,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   border: 1px solid var(--spark-hairline, var(--spark-border));
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
   background: var(--spark-surface);
   overflow: hidden;
   font-variant-numeric: tabular-nums;

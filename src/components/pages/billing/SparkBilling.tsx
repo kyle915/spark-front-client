@@ -343,7 +343,7 @@ const InvoiceRow: React.FC<{
                 {invoice.number}
               </button>
               <span
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold"
                 style={badge.style}
               >
                 {badge.showAlertIcon ? (
@@ -419,18 +419,13 @@ const InvoiceRow: React.FC<{
                 {total}
               </p>
               <div
-                className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
-                style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                className="spark-bar mt-1"
                 aria-hidden="true"
               >
                 {amountBarPct > 0 ? (
                   <div
                     data-magnitude-bar="invoice-amount"
-                    className="h-full rounded-full ml-auto"
-                    style={{
-                      width: `${amountBarPct}%`,
-                      background: "rgba(var(--spark-ink-rgb), 0.42)",
-                    }}
+                    style={{ width: `${amountBarPct}%` }}
                   />
                 ) : null}
               </div>
@@ -455,20 +450,15 @@ const InvoiceRow: React.FC<{
                 {balance}
               </p>
               <div
-                className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
-                style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                className="spark-bar mt-1"
                 aria-hidden="true"
               >
                 {balanceBarPct > 0 ? (
                   <div
                     data-magnitude-bar="invoice-balance"
-                    className="h-full rounded-full ml-auto"
-                    style={{
-                      width: `${balanceBarPct}%`,
-                      background: overdue
+                    style={{ width: `${balanceBarPct}%`, background: overdue
                         ? "var(--spark-flag-ink, #be123c)"
-                        : "var(--spark-sky, #0369a1)",
-                    }}
+                        : "var(--spark-sky, #0369a1)" }}
                   />
                 ) : null}
               </div>
@@ -806,19 +796,14 @@ const InvoiceRow: React.FC<{
                             {formatMoney(num(li.amount), invoice.currency)}
                           </span>
                           <div
-                            className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
-                            style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                            className="spark-bar mt-1"
                             aria-hidden="true"
                           >
                             {lineBarPct > 0 ? (
                               <div
                                 data-magnitude-bar="line-amount"
-                                className="h-full w-full rounded-full transition-transform duration-200"
-                                style={{
-                                  transform: `scaleX(${Math.max(0, Math.min(1, lineBarPct / 100))})`,
-                                  transformOrigin: "left center",
-                                  background: "rgba(var(--spark-ink-rgb), 0.42)",
-                                }}
+                                className="w-full transition-transform duration-200"
+                                style={{ transform: `scaleX(${Math.max(0, Math.min(1, lineBarPct / 100))})`, transformOrigin: "left center" }}
                               />
                             ) : null}
                           </div>
@@ -1234,7 +1219,7 @@ const BillingLedgerBody: React.FC<{
           items={[
             {
               key: "all",
-              label: "Total Billed",
+              label: "Total billed",
               figure: formatMoney(totalBilledSum, currency),
               note: `${totalBilledCount} issued${!readOnly && kpis.draftCount > 0 ? ` · ${kpis.draftCount} draft` : ""}`,
               title: "Show all invoices",
@@ -2043,7 +2028,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                 Unbilled Completed Shifts
               </span>
               <span
-                className="mono text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
+                className="mono text-xs font-semibold px-2 py-0.5 rounded-md tab-num"
                 style={
                   hasUnbilled
                     ? {
@@ -2161,13 +2146,9 @@ const UnbilledRevenueRollupCard: React.FC<{
             </button>
           ) : null}
           <div
-            className="inline-flex items-center gap-1 p-0.5 rounded-lg shrink-0"
+            className="pill-group"
             role="group"
             aria-label="Unbilled shift window"
-            style={{
-              background: "var(--spark-surface-2)",
-              border: "1px solid var(--spark-border)",
-            }}
           >
             {ROLLUP_WINDOW_PRESETS.map((p) => {
               const active = windowPreset === p.key;
@@ -2177,19 +2158,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                   type="button"
                   aria-pressed={active}
                   onClick={() => onChangeWindow(p.key)}
-                  className="mono text-xs font-semibold px-2 py-1 rounded-md border-0 cursor-pointer transition"
-                  style={
-                    active
-                      ? {
-                          background: "var(--spark-surface)",
-                          color: "var(--spark-text)",
-                          boxShadow: "0 1px 2px rgba(0,0,0,0.16)",
-                        }
-                      : {
-                          background: "transparent",
-                          color: "var(--spark-text-meta)",
-                        }
-                  }
+                  className={`pill-btn ${active ? "on" : ""}`}
                 >
                   {p.label}
                 </button>
@@ -2223,20 +2192,16 @@ const UnbilledRevenueRollupCard: React.FC<{
             </span>
           </div>
           <div
-            className="h-1.5 w-full rounded-full overflow-hidden"
-            style={{ background: "var(--spark-border)" }}
+            className="spark-bar"
           >
             <div
-              className="h-full rounded-full transition-[width] duration-200"
-              style={{
-                width: `${Math.min(
+              className="transition-[width] duration-200"
+              style={{ width: `${Math.min(
                   100,
                   Math.round(
                     (batchProgress.current / batchProgress.total) * 100,
                   ),
-                )}%`,
-                background: "var(--spark-lime)",
-              }}
+                )}%` }}
             />
           </div>
         </div>
@@ -2544,18 +2509,13 @@ const UnbilledRevenueRollupCard: React.FC<{
                             {formatMoney(row.estimatedRevenue, "USD")}
                           </span>
                           <div
-                            className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
-                            style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                            className="spark-bar mt-1"
                             aria-hidden="true"
                           >
                             <div
                               data-magnitude-bar="unbilled-revenue"
-                              className="h-full w-full rounded-full transition-transform duration-200"
-                              style={{
-                                transform: `scaleX(${Math.max(0, Math.min(1, computeMicroBarPct(row.estimatedRevenue, maxEstimatedRevenue) / 100))})`,
-                                transformOrigin: "left center",
-                                background: "rgba(var(--spark-ink-rgb), 0.42)",
-                              }}
+                              className="w-full transition-transform duration-200"
+                              style={{ transform: `scaleX(${Math.max(0, Math.min(1, computeMicroBarPct(row.estimatedRevenue, maxEstimatedRevenue) / 100))})`, transformOrigin: "left center" }}
                             />
                           </div>
                         </div>
@@ -2743,7 +2703,7 @@ export default function SparkBilling() {
                 <Link
                   to="/payments"
                   className="font-medium underline underline-offset-2"
-                  style={{ color: "var(--spark-sky, var(--spark-text))" }}
+                  style={{ color: "var(--spark-text)" }}
                 >
                   Payments
                 </Link>

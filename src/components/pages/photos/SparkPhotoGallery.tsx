@@ -182,7 +182,7 @@ const fieldStyle: React.CSSProperties = {
   border: "1px solid var(--spark-border)",
   background: "var(--spark-surface)",
   color: "var(--spark-text)",
-  borderRadius: 8,
+  borderRadius: "var(--spark-radius-control)",
   padding: "5px 9px",
   fontSize: 13,
   minHeight: 34,
@@ -206,7 +206,7 @@ const PhotoGridSkeleton: React.FC = () => (
         <div key={idx} className="space-y-1.5">
           <div
             className="skeleton-block w-full aspect-[4/3]"
-            style={{ borderRadius: 12 }}
+            style={{ borderRadius: "var(--spark-radius-control)" }}
           />
           <div className="skeleton-block" style={{ height: 12, width: "68%" }} />
           <div className="skeleton-block" style={{ height: 11, width: "48%" }} />
@@ -333,7 +333,7 @@ const Grid: React.FC<{
               <div
                 className="relative overflow-hidden"
                 style={{
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   border: on
                     ? "2px solid var(--spark-text)"
                     : "1px solid var(--spark-hairline, var(--spark-border))",
@@ -360,7 +360,7 @@ const Grid: React.FC<{
                     aria-hidden
                     className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                     style={{
-                      background: "rgba(20, 22, 15, 0.72)",
+                      background: "rgba(23, 26, 28, 0.72)",
                       color: "#ffffff",
                     }}
                   >
@@ -413,7 +413,7 @@ const Grid: React.FC<{
                             }
                           : {
                               background: "rgba(15, 19, 16, 0.76)",
-                              color: "#f6f6f2",
+                              color: "#ffffff",
                               border: "1px solid rgba(255, 255, 255, 0.24)",
                               backdropFilter: "blur(6px)",
                             }
@@ -439,7 +439,7 @@ const Grid: React.FC<{
                       background: on ? "var(--spark-lime)" : "rgba(255, 255, 255, 0.92)",
                       border: on
                         ? "1px solid var(--spark-lime)"
-                        : "1px solid rgba(20, 22, 15, 0.18)",
+                        : "1px solid rgba(23, 26, 28, 0.18)",
                     }}
                   >
                     <input
@@ -455,7 +455,7 @@ const Grid: React.FC<{
                       <span
                         aria-hidden
                         className="w-3.5 h-3.5 rounded-[4px]"
-                        style={{ border: "1.5px solid rgba(20, 22, 15, 0.45)" }}
+                        style={{ border: "1.5px solid rgba(23, 26, 28, 0.45)" }}
                       />
                     )}
                   </label>
@@ -680,7 +680,7 @@ const TerritoryPhotoGrid: React.FC<{
               <div
                 className="relative overflow-hidden"
                 style={{
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   border: on
                     ? "2px solid var(--spark-text)"
                     : "1px solid var(--spark-hairline, var(--spark-border))",
@@ -707,7 +707,7 @@ const TerritoryPhotoGrid: React.FC<{
                     aria-hidden
                     className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                     style={{
-                      background: "rgba(20, 22, 15, 0.72)",
+                      background: "rgba(23, 26, 28, 0.72)",
                       color: "#ffffff",
                     }}
                   >
@@ -760,7 +760,7 @@ const TerritoryPhotoGrid: React.FC<{
                             }
                           : {
                               background: "rgba(15, 19, 16, 0.76)",
-                              color: "#f6f6f2",
+                              color: "#ffffff",
                               border: "1px solid rgba(255, 255, 255, 0.24)",
                               backdropFilter: "blur(6px)",
                             }
@@ -786,7 +786,7 @@ const TerritoryPhotoGrid: React.FC<{
                       background: on ? "var(--spark-lime)" : "rgba(255, 255, 255, 0.92)",
                       border: on
                         ? "1px solid var(--spark-lime)"
-                        : "1px solid rgba(20, 22, 15, 0.18)",
+                        : "1px solid rgba(23, 26, 28, 0.18)",
                     }}
                   >
                     <input
@@ -802,7 +802,7 @@ const TerritoryPhotoGrid: React.FC<{
                       <span
                         aria-hidden
                         className="w-3.5 h-3.5 rounded-[4px]"
-                        style={{ border: "1.5px solid rgba(20, 22, 15, 0.45)" }}
+                        style={{ border: "1.5px solid rgba(23, 26, 28, 0.45)" }}
                       />
                     )}
                   </label>
@@ -1220,7 +1220,7 @@ const SparkPhotoGallery: React.FC = () => {
     const ok = openDeck(
       buildDeckHtml({
         title: brandName ? `${brandName} · Field Lookbook` : "Field Execution Lookbook",
-        brandName: brandName || "FIELD EXECUTION LOOKBOOK",
+        brandName: brandName || "Field execution lookbook",
         subtitle: [rangeLabel, filters.state, filters.category].filter(Boolean).join(" · "),
         photos: chosen,
         perPage,
@@ -1417,7 +1417,6 @@ const SparkPhotoGallery: React.FC = () => {
         ) : null}
         <SparkHubTabs tabs={PHOTOS_HUB_TABS} ariaLabel="Photo views" />
         <SparkPageHeader
-          eyebrow="Recaps · Field gallery"
           title="Photos"
           infoTip="Approved recap photos, best shots first. Search by content, curate an ordered filmstrip, or build a photo deck."
         />
@@ -1648,7 +1647,7 @@ const SparkPhotoGallery: React.FC = () => {
             <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
               <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold tab-num whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-semibold tab-num whitespace-nowrap"
                   style={{
                     background: "var(--spark-surface-2)",
                     border: "1px solid var(--spark-border)",
@@ -1797,22 +1796,13 @@ const SparkPhotoGallery: React.FC = () => {
                       <div
                         role="group"
                         aria-label="Collage aspect ratio"
-                        className="inline-flex items-center rounded-lg p-0.5"
-                        style={{ background: "var(--spark-surface-2)" }}
+                        className="pill-group"
                       >
                         <button
                           type="button"
                           aria-pressed={collageAspect === "landscape"}
                           onClick={() => setCollageAspect("landscape")}
-                          className="px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer"
-                          style={
-                            collageAspect === "landscape"
-                              ? {
-                                  background: "var(--spark-lime)",
-                                  color: "var(--spark-on-accent)",
-                                }
-                              : { color: "var(--spark-text-meta)" }
-                          }
+                          className={`pill-btn ${collageAspect === "landscape" ? "on" : ""}`}
                         >
                           4:3
                         </button>
@@ -1820,15 +1810,7 @@ const SparkPhotoGallery: React.FC = () => {
                           type="button"
                           aria-pressed={collageAspect === "square"}
                           onClick={() => setCollageAspect("square")}
-                          className="px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer"
-                          style={
-                            collageAspect === "square"
-                              ? {
-                                  background: "var(--spark-lime)",
-                                  color: "var(--spark-on-accent)",
-                                }
-                              : { color: "var(--spark-text-meta)" }
-                          }
+                          className={`pill-btn ${collageAspect === "square" ? "on" : ""}`}
                         >
                           1:1
                         </button>
@@ -2046,7 +2028,7 @@ const SparkPhotoGallery: React.FC = () => {
                       Share Curated Album
                     </span>
                     <span
-                      className="mono text-xs px-1.5 py-0.5 rounded-full tab-num"
+                      className="mono text-xs px-1.5 py-0.5 rounded-md tab-num"
                       style={{
                         background: "var(--spark-surface-2)",
                         color: "var(--spark-text-meta)",
@@ -2180,7 +2162,7 @@ const SparkPhotoGallery: React.FC = () => {
                       color: idx === 0 && includeCover ? "#f2f3ee" : "#ffffff",
                     }}
                   >
-                    {idx === 0 && includeCover ? "COVER" : idx + 1}
+                    {idx === 0 && includeCover ? "Cover" : idx + 1}
                   </span>
                   <div className="absolute inset-x-0 top-0.5 flex items-center justify-between px-0.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition">
                     <div className="flex items-center gap-0.5">
@@ -2309,7 +2291,7 @@ const SparkPhotoGallery: React.FC = () => {
                       className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
                       style={{
                         background: isSelected ? "#f2f3ee" : "rgba(10, 13, 9, 0.72)",
-                        color: isSelected ? "#14160f" : "#f2f3ee",
+                        color: isSelected ? "#171a1c" : "#f2f3ee",
                         border: "1px solid rgba(255, 255, 255, 0.34)",
                       }}
                     >

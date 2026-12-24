@@ -167,7 +167,7 @@ const VoiceCardPreloader: React.FC<Window & { onJump: OnJump }> = ({
 const EvidenceShimmer: React.FC = () => (
   <div
     data-testid="report-evidence-shimmer"
-    className="min-h-[132px] spark-skeleton-bar rounded-[12px]"
+    className="min-h-[132px] spark-skeleton-bar rounded-md"
     aria-hidden="true"
   />
 );

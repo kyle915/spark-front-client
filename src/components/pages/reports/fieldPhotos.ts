@@ -1,5 +1,8 @@
 /** Pure helpers for the program report's "From the field" photos. */
 import { spellingKey } from "@/lib/placeNames";
+import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
+import { formatEventDate } from "@/utils/eventLabel";
+import { thumbUrl } from "@/utils/thumb";
 
 export type FieldPhotoView = "best" | "all";
 
@@ -28,6 +31,38 @@ export const bestPhotoCaption = (p: BestPhoto): string => {
   const where = [cleanStore(p.store), p.state.trim()].filter(Boolean).join(", ");
   return [p.caption.trim(), where, shortDay(p.eventDate)].filter(Boolean).join(" · ");
 };
+
+/** One photo as the report's Photos section shows it, with its words under it. */
+export type ReportPhoto = {
+  id: string;
+  /** The size the card shows. The viewer opens on the same one, so it is there at once. */
+  url: string;
+  store: string;
+  /** "TX" and "Dec 21, 2026" */
+  place: string[];
+  /** What the photo shows, when Spark has a line on it. */
+  about: string;
+  /** All of it in one line, for the viewer. */
+  caption: string;
+};
+
+export const photoCount = (n: number): string =>
+  `${n.toLocaleString("en-US")} ${n === 1 ? "photo" : "photos"}`;
+
+export const reportPhoto = (p: BestPhoto & { id: string; url: string }): ReportPhoto => ({
+  id: p.id,
+  url: thumbUrl(p.url, 800) || p.url,
+  store:
+    formatEventDisplayTitle({
+      rawName: p.store,
+      retailerName: p.store,
+      state: p.state,
+      forClient: true,
+    }).title || "Field activation",
+  place: [p.state.trim(), formatEventDate(p.eventDate)],
+  about: p.caption.trim(),
+  caption: bestPhotoCaption(p),
+});
 
 export type StopPhoto = {
   url: string;

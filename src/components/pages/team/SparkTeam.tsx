@@ -457,7 +457,7 @@ const Section: React.FC<{
               <button
                 type="button"
                 onClick={showMore}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                className="px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition"
                 style={{
                   border: "1px solid var(--spark-border)",
                   background: "transparent",
@@ -477,13 +477,13 @@ const Section: React.FC<{
 const inputStyle: React.CSSProperties = {
   background: "var(--spark-bg)",
   border: "1px solid var(--spark-border)",
-  borderRadius: 10,
+  borderRadius: "var(--spark-radius-control)",
   padding: "0.5rem 0.7rem",
   color: "var(--spark-text)",
   fontSize: "0.85rem",
   outline: "none",
   width: "100%",
-  fontFamily: "Space Grotesk, sans-serif",
+  fontFamily: "var(--font-display)",
 };
 
 /**
@@ -735,26 +735,24 @@ const MemberCard: React.FC<{
           <span
             className="mono text-xs"
             style={{
-              letterSpacing: "0.16em",
               color: tone,
               border: `1px solid ${tone}55`,
               padding: "2px 8px",
-              borderRadius: 999,
+              borderRadius: "var(--spark-radius-control)",
             }}
           >
-            {(user.role?.name ?? "—").toUpperCase()}
+            {(user.role?.name ?? "—")}
           </span>
           <span
             className="mono text-xs"
             style={{
-              letterSpacing: "0.12em",
               color: activation.tone,
               border: `1px solid ${activation.tone}`,
               padding: "2px 8px",
-              borderRadius: 999,
+              borderRadius: "var(--spark-radius-control)",
             }}
           >
-            {activation.label.toUpperCase()}
+            {activation.label}
           </span>
         </div>
 
@@ -846,7 +844,7 @@ const MemberCard: React.FC<{
           body={
             <div className="space-y-2">
               <p>
-                {user.email ?? "—"} · {(user.role?.name ?? "—").toUpperCase()}
+                {user.email ?? "—"} · {(user.role?.name ?? "—")}
               </p>
               <p>
                 They lose access immediately. Their past recaps, requests, and

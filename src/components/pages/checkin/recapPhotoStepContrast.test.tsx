@@ -63,10 +63,10 @@ describe("BA Check-In photo library visibility & contrast guards", () => {
   });
 
   it("clamps white/cream primaryBtn backgrounds to crisp dark ink and computes readable text contrast", () => {
-    expect(safeButtonAccent("#ffffff")).toBe("#1c1917");
-    expect(safeButtonAccent("#faf7f1")).toBe("#1c1917");
+    expect(safeButtonAccent("#ffffff")).toBe("#171a1c");
+    expect(safeButtonAccent("#f2f4f4")).toBe("#171a1c");
     expect(primaryBtn("#ffffff")).toMatchObject({
-      background: "#1c1917",
+      background: "#171a1c",
       color: "#ffffff",
     });
     // Vivid Spark lime keeps its background with dark ink
@@ -79,8 +79,8 @@ describe("BA Check-In photo library visibility & contrast guards", () => {
       background: "#14160f",
       color: "#ffffff",
     });
-    expect(inkAccentOnLight("#ffffff")).toBe("#1c1917");
-    expect(inkAccentOnLight("#C4D82E")).toBe("#1c1917");
+    expect(inkAccentOnLight("#ffffff")).toBe("#171a1c");
+    expect(inkAccentOnLight("#C4D82E")).toBe("#171a1c");
     expect(inkAccentOnLight("#1e3a8a")).toBe("#1e3a8a");
     expect(inkOnAccent("#1c1917")).toBe("#ffffff");
   });

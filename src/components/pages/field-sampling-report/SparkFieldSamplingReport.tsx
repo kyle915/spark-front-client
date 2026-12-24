@@ -302,9 +302,9 @@ const FieldSamplingReportSkeleton: React.FC = () => (
   >
     {/* Controls skeleton */}
     <div className="spark-card p-4 flex flex-wrap items-center gap-2">
-      <div className="spark-skeleton skeleton-block h-7 w-24 rounded-full" />
-      <div className="spark-skeleton skeleton-block h-7 w-28 rounded-full" />
-      <div className="spark-skeleton skeleton-block h-7 w-28 rounded-full" />
+      <div className="spark-skeleton skeleton-block h-7 w-24 rounded-md" />
+      <div className="spark-skeleton skeleton-block h-7 w-28 rounded-md" />
+      <div className="spark-skeleton skeleton-block h-7 w-28 rounded-md" />
       <div className="spark-skeleton skeleton-block h-8 w-36 rounded-lg" />
       <div className="spark-skeleton skeleton-block h-8 w-36 rounded-lg" />
       <div className="spark-skeleton skeleton-block h-8 w-32 rounded-lg ml-auto" />
@@ -336,7 +336,7 @@ const FieldSamplingReportSkeleton: React.FC = () => (
         <div key={col} className="spark-card p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div className="spark-skeleton skeleton-block h-4 w-44 rounded" />
-            <div className="spark-skeleton skeleton-block h-5 w-16 rounded-full" />
+            <div className="spark-skeleton skeleton-block h-5 w-16 rounded-md" />
           </div>
           {[0, 1, 2, 3].map((row) => (
             <div
@@ -401,7 +401,7 @@ const SkuBreakdownCard: React.FC<{
           <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
             <thead className="spark-sticky-thead">
               <tr
-                className="text-xs uppercase tracking-wider"
+                className="text-xs"
                 style={{
                   color: "var(--spark-text-meta)",
                   borderBottom: "1px solid var(--spark-border)",
@@ -1156,7 +1156,7 @@ const ReportBody: React.FC<{
               <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
                 <thead className="spark-sticky-thead">
                   <tr
-                    className="text-xs uppercase tracking-wider"
+                    className="text-xs"
                     style={{
                       borderBottom: "1px solid var(--spark-border)",
                       color: "var(--spark-text-meta)",
@@ -1166,31 +1166,31 @@ const ReportBody: React.FC<{
                       scope="col"
                       className="text-left py-2 pr-3 font-semibold mono"
                     >
-                      DATE
+                      Date
                     </th>
                     <th
                       scope="col"
                       className="text-left py-2 pr-3 font-semibold mono"
                     >
-                      MARKET
+                      Market
                     </th>
                     <th
                       scope="col"
                       className="text-left py-2 pr-3 font-semibold mono"
                     >
-                      CORRIDOR
+                      Corridor
                     </th>
                     <th
                       scope="col"
                       className="text-left py-2 pr-3 font-semibold mono"
                     >
-                      ADDRESS
+                      Address
                     </th>
                     <th
                       scope="col"
                       className="text-right py-2 pl-2 font-semibold mono whitespace-nowrap"
                     >
-                      MARKET STOPS
+                      Market stops
                     </th>
                   </tr>
                 </thead>
@@ -1289,13 +1289,13 @@ const ReportBody: React.FC<{
           <h3 className="font-bold text-sm">Coming Up — Next 7 Days</h3>
           {report.upcoming.total > report.upcoming.items.length && (
             <span className="mono text-xs tab-num" style={dimmer}>
-              +{report.upcoming.total - report.upcoming.items.length} MORE
+              +{report.upcoming.total - report.upcoming.items.length} more
             </span>
           )}
         </div>
         <p className="mono text-xs mb-3 tab-num" style={dimmer}>
-          {report.upcoming.total} SHIFT{report.upcoming.total === 1 ? "" : "S"}{" "}
-          SCHEDULED
+          {report.upcoming.total} shift{report.upcoming.total === 1 ? "" : "s"}{" "}
+          scheduled
         </p>
         {report.upcoming.items.length === 0 ? (
           <p className="text-xs py-4 text-center" style={dim}>
@@ -1345,8 +1345,8 @@ const ReportBody: React.FC<{
             <h3 className="font-bold text-sm">Field Call-Outs</h3>
             <p className="mono text-xs mt-1 tab-num" style={dimmer}>
               {normalizedSearch
-                ? `${visibleCallouts.length} OF ${report.callouts.length} NOTES MATCHING`
-                : `${report.callouts.length} NOTE${report.callouts.length === 1 ? "" : "S"} IN WINDOW`}
+                ? `${visibleCallouts.length} OF ${report.callouts.length} Notes matching`
+                : `${report.callouts.length} note${report.callouts.length === 1 ? "" : "s"} In window`}
             </p>
           </div>
           <button
@@ -1384,12 +1384,11 @@ const ReportBody: React.FC<{
               className="mono text-xs mb-2"
               style={{
                 color: "var(--spark-ok-ink)",
-                letterSpacing: "0.08em",
               }}
             >
-              AI SUMMARY
+              AI summary
               {summaryIsStale
-                ? " · FROM A PREVIOUS WINDOW — RE-SUMMARIZE FOR THIS ONE"
+                ? " · From a previous window — re-summarize for this one"
                 : ""}
             </p>
             {aiSummary}
@@ -1426,8 +1425,8 @@ const ReportBody: React.FC<{
               >
                 <p className="mono text-xs mb-1" style={dimmer}>
                   {[c.market, c.corridor].filter(Boolean).join(" · ") ||
-                    "FIELD NOTE"}
-                  {c.date ? ` · ${shortDate(c.date).toUpperCase()}` : ""}
+                    "Field note"}
+                  {c.date ? ` · ${shortDate(c.date)}` : ""}
                 </p>
                 <p className="text-sm" style={{ color: "var(--spark-text)" }}>
                   <ExpandableText text={c.text} />
@@ -1451,7 +1450,6 @@ const SparkFieldSamplingReport: React.FC = () => {
       <div className="w-full max-w-[1600px] space-y-5 spark-scale">
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkPageHeader
-          eyebrow="Reports & ROI · Field sampling"
           title="Field sampling report"
           support="Samples per hour, YTD and weekly SKU breakdowns, locations hit, upcoming shifts, and field call-outs grouped by metro market."
         />

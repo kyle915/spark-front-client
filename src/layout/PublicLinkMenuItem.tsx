@@ -33,7 +33,7 @@ export function PublicLinkMenuItem({
           onDone();
         }
       }}
-      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors cursor-pointer ${className}`}
+      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors cursor-pointer ${className}`}
       style={{ background: "transparent", border: "none", color: "inherit" }}
     >
       <Icon

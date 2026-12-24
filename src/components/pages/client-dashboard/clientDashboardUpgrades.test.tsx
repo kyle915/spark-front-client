@@ -260,7 +260,11 @@ describe("Brand Client Dashboard Upgrades", () => {
       ),
       "utf8",
     );
-    expect(proofSrc).toContain("group-hover:opacity-100 group-focus-within:opacity-100");
+    const rowSrc = readFileSync(
+      join(SRC_ROOT, "components/pages/client-dashboard/RecentPhotosCarousel.tsx"),
+      "utf8",
+    );
+    expect(rowSrc).toContain("group-hover:opacity-100 group-focus-within:opacity-100");
     expect(proofSrc).not.toContain(
       "Click to enlarge · Quick peek or pin to Buyer Deck",
     );

@@ -11,10 +11,10 @@ export default function FieldLangToggle({
   const [lang, setLang] = useFieldLocale();
   const border = dark
     ? "1px solid rgba(255, 255, 255, 0.22)"
-    : "1px solid rgba(28, 25, 23, 0.16)";
-  const activeBg = dark ? "#ffffff" : "#1c1917";
-  const activeColor = dark ? "#0a0b0d" : "#ffffff";
-  const inactiveColor = dark ? "rgba(255, 255, 255, 0.78)" : "#57534e";
+    : "1px solid rgba(23, 26, 28, 0.16)";
+  const activeBg = dark ? "#ffffff" : "#171a1c";
+  const activeColor = dark ? "#111415" : "#ffffff";
+  const inactiveColor = dark ? "rgba(255, 255, 255, 0.78)" : "#5b6469";
 
   return (
     <div
@@ -24,7 +24,7 @@ export default function FieldLangToggle({
       style={{
         display: "inline-flex",
         alignItems: "center",
-        borderRadius: 999,
+        borderRadius: "var(--spark-radius-control)",
         padding: 2,
         border,
         background: dark ? "rgba(255, 255, 255, 0.08)" : "#ffffff",
@@ -40,14 +40,15 @@ export default function FieldLangToggle({
             aria-pressed={on}
             onClick={() => setLang(opt)}
             style={{
+              minWidth: 44,
+              minHeight: 44,
               padding: "3px 9px",
-              borderRadius: 999,
+              borderRadius: "var(--spark-radius-control)",
               border: "none",
               background: on ? activeBg : "transparent",
               color: on ? activeColor : inactiveColor,
               fontSize: 12,
               fontWeight: 700,
-              letterSpacing: "0.06em",
               cursor: "pointer",
             }}
           >

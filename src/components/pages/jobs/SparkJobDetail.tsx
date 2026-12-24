@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/utils/sentenceCase";
 import {
   Suspense,
   useCallback,
@@ -664,7 +665,7 @@ const ApplicantsCard: React.FC<{
                           setProfile({ uuid: a.ambassadorUuid, name })
                         }
                         className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline"
-                        style={{ color: "var(--spark-sky)" }}
+                        style={{ color: "var(--spark-text)" }}
                       >
                         View profile
                       </button>
@@ -843,7 +844,7 @@ const InviteTalentPoolCard: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="label-mini text-spark-lime">
-            TALENT POOLS
+            Talent pools
           </p>
           <h4 className="font-bold text-sm mt-0.5">Invite a BA pool</h4>
         </div>
@@ -942,7 +943,7 @@ const BriefingTemplatePicker: React.FC<{
   if (templates.length === 0) {
     return (
       <span className="label-mini text-spark-meta">
-        NO SAVED TEMPLATES YET
+        No saved templates yet
       </span>
     );
   }
@@ -1199,7 +1200,7 @@ const BABriefingCard: React.FC<{
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <p className="label-mini text-spark-lime">
-            BA BRIEFING
+            BA briefing
           </p>
           <h3
             className="display text-lg font-bold mt-1"
@@ -1226,12 +1227,12 @@ const BABriefingCard: React.FC<{
       {open && isAdmin ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <label className="label-mini block">START FROM A TEMPLATE</label>
+            <label className="label-mini block">Start from a template</label>
             <ErrorBoundary fallback={null}>
               <Suspense
                 fallback={
                   <span className="label-mini text-spark-meta">
-                    LOADING TEMPLATES…
+                    Loading templates…
                   </span>
                 }
               >
@@ -1253,7 +1254,7 @@ const BABriefingCard: React.FC<{
             </ErrorBoundary>
           </div>
           <div>
-            <label className="label-mini block mb-1.5">TITLE</label>
+            <label className="label-mini block mb-1.5">Title</label>
             <input
               type="text"
               value={title}
@@ -1263,7 +1264,7 @@ const BABriefingCard: React.FC<{
             />
           </div>
           <div>
-            <label className="label-mini block mb-1.5">BODY</label>
+            <label className="label-mini block mb-1.5">Body</label>
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -1301,7 +1302,7 @@ const BABriefingCard: React.FC<{
             </button>
             {dirty && !inFlight && (
               <span className="label-mini text-spark-meta">
-                UNSAVED CHANGES
+                Unsaved changes
               </span>
             )}
           </div>
@@ -1310,13 +1311,13 @@ const BABriefingCard: React.FC<{
         <div className="space-y-3">
           {isAdmin ? (
             <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-spark-border">
-              <span className="label-mini">QUICK APPLY SAVED TEMPLATE</span>
+              <span className="label-mini">Quick apply saved template</span>
               {quickApplyOpen ? (
                 <ErrorBoundary fallback={null}>
                   <Suspense
                     fallback={
                       <span className="label-mini text-spark-meta">
-                        LOADING TEMPLATES…
+                        Loading templates…
                       </span>
                     }
                   >
@@ -1402,7 +1403,7 @@ type JobNode = NonNullable<
 const fieldStyle: React.CSSProperties = {
   background: "var(--spark-bg)",
   border: "1px solid var(--spark-border)",
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   padding: "0.65rem 0.85rem",
   color: "var(--spark-text)",
   fontSize: "0.875rem",
@@ -1442,7 +1443,7 @@ const GigTemplatePicker: React.FC<{
   if (templates.length === 0) {
     return (
       <span className="label-mini text-spark-meta">
-        NO SAVED TEMPLATES YET
+        No saved templates yet
       </span>
     );
   }
@@ -1570,9 +1571,9 @@ const GigTemplateRow: React.FC<{
   const busy = updating || archiving;
 
   return (
-    <div className="space-y-2.5 p-3.5 rounded-[14px] border border-spark-border bg-spark-bg">
+    <div className="space-y-2.5 p-3.5 rounded-md border border-spark-border bg-spark-bg">
       <div>
-        <label className="label-mini block mb-1">NAME</label>
+        <label className="label-mini block mb-1">Name</label>
         <input
           type="text"
           value={name}
@@ -1582,7 +1583,7 @@ const GigTemplateRow: React.FC<{
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         <div>
-          <label className="label-mini block mb-1">HOURLY RATE ($)</label>
+          <label className="label-mini block mb-1">Hourly rate ($)</label>
           <input
             type="text"
             inputMode="decimal"
@@ -1593,7 +1594,7 @@ const GigTemplateRow: React.FC<{
           />
         </div>
         <div>
-          <label className="label-mini block mb-1">TOTAL HOURS</label>
+          <label className="label-mini block mb-1">Total hours</label>
           <input
             type="text"
             inputMode="decimal"
@@ -1605,7 +1606,7 @@ const GigTemplateRow: React.FC<{
         </div>
       </div>
       <div>
-        <label className="label-mini block mb-1">UNIFORM NOTES</label>
+        <label className="label-mini block mb-1">Uniform notes</label>
         <textarea
           value={uniformNotes}
           onChange={(e) => setUniformNotes(e.target.value)}
@@ -1838,10 +1839,10 @@ const PostJobModal: React.FC<{
       >
         <div className="max-h-[82vh] overflow-y-auto">
           <div className="pb-4 border-b border-spark-border">
-          <p className="label-mini mb-1 text-spark-lime">
-            POST JOB
-          </p>
           <h2 className="display text-xl font-bold">Send this job live to BAs.</h2>
+          <p className="label-mini text-spark-meta mt-1">
+            Post job
+          </p>
           <p className="text-[12px] mt-1.5 text-spark-meta">
             {node.jobTitle?.name ?? "Brand Ambassador"} ·{" "}
             {node.event?.name ?? node.name}. BAs see it on the job board once
@@ -1852,17 +1853,17 @@ const PostJobModal: React.FC<{
         <div className="p-5 space-y-4">
           {/* Gig templates (#265) — prefill / save / manage. */}
           <div
-            className="space-y-3 p-3.5 rounded-[14px] border border-spark-border"
+            className="space-y-3 p-3.5 rounded-md border border-spark-border"
             style={{ background: "rgba(var(--spark-ink-rgb),0.02)" }}
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <label className="label-mini block">START FROM A TEMPLATE</label>
+              <label className="label-mini block">Start from a template</label>
               <div className="flex items-center gap-3">
                 <ErrorBoundary fallback={null}>
                   <Suspense
                     fallback={
                       <span className="label-mini text-spark-meta">
-                        LOADING TEMPLATES…
+                        Loading templates…
                       </span>
                     }
                   >
@@ -1889,7 +1890,7 @@ const PostJobModal: React.FC<{
                 <Suspense
                   fallback={
                     <span className="label-mini text-spark-meta">
-                      LOADING…
+                      Loading…
                     </span>
                   }
                 >
@@ -1905,7 +1906,7 @@ const PostJobModal: React.FC<{
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="label-mini block mb-1.5">TOTAL HOURS *</label>
+              <label className="label-mini block mb-1.5">Total hours *</label>
               <input
                 autoFocus
                 type="text"
@@ -1924,7 +1925,7 @@ const PostJobModal: React.FC<{
               />
             </div>
             <div>
-              <label className="label-mini block mb-1.5">HOURLY RATE ($) *</label>
+              <label className="label-mini block mb-1.5">Hourly rate ($) *</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -1952,7 +1953,7 @@ const PostJobModal: React.FC<{
           )}
 
           <div>
-            <label className="label-mini block mb-1.5">UNIFORM NOTES</label>
+            <label className="label-mini block mb-1.5">Uniform notes</label>
             <textarea
               value={uniformNotes}
               onChange={(e) => setUniformNotes(e.target.value)}
@@ -2144,15 +2145,15 @@ const EditJobModal: React.FC<{
     >
       <div className="max-h-[82vh] overflow-y-auto">
         <div className="pb-4 border-b border-spark-border">
-          <p className="label-mini mb-1 text-spark-meta">
-            EDIT JOB
-          </p>
           <h2 className="display text-xl font-bold">Edit the core details.</h2>
+          <p className="label-mini text-spark-meta mt-1">
+            Edit job
+          </p>
         </div>
 
         <div className="p-5 space-y-4">
           <div>
-            <label className="label-mini block mb-1.5">TITLE / NAME *</label>
+            <label className="label-mini block mb-1.5">Title / name *</label>
             <input
               autoFocus
               type="text"
@@ -2172,7 +2173,7 @@ const EditJobModal: React.FC<{
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="label-mini block mb-1.5">START</label>
+              <label className="label-mini block mb-1.5">Start</label>
               <input
                 type="datetime-local"
                 value={startDate}
@@ -2193,7 +2194,7 @@ const EditJobModal: React.FC<{
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="label-mini block mb-1.5">HOURLY RATE ($)</label>
+              <label className="label-mini block mb-1.5">Hourly rate ($)</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -2204,7 +2205,7 @@ const EditJobModal: React.FC<{
               />
             </div>
             <div>
-              <label className="label-mini block mb-1.5">TOTAL HOURS</label>
+              <label className="label-mini block mb-1.5">Total hours</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -2217,7 +2218,7 @@ const EditJobModal: React.FC<{
           </div>
 
           <div>
-            <label className="label-mini block mb-1.5">LOCATION / ADDRESS *</label>
+            <label className="label-mini block mb-1.5">Location / address *</label>
             <input
               type="text"
               value={address}
@@ -2235,7 +2236,7 @@ const EditJobModal: React.FC<{
           </div>
 
           <div>
-            <label className="label-mini block mb-1.5">DESCRIPTION</label>
+            <label className="label-mini block mb-1.5">Description</label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -2489,7 +2490,7 @@ const BrandTrainingLibraryList: React.FC<{
               className="label-mini w-20 shrink-0"
               style={{ color }}
             >
-              {kindLabel(m.kind).split(" ")[0].toUpperCase()}
+              {kindLabel(m.kind).split(" ")[0]}
             </span>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{m.title}</p>
@@ -2502,7 +2503,7 @@ const BrandTrainingLibraryList: React.FC<{
               onClick={() => navigate(`/academy/${m.uuid}`)}
               className="label-mini cursor-pointer shrink-0 text-spark-lime"
             >
-              READ →
+              Read →
             </button>
           </div>
         );
@@ -2670,7 +2671,7 @@ const JobDetailLoader: React.FC<{
         onClick={() => navigate("/jobs")}
         className="label-mini transition text-spark-meta cursor-pointer"
       >
-        ← BACK TO JOBS
+        ← Back to jobs
       </button>
 
       {/* Title card */}
@@ -2679,7 +2680,7 @@ const JobDetailLoader: React.FC<{
           <div className="flex items-start gap-4">
             <span
               className="spark-avatar"
-              style={{ width: 56, height: 56, fontSize: "1.05rem", borderRadius: 16 }}
+              style={{ width: 56, height: 56, fontSize: "1.05rem", borderRadius: "var(--spark-radius-control)" }}
             >
               ◐
             </span>
@@ -2691,10 +2692,10 @@ const JobDetailLoader: React.FC<{
                 <span
                   className={`chip ${status === "open" ? "chip-orange" : "chip-lime"}`}
                 >
-                  {status.toUpperCase()}
+                  {sentenceCase(status)}
                 </span>
                 {urgent && (
-                  <span className="chip chip-orange">URGENT</span>
+                  <span className="chip chip-orange">Urgent</span>
                 )}
               </div>
               <h1
@@ -2795,11 +2796,11 @@ const JobDetailLoader: React.FC<{
         </div>
         <div className="mt-5 pt-5 grid grid-cols-2 lg:grid-cols-5 gap-4 border-t border-spark-border">
           <div>
-            <p className="label-mini">DATE</p>
+            <p className="label-mini">Date</p>
             <p className="font-bold mt-1">{dateLabel}</p>
           </div>
           <div>
-            <p className="label-mini">TIME</p>
+            <p className="label-mini">Time</p>
             <p className="font-bold mt-1">{startTime}</p>
           </div>
           <div>
@@ -2809,11 +2810,11 @@ const JobDetailLoader: React.FC<{
             </p>
           </div>
           <div>
-            <p className="label-mini">SLOTS</p>
+            <p className="label-mini">Slots</p>
             <p className="font-bold mt-1">—</p>
           </div>
           <div>
-            <p className="label-mini">APPLICANTS</p>
+            <p className="label-mini">Applicants</p>
             <button
               onClick={() =>
                 document
@@ -2874,7 +2875,7 @@ const JobDetailLoader: React.FC<{
                     onClick={() => navigate("/academy")}
                     className="label-mini cursor-pointer text-spark-lime"
                   >
-                    MANAGE ACADEMY →
+                    Manage academy →
                   </button>
                 )}
               </div>

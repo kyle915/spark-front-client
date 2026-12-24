@@ -280,19 +280,19 @@ function CheckinCardSkeleton() {
       aria-busy="true"
       aria-label="Loading check-in step"
       style={{
-        borderRadius: 12,
-        border: "1px solid rgba(28, 25, 23, 0.08)",
+        borderRadius: "var(--spark-radius-control)",
+        border: "1px solid rgba(23, 26, 28, 0.08)",
         padding: 16,
         display: "flex",
         flexDirection: "column",
         gap: 12,
-        background: "#fafaf8",
+        background: "#f8f9f9",
       }}
     >
-      <div className="skeleton-block" style={{ height: 12, width: "34%", borderRadius: 6 }} />
-      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 8 }} />
-      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 8 }} />
-      <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: 8, marginTop: 4 }} />
+      <div className="skeleton-block" style={{ height: 12, width: "34%", borderRadius: "var(--spark-radius-control)" }} />
+      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: "var(--spark-radius-control)" }} />
+      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: "var(--spark-radius-control)" }} />
+      <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: "var(--spark-radius-control)", marginTop: 4 }} />
     </div>
   );
 }
@@ -813,7 +813,7 @@ export default function SparkCheckin() {
       <Shell framed brand={ctx?.brand} accent={accent}>
         <h1
           className="text-2xl font-bold mb-3"
-          style={{ fontFamily: "Georgia, serif" }}
+          style={{ fontFamily: "var(--font-display)" }}
         >
           Couldn't load this check-in
         </h1>
@@ -839,17 +839,17 @@ export default function SparkCheckin() {
   if (loadErr?.gone) {
     return (
       <Shell framed brand={ctx?.brand} accent={accent}>
-        <p
-          className="text-xs uppercase tracking-[0.22em] text-stone-500 mb-2"
-        >
-          Walk-up check-in
-        </p>
         <h1
-          className="text-2xl font-bold mb-3"
-          style={{ fontFamily: "Georgia, serif" }}
+          className="text-2xl font-bold"
+          style={{ fontFamily: "var(--font-display)" }}
         >
           This check-in link isn't active.
         </h1>
+        <p
+          className="text-xs text-stone-500 mt-1 mb-3"
+        >
+          Walk-up check-in
+        </p>
         <p className="text-sm text-stone-600 mb-4">{loadErr.message}</p>
         <p className="text-sm text-stone-600">
           If you were sent here for a shift, ask your Ignite contact for a
@@ -869,8 +869,8 @@ export default function SparkCheckin() {
           style={{ display: "flex", flexDirection: "column", gap: 16 }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div className="skeleton-block" style={{ height: 26, width: "62%", borderRadius: 8 }} />
-            <div className="skeleton-block" style={{ height: 14, width: "84%", borderRadius: 6 }} />
+            <div className="skeleton-block" style={{ height: 26, width: "62%", borderRadius: "var(--spark-radius-control)" }} />
+            <div className="skeleton-block" style={{ height: 14, width: "84%", borderRadius: "var(--spark-radius-control)" }} />
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
             {[0, 1, 2, 3].map((idx) => (
@@ -883,19 +883,19 @@ export default function SparkCheckin() {
           </div>
           <div
             style={{
-              borderRadius: 12,
-              border: "1px solid rgba(28, 25, 23, 0.08)",
+              borderRadius: "var(--spark-radius-control)",
+              border: "1px solid rgba(23, 26, 28, 0.08)",
               padding: 16,
               display: "flex",
               flexDirection: "column",
               gap: 12,
-              background: "#fafaf8",
+              background: "#f8f9f9",
             }}
           >
-            <div className="skeleton-block" style={{ height: 12, width: "34%", borderRadius: 6 }} />
-            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 8 }} />
-            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 8 }} />
-            <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: 8, marginTop: 4 }} />
+            <div className="skeleton-block" style={{ height: 12, width: "34%", borderRadius: "var(--spark-radius-control)" }} />
+            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: "var(--spark-radius-control)" }} />
+            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: "var(--spark-radius-control)" }} />
+            <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: "var(--spark-radius-control)", marginTop: 4 }} />
           </div>
         </div>
       </Shell>
@@ -997,7 +997,7 @@ export default function SparkCheckin() {
             style={{
               marginBottom: 12,
               padding: "12px 14px",
-              borderRadius: 12,
+              borderRadius: "var(--spark-radius-control)",
               border: "1px solid #b45309",
               background: "#fffbeb",
               color: "#78350f",
@@ -1205,13 +1205,13 @@ export default function SparkCheckin() {
                 gap: 12,
                 textAlign: "left",
                 cursor: "pointer",
-                color: "#1c1917",
+                color: "#171a1c",
                 font: "inherit",
               }}
             >
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 14.5, fontWeight: 700, color: "#1c1917" }}>
+                  <span style={{ fontSize: 14.5, fontWeight: 700, color: "#171a1c" }}>
                     Shift prep &amp; resources
                   </span>
                   {hasPrepStockRisk ? (
@@ -1220,7 +1220,7 @@ export default function SparkCheckin() {
                         fontSize: 12,
                         fontWeight: 700,
                         padding: "2px 8px",
-                        borderRadius: 999,
+                        borderRadius: "var(--spark-radius-control)",
                         background: "#fffbeb",
                         color: "#92400e",
                         border: "1px solid rgba(180, 83, 9, 0.35)",
@@ -1230,7 +1230,7 @@ export default function SparkCheckin() {
                     </span>
                   ) : null}
                 </div>
-                <div style={{ fontSize: 12.5, color: "#57534e", marginTop: 2 }}>
+                <div style={{ fontSize: 12.5, color: "#5b6469", marginTop: 2 }}>
                   {prepOpen
                     ? "Tap to collapse shift materials"
                     : "Guides, store notes & shift options"}
@@ -1247,16 +1247,16 @@ export default function SparkCheckin() {
                     minWidth: 24,
                     height: 24,
                     padding: "0 8px",
-                    borderRadius: 999,
+                    borderRadius: "var(--spark-radius-control)",
                     fontSize: 12,
                     fontWeight: 700,
                     fontVariantNumeric: "tabular-nums",
                     background: !prepViewed
                       ? hasPrepStockRisk
                         ? "#b45309"
-                        : "#1c1917"
-                      : "rgba(28, 25, 23, 0.08)",
-                    color: !prepViewed ? "#ffffff" : "#44403c",
+                        : "#171a1c"
+                      : "rgba(23, 26, 28, 0.08)",
+                    color: !prepViewed ? "#ffffff" : "#434a4e",
                   }}
                 >
                   {prepItemCount}
@@ -1266,7 +1266,7 @@ export default function SparkCheckin() {
                   strokeWidth={2}
                   aria-hidden="true"
                   style={{
-                    color: "#57534e",
+                    color: "#5b6469",
                     transition: "transform 180ms ease",
                     transform: prepOpen ? "rotate(180deg)" : "rotate(0deg)",
                   }}
@@ -1278,7 +1278,7 @@ export default function SparkCheckin() {
                 data-testid="checkin-shift-prep-body"
                 style={{
                   padding: "4px 16px 16px",
-                  borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+                  borderTop: "1px solid rgba(23, 26, 28, 0.08)",
                   display: "flex",
                   flexDirection: "column",
                   gap: 10,
@@ -1431,7 +1431,7 @@ function MapAddressLink({
         color: "inherit",
         textDecoration: "underline",
         textUnderlineOffset: 3,
-        textDecorationColor: "rgba(28, 25, 23, 0.35)",
+        textDecorationColor: "rgba(23, 26, 28, 0.35)",
         ...style,
       }}
     >
@@ -1479,9 +1479,9 @@ export function ShiftElapsedBadge({
           textAlign: "center",
           marginTop: 10,
           padding: "18px 14px 16px",
-          borderRadius: 12,
-          background: "#faf7f1",
-          border: "1px solid rgba(28, 25, 23, 0.08)",
+          borderRadius: "var(--spark-radius-control)",
+          background: "#f2f4f4",
+          border: "1px solid rgba(23, 26, 28, 0.08)",
         }}
       >
         <div
@@ -1489,13 +1489,13 @@ export function ShiftElapsedBadge({
           aria-label={`Elapsed shift time ${hrs} hours ${mins} minutes`}
           style={{
             fontFamily:
-              "'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif",
+              "var(--font-display, 'Geist', system-ui, -apple-system, sans-serif)",
             fontSize: "clamp(40px, 11vw, 52px)",
             fontWeight: 700,
             lineHeight: 1.04,
             letterSpacing: "-0.03em",
             fontVariantNumeric: "tabular-nums",
-            color: "#14160f",
+            color: "#171a1c",
           }}
         >
           {formatted}
@@ -1508,18 +1508,16 @@ export function ShiftElapsedBadge({
             alignItems: "center",
             gap: 6,
             padding: "5px 12px",
-            borderRadius: 999,
+            borderRadius: "var(--spark-radius-control)",
             fontSize: 12.5,
             fontWeight: 700,
-            letterSpacing: "0.1em",
-            textTransform: "uppercase",
             background: queued
               ? "rgba(180, 83, 9, 0.12)"
-              : "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
-            color: queued ? "#92400e" : "var(--spark-ok-ink, #2b4c08)",
+              : "var(--spark-ok-bg, rgba(23, 104, 62, 0.11))",
+            color: queued ? "#92400e" : "var(--spark-ok-ink, #17683e)",
             border: queued
               ? "1px solid rgba(180, 83, 9, 0.28)"
-              : "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.28))",
+              : "1px solid var(--spark-ok-border, rgba(23, 104, 62, 0.28))",
           }}
         >
           <span
@@ -1528,11 +1526,11 @@ export function ShiftElapsedBadge({
               width: 7,
               height: 7,
               borderRadius: 999,
-              background: queued ? "#d97706" : "var(--spark-ok-ink, #2b4c08)",
+              background: queued ? "#d97706" : "var(--spark-ok-ink, #17683e)",
               flexShrink: 0,
             }}
           />
-          <span>{queued ? "CHECKED IN · SAVED ON DEVICE" : "CHECKED IN"}</span>
+          <span>{queued ? "Checked in · Saved on device" : "Checked in"}</span>
         </span>
       </div>
     );
@@ -1547,12 +1545,12 @@ export function ShiftElapsedBadge({
         alignItems: "center",
         gap: 6,
         padding: "4px 10px",
-        borderRadius: 999,
-        background: "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
-        border: "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.28))",
-        color: "var(--spark-ok-ink, #2b4c08)",
+        borderRadius: "var(--spark-radius-control)",
+        background: "var(--spark-ok-bg, rgba(23, 104, 62, 0.11))",
+        border: "1px solid var(--spark-ok-border, rgba(23, 104, 62, 0.28))",
+        color: "var(--spark-ok-ink, #17683e)",
         fontFamily:
-          "'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif",
+          "var(--font-display, 'Geist', system-ui, -apple-system, sans-serif)",
         fontSize: 13.5,
         fontWeight: 700,
         letterSpacing: "-0.01em",
@@ -1566,7 +1564,7 @@ export function ShiftElapsedBadge({
           width: 6,
           height: 6,
           borderRadius: 999,
-          background: "var(--spark-ok-ink, #2b4c08)",
+          background: "var(--spark-ok-ink, #17683e)",
           flexShrink: 0,
         }}
       />
@@ -2736,7 +2734,7 @@ function CheckedInFlow({
     { bg: string; fg: string; border: string; dot: string }
   > = {
     synced: { bg: "#ecfdf5", fg: "#065f46", border: "#a7f3d0", dot: "#10b981" },
-    draft: { bg: "#ffffff", fg: "#292524", border: "#d6d3d1", dot: "#78716c" },
+    draft: { bg: "#ffffff", fg: "#2c3235", border: "#d5d9da", dot: "#5b6469" },
     offline: { bg: "#fffbeb", fg: "#92400e", border: "#fcd34d", dot: "#d97706" },
     attention: { bg: "#fef2f2", fg: "#991b1b", border: "#fca5a5", dot: "#dc2626" },
   };
@@ -2751,12 +2749,11 @@ function CheckedInFlow({
         alignItems: "center",
         justifyContent: "center",
         gap: 6,
-        minHeight: 36,
+        minHeight: 44,
         padding: "4px 11px",
-        borderRadius: 999,
+        borderRadius: "var(--spark-radius-control)",
         fontSize: 12.5,
         fontWeight: 600,
-        letterSpacing: "0.01em",
         background: dockedSyncToneStyle[syncPill.tone].bg,
         color: dockedSyncToneStyle[syncPill.tone].fg,
         border: `1px solid ${dockedSyncToneStyle[syncPill.tone].border}`,
@@ -2796,7 +2793,7 @@ function CheckedInFlow({
           style={{
             marginTop: 12,
             padding: "10px 12px",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             border: "1px solid #b91c1c",
             background: "#fef2f2",
             color: "#7f1d1d",
@@ -2902,7 +2899,7 @@ function CheckedInFlow({
           style={{
             marginTop: 12,
             padding: "10px 12px",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             border: "1px solid #b45309",
             background: "#fffbeb",
             color: "#78350f",
@@ -2938,7 +2935,7 @@ function CheckedInFlow({
           style={{
             marginTop: 12,
             padding: "10px 12px",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             border: "1px solid #b91c1c",
             background: "#fef2f2",
             color: "#7f1d1d",
@@ -2954,8 +2951,8 @@ function CheckedInFlow({
                 className={CHECKIN_CLASSES.pillBtn}
                 onClick={() => handleEditQueuedRecap(row.id)}
                 style={{
-                  borderColor: "#1c1917",
-                  background: "#1c1917",
+                  borderColor: "#171a1c",
+                  background: "#171a1c",
                   color: "#ffffff",
                 }}
               >
@@ -3247,10 +3244,8 @@ function CheckedInFlow({
       <div className={CHECKIN_CLASSES.card}>
         <div
           style={{
-            color: "#44403c",
+            color: "#434a4e",
             fontSize: 12,
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
             opacity: 1,
           }}
         >
@@ -3763,10 +3758,8 @@ function CheckedInFlow({
           <div>
             <div
               style={{
-                color: "#44403c",
+                color: "#434a4e",
                 fontSize: 12,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
                 textAlign: "center",
                 opacity: 1,
               }}
@@ -3788,11 +3781,11 @@ function CheckedInFlow({
                   fontSize: 13,
                 }}
               >
-                <dt style={{ color: "#57534e", fontWeight: 500 }}>Since</dt>
+                <dt style={{ color: "#5b6469", fontWeight: 500 }}>Since</dt>
                 <dd
                   style={{
                     margin: 0,
-                    color: "#1c1917",
+                    color: "#171a1c",
                     fontWeight: 600,
                     fontVariantNumeric: "tabular-nums",
                     textAlign: "right",
@@ -3808,12 +3801,12 @@ function CheckedInFlow({
                     justifyContent: "space-between",
                     gap: 12,
                     padding: "8px 0",
-                    borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+                    borderTop: "1px solid rgba(23, 26, 28, 0.08)",
                     fontSize: 13,
                   }}
                 >
-                  <dt style={{ color: "#57534e", fontWeight: 500 }}>Where</dt>
-                  <dd style={{ margin: 0, color: "#1c1917", fontWeight: 500, textAlign: "right" }}>
+                  <dt style={{ color: "#5b6469", fontWeight: 500 }}>Where</dt>
+                  <dd style={{ margin: 0, color: "#171a1c", fontWeight: 500, textAlign: "right" }}>
                     {ctx.event?.date ? fmtDay(ctx.event.date) : null}
                     {ctx.event?.date && ctx.event?.address ? " · " : null}
                     {ctx.event?.address ? (
@@ -3825,11 +3818,11 @@ function CheckedInFlow({
             </dl>
             <div
               style={{
-                color: "#44403c",
+                color: "#434a4e",
                 fontSize: 13,
                 marginTop: 8,
                 paddingTop: 8,
-                borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+                borderTop: "1px solid rgba(23, 26, 28, 0.08)",
                 textAlign: "center",
               }}
             >
@@ -3849,7 +3842,7 @@ function CheckedInFlow({
         ) : (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div>
-            <div style={{ color: "#44403c", fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 1 }}>
+            <div style={{ color: "#434a4e", fontSize: 12, opacity: 1 }}>
               Check-in
             </div>
             {/* The one line an ambassador must never misread: whether the
@@ -3870,7 +3863,7 @@ function CheckedInFlow({
                   color:
                     effectiveClock === "not_started" && !pastDay && !skipClockToday
                       ? "#a8340f"
-                      : "#1c1917",
+                      : "#171a1c",
                 }}
               >
                 {effectiveClock === "clocked_in"
@@ -3907,7 +3900,7 @@ function CheckedInFlow({
               </div>
             ) : null}
             {ctx.event?.date || ctx.event?.address ? (
-              <div style={{ color: "#44403c", fontSize: 12, opacity: 1, marginTop: 2 }}>
+              <div style={{ color: "#434a4e", fontSize: 12, opacity: 1, marginTop: 2 }}>
                 {ctx.event?.date ? fmtDay(ctx.event.date) : null}
                 {ctx.event?.date && ctx.event?.address ? " · " : null}
                 {ctx.event?.address ? (
@@ -3932,7 +3925,7 @@ function CheckedInFlow({
               </div>
             ) : null}
             {clockInAt && effectiveClock !== "clocked_in" ? (
-              <div style={{ color: "#44403c", fontSize: 12, opacity: 1, marginTop: 2 }}>
+              <div style={{ color: "#434a4e", fontSize: 12, opacity: 1, marginTop: 2 }}>
                 In {fmtTime(clockInAt)}
                 {clockOutAt && !queuedClockOut ? ` · Out ${fmtTime(clockOutAt)}` : ""}
                 {queuedClock ? " · saved on this device" : ""}
@@ -3947,7 +3940,7 @@ function CheckedInFlow({
               style={{
                 flexShrink: 0,
                 padding: "4px 10px",
-                borderRadius: 999,
+                borderRadius: "var(--spark-radius-control)",
                 fontSize: 12,
                 fontWeight: 700,
                 background: safeButtonAccent(accent),
@@ -3965,21 +3958,19 @@ function CheckedInFlow({
             style={{
               marginTop: 14,
               paddingTop: 12,
-              borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+              borderTop: "1px solid rgba(23, 26, 28, 0.08)",
             }}
           >
             <div
               style={{
                 fontSize: 12,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                color: "#78716c",
+                color: "#5b6469",
               }}
             >
               Ask for
             </div>
             {ctx.event.storeManagerName ? (
-              <div style={{ fontSize: 15, fontWeight: 600, marginTop: 3, color: "#1c1917" }}>
+              <div style={{ fontSize: 15, fontWeight: 600, marginTop: 3, color: "#171a1c" }}>
                 {ctx.event.storeManagerName}
               </div>
             ) : null}
@@ -4037,7 +4028,7 @@ function CheckedInFlow({
                 padding: "10px 12px",
                 fontSize: 13,
                 fontWeight: 600,
-                color: "#44403c",
+                color: "#434a4e",
                 textDecoration: "underline",
                 textUnderlineOffset: 3,
                 cursor: "pointer",
@@ -4054,10 +4045,10 @@ function CheckedInFlow({
             style={{
               marginTop: 12,
               padding: "10px 12px",
-              borderRadius: 12,
+              borderRadius: "var(--spark-radius-control)",
               background: "rgba(var(--spark-ink-rgb, 20, 22, 15), 0.05)",
               border: "1px solid rgba(var(--spark-ink-rgb, 20, 22, 15), 0.16)",
-              color: "#14160f",
+              color: "#171a1c",
               fontSize: 13,
               lineHeight: 1.4,
               display: "flex",
@@ -4074,8 +4065,8 @@ function CheckedInFlow({
               style={{
                 flexShrink: 0,
                 fontWeight: 700,
-                color: "#14160f",
-                borderColor: "rgba(20, 22, 15, 0.28)",
+                color: "#171a1c",
+                borderColor: "rgba(23, 26, 28, 0.28)",
               }}
             >
               Refresh
@@ -4088,7 +4079,7 @@ function CheckedInFlow({
             style={{
               marginTop: 12,
               padding: "10px 12px",
-              borderRadius: 12,
+              borderRadius: "var(--spark-radius-control)",
               background: "rgba(239, 90, 42, 0.08)",
               border: "1px solid rgba(239, 90, 42, 0.3)",
               color: "#9a3412",
@@ -4236,7 +4227,7 @@ function CheckedInFlow({
             lineHeight: 1.35,
             // Dark ink, not the brand accent: a light accent (Long Drink's
             // lime) on the cream page made this link close to invisible.
-            color: "#1c1917",
+            color: "#171a1c",
             textDecoration: "underline",
             textUnderlineOffset: 3,
             cursor: "pointer",
@@ -4304,7 +4295,8 @@ function CheckedInFlow({
             justifyContent: "center",
             pointerEvents: "none",
             padding: "10px 20px calc(10px + env(safe-area-inset-bottom, 0px))",
-            background: "linear-gradient(180deg, rgba(250,247,241,0), #faf7f1 36%)",
+            background: "#ffffff",
+            borderTop: "1px solid #d5d9da",
           }}
         >
           <div
@@ -4345,11 +4337,11 @@ function CheckedInFlow({
             style={{
               width: "100%",
               maxWidth: 420,
-              borderRadius: 12,
+              borderRadius: "var(--spark-radius-control)",
               padding: "22px 20px",
               background: "var(--spark-surface, #ffffff)",
-              border: "1px solid var(--spark-border, #dcddd5)",
-              color: "var(--spark-text, #14160f)",
+              border: "1px solid var(--spark-border, #d5d9da)",
+              color: "var(--spark-text, #171a1c)",
               boxShadow: "0 20px 44px rgba(15, 19, 16, 0.24)",
             }}
             onClick={(e) => e.stopPropagation()}
@@ -4383,8 +4375,6 @@ function CheckedInFlow({
                 className="mono"
                 style={{
                   fontSize: 12,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
                   color: "var(--spark-warn-badge-ink)",
                   fontWeight: 700,
                 }}
@@ -4398,7 +4388,7 @@ function CheckedInFlow({
                 margin: "0 0 8px",
                 fontSize: 18,
                 fontWeight: 700,
-                color: "var(--spark-text, #14160f)",
+                color: "var(--spark-text, #171a1c)",
               }}
             >
               Confirm your location
@@ -4408,7 +4398,7 @@ function CheckedInFlow({
                 margin: "0 0 8px",
                 fontSize: 14,
                 lineHeight: 1.5,
-                color: "var(--spark-text-secondary, #44403c)",
+                color: "var(--spark-text-secondary, #434a4e)",
               }}
             >
               {geofencePrompt.message}
@@ -4419,11 +4409,11 @@ function CheckedInFlow({
                 margin: "0 0 18px",
                 fontSize: 13,
                 lineHeight: 1.45,
-                color: "var(--spark-text-meta, #57534e)",
+                color: "var(--spark-text-meta, #5b6469)",
               }}
             >
               You&apos;re not blocked. At the right store? Tap{" "}
-              <strong style={{ color: "var(--spark-text, #14160f)" }}>
+              <strong style={{ color: "var(--spark-text, #171a1c)" }}>
                 Confirm &amp; check in anyway
               </strong>{" "}
               below (GPS can lag briefly on arrival). Don&apos;t start a second
@@ -4584,10 +4574,10 @@ function Shell({
           <div
             style={{
               background: "#ffffff",
-              border: "1px solid #e7e5e4",
-              borderRadius: 12,
+              border: "1px solid #e1e5e6",
+              borderRadius: "var(--spark-radius-control)",
               padding: "28px 24px",
-              boxShadow: "0 1px 2px rgba(28, 25, 23, 0.04)",
+              boxShadow: "0 1px 2px rgba(23, 26, 28, 0.04)",
             }}
           >
             {children}
@@ -4600,15 +4590,15 @@ function Shell({
             marginTop: 24,
             textAlign: "center",
             fontSize: 12,
-            color: "#57534e",
+            color: "#5b6469",
           }}
         >
           Questions?{" "}
-          <a href={`mailto:${IGNITE_SUPPORT}`} style={{ color: "#44403c" }}>
+          <a href={`mailto:${IGNITE_SUPPORT}`} style={{ color: "#434a4e" }}>
             {IGNITE_SUPPORT}
           </a>
           {" · "}
-          <a href={IGNITE_HOME} style={{ color: "#44403c" }}>
+          <a href={IGNITE_HOME} style={{ color: "#434a4e" }}>
             igniteproductions.co
           </a>
         </p>

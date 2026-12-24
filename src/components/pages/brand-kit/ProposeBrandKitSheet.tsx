@@ -382,7 +382,7 @@ export const ProposeBrandKitSheet: React.FC<{
         <div className="space-y-2">
           <label
             htmlFor="brand-kit-msrp"
-            className="block text-xs font-semibold uppercase tracking-wide"
+            className="block text-xs font-semibold"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             Target MSRP (USD)
@@ -426,7 +426,7 @@ export const ProposeBrandKitSheet: React.FC<{
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="brand-kit-talking-points"
-              className="block text-xs font-semibold uppercase tracking-wide"
+              className="block text-xs font-semibold"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               Field talking points
@@ -453,7 +453,7 @@ export const ProposeBrandKitSheet: React.FC<{
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span
-              className="text-xs font-semibold uppercase tracking-wide"
+              className="text-xs font-semibold"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               Shopper FAQs ({shopperFaqs.length}/{MAX_SHOPPER_FAQS})
@@ -562,7 +562,7 @@ export const ProposeBrandKitSheet: React.FC<{
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span
-              className="text-xs font-semibold uppercase tracking-wide"
+              className="text-xs font-semibold"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               BA Prep PDFs & Materials ({prepLinks.length}/{MAX_PREP_LINKS})
@@ -751,7 +751,7 @@ export const ProposeBrandKitSheet: React.FC<{
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="brand-kit-summary-note"
-              className="block text-xs font-semibold uppercase tracking-wide"
+              className="block text-xs font-semibold"
               style={{ color: "var(--spark-text-secondary)" }}
             >
               What changed and why?

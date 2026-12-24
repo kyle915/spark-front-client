@@ -539,7 +539,6 @@ const Inner: React.FC = () => {
                   <span
                     className="mono text-xs"
                     style={{
-                      letterSpacing: "0.06em",
                       color: "var(--spark-text-meta)",
                     }}
                   >
@@ -790,7 +789,7 @@ const MobileFieldPreview: React.FC<{
 
       {/* Mobile device frame */}
       <div
-        className="max-w-[390px] mx-auto rounded-[28px] overflow-hidden"
+        className="max-w-[390px] mx-auto rounded-md overflow-hidden"
         style={{
           background: "var(--spark-bg)",
           border: "1px solid var(--spark-border)",
@@ -931,7 +930,7 @@ const MobileFieldPreview: React.FC<{
                                 {sampleChoices.slice(0, 6).map((opt, idx) => (
                                   <span
                                     key={`${field.id}-${opt}-${idx}`}
-                                    className="px-2.5 py-1 rounded-full text-xs font-medium"
+                                    className="px-2.5 py-1 rounded-md text-xs font-medium"
                                     style={{
                                       background:
                                         idx === 0
@@ -1389,18 +1388,18 @@ const ManageFieldsModal: React.FC<{
       >
         <div className="flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <p
-              className="text-xs font-medium m-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Recap template layout
-            </p>
             <h2
-              className="display text-xl font-bold mt-0.5 truncate"
+              className="display text-xl font-bold truncate"
               style={{ letterSpacing: "-0.02em" }}
             >
               {templateName}
             </h2>
+            <p
+              className="text-xs font-medium m-0 mt-1"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Recap template layout
+            </p>
           </div>
           <button
             type="button"

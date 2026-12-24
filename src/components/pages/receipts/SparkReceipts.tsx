@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/utils/sentenceCase";
 import {
   lazy,
   Suspense,
@@ -233,13 +234,13 @@ const formatMoney = (raw: string | null | undefined): string => {
 const statusChip = (status: string): { cls: string; label: string } => {
   switch (status) {
     case "validated":
-      return { cls: "chip chip-lime", label: "VALIDATED" };
+      return { cls: "chip chip-lime", label: "Validated" };
     case "rejected":
-      return { cls: "chip chip-orange", label: "REJECTED" };
+      return { cls: "chip chip-orange", label: "Rejected" };
     case "pending":
-      return { cls: "chip chip-gold", label: "PENDING" };
+      return { cls: "chip chip-gold", label: "Pending" };
     default:
-      return { cls: "chip chip-gold", label: status.toUpperCase() };
+      return { cls: "chip chip-gold", label: sentenceCase(status) };
   }
 };
 
@@ -421,8 +422,8 @@ const QrPanel: React.FC<{
       </div>
       <div className="min-w-0">
         <p
-          className="mono text-xs uppercase"
-          style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+          className="mono text-xs"
+          style={{ color: "var(--spark-text-meta)" }}
         >
           Scan to open the public page
         </p>
@@ -490,32 +491,26 @@ const BudgetBar: React.FC<{ campaign: Campaign }> = ({ campaign }) => {
   return (
     <div className="mt-4 pt-4 border-t border-spark-border">
       <div className="flex items-center justify-between gap-2">
-        <p className="label-mini">BUDGET</p>
+        <p className="label-mini">Budget</p>
         <p className="mono text-xs text-spark-secondary">
           Paid {formatMoney(campaign.totalPaid)} of {formatMoney(campaign.budgetCap)}
         </p>
       </div>
       <div
-        className="mt-2 h-2 w-full rounded-full overflow-hidden"
-        style={{ background: inkRgba(0.08) }}
+        className="spark-bar mt-2"
         role="progressbar"
         aria-valuenow={Math.round(pct)}
         aria-valuemin={0}
         aria-valuemax={100}
       >
         <div
-          className="h-full rounded-full"
-          style={{
-            width: `${pct}%`,
-            background: reached ? "var(--spark-orange)" : "var(--spark-lime)",
-            transition: "width 240ms ease",
-          }}
+          style={{ width: `${pct}%`, background: reached ? "var(--spark-orange)" : "var(--spark-lime)", transition: "width 240ms ease" }}
         />
       </div>
       {committed > 0 && (
         <p
           className="mono text-xs mt-1.5 text-spark-meta"
-          style={{ letterSpacing: "0.08em" }}
+         
         >
           {formatMoney(campaign.totalCommitted)} awaiting payout
         </p>
@@ -523,7 +518,7 @@ const BudgetBar: React.FC<{ campaign: Campaign }> = ({ campaign }) => {
       {reached && (
         <p
           className="mono text-xs mt-1.5 text-spark-meta"
-          style={{ letterSpacing: "0.08em" }}
+         
         >
           Budget reached
         </p>
@@ -578,7 +573,7 @@ const CampaignCard: React.FC<{
             campaign.isActive ? "chip chip-lime shrink-0" : "chip chip-gold shrink-0"
           }
         >
-          {campaign.isActive ? "ACTIVE" : "PAUSED"}
+          {campaign.isActive ? "Active" : "Paused"}
         </span>
       </div>
 
@@ -637,19 +632,19 @@ const CampaignCard: React.FC<{
           className={`mono text-xs disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer ${
             campaign.isActive ? "text-spark-orange" : "text-spark-lime"
           }`}
-          style={{ letterSpacing: "0.12em" }}
+         
         >
           {toggling ? (
             "…"
           ) : campaign.isActive ? (
             <>
               <Pause size={14} strokeWidth={1.85} aria-hidden />
-              <span>PAUSE CAMPAIGN</span>
+              <span>Pause campaign</span>
             </>
           ) : (
             <>
               <Play size={14} strokeWidth={1.85} aria-hidden />
-              <span>ACTIVATE</span>
+              <span>Activate</span>
             </>
           )}
         </button>
@@ -661,10 +656,10 @@ const CampaignCard: React.FC<{
               onEdit();
             }}
             className="mono text-xs inline-flex items-center gap-1.5 cursor-pointer text-spark-secondary"
-            style={{ letterSpacing: "0.12em" }}
+           
           >
             <Pencil size={14} strokeWidth={1.85} aria-hidden />
-            <span>EDIT</span>
+            <span>Edit</span>
           </button>
           <button
             type="button"
@@ -674,9 +669,9 @@ const CampaignCard: React.FC<{
             }}
             disabled={deleting}
             className="mono text-xs disabled:opacity-40 text-spark-orange"
-            style={{ letterSpacing: "0.12em" }}
+           
           >
-            {deleting ? "…" : "DELETE"}
+            {deleting ? "…" : "Delete"}
           </button>
         </div>
       </div>
@@ -762,8 +757,7 @@ const ReceiptCard: React.FC<{
           className="relative grid place-items-center"
           style={{
             minHeight: 160,
-            background:
-              "radial-gradient(circle at 50% 50%, rgba(var(--spark-accent-rgb),0.08), transparent 70%)",
+            background: "var(--spark-surface-2)",
             borderRight: "1px solid var(--spark-border)",
           }}
         >
@@ -791,11 +785,10 @@ const ReceiptCard: React.FC<{
           <span
             className="absolute top-2 left-2 mono text-xs font-medium tab-num"
             style={{
-              letterSpacing: "0.06em",
               color: "#ffffff",
               background: "rgba(10, 11, 13, 0.72)",
               padding: "2px 7px",
-              borderRadius: 999,
+              borderRadius: "var(--spark-radius-control)",
             }}
           >
             RC-{receipt.uuid.slice(-4).toUpperCase()}
@@ -820,9 +813,8 @@ const ReceiptCard: React.FC<{
             <div className="flex flex-col items-end gap-1.5 shrink-0">
               <span className={chip.cls}>{chip.label}</span>
               <span
-                className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs"
+                className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs"
                 style={{
-                  letterSpacing: "0.06em",
                   background: badge.bg,
                   border: `1px solid ${badge.border}`,
                   color: badge.color,
@@ -847,14 +839,14 @@ const ReceiptCard: React.FC<{
           )}
 
           <div
-            className="mono text-xs uppercase mt-2"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+            className="mono text-xs mt-2"
+            style={{ color: "var(--spark-text-meta)" }}
           >
             {effectiveStore}
             {effectiveDate ? ` · ${formatDate(effectiveDate)}` : ""}
             {effectiveAmount ? ` · ${formatMoney(effectiveAmount)}` : ""}
             {effectiveProduct ? ` · ${effectiveProduct}` : ""}
-            {usedOcrFallback ? " · VIA OCR" : ""}
+            {usedOcrFallback ? " · Via OCR" : ""}
           </div>
 
           {/* OCR comparison + admin trigger */}
@@ -862,7 +854,7 @@ const ReceiptCard: React.FC<{
             {ocrLine && (
               <span
                 className="mono text-xs"
-                style={{ letterSpacing: "0.06em", color: "var(--spark-text-meta)" }}
+                style={{ color: "var(--spark-text-meta)" }}
                 title={receipt.ocrText || undefined}
               >
                 {ocrLine}
@@ -874,17 +866,16 @@ const ReceiptCard: React.FC<{
               disabled={ocrBusy}
               className="mono inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
               style={{
-                letterSpacing: "0.1em",
-                color: "var(--spark-sky)",
+                color: "var(--spark-text)",
               }}
               title="Read the receipt image with OCR and fill the OCR fields"
             >
               {ocrBusy ? (
                 <>
-                  <Spinner /> READING…
+                  <Spinner /> Reading…
                 </>
               ) : (
-                <>{ocrRan ? "RE-RUN OCR" : "AUTO-READ (OCR)"}</>
+                <>{ocrRan ? "Re-run OCR" : "Auto-read (OCR)"}</>
               )}
             </button>
           </div>
@@ -892,9 +883,8 @@ const ReceiptCard: React.FC<{
           {/* PayPal handle */}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span
-              className="mono inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs"
+              className="mono inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs"
               style={{
-                letterSpacing: "0.04em",
                 background: "rgba(95,184,239,0.10)",
                 border: "1px solid rgba(95,184,239,0.30)",
                 color: "var(--spark-sky)",
@@ -972,7 +962,7 @@ const ReceiptCard: React.FC<{
                     className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 cursor-pointer"
                     style={{
                       background: "rgba(239,90,42,0.12)",
-                      color: "var(--spark-orange)",
+                      color: "var(--spark-flag-ink)",
                       border: "1px solid rgba(239,90,42,0.5)",
                     }}
                   >
@@ -1053,7 +1043,7 @@ const ReceiptCard: React.FC<{
           {isPaid && (
             <p
               className="mono text-xs mt-3 inline-flex items-center gap-1.5"
-              style={{ letterSpacing: "0.08em", color: "var(--spark-sky)" }}
+              style={{ color: "var(--spark-sky)" }}
             >
               <Check size={14} strokeWidth={2} aria-hidden />
               <span>
@@ -1219,10 +1209,10 @@ const ReceiptQuickInspectCockpit: React.FC<{
               RC-{active.uuid.slice(-4).toUpperCase()} ({activeIdx + 1}/{total})
             </span>
             <span className={activeChip.cls}>
-              {active.paidAt ? "PAID" : activeChip.label}
+              {active.paidAt ? "Paid" : activeChip.label}
             </span>
             <span
-              className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs"
+              className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs"
               style={{
                 background: activeBadge.bg,
                 border: `1px solid ${activeBadge.border}`,
@@ -1445,13 +1435,13 @@ const ReceiptQuickInspectCockpit: React.FC<{
                 onClick={() => onOcr(active)}
                 disabled={isOcrBusy}
                 className="mono text-xs font-semibold cursor-pointer bg-transparent border-0 p-0 disabled:opacity-50"
-                style={{ color: "var(--spark-sky)" }}
+                style={{ color: "var(--spark-text)" }}
               >
                 {isOcrBusy
-                  ? "READING…"
+                  ? "Reading…"
                   : active.ocrRanAt
-                    ? "RE-RUN OCR (O)"
-                    : "RUN OCR (O)"}
+                    ? "Re-run OCR (O)"
+                    : "Run OCR (O)"}
               </button>
             </div>
             <div className="text-xs text-spark-secondary truncate">
@@ -2783,10 +2773,10 @@ const SubmissionsQueue: React.FC<{
                             {idx + 1}. RC-{r.uuid.slice(-4).toUpperCase()}
                           </span>
                           <span className={chip.cls}>
-                            {r.paidAt ? "PAID" : chip.label}
+                            {r.paidAt ? "Paid" : chip.label}
                           </span>
                           <span
-                            className="mono inline-flex items-center px-1.5 py-0.5 rounded-full text-xs"
+                            className="mono inline-flex items-center px-1.5 py-0.5 rounded-md text-xs"
                             style={{
                               background: badge.bg,
                               border: `1px solid ${badge.border}`,
@@ -2931,7 +2921,7 @@ const SubmissionsQueue: React.FC<{
                             </td>
                             <td className="py-2.5 px-3 whitespace-nowrap">
                               <span className={chip.cls}>
-                                {r.paidAt ? "PAID" : chip.label}
+                                {r.paidAt ? "Paid" : chip.label}
                               </span>
                             </td>
                             <td
@@ -3666,10 +3656,10 @@ export default function SparkReceipts() {
           <div className="space-y-4">
             <div className="flex items-end justify-between flex-wrap gap-3 pt-2 border-t border-spark-border">
               <div>
-                <p className="label-mini">SUBMISSIONS</p>
-                <h2 className="display text-2xl font-bold mt-1">
+                <h2 className="display text-2xl font-bold">
                   {selected.name}
                 </h2>
+                <p className="label-mini mt-1">Submissions</p>
               </div>
               <button
                 type="button"

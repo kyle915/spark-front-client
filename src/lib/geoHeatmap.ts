@@ -1,10 +1,9 @@
 /**
  * Colour and framing rules for the Geographic performance map.
  *
- * Colour: the page's own green in steps, so more activity always reads as
- * a stronger fill. The steps run through `--spark-ok-rgb`: lightness only
- * goes one way, the gaps are visible, and the faintest one clears 2:1
- * against the card in each appearance. Dark mode runs the other way (more =
+ * Colour: the page's own ink in steps, so more activity always reads as
+ * a stronger fill. Lightness only goes one way, the gaps are visible, and
+ * the faintest one clears 2:1 against the page in each appearance. Dark mode runs the other way (more =
  * lighter), so the strongest state always stands out most from the card.
  *
  * States with no activity are a flat neutral grey, not the bottom of the
@@ -16,14 +15,14 @@ type Rgb = [number, number, number];
 
 // Fewest → most.
 const RAMP: Record<Mode, string[]> = {
-  light: ["#a7ba89", "#829c5a", "#5f7c33", "#3f5c12", "#233a06"],
-  dark: ["#28594a", "#357b61", "#4bae87", "#6ee7b7"],
+  light: ["#a6adb0", "#7f878b", "#5b6469", "#3b4245", "#171a1c"],
+  dark: ["#50575a", "#767d80", "#a3a8a9", "#cdd0cd", "#f2f3ee"],
 };
 
 /** Fill for a state with no activity: neutral, quieter than any data step. */
 export const NO_DATA_FILL: Record<Mode, string> = {
-  light: "#e9e9e3",
-  dark: "#2a2a2e",
+  light: "#eceeee",
+  dark: "#202527",
 };
 
 const hexToRgb = (hex: string): Rgb => {
@@ -49,7 +48,7 @@ export function rampColor(t: number, mode: Mode): string {
 /**
  * Where a value sits on the ramp. Anchored at zero, so a state with half the
  * leader's total sits halfway up the ramp. A small floor keeps the smallest
- * real value visibly green next to the grey "no activity" fill.
+ * real value visibly stronger than the "no activity" fill.
  */
 export function rampPosition(value: number, max: number): number {
   if (!(max > 0) || !(value > 0)) return 0;
@@ -64,10 +63,11 @@ const luminance = (hex: string): number => {
   return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
 };
 
-const INK_DARK = "#14160f";
+// Black, not the page's ink: on the middle greys only black still clears 4.5:1.
+const INK_DARK = "#000000";
 const INK_LIGHT = "#ffffff";
 
-/** The text colour (ink or white) that reads best on a given fill. */
+/** The text colour (black or white) that reads best on a given fill. */
 export function labelInk(fill: string): string {
   const l = luminance(fill);
   const onWhite = (1.05) / (l + 0.05);

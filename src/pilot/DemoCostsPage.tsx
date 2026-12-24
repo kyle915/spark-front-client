@@ -733,7 +733,7 @@ const DemoCostsBody: React.FC<{
                     </span>
                     {isLowSample ? (
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-medium"
+                        className="px-2 py-0.5 rounded-md text-xs font-medium"
                         style={{
                           background: "var(--spark-surface)",
                           border: "1px solid var(--spark-border)",
@@ -1579,7 +1579,7 @@ const DemoCostsBody: React.FC<{
                       <p
                         role="alert"
                         className="text-xs font-semibold m-0"
-                        style={{ color: "var(--spark-orange)" }}
+                        style={{ color: "var(--spark-flag-ink)" }}
                       >
                         {splitError}
                       </p>
@@ -2079,7 +2079,6 @@ export const DemoCostsPage: React.FC = () => {
         <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
       </div>
       <SparkPageHeader
-        eyebrow="Program economics · Cost per activation"
         title="Actual cost per demo & rollups"
         support="Unknown rates stay explicitly marked Unknown (never $0.00). Efficiency metrics withhold until proof and rates are complete."
         action={

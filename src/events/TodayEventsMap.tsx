@@ -230,7 +230,7 @@ const TodayEventsMap = () => {
         <div className="p-6 md:p-8 space-y-6">
           <div className="flex flex-col h-[calc(100dvh-140px)] gap-4">
             {/* =========================
-                CONTROL PANEL
+                Control panel
             ========================= */}
             <div className="flex justify-end gap-6 rounded-xl">
               <div className="flex flex-wrap items-center gap-5">

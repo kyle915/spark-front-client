@@ -40,7 +40,7 @@ type Props = {
 const card: CSSProperties = {
   marginTop: 16,
   padding: 16,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid #e5e7eb",
   background: "#fff",
 };
@@ -56,7 +56,7 @@ const labelStyle: CSSProperties = {
 const btnBase: CSSProperties = {
   flex: 1,
   padding: "12px 14px",
-  borderRadius: 10,
+  borderRadius: "var(--spark-radius-control)",
   fontWeight: 600,
   fontSize: 15,
   border: "1px solid transparent",
@@ -270,7 +270,7 @@ export default function PayableMileageStep({
             style={{
               width: "100%",
               padding: "12px 14px",
-              borderRadius: 10,
+              borderRadius: "var(--spark-radius-control)",
               border: "1px solid #d1d5db",
               fontSize: 15,
               background: "#fff",
@@ -314,7 +314,7 @@ export default function PayableMileageStep({
             style={{
               width: "100%",
               padding: "12px 14px",
-              borderRadius: 10,
+              borderRadius: "var(--spark-radius-control)",
               border: "1px solid #d1d5db",
               fontSize: 15,
               marginBottom: 10,
@@ -331,7 +331,7 @@ export default function PayableMileageStep({
               style={{
                 margin: "0 0 14px",
                 padding: "10px 12px",
-                borderRadius: 10,
+                borderRadius: "var(--spark-radius-control)",
                 background: "#f9fafb",
                 border: "1px dashed #d1d5db",
                 fontSize: 13,
@@ -368,7 +368,7 @@ export default function PayableMileageStep({
                       gap: 10,
                       alignItems: "flex-start",
                       padding: "10px 12px",
-                      borderRadius: 10,
+                      borderRadius: "var(--spark-radius-control)",
                       border: "1px solid #e5e7eb",
                       background: "#f9fafb",
                     }}
@@ -446,7 +446,7 @@ export default function PayableMileageStep({
           style={{
             marginBottom: 14,
             padding: 12,
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             background: "#ecfdf5",
             border: "1px solid #a7f3d0",
             color: "#065f46",

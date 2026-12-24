@@ -51,7 +51,7 @@ export function PublicPaperAppearanceGuard({
       data-theme="spark-v2"
       data-spark-mode="light"
       data-testid="public-paper-guard"
-      className={className}
+      className={className ? `spark-public-paper ${className}` : "spark-public-paper"}
       style={{ colorScheme: "light" }}
     >
       {children}

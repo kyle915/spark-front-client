@@ -160,7 +160,7 @@ export function buildFootprintSvgMarkup(
     const row = byCode.get(shape.code);
     const fill = row
       ? blendFootprintColor((row.visits || row.stores || 1) / maxVal, accentHex)
-      : "#EEF0E8";
+      : "#eef1f1";
     return `<path d="${shape.d}" fill="${fill}" stroke="#FFFFFF" stroke-width="1.25" />`;
   }).join("");
 
@@ -168,7 +168,7 @@ export function buildFootprintSvgMarkup(
     const row = byCode.get(shape.code);
     if (!row) return [];
     const ratio = (row.visits || row.stores || 1) / maxVal;
-    const textFill = ratio > 0.55 ? "#FFFFFF" : "#14160F";
+    const textFill = ratio > 0.55 ? "#FFFFFF" : "#171a1c";
     const sub = `${row.stores}d`;
     return [
       `<text x="${shape.cx.toFixed(1)}" y="${(shape.cy - 2).toFixed(1)}" text-anchor="middle" font-family="Inter, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700" fill="${textFill}">${escapeXml(shape.code)}</text>`,

@@ -54,11 +54,11 @@ export function RecapComments({
     <section aria-label="Comments and questions" className="spark-card p-5">
       <p
         className="mono text-xs"
-        style={{ letterSpacing: "0.12em", color: "var(--recap-brand, var(--spark-lime))" }}
+        style={{ color: "var(--recap-brand, var(--spark-lime))" }}
       >
-        COMMENTS &amp; QUESTIONS
+        Comments &amp; questions
       </p>
-      <p className="mt-2 text-sm" style={{ color: "var(--recap-muted, #5c6154)" }}>
+      <p className="mt-2 text-sm" style={{ color: "var(--recap-muted, #5b6469)" }}>
         Leave a comment or question for the Ignite team about this recap.
       </p>
 
@@ -68,14 +68,14 @@ export function RecapComments({
             <li
               key={c.id}
               className="rounded-xl px-3 py-2"
-              style={{ border: "1px solid var(--recap-border, #e2e4d8)" }}
+              style={{ border: "1px solid var(--recap-border, #e1e5e6)" }}
             >
               <p className="text-sm font-semibold">{c.authorName || "Client"}</p>
-              <p className="mt-1 text-sm" style={{ color: "var(--recap-text, #14160f)" }}>
+              <p className="mt-1 text-sm" style={{ color: "var(--recap-text, #171a1c)" }}>
                 {c.body}
               </p>
               {c.createdAt ? (
-                <p className="mono text-xs mt-1" style={{ color: "var(--recap-muted, #5f6457)" }}>
+                <p className="mono text-xs mt-1" style={{ color: "var(--recap-muted, #5b6469)" }}>
                   {new Date(c.createdAt).toLocaleString()}
                 </p>
               ) : null}
@@ -92,8 +92,8 @@ export function RecapComments({
           className="rounded-xl px-3 py-2 text-sm"
           style={{
             background: "var(--recap-bg, var(--spark-bg))",
-            border: "1px solid var(--recap-border, #e2e4d8)",
-            color: "var(--recap-text, #14160f)",
+            border: "1px solid var(--recap-border, #e1e5e6)",
+            color: "var(--recap-text, #171a1c)",
           }}
         />
         <input
@@ -104,8 +104,8 @@ export function RecapComments({
           className="rounded-xl px-3 py-2 text-sm"
           style={{
             background: "var(--recap-bg, var(--spark-bg))",
-            border: "1px solid var(--recap-border, #e2e4d8)",
-            color: "var(--recap-text, #14160f)",
+            border: "1px solid var(--recap-border, #e1e5e6)",
+            color: "var(--recap-text, #171a1c)",
           }}
         />
       </div>
@@ -118,12 +118,12 @@ export function RecapComments({
         className="w-full mt-2 rounded-xl px-3 py-2 text-sm"
         style={{
           background: "var(--recap-bg, var(--spark-bg))",
-          border: "1px solid var(--recap-border, #e2e4d8)",
-          color: "var(--recap-text, #14160f)",
+          border: "1px solid var(--recap-border, #e1e5e6)",
+          color: "var(--recap-text, #171a1c)",
         }}
       />
       {localError || error ? (
-        <p className="mt-2 text-sm" style={{ color: "var(--spark-orange, #ef5a2a)" }}>
+        <p className="mt-2 text-sm" style={{ color: "var(--spark-orange, #ab3a0c)" }}>
           {localError || error}
         </p>
       ) : null}

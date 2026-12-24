@@ -129,10 +129,9 @@ describe("Public Shareable Brand Links Polish", () => {
         zipLabel="Photos .zip (9)"
       />,
     );
-    expect(openHtml).toContain("#f6f6f2");
     expect(openHtml).toContain("#ffffff");
-    expect(openHtml).toContain("#e2e4d8");
-    expect(openHtml).toContain("#14160f");
+    expect(openHtml).toContain("#e1e5e6");
+    expect(openHtml).toContain("#171a1c");
     expect(openHtml).toContain("Close");
     expect(openHtml).toContain("Liquid Death · In-store &amp; shelf photos");
     expect(openHtml).toContain("9 photos");
@@ -178,7 +177,7 @@ describe("Public Shareable Brand Links Polish", () => {
     expect(filmstripHtml).toContain('aria-label="Slide filmstrip"');
     expect(filmstripHtml).toContain('aria-label="Previous slide"');
     expect(filmstripHtml).toContain('aria-label="Next slide"');
-    expect(filmstripHtml).toContain("2px solid #14160f");
+    expect(filmstripHtml).toContain("2px solid #171a1c");
     expect(filmstripHtml).toContain(`2 / ${slides.length}`);
     expect(filmstripHtml).toContain("Cover");
     expect(filmstripHtml).toContain("KPIs");
@@ -221,7 +220,7 @@ describe("Public Shareable Brand Links Polish", () => {
       <CampaignPhotoHighlights photos={samplePhotos} />,
     );
     expect(highlightsHtml).toContain("Photo highlights · 8");
-    expect(highlightsHtml).toContain("+3 more");
+    expect(highlightsHtml.match(/spark-photo-frame/g)).toHaveLength(8);
     expect(highlightsHtml).toContain("Show all 8 photos");
 
     const highlightsSrc = read("src/reports/CampaignPhotoHighlights.tsx");
@@ -258,8 +257,8 @@ describe("Public Shareable Brand Links Polish", () => {
     expect(reportSrc).toContain("TenantBrandedRecap");
     expect(reportSrc).toContain("tenantLogoCandidates");
     expect(reportSrc).toContain("skeleton-block");
-    expect(reportSrc).toContain('background: "#14160f"');
-    expect(reportSrc).toContain('color: "#f6f6f2"');
+    expect(reportSrc).toContain('background: "#171a1c"');
+    expect(reportSrc).toContain('color: "#ffffff"');
     expect(reportSrc).not.toContain("Loading report…");
   });
 
@@ -290,7 +289,7 @@ describe("Public Shareable Brand Links Polish", () => {
     );
     expect(defaultDock).toContain("Approve request");
     expect(defaultDock).toContain("Decline");
-    expect(defaultDock).toContain("1px solid #dcddd5");
+    expect(defaultDock).toContain("1px solid #d5d9da");
     expect(defaultDock).not.toContain("Confirm approval");
 
     const confirmDock = renderToStaticMarkup(
@@ -341,7 +340,7 @@ describe("Public Shareable Brand Links Polish", () => {
     expect(approveSrc).toContain("google.com/maps/search");
     expect(approveSrc).toContain("Approve request");
     expect(approveSrc).toContain("min-h-dvh");
-    expect(approveSrc).toContain("#f6f6f2");
+    expect(approveSrc).toContain("#f2f4f4");
     expect(approveSrc).not.toContain("NEEDS YOUR APPROVAL");
     expect(approveSrc).not.toContain("Loading request…");
     expect(approveSrc).not.toContain("rounded-3xl");

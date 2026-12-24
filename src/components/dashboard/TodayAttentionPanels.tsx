@@ -98,7 +98,7 @@ const StartsToday: React.FC<{
             <span className="spark-panel-count">{rows.length}</span>
           ) : null}
         </h2>
-        <Link to="/today" className="spark-panel-link">
+        <Link to="/today" className="dash-btn-text spark-panel-link">
           Open Today
         </Link>
       </div>

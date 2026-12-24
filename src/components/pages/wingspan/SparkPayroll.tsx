@@ -6,6 +6,7 @@
  * Wingspan reports.
  */
 
+import { sentenceCase } from "@/utils/sentenceCase";
 import React, { Suspense, useMemo } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link, useNavigate } from "react-router";
@@ -71,7 +72,6 @@ const Inner: React.FC = () => {
     <div className="space-y-6 w-full max-w-[1600px]">
       <SparkHubTabs tabs={PAYROLL_HUB_TABS} ariaLabel="Payroll sections" />
       <SparkPageHeader
-        eyebrow="Payroll · Pay cycles"
         title="Ambassador payroll"
         support={
           <>
@@ -79,7 +79,7 @@ const Inner: React.FC = () => {
             <Link
               to="/payments"
               className="font-medium underline underline-offset-2"
-              style={{ color: "var(--spark-sky, var(--spark-text))" }}
+              style={{ color: "var(--spark-text)" }}
             >
               Payments
             </Link>{" "}
@@ -87,7 +87,7 @@ const Inner: React.FC = () => {
             <Link
               to="/timesheet"
               className="font-medium underline underline-offset-2"
-              style={{ color: "var(--spark-sky, var(--spark-text))" }}
+              style={{ color: "var(--spark-text)" }}
             >
               Timesheet
             </Link>{" "}
@@ -228,7 +228,7 @@ const Inner: React.FC = () => {
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap">
                             <span className={cls}>
-                              {(p.status ?? "—").toUpperCase()}
+                              {sentenceCase(p.status) || "—"}
                             </span>
                           </td>
                           <td

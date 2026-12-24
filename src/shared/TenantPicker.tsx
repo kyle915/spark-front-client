@@ -37,7 +37,7 @@ const TenantPicker = ({
                 {label}
             </label>
             <select
-                className="spark-input w-full rounded-full px-3.5 py-2 text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="spark-input w-full rounded-md px-3.5 py-2 text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 value={value}
                 onChange={handleChange}
                 disabled={disabled || options.length === 0}

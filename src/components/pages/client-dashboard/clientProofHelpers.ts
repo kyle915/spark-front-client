@@ -40,6 +40,13 @@ export function saveLocalPinnedUrls(
   }
 }
 
+/** The most cards in the row of recent photos, "See all" included. */
+export const RECENT_PHOTO_CARDS = 12;
+
+/** How many photos the row shows: one place is kept for "See all" when there are more. */
+export const recentPhotoLimit = (recaps: number, total: number): number =>
+  total > Math.min(recaps, RECENT_PHOTO_CARDS) ? RECENT_PHOTO_CARDS - 1 : RECENT_PHOTO_CARDS;
+
 export interface ProofRecapMetrics {
   id?: string | null;
   name?: string | null;

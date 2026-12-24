@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { FileText, MessageSquare } from "lucide-react";
+import { formatFriendlyDateRange } from "@/components/charts/programPerformanceHelpers";
 import { ProgramBriefQuery } from "@/api/queries/ProgramBriefQuery";
 import type { ProgramBriefQuery as ProgramBriefQueryType } from "@api/queries/__generated__/ProgramBriefQuery.graphql";
 import { TenantProgramAiBriefQuery } from "@/api/queries/TenantProgramAiBriefQuery";
@@ -269,7 +270,7 @@ const ProgramBriefCard: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <span
-              className="mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-[8px] shrink-0"
+              className="mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-md shrink-0"
               style={{
                 background: "var(--spark-surface-2)",
                 border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -283,8 +284,8 @@ const ProgramBriefCard: React.FC<{
               <h2 className="spark-section-title">Executive readout</h2>
               <p className="spark-section-note tab-num">
                 {aiBrief
-                  ? `Grounded in approved recaps · ${startDate} → ${endDate}`
-                  : `On-demand synthesis from approved recaps · ${startDate} → ${endDate}`}
+                  ? `Grounded in approved recaps · ${formatFriendlyDateRange(startDate, endDate)}`
+                  : `On-demand synthesis from approved recaps · ${formatFriendlyDateRange(startDate, endDate)}`}
               </p>
             </div>
           </div>
@@ -295,7 +296,7 @@ const ProgramBriefCard: React.FC<{
               data-testid="program-generate-ai-brief-btn"
               onClick={() => void runAiReadout()}
               disabled={aiLoading || busy}
-              className="px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               style={{
                 border: "1px solid var(--spark-border)",
                 background: "var(--spark-surface-2)",
@@ -377,7 +378,7 @@ const ProgramBriefCard: React.FC<{
                   label="Copy readout"
                   copiedLabel="Copied readout"
                   title="Copy executive readout for Slack or leadership email"
-                  className="px-2.5 py-1.5 rounded-[8px] text-xs font-semibold"
+                  className="px-2.5 py-1.5 rounded-md text-xs font-semibold"
                   style={{
                     border: "1px solid var(--spark-border)",
                     background: "var(--spark-surface-2)",
@@ -392,7 +393,7 @@ const ProgramBriefCard: React.FC<{
                       question: aiFollowUpQuestion,
                     })
                   }
-                  className="px-2.5 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
+                  className="px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
                   style={{
                     border: "1px solid var(--spark-border)",
                     background: "transparent",
@@ -435,18 +436,20 @@ const ProgramBriefCard: React.FC<{
 
   const savedBody = (className: string) => (
     <div className={className}>
-      <p className="text-sm leading-relaxed m-0" style={TEXT}>
-        {brief.paragraph}
-      </p>
-      {brief.bullets.length > 0 ? (
-        <ul className="m-0 pl-5 list-disc flex flex-col gap-1">
-          {brief.bullets.map((line, index) => (
-            <li key={`${index}-${line}`} className="text-sm" style={TEXT}>
-              {line}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <div className="flex flex-col gap-3 max-w-3xl">
+        <p className="text-sm leading-relaxed m-0" style={TEXT}>
+          {brief.paragraph}
+        </p>
+        {brief.bullets.length > 0 ? (
+          <ul className="m-0 pl-5 list-disc flex flex-col gap-1">
+            {brief.bullets.map((line, index) => (
+              <li key={`${index}-${line}`} className="text-sm" style={TEXT}>
+                {line}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       {brief.quote ? (
         <blockquote className="m-0 text-sm" style={SECONDARY}>
           “{brief.quote}”
@@ -490,8 +493,8 @@ const ProgramBriefCard: React.FC<{
       ) : null}
       {savedBody(
         editing
-          ? "mt-3 max-w-3xl hidden print:block"
-          : "mt-3 max-w-3xl flex flex-col gap-3",
+          ? "mt-3 hidden print:block"
+          : `mt-3 grid gap-x-14 gap-y-3 ${brief.quote ? "lg:grid-cols-2" : ""}`,
       )}
       <p className="text-xs mt-3" style={META}>
         {briefFooter(brief)}

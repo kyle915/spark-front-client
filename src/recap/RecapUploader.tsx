@@ -277,7 +277,7 @@ export const RecapUploader: React.FC<Props> = ({
             ? doneCount === totalCount
               ? `${doneCount} uploaded`
               : `${doneCount}/${totalCount}`
-            : `PHOTO LIBRARY · UP TO ${PHOTO_CAP}`}
+            : `Photo library · Up to ${PHOTO_CAP}`}
         </span>
       </button>
       <button

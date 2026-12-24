@@ -128,23 +128,21 @@ export const AmbassadorPicker: React.FC<{
             className="mono text-xs mt-0.5"
             style={{
               color: "var(--spark-text-meta)",
-              letterSpacing: "0.12em",
             }}
           >
-            {isExternal ? "EXTERNAL BA (NOT IN SPARK)" : "BA SELECTED"}
+            {isExternal ? "External BA (not in Spark)" : "BA selected"}
           </p>
         </div>
         <button
           type="button"
           onClick={onClear}
-          className="mono text-xs px-3 py-1.5 rounded-full"
+          className="mono text-xs px-3 py-1.5 rounded-md"
           style={{
-            letterSpacing: "0.18em",
             background: "rgba(var(--spark-ink-rgb),0.05)",
             border: "1px solid rgba(var(--spark-ink-rgb),0.1)",
           }}
         >
-          CHANGE
+          Change
         </button>
       </div>
     );
@@ -165,11 +163,10 @@ export const AmbassadorPicker: React.FC<{
               <p
                 className="mono text-xs py-1"
                 style={{
-                  letterSpacing: "0.18em",
                   color: "var(--spark-text-meta)",
                 }}
               >
-                NO MATCHES
+                No matches
               </p>
               <button
                 type="button"
@@ -185,10 +182,9 @@ export const AmbassadorPicker: React.FC<{
                   className="mono text-xs mt-0.5"
                   style={{
                     color: "var(--spark-text-meta)",
-                    letterSpacing: "0.12em",
                   }}
                 >
-                  RECORD AS EXTERNAL BA
+                  Record as external BA
                 </p>
               </button>
               {creatingName === typed ? (
@@ -212,15 +208,14 @@ export const AmbassadorPicker: React.FC<{
                       type="button"
                       onClick={submitCreate}
                       disabled={creatingInFlight}
-                      className="mono text-xs px-3 py-1.5 rounded-full"
+                      className="mono text-xs px-3 py-1.5 rounded-md"
                       style={{
-                        letterSpacing: "0.18em",
                         background: "rgba(var(--spark-ink-rgb),0.08)",
                         border: "1px solid rgba(var(--spark-ink-rgb),0.15)",
                         opacity: creatingInFlight ? 0.5 : 1,
                       }}
                     >
-                      {creatingInFlight ? "CREATING…" : "CREATE & SELECT"}
+                      {creatingInFlight ? "Creating…" : "Create & select"}
                     </button>
                     <button
                       type="button"
@@ -228,14 +223,13 @@ export const AmbassadorPicker: React.FC<{
                         setCreatingName(null);
                         setNewEmail("");
                       }}
-                      className="mono text-xs px-3 py-1.5 rounded-full"
+                      className="mono text-xs px-3 py-1.5 rounded-md"
                       style={{
-                        letterSpacing: "0.18em",
                         background: "rgba(var(--spark-ink-rgb),0.05)",
                         border: "1px solid rgba(var(--spark-ink-rgb),0.1)",
                       }}
                     >
-                      CANCEL
+                      Cancel
                     </button>
                   </div>
                 </div>
@@ -257,10 +251,9 @@ export const AmbassadorPicker: React.FC<{
                     className="mono text-xs mt-0.5"
                     style={{
                       color: "var(--spark-text-meta)",
-                      letterSpacing: "0.12em",
                     }}
                   >
-                    ADD TO THIS TENANT (EMAIL REQUIRED)
+                    Add to this tenant (email required)
                   </p>
                 </button>
               )}
@@ -269,11 +262,10 @@ export const AmbassadorPicker: React.FC<{
             <p
               className="mono text-xs py-2"
               style={{
-                letterSpacing: "0.18em",
                 color: "var(--spark-text-meta)",
               }}
             >
-              START TYPING TO SEARCH
+              Start typing to search
             </p>
           )
         ) : (
@@ -298,7 +290,6 @@ export const AmbassadorPicker: React.FC<{
                       className="mono text-xs mt-0.5"
                       style={{
                         color: "var(--spark-text-meta)",
-                        letterSpacing: "0.12em",
                       }}
                     >
                       {amb.email}
@@ -322,10 +313,9 @@ export const AmbassadorPicker: React.FC<{
                   className="mono text-xs mt-0.5"
                   style={{
                     color: "var(--spark-text-meta)",
-                    letterSpacing: "0.12em",
                   }}
                 >
-                  RECORD AS EXTERNAL BA (NOT IN SPARK)
+                  Record as external BA (not in Spark)
                 </p>
               </button>
             )}

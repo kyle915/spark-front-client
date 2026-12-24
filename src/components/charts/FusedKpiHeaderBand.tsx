@@ -12,6 +12,9 @@ import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   fusedKpiCellBorderClass,
   fusedKpiGridClass,
+  fusedKpiHasLead,
+  fusedKpiLeadCellClass,
+  fusedKpiLeadGridClass,
   type FusedKpiTabItem,
 } from "./fusedKpiTabs";
 
@@ -35,6 +38,8 @@ export interface FusedKpiHeaderBandProps {
   onSelect?: (key: string) => void;
   ariaLabel?: string;
   className?: string;
+  /** Prints the first tile as the one big figure, and the others a size smaller. */
+  lead?: boolean;
 }
 
 const POPOVER_MAX_WIDTH = 280;
@@ -193,8 +198,10 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
   onSelect,
   ariaLabel = "Chart KPI metrics",
   className = "",
+  lead: wantsLead = false,
 }) => {
   if (items.length === 0) return null;
+  const lead = wantsLead && fusedKpiHasLead(items.length);
   const interactive = typeof onSelect === "function";
   const anyHasTrendRow = items.some((it) => Boolean(it.delta));
 
@@ -214,7 +221,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
       role={interactive ? "tablist" : undefined}
       aria-label={ariaLabel}
       data-fused-kpi-band="true"
-      className={`grid ${fusedKpiGridClass(items.length)} overflow-visible ${className}`.trim()}
+      className={`grid ${lead ? fusedKpiLeadGridClass(items.length) : fusedKpiGridClass(items.length)} overflow-visible ${className}`.trim()}
       style={{
         borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
       }}
@@ -227,7 +234,18 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 
         const cellInner = (
           <>
-            {interactive ? (
+            {interactive && lead ? (
+              isActive ? (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1"
+                  style={{
+                    background: "var(--spark-signal)",
+                    borderBottom: "1px solid var(--spark-text)",
+                  }}
+                />
+              ) : null
+            ) : interactive ? (
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] transition-opacity duration-150"
@@ -238,48 +256,67 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
               />
             ) : null}
 
-            <div className="w-full min-w-0">
-              <p
-                className={`text-xs font-medium m-0 leading-snug ${
-                  hasExplainer ? "pr-7" : ""
-                }`.trim()}
-                style={{
-                  color: isActive
-                    ? "var(--spark-text)"
-                    : "var(--spark-text-secondary)",
-                }}
-              >
-                {item.label}
-              </p>
-              <div
-                className={`mt-1.5 display tab-num font-semibold leading-none ${
-                  item.untracked
-                    ? "text-sm font-normal"
-                    : "text-xl sm:text-2xl min-h-[1.5em] flex items-center"
-                }`}
-                style={{
-                  color: item.untracked
-                    ? "var(--spark-text-meta)"
-                    : "var(--spark-text)",
-                  letterSpacing: item.untracked ? undefined : "-0.03em",
-                }}
-              >
-                {item.figure}
-              </div>
+            <p
+              className={`w-full min-w-0 text-xs ${lead && isActive ? "font-semibold" : "font-medium"} m-0 leading-snug ${
+                hasExplainer ? "pr-7" : ""
+              } ${lead ? "row-start-1" : ""}`.trim()}
+              style={{
+                color: isActive
+                  ? "var(--spark-text)"
+                  : "var(--spark-text-secondary)",
+              }}
+            >
+              {item.label}
+            </p>
+            <div
+              data-kpi-figure={lead ? (idx === 0 ? "lead" : "rest") : undefined}
+              className={`mt-1.5 display tab-num font-semibold ${
+                lead ? "row-start-2 self-baseline-last leading-none" : "w-full min-w-0 leading-none"
+              } ${
+                item.untracked
+                  ? "text-sm font-normal"
+                  : !lead
+                    ? "text-xl sm:text-2xl min-h-[1.5em] flex items-center"
+                    : idx === 0
+                      ? "text-4xl sm:text-[44px]"
+                      : "text-2xl sm:text-[28px]"
+              }`}
+              style={{
+                color: item.untracked
+                  ? "var(--spark-text-meta)"
+                  : "var(--spark-text)",
+                letterSpacing: item.untracked ? undefined : "-0.03em",
+              }}
+            >
+              {item.figure}
             </div>
 
             {anyHasTrendRow ? (
               <div
-                className="w-full mt-2 flex items-center justify-between gap-2 min-h-[20px]"
+                className={`w-full mt-2 flex justify-between gap-2 min-h-[20px] ${lead ? "row-start-3 items-start" : "items-center"}`}
                 aria-hidden={!item.delta ? true : undefined}
               >
-                <div className="min-w-0" title={item.delta?.explanation}>
+                <div
+                  data-kpi-change={lead ? "true" : undefined}
+                  className={lead ? "min-w-0 flex items-center gap-x-2 gap-y-0.5" : "min-w-0"}
+                  title={item.delta?.explanation}
+                >
                   {item.delta ? (
                     <KpiDeltaBadge
                       direction={item.delta.direction}
                       label={item.delta.label}
                       sublabel={item.delta.sublabel}
                     />
+                  ) : null}
+                  {item.delta?.previousText ? (
+                    <span
+                      aria-hidden="true"
+                      data-kpi-from="true"
+                      className="text-xs tab-num whitespace-nowrap"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {`from ${item.delta.previousText}`}
+                    </span>
                   ) : null}
                   {item.delta?.explanation ? (
                     <span className="sr-only">{item.delta.explanation}</span>
@@ -290,7 +327,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 
             {item.note ? (
               <p
-                className="text-xs tab-num m-0 mt-1.5 leading-snug w-full line-clamp-2"
+                className={`text-xs tab-num m-0 mt-1.5 leading-snug w-full ${lead ? "row-start-4" : "line-clamp-2"}`}
                 style={{ color: "var(--spark-text-meta)" }}
                 title={typeof item.note === "string" ? item.note : undefined}
               >
@@ -324,14 +361,21 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
           borderColor: "var(--spark-hairline, var(--spark-border))",
         };
 
-        const cellBorderClass = fusedKpiCellBorderClass(idx, items.length);
+        const cellBorderClass = lead
+          ? fusedKpiLeadCellClass(idx, items.length)
+          : fusedKpiCellBorderClass(idx, items.length);
+
+        // Led by one figure, the band starts level with the card's own heading.
+        const cellPad = lead
+          ? `px-4 sm:px-5 ${idx === 0 ? "" : items.length > 4 ? "lg:px-3 xl:px-4" : "lg:px-4"}`
+          : "px-3.5 sm:px-4";
 
         if (interactive) {
           return (
             <div
               key={item.key}
               role="none"
-              className={`group/kpi relative flex flex-col min-w-0 ${cellBorderClass}`.trim()}
+              className={`group/kpi relative min-w-0 ${lead ? "grid grid-cols-1 grid-rows-subgrid row-span-4" : "flex flex-col"} ${cellBorderClass}`.trim()}
               style={cellStyle}
             >
               <button
@@ -342,7 +386,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
                 onClick={() => onSelect(item.key)}
                 onKeyDown={(e) => handleKeyDown(e, idx)}
                 title={item.title}
-                className="relative flex-1 flex flex-col items-start text-left w-full px-3.5 py-3 sm:px-4 sm:py-3.5 min-w-0 border-0 cursor-pointer bg-transparent transition-colors hover:bg-[var(--spark-surface-2)]"
+                className={`relative text-left w-full ${lead ? "grid grid-cols-1 grid-rows-subgrid row-span-4 content-start" : "flex-1 flex flex-col items-start"} ${cellPad} py-3 sm:py-3.5 min-w-0 border-0 cursor-pointer bg-transparent transition-colors hover:bg-[var(--spark-surface-2)]`}
               >
                 {cellInner}
               </button>
@@ -355,7 +399,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
           <div
             key={item.key}
             title={item.title}
-            className={`group/kpi relative flex flex-col items-start text-left px-3.5 py-3 sm:px-4 sm:py-3.5 min-w-0 ${cellBorderClass}`.trim()}
+            className={`group/kpi relative text-left ${lead ? "grid grid-cols-1 grid-rows-subgrid row-span-4 content-start" : "flex flex-col items-start"} ${cellPad} py-3 sm:py-3.5 min-w-0 ${cellBorderClass}`.trim()}
             style={cellStyle}
           >
             {cellInner}

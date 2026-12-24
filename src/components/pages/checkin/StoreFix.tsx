@@ -29,7 +29,7 @@ const linkBtn = {
   border: "none",
   padding: "10px 0",
   minHeight: 44,
-  color: "#1c1917",
+  color: "#171a1c",
   fontSize: 14,
   fontWeight: 700,
   textDecoration: "underline",
@@ -289,7 +289,7 @@ export default function StoreFix({
     <div style={{ ...card, padding: "12px 18px" }} data-testid="store-fix">
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 10px" }}>
         <div style={{ fontSize: 14, minWidth: 0, overflowWrap: "anywhere" }}>
-          <span style={{ color: "#44403c" }}>{line.label}: </span>
+          <span style={{ color: "#434a4e" }}>{line.label}: </span>
           <strong>{line.value}</strong>
         </div>
         {state.allowed && step === "closed" ? (
@@ -481,7 +481,7 @@ export default function StoreFix({
                 background: "#ffffff",
                 border: "1px solid rgba(154, 52, 18, 0.38)",
                 color: "#9a3412",
-                borderRadius: 8,
+                borderRadius: "var(--spark-radius-control)",
                 padding: "6px 12px",
                 fontSize: 12.5,
                 fontWeight: 700,

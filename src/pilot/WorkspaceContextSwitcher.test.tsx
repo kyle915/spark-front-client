@@ -477,7 +477,7 @@ describe("portal pages in light and dark", () => {
     }
 
     const css = readFileSync(resolve(__dirname, "../index.css"), "utf8");
-    expect(css).toContain("--spark-ok-ink: #2b4c08;");
+    expect(css).toContain("--spark-ok-ink: #17683e;");
     expect(css).toContain('[data-spark-mode="light"] .chip-lime');
   });
 });

@@ -101,19 +101,19 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
         style={{ borderBottom: "1px solid var(--spark-border)" }}
       >
         <div className="min-w-0">
+          <h2 className="display text-base font-bold truncate m-0">
+            {row.ambassadorName || "(unnamed)"}
+          </h2>
           <p
-            className="label-mini m-0"
+            className="label-mini m-0 mt-1"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Walk-up quick inspect
           </p>
-          <h2 className="display text-base font-bold truncate m-0 mt-0.5">
-            {row.ambassadorName || "(unnamed)"}
-          </h2>
           <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
             {row.isApproved ? (
               <span
-                className="text-xs font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-md"
                 style={{
                   color: "var(--spark-ok-ink)",
                   background: "rgba(var(--spark-accent-rgb),0.1)",
@@ -124,7 +124,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
               </span>
             ) : (
               <span
-                className="text-xs font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-md"
                 style={{
                   color: "var(--spark-flag-ink)",
                   background: "rgba(239,90,42,0.08)",
@@ -136,7 +136,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
             )}
             {row.isNewAccount ? (
               <span
-                className="text-xs font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-md"
                 style={{
                   color: "var(--spark-text-secondary)",
                   background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -148,7 +148,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
             ) : null}
             {row.hasRecap && !row.clockInAt ? (
               <span
-                className="text-xs font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-md"
                 style={{
                   color: "var(--spark-warn-ink)",
                   background: "var(--spark-warn-bg)",
@@ -159,7 +159,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
               </span>
             ) : row.clockInAt && !row.clockOutAt ? (
               <span
-                className="text-xs font-medium px-2 py-0.5 rounded-full"
+                className="text-xs font-medium px-2 py-0.5 rounded-md"
                 style={{
                   color: "var(--spark-warn-ink)",
                   background: "var(--spark-warn-bg)",

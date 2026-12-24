@@ -192,8 +192,8 @@ function Row({
         </span>
       </Link>
       <div className="shrink-0 mr-3 flex items-center gap-1.5">
-        {/* Desktop (>= sm) inline actions */}
-        <div className="hidden sm:flex items-center gap-1.5">
+        {/* Inline actions where the row has the room, else one menu */}
+        <div className="hidden @min-[50rem]/schedule:flex items-center gap-1.5">
           {onPeek ? (
             <button
               type="button"
@@ -258,9 +258,8 @@ function Row({
           ) : null}
         </div>
 
-        {/* Mobile (< sm) compact overflow menu */}
         {hasAnyAction ? (
-          <div ref={mobileMenuRef} className="sm:hidden relative">
+          <div ref={mobileMenuRef} className="@min-[50rem]/schedule:hidden relative">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}

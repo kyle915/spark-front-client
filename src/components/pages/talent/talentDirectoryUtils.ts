@@ -3,6 +3,13 @@ import type { AmbassadorReadiness } from "./talentReadinessClient";
 
 export type TalentTier = "CAPTAIN" | "TOP" | "RISING" | "NEW";
 
+export const TIER_LABEL: Record<TalentTier, string> = {
+  CAPTAIN: "Captain",
+  TOP: "Top",
+  RISING: "Rising",
+  NEW: "New",
+};
+
 export const TIER_CHIP: Record<TalentTier, string> = {
   CAPTAIN: "chip chip-lime",
   TOP: "chip chip-lime",
@@ -341,7 +348,7 @@ export function describeComplianceBadges(
 ): ComplianceBadgeSummary {
   if (readiness.isComplianceReady) {
     return {
-      badges: [{ key: "ready", label: "READY", tone: "ready" }],
+      badges: [{ key: "ready", label: "Ready", tone: "ready" }],
       tooltip: "Compliance ready — cleared to book",
     };
   }

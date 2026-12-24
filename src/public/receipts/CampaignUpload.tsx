@@ -6,7 +6,6 @@ import useTenantPublic from "@/public/form/hooks/useTenantPublic";
 import { gqlRequest } from "@/public/api/graphqlClient";
 import { QUERY_PUBLIC_TENANT_THEME } from "@/public/api/queries/PublicThemeTenant.query";
 import PublicDeadLink from "@/public/PublicDeadLink";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   inkOnAccent,
   safeButtonAccent,
@@ -565,7 +564,7 @@ const CampaignUpload: React.FC = () => {
     syncClaimUrlParam,
   ]);
 
-  const accentBg = safeButtonAccent(brandVars?.["--color-primary"] ?? "#14160f");
+  const accentBg = safeButtonAccent(brandVars?.["--color-primary"] ?? "#171a1c");
   const accentInk = inkOnAccent(accentBg);
 
   // ── render ────────────────────────────────────────────────────────────
@@ -662,18 +661,11 @@ const CampaignUpload: React.FC = () => {
         brand={campaign?.brandName}
         heroImageUrl={campaign?.heroImage}
       >
-        {!isRejected && !claimErr ? (
-          <SparkIllustration
-            kind="rebate-reward"
-            size="md"
-            className="mx-auto mb-4"
-          />
-        ) : null}
         <div className="flex items-center justify-between gap-2 mb-2">
           <p
-            className="mono text-xs font-semibold uppercase tracking-[0.18em]"
+            className="mono text-xs font-semibold"
             style={{
-              color: isRejected ? "#a8340f" : "#2b4c08",
+              color: isRejected ? "#a8340f" : "#17683e",
             }}
           >
             {isRejected
@@ -688,8 +680,8 @@ const CampaignUpload: React.FC = () => {
             <span
               className="mono text-xs font-semibold px-2 py-0.5 rounded"
               style={{
-                background: "#f2f3ec",
-                color: "#4a4e42",
+                background: "#f2f4f4",
+                color: "#434a4e",
               }}
             >
               {claimStatus.receiptCode}
@@ -757,8 +749,8 @@ const CampaignUpload: React.FC = () => {
             data-testid="claim-status-tracker"
             className="space-y-3 mb-5 rounded-xl p-4"
             style={{
-              background: "#f6f6f2",
-              border: "1px solid #e4e5dd",
+              background: "#f2f4f4",
+              border: "1px solid #e1e5e6",
             }}
           >
             {steps.map((st, idx) => {
@@ -766,7 +758,7 @@ const CampaignUpload: React.FC = () => {
               return (
                 <li key={st.label} className="flex items-start gap-3">
                   <span
-                    className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5"
+                    className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 mt-0.5"
                     style={
                       complete
                         ? {
@@ -775,8 +767,8 @@ const CampaignUpload: React.FC = () => {
                           }
                         : {
                             background: "#ffffff",
-                            color: "#858a7c",
-                            border: "1px solid #cfd2c7",
+                            color: "#5b6469",
+                            border: "1px solid #cfd4d6",
                           }
                     }
                   >
@@ -786,14 +778,14 @@ const CampaignUpload: React.FC = () => {
                     <p
                       className="text-sm font-semibold leading-tight"
                       style={{
-                        color: complete ? "#14160f" : "rgba(20, 22, 15, 0.56)",
+                        color: complete ? "#171a1c" : "rgba(23, 26, 28, 0.66)",
                       }}
                     >
                       {st.label}
                     </p>
                     <p
                       className="text-xs mt-0.5"
-                      style={{ color: "rgba(20, 22, 15, 0.6)" }}
+                      style={{ color: "rgba(23, 26, 28, 0.68)" }}
                     >
                       {st.detail}
                     </p>
@@ -814,8 +806,8 @@ const CampaignUpload: React.FC = () => {
                 className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
                 style={{
                   background: "#ffffff",
-                  border: "1px solid #dcddd5",
-                  color: "#14160f",
+                  border: "1px solid #d5d9da",
+                  color: "#171a1c",
                   opacity: claimLoading ? 0.6 : 1,
                 }}
               >
@@ -827,8 +819,8 @@ const CampaignUpload: React.FC = () => {
                 className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
                 style={{
                   background: "#ffffff",
-                  border: "1px solid #dcddd5",
-                  color: "#14160f",
+                  border: "1px solid #d5d9da",
+                  color: "#171a1c",
                 }}
               >
                 {copiedStatusLink ? "Status link copied ✓" : "Copy status link"}
@@ -847,8 +839,8 @@ const CampaignUpload: React.FC = () => {
                   }
                 : {
                     background: "transparent",
-                    border: "1px solid #dcddd5",
-                    color: "#4a4e42",
+                    border: "1px solid #d5d9da",
+                    color: "#434a4e",
                   }
             }
           >
@@ -890,22 +882,22 @@ const CampaignUpload: React.FC = () => {
     >
       <div className="flex items-start justify-between gap-4 mb-4">
         <div className="flex-1">
-          <p
-            className="mono text-xs font-semibold uppercase tracking-[0.18em] mb-1"
-            style={{
-              color: "#5c6154",
-            }}
-          >
-            {brand ? `${brand} · ` : ""}REBATE
-          </p>
           <h1
-            className="display text-2xl font-bold mb-1"
-            style={{ letterSpacing: "-0.025em", color: "#14160f" }}
+            className="display text-2xl font-bold"
+            style={{ letterSpacing: "-0.025em", color: "#171a1c" }}
           >
             {headline}
           </h1>
+          <p
+            className="mono text-xs font-semibold mt-1 mb-1"
+            style={{
+              color: "#5b6469",
+            }}
+          >
+            {brand ? `${brand} · ` : ""}rebate
+          </p>
           {description && (
-            <p className="text-sm mb-2 leading-relaxed" style={{ color: "#4a4e42" }}>
+            <p className="text-sm mb-2 leading-relaxed" style={{ color: "#434a4e" }}>
               {description}
             </p>
           )}
@@ -931,7 +923,7 @@ const CampaignUpload: React.FC = () => {
             className="w-20 h-20 rounded-xl object-contain flex-shrink-0 p-1"
             style={{
               background: "#ffffff",
-              border: "1px solid #dcddd5",
+              border: "1px solid #d5d9da",
             }}
           />
         )}
@@ -952,19 +944,19 @@ const CampaignUpload: React.FC = () => {
             <div
               role="status"
               className="flex flex-col items-center justify-center gap-1.5 rounded-xl py-10"
-              style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
+              style={{ border: "1px solid #d5d9da", background: "#f2f4f4" }}
             >
-              <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
+              <span className="text-sm font-semibold" style={{ color: "#171a1c" }}>
                 Preparing receipt photo…
               </span>
-              <span className="mono text-xs" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
-                OPTIMIZING FOR FAST UPLOAD
+              <span className="mono text-xs" style={{ color: "rgba(23, 26, 28, 0.54)" }}>
+                Optimizing for fast upload
               </span>
             </div>
           ) : preview ? (
             <div
               className="rounded-xl overflow-hidden"
-              style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
+              style={{ border: "1px solid #d5d9da", background: "#f2f4f4" }}
             >
               <img
                 src={preview}
@@ -976,13 +968,12 @@ const CampaignUpload: React.FC = () => {
             <div className="space-y-2">
               <label
                 className="flex flex-col items-center justify-center gap-2 rounded-xl py-7 px-4 cursor-pointer text-center"
-                style={{ border: "2px dashed #c8cac0", background: "#fafaf7" }}
+                style={{ border: "2px dashed #c5cbcd", background: "#f8f9f9" }}
               >
-                <SparkIllustration kind="receipts" size="md" className="mx-auto mb-1" />
-                <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
+                <span className="text-sm font-semibold" style={{ color: "#171a1c" }}>
                   Choose from photo library
                 </span>
-                <span className="mono text-xs" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
+                <span className="mono text-xs" style={{ color: "rgba(23, 26, 28, 0.54)" }}>
                   JPG · PNG · HEIC
                 </span>
                 <input
@@ -999,7 +990,7 @@ const CampaignUpload: React.FC = () => {
               </label>
               <label
                 className="flex items-center justify-center min-h-[44px] rounded-lg py-2.5 cursor-pointer text-sm font-semibold"
-                style={{ border: "1px solid #dcddd5", background: "#ffffff", color: "#14160f" }}
+                style={{ border: "1px solid #d5d9da", background: "#ffffff", color: "#171a1c" }}
               >
                 Take photo
                 <input
@@ -1022,25 +1013,25 @@ const CampaignUpload: React.FC = () => {
                 type="button"
                 onClick={() => onPickFile(null)}
                 className="min-h-[44px] inline-flex items-center text-sm underline cursor-pointer"
-                style={{ color: "rgba(20, 22, 15, 0.72)" }}
+                style={{ color: "rgba(23, 26, 28, 0.72)" }}
               >
                 Choose a different photo
               </button>
               {prechecking ? (
                 <span
                   role="status"
-                  className="mono text-xs uppercase tracking-[0.12em] px-2 py-1 rounded-md"
-                  style={{ background: "#f0f1ea", color: "#4a4e42" }}
+                  className="mono text-xs px-2 py-1 rounded-md"
+                  style={{ background: "#f2f4f4", color: "#434a4e" }}
                 >
                   Reading receipt details…
                 </span>
               ) : precheckAutoFilled ? (
                 <span
                   role="status"
-                  className="mono text-xs uppercase tracking-[0.12em] px-2 py-1 rounded-md font-semibold"
+                  className="mono text-xs px-2 py-1 rounded-md font-semibold"
                   style={{
-                    background: "rgba(43, 76, 8, 0.1)",
-                    color: "#2b4c08",
+                    background: "rgba(23, 104, 62, 0.1)",
+                    color: "#17683e",
                   }}
                 >
                   ✓ Auto-filled from receipt
@@ -1091,8 +1082,8 @@ const CampaignUpload: React.FC = () => {
                         }
                       : {
                           background: "#ffffff",
-                          color: "#14160f",
-                          border: "1px solid #dcddd5",
+                          color: "#171a1c",
+                          border: "1px solid #d5d9da",
                         }
                   }
                 >
@@ -1116,7 +1107,7 @@ const CampaignUpload: React.FC = () => {
               spellCheck={false}
               className={CONTROL_CLS}
             />
-            <p className="text-xs mt-1" style={{ opacity: 0.6 }}>
+            <p className="text-xs mt-1" style={{ opacity: 0.74 }}>
               We'll send your reward here once your receipt is verified.
             </p>
           </Field>
@@ -1125,8 +1116,8 @@ const CampaignUpload: React.FC = () => {
         <div
           className="rounded-xl overflow-hidden"
           style={{
-            background: "#fafaf7",
-            border: "1px solid #e4e5dd",
+            background: "#f8f9f9",
+            border: "1px solid #e1e5e6",
           }}
         >
           <button
@@ -1135,7 +1126,7 @@ const CampaignUpload: React.FC = () => {
             aria-controls="campaign-optional-details"
             onClick={() => setDetailsOpen((prev) => !prev)}
             className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer"
-            style={{ background: "transparent", color: "#14160f" }}
+            style={{ background: "transparent", color: "#171a1c" }}
           >
             <div className="min-w-0">
               <span className="block text-sm font-semibold">
@@ -1145,7 +1136,7 @@ const CampaignUpload: React.FC = () => {
               </span>
               <span
                 className="block text-xs mt-0.5 truncate"
-                style={{ color: "#5c6154" }}
+                style={{ color: "#5b6469" }}
               >
                 {scannedSummaryParts.length > 0
                   ? scannedSummaryParts.join(" · ")
@@ -1158,7 +1149,7 @@ const CampaignUpload: React.FC = () => {
               aria-hidden
               className="shrink-0 transition-transform"
               style={{
-                color: "#5c6154",
+                color: "#5b6469",
                 transform: detailsOpen ? "rotate(180deg)" : "rotate(0deg)",
               }}
             />
@@ -1170,7 +1161,7 @@ const CampaignUpload: React.FC = () => {
               className="px-4 pb-4 pt-3 space-y-4"
               style={{
                 background: "#ffffff",
-                borderTop: "1px solid #e4e5dd",
+                borderTop: "1px solid #e1e5e6",
               }}
             >
               <TextField
@@ -1217,7 +1208,7 @@ const CampaignUpload: React.FC = () => {
                 placeholder="What did you buy?"
               />
 
-              <div className="pt-3" style={{ borderTop: "1px solid #ecece6" }}>
+              <div className="pt-3" style={{ borderTop: "1px solid #f2f4f4" }}>
                 <p className={LABEL_CLS + " mt-1 mb-2"}>Your details (optional)</p>
                 <div className="space-y-3">
                   <TextField
@@ -1335,7 +1326,7 @@ function formatReward(raw: string | null | undefined): string {
 }
 
 const LABEL_CLS =
-  "block mono text-xs font-semibold uppercase tracking-[0.14em] text-recap-muted mb-1.5";
+  "block mono text-xs font-semibold text-recap-muted mb-1.5";
 const CONTROL_CLS =
   "w-full rounded-lg border border-spark-border bg-white px-3 py-2.5 text-base text-recap-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text/20 focus-visible:border-recap-text";
 
@@ -1388,16 +1379,16 @@ const Shell: React.FC<{
     data-spark-mode="light"
     className="min-h-dvh"
     style={{
-      ["--spark-bg" as string]: "#fafaf7",
+      ["--spark-bg" as string]: "#f8f9f9",
       ["--spark-surface" as string]: "#ffffff",
-      ["--spark-surface-2" as string]: "#f4f4ee",
-      ["--spark-ink" as string]: "#14160f",
-      ["--spark-text" as string]: "#14160f",
-      ["--spark-text-secondary" as string]: "#4a4e42",
-      ["--spark-text-meta" as string]: "#5c6154",
-      ["--spark-border" as string]: "#dcddd5",
-      background: "#fafaf7",
-      color: "#14160f",
+      ["--spark-surface-2" as string]: "#f2f4f4",
+      ["--spark-ink" as string]: "#171a1c",
+      ["--spark-text" as string]: "#171a1c",
+      ["--spark-text-secondary" as string]: "#434a4e",
+      ["--spark-text-meta" as string]: "#5b6469",
+      ["--spark-border" as string]: "#d5d9da",
+      background: "#f8f9f9",
+      color: "#171a1c",
       colorScheme: "light",
       paddingBottom: "env(safe-area-inset-bottom, 0px)",
     }}
@@ -1425,8 +1416,8 @@ const Shell: React.FC<{
           />
         ) : (
           <p
-            className="mono text-xs uppercase tracking-[0.2em] font-semibold"
-            style={{ color: "#4a4e42" }}
+            className="mono text-xs font-semibold"
+            style={{ color: "#434a4e" }}
           >
             {brand || ""}
           </p>
@@ -1436,8 +1427,8 @@ const Shell: React.FC<{
         className="rounded-xl p-6 sm:p-8"
         style={{
           background: "#ffffff",
-          border: "1px solid #dcddd5",
-          color: "#14160f",
+          border: "1px solid #d5d9da",
+          color: "#171a1c",
         }}
       >
         {children}
@@ -1445,7 +1436,7 @@ const Shell: React.FC<{
       <p
         className="mt-6 text-xs text-center"
         style={{
-          color: "#5c6154",
+          color: "#5b6469",
         }}
       >
         <a

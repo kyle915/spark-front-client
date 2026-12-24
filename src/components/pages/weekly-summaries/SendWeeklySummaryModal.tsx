@@ -99,11 +99,10 @@ export default function SendWeeklySummaryModal({
         <p
           className="mono text-xs mb-2"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-lime)",
           }}
         >
-          EMAIL TO BRAND
+          Email to brand
         </p>
         {sentTo === null ? (
           <div className="space-y-2">
@@ -210,7 +209,7 @@ export default function SendWeeklySummaryModal({
           if (!next && !isSending) onClose();
         }}
         dismissDisabled={isSending}
-        eyebrow="SEND SUMMARY"
+        eyebrow="Send summary"
         title={tenantName}
       >
         {body}
@@ -230,16 +229,15 @@ export default function SendWeeklySummaryModal({
         className="pb-4 mb-4"
         style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.08)" }}
       >
+        <h2 className="display text-xl font-bold truncate">{tenantName}</h2>
         <p
-          className="mono text-xs mb-1"
+          className="mono text-xs mt-1"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-text-meta)",
           }}
         >
-          SEND SUMMARY
+          Send summary
         </p>
-        <h2 className="display text-xl font-bold truncate">{tenantName}</h2>
         <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
           {periodLabel}
         </p>

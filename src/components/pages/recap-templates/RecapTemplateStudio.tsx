@@ -96,7 +96,7 @@ export function RecapTemplateStudio({
       </div>
 
       <div
-        className="max-w-[400px] mx-auto lg:mx-0 lg:max-w-none rounded-[28px] overflow-hidden"
+        className="max-w-[400px] mx-auto lg:mx-0 lg:max-w-none rounded-md overflow-hidden"
         style={{
           background: "var(--spark-bg)",
           border: "1px solid var(--spark-border)",
@@ -118,15 +118,15 @@ export function RecapTemplateStudio({
           </div>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
+              <h2 className="display text-sm font-bold truncate m-0">
+                {displayName}
+              </h2>
               <p
-                className="text-xs font-medium m-0"
+                className="text-xs font-medium m-0 mt-1"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {eventTypeName ? `${eventTypeName} · Recap form` : "Shift recap form"}
               </p>
-              <h2 className="display text-sm font-bold truncate m-0">
-                {displayName}
-              </h2>
             </div>
             <span className="chip chip-sm chip-sky shrink-0">Live preview</span>
           </div>
@@ -238,7 +238,7 @@ export function RecapTemplateStudio({
                                 {sampleChoices.slice(0, 6).map((opt, idx) => (
                                   <span
                                     key={`${field.key}-${opt}-${idx}`}
-                                    className="px-2.5 py-1 rounded-full text-xs font-medium"
+                                    className="px-2.5 py-1 rounded-md text-xs font-medium"
                                     style={{
                                       background:
                                         idx === 0

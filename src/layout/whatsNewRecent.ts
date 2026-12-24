@@ -12,6 +12,31 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s132o",
+    date: "December 24, 2026",
+    title: "The same clear look on Admin, check-in and shared pages",
+    staffOnly: true,
+    items: [
+      "Admin, sign-in, shared recaps and reports, dialogs and print all use the new look, in light and dark. The sidebar stays dark, and every page keeps its place and its buttons.",
+      "Ambassadors get darker words and larger buttons on a white check-in page. The answer they choose turns solid black, so it is easy to see in a shop. The questions and steps are the same.",
+      "Needs you says what waits in each stage, and its buttons line up. What changed leaves out findings that rest on a single event. No number changed, and neither did what any number counts.",
+      "Filters look the same on every page: underlined words for a choice, boxes for buttons. On a phone, the tab of the page you are on is in view and ambassador cards fit the screen.",
+      "Below about 1100px wide the sidebar starts narrow, so the page has its room. If a photo or the job board does not load, the page says so in plain words.",
+    ],
+  },
+  {
+    id: "2026-12-24s130o",
+    date: "December 24, 2026",
+    title: "Results in view from the start on the Admin dashboard",
+    staffOnly: true,
+    items: [
+      "On a computer, the headline figures stand beside the page's name as soon as it opens, and step aside when the results themselves are on screen.",
+      "On a wide screen, today's shifts, demo completion and hours share one card. Each next step is one row: what to do, the dates it covers, and its button. Needs you stays first.",
+      "The links at the top of the page begin with Needs you and Next steps, and the marked one is the part you are looking at.",
+      "Labels now say what a share or a rate counts, for example Sampled, share of all sampled. No number, rate or downloaded file changed.",
+    ],
+  },
+  {
     id: "2026-12-24s131o",
     date: "December 24, 2026",
     title: "Results load with Needs you, not after it",
@@ -446,6 +471,10 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-24s132",
+  "2026-12-24s132o",
+  "2026-12-24s130",
+  "2026-12-24s130o",
   "2026-12-24s131o",
   "2026-12-24s131",
   "2026-12-23s125",

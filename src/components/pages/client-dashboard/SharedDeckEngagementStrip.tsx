@@ -314,7 +314,7 @@ export function SharedDeckEngagementStrip({
               type="button"
               onClick={() => setInquiriesOpen((v) => !v)}
               aria-expanded={inquiriesOpen}
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold cursor-pointer transition hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition hover:opacity-90"
               style={{
                 background: "var(--spark-ok-bg)",
                 color: "var(--spark-ok-ink)",
@@ -384,13 +384,13 @@ export function SharedDeckEngagementStrip({
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold"
                         style={statusStyle}
                       >
                         {buyerInquiryStatusLabel(statusVal)}
                       </span>
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold"
                         style={{
                           background: "var(--spark-ok-bg)",
                           color: "var(--spark-ok-ink)",
@@ -439,7 +439,7 @@ export function SharedDeckEngagementStrip({
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
                     <select
                       aria-label={`Pipeline status for ${inq.buyerName || "buyer inquiry"}`}
                       value={statusVal}

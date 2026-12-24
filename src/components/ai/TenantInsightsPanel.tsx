@@ -61,7 +61,7 @@ const InsightTile: React.FC<{
 }> = ({ title, detail, metric }) => {
   const hasMetric = !!metric && metric.trim().length > 0;
   return (
-    <div className="h-full rounded-[8px] border border-spark-hairline px-4 py-3.5">
+    <div className="h-full rounded-md border border-spark-hairline px-4 py-3.5">
       <p className="text-xs font-medium m-0 text-spark-secondary">{title}</p>
       {hasMetric && (
         <p

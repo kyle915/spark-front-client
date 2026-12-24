@@ -238,41 +238,41 @@ const OpsStateBadge: React.FC<{ state: ShiftOpsState }> = ({ state }) => {
   if (state === "live") {
     return (
       <span
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full mono text-xs leading-none font-semibold shrink-0"
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md mono text-xs leading-none font-semibold shrink-0"
         style={{
           background: "var(--spark-ok-bg, rgba(var(--spark-accent-rgb), 0.14))",
           color: "var(--spark-ok-ink)",
         }}
       >
         <span className="spark-live-clock-dot" aria-hidden />
-        LIVE
+        Live
       </span>
     );
   }
   if (state === "unstaffed") {
     return (
       <span
-        className="inline-flex items-center px-1.5 py-0.5 rounded-full mono text-xs leading-none font-semibold shrink-0"
+        className="inline-flex items-center px-1.5 py-0.5 rounded-md mono text-xs leading-none font-semibold shrink-0"
         style={{
           background: "rgba(239, 90, 42, 0.14)",
-          color: "var(--spark-orange)",
+          color: "var(--spark-flag-ink)",
         }}
       >
-        OPEN
+        Open
       </span>
     );
   }
   if (state === "recap_filed") {
     return (
       <span
-        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full mono text-xs leading-none font-semibold shrink-0"
+        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md mono text-xs leading-none font-semibold shrink-0"
         style={{
           background: "rgba(var(--spark-ink-rgb), 0.06)",
           color: "var(--spark-ok-ink, var(--spark-text-secondary))",
         }}
       >
         <Check size={11} strokeWidth={2.2} aria-hidden />
-        <span>RECAP</span>
+        <span>Recap</span>
       </span>
     );
   }
@@ -554,7 +554,7 @@ const CalendarAgendaView: React.FC<{
                     </h2>
                     {isToday ? (
                       <span
-                        className="mono text-xs px-1.5 py-0.5 rounded-full font-semibold"
+                        className="mono text-xs px-1.5 py-0.5 rounded-md font-semibold"
                         style={{
                           background: "var(--spark-ok-bg, rgba(var(--spark-accent-rgb), 0.14))",
                           color: "var(--spark-ok-ink)",
@@ -785,7 +785,6 @@ const TimeGrid: React.FC<{
                   <span
                     className="mono text-xs whitespace-nowrap"
                     style={{
-                      letterSpacing: "0.02em",
                       color: "var(--spark-text-meta)",
                       position: "relative",
                       top: -7,
@@ -815,7 +814,7 @@ const TimeGrid: React.FC<{
                     position: "relative",
                     borderLeft: "1px solid var(--spark-border)",
                     background: isToday
-                      ? "linear-gradient(180deg, rgba(var(--spark-accent-rgb),0.025), transparent)"
+                      ? "rgba(var(--spark-ink-rgb), 0.025)"
                       : "transparent",
                     height: hours.length * HOUR_PX,
                   }}
@@ -967,7 +966,7 @@ const TimeGrid: React.FC<{
                               s.opsState === "unstaffed"
                                 ? "3px dashed var(--spark-orange)"
                                 : `3px solid ${color}`,
-                            borderRadius: 6,
+                            borderRadius: "var(--spark-radius-control)",
                             padding: "3px 6px 3px 7px",
                             textAlign: "left",
                             color: "var(--spark-text)",
@@ -987,7 +986,6 @@ const TimeGrid: React.FC<{
                             <span
                               className="mono text-xs"
                               style={{
-                                letterSpacing: "0.02em",
                                 lineHeight: 1.25,
                                 color,
                                 overflow: "hidden",
@@ -1089,7 +1087,7 @@ const TimeGrid: React.FC<{
                                   s.opsState === "unstaffed"
                                     ? "3px dashed var(--spark-orange)"
                                     : `3px solid ${color}`,
-                                borderRadius: 6,
+                                borderRadius: "var(--spark-radius-control)",
                                 padding: compactMode ? "3px 5px" : "4px 6px",
                                 color: "var(--spark-text)",
                                 cursor: canDrag ? "grab" : "pointer",
@@ -1309,7 +1307,7 @@ const MonthGrid: React.FC<{
                       aria-current={isToday ? "date" : undefined}
                       className={
                         isToday
-                          ? "inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-full text-xs font-semibold tab-num cursor-pointer"
+                          ? "inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-md text-xs font-semibold tab-num cursor-pointer"
                           : "text-xs font-semibold tab-num hover:underline cursor-pointer"
                       }
                       style={
@@ -2562,7 +2560,7 @@ export default function SparkCalendar() {
                 <span>Coverage</span>
                 {openCoverCount > 0 ? (
                   <span
-                    className="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-bold tab-num"
+                    className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-bold tab-num"
                     style={
                       urgentCoverCount > 0
                         ? {

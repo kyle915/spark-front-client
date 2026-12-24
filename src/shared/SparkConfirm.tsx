@@ -18,7 +18,7 @@ export function SparkConfirm({
   cancelLabel = "Cancel",
   busy,
   tone = "default",
-  kicker = "Confirm",
+  kicker,
   onConfirm,
   onCancel,
   origin = null,
@@ -45,15 +45,8 @@ export function SparkConfirm({
       saving={Boolean(busy)}
       label={title}
     >
-      <p
-        className="spark-overlay-kicker"
-        style={{
-          color: tone === "danger" ? "var(--spark-orange)" : "var(--spark-lime)",
-        }}
-      >
-        {kicker}
-      </p>
       <h2 className="spark-overlay-title">{title}</h2>
+      {kicker ? <p className="spark-overlay-kicker">{kicker}</p> : null}
       <div className="spark-overlay-copy">{body}</div>
       <div className="spark-overlay-actions">
         {tone === "danger" ? (

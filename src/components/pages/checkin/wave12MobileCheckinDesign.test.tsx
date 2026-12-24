@@ -99,8 +99,8 @@ describe("Wave 12 — Mobile BA Check-In & Recap Form Design Polish", () => {
         ]}
       />,
     );
-    // White brand accent clamps to dark ink (#1c1917) with white check ink (#ffffff)
-    expect(whiteHtml).toContain("background:#1c1917");
+    // White brand accent clamps to dark ink (#171a1c) with white check ink (#ffffff)
+    expect(whiteHtml).toContain("background:#171a1c");
     expect(whiteHtml).toContain("color:#ffffff");
 
     const polishCss = readRepo("src/components/pages/checkin/checkinPolish.css");
@@ -124,8 +124,9 @@ describe("Wave 12 — Mobile BA Check-In & Recap Form Design Polish", () => {
   it("polishes IdentifyStep CTA hierarchy, spacing, past-recap empty date framing, and check-in surface tokens", () => {
     expect(wrap.fontFamily).toContain("var(--font-body");
     expect(wrap.padding).toBe("max(16px, env(safe-area-inset-top)) 16px 48px");
-    expect(card.borderRadius).toBe(16);
-    expect(card.boxShadow).toContain("rgba(20, 22, 15, 0.08)");
+    // A flat white card with a line around it
+    expect(card.borderRadius).toBe("var(--spark-radius-card)");
+    expect(card.boxShadow).toBeUndefined();
 
     const receiptHtml = renderToStaticMarkup(
       <ShiftReceiptCard
@@ -137,7 +138,7 @@ describe("Wave 12 — Mobile BA Check-In & Recap Form Design Polish", () => {
         })}
       />,
     );
-    expect(receiptHtml).toContain("border-radius:16px");
+    expect(receiptHtml).toContain("border-radius:var(--spark-radius-control)");
 
     const identifyHtml = renderToStaticMarkup(
       <IdentifyStep
@@ -152,7 +153,7 @@ describe("Wave 12 — Mobile BA Check-In & Recap Form Design Polish", () => {
     expect(identifyHtml).toMatch(/<button[^>]*width:100%;margin-top:16px[^>]*>Start check-in<\/button>/);
     expect(identifyHtml).toMatch(
       new RegExp(
-        `<button[^>]*min-height:48px[^>]*background:#fafaf9;color:#44403c;font-size:14px;font-weight:600[^>]*>${FORGOT_PAST_RECAP_CTA.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</button>`,
+        `<button[^>]*min-height:48px[^>]*background:#f8f9f9;color:#434a4e;font-size:14px;font-weight:600[^>]*>${FORGOT_PAST_RECAP_CTA.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</button>`,
       ),
     );
     expect(identifyHtml).toContain("margin:6px 0 0");

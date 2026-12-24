@@ -356,14 +356,13 @@ const GoalsList = () => {
     <Layout>
       <div className="space-y-4">
         <SparkPageHeader
-          eyebrow="Performance"
           title="Goals"
           support="Annual RMM sampling, reach, and conversion targets for the active workspace."
           action={
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="spark-press px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="spark-press px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 style={{
                   background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
@@ -381,7 +380,7 @@ const GoalsList = () => {
               </button>
 
               <Link
-                className="spark-press px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline"
+                className="spark-press px-3.5 py-1.5 rounded-md text-xs font-semibold no-underline"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
@@ -439,7 +438,7 @@ const GoalsList = () => {
                 action={
                   <Link
                     to="/goals/create"
-                    className="spark-press px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline"
+                    className="spark-press px-3.5 py-1.5 rounded-md text-xs font-semibold no-underline"
                     style={{
                       background: "var(--spark-lime)",
                       color: "var(--spark-on-accent)",

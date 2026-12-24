@@ -199,20 +199,18 @@ const SuggestionsInner: React.FC<{
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-lime)",
           }}
         >
-          ✦ {useLegacy ? "SUGGESTED FOR THIS GIG" : "SMART MATCHES"}
+          {useLegacy ? "Suggested for this gig" : "Smart matches"}
         </p>
         <span
           className="mono text-xs"
           style={{
-            letterSpacing: "0.16em",
             color: "var(--spark-text-meta)",
           }}
         >
-          TAP TO {verb.toUpperCase()}
+          Tap to {verb.toLowerCase()}
         </span>
       </div>
       <SmartBaMatchList
@@ -240,12 +238,11 @@ const SuggestionsSection: React.FC<{
       <div
         className="px-5 py-4 mono text-xs"
         style={{
-          letterSpacing: "0.18em",
           color: "var(--spark-text-meta)",
           borderBottom: "1px solid var(--spark-border)",
         }}
       >
-        ✦ FINDING BEST MATCHES…
+        Finding best matches…
       </div>
     }
   >
@@ -774,16 +771,15 @@ const Inner: React.FC<{
           className="p-5"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
+          <h2 className="display text-xl font-bold">Who do you want on this shift?</h2>
           <p
-            className="mono text-xs mb-1"
+            className="mono text-xs mt-1"
             style={{
-              letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
             }}
           >
-            ADD A BRAND AMBASSADOR
+            Add a brand ambassador
           </p>
-          <h2 className="display text-xl font-bold">Who do you want on this shift?</h2>
 
           <p className="text-sm mt-1" style={{ color: "var(--spark-text-meta)" }}>
             They are booked as soon as you assign them.
@@ -866,7 +862,7 @@ const Inner: React.FC<{
                   }}
                 />
                 <div
-                  className="rounded-full grid place-items-center font-bold shrink-0"
+                  className="rounded-md grid place-items-center font-bold shrink-0"
                   style={{
                     width: 32,
                     height: 32,
@@ -903,7 +899,6 @@ const Inner: React.FC<{
                     <span
                       className="mono text-xs truncate"
                       style={{
-                        letterSpacing: "0.14em",
                         color: "var(--spark-text-meta)",
                         maxWidth: "100%",
                       }}
@@ -914,12 +909,11 @@ const Inner: React.FC<{
                       <span
                         className="mono text-xs font-semibold shrink-0"
                         style={{
-                          letterSpacing: "0.06em",
                           color: "var(--spark-danger-ink)",
                           background: "var(--spark-danger-bg)",
                           border: "1px solid var(--spark-danger-border)",
                           padding: "1px 7px",
-                          borderRadius: 999,
+                          borderRadius: "var(--spark-radius-control)",
                         }}
                         title={
                           rowConflict.summary ||
@@ -933,12 +927,11 @@ const Inner: React.FC<{
                       <span
                         className="mono text-xs font-semibold shrink-0 tab-num"
                         style={{
-                          letterSpacing: "0.06em",
                           color: "var(--spark-warn-badge-ink)",
                           background: "var(--spark-warn-bg)",
                           border: "1px solid var(--spark-warn-border)",
                           padding: "1px 7px",
-                          borderRadius: 999,
+                          borderRadius: "var(--spark-radius-control)",
                         }}
                         title={
                           rowConflict.summary ||
@@ -953,16 +946,15 @@ const Inner: React.FC<{
                         <span
                           className="mono text-xs shrink-0"
                           style={{
-                            letterSpacing: "0.16em",
                             color: "var(--spark-ok-ink)",
                             background: "var(--spark-ok-bg)",
                             border: "1px solid var(--spark-ok-border)",
                             padding: "1px 6px",
-                            borderRadius: 999,
+                            borderRadius: "var(--spark-radius-control)",
                           }}
                           title="State match — likely closer to the event"
                         >
-                          LOCAL
+                          Local
                         </span>
                       )}
                   </div>
@@ -986,19 +978,17 @@ const Inner: React.FC<{
                   <span
                     className="mono text-xs"
                     style={{
-                      letterSpacing: "0.18em",
                       color: "var(--spark-lime)",
                       paddingRight: 4,
                     }}
                   >
-                    ✓ ON SHIFT
+                    ✓ On shift
                   </span>
                 )}
                 {busy && !row.alreadyInvited && (
                   <span
                     className="mono text-xs"
                     style={{
-                      letterSpacing: "0.18em",
                       color: "var(--spark-text-meta)",
                       paddingRight: 4,
                     }}
@@ -1039,7 +1029,6 @@ const Inner: React.FC<{
           <span
             className="mono text-xs"
             style={{
-              letterSpacing: "0.18em",
               color:
                 selectedIds.size > 0
                   ? "var(--spark-lime)"
@@ -1047,8 +1036,8 @@ const Inner: React.FC<{
             }}
           >
             {selectedIds.size === 0
-              ? "TAP ROWS TO SELECT"
-              : `${selectedIds.size} SELECTED`}
+              ? "Tap rows to select"
+              : `${selectedIds.size} selected`}
           </span>
           <div className="flex items-center gap-2">
             <button

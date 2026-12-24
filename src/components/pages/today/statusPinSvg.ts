@@ -44,7 +44,7 @@ export function statusPinSvg(status: EventStatus, size = 28): string {
   const body = ring
     ? shape(meta.shape, `fill="none" stroke="#ffffff" stroke-width="5"`) +
       shape(meta.shape, `fill="#ffffff" stroke="${PIN_INK}" stroke-width="2.5"`)
-    : shape(meta.shape, `fill="none" stroke="rgba(20,22,15,0.7)" stroke-width="4.5"`) +
+    : shape(meta.shape, `fill="none" stroke="rgba(23, 26, 28,0.7)" stroke-width="4.5"`) +
       shape(meta.shape, `fill="${meta.color}" stroke="#ffffff" stroke-width="2"`);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 28 28" aria-hidden="true" focusable="false" style="display:block">` +

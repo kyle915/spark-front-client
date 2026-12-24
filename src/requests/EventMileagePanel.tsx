@@ -80,9 +80,9 @@ const Inner: React.FC<{ eventUuid: string }> = ({ eventUuid }) => {
     <div className="spark-card p-5">
       <p
         className="mono text-xs mb-3"
-        style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
+        style={{ color: "var(--spark-text-meta)" }}
       >
-        MILEAGE REIMBURSEMENT
+        Mileage reimbursement
       </p>
 
       {/* Enable toggle + rate */}

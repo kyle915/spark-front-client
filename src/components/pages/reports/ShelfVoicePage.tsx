@@ -27,6 +27,7 @@ import {
   Tag,
   TrendingUp,
 } from "lucide-react";
+import { formatFriendlyDateRange } from "@/components/charts/programPerformanceHelpers";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { togglePinnedProofInsight } from "./pinnedProofInsights";
@@ -1018,7 +1019,7 @@ const ShelfVoiceBody: React.FC<{
                   id="shelf-export-share-menu"
                   role="menu"
                   aria-label="Shelf audit export and share actions"
-                  className="absolute right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40 space-y-0.5"
+                  className="absolute right-0 mt-1.5 w-60 rounded-md p-1.5 z-40 space-y-0.5"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
@@ -1934,7 +1935,7 @@ const ShelfVoiceBody: React.FC<{
                             <span
                               className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-xs font-semibold"
                               style={{
-                                background: "rgba(20, 22, 15, 0.8)",
+                                background: "rgba(23, 26, 28, 0.8)",
                                 color: "#ffffff",
                               }}
                             >
@@ -2033,7 +2034,7 @@ const ShelfVoiceBody: React.FC<{
                       <span
                         className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                         style={{
-                          background: "rgba(20, 22, 15, 0.82)",
+                          background: "rgba(23, 26, 28, 0.82)",
                           color: "#ffffff",
                         }}
                       >
@@ -2397,12 +2398,11 @@ export const ShelfVoicePage: React.FC = () => {
       ) : (
         <>
           <SparkPageHeader
-            eyebrow="Shelf compliance · Pricing · Competitor voice"
             title="Shelf & Voice Intelligence"
             support={
               <span className="tab-num">
                 {displayStart && displayEnd
-                  ? `${displayStart} → ${displayEnd}`
+                  ? formatFriendlyDateRange(displayStart, displayEnd)
                   : "All time"}
                 {headerSnap ? (
                   <>

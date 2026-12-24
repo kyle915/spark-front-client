@@ -29,7 +29,6 @@ import {
 import { PlanGateCallout } from "./PlanGateCallout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import { SparkInfoTip } from "@/shared/SparkInfoTip";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import ChartBlock from "@/components/charts/ChartBlock";
@@ -560,17 +559,16 @@ const PosBody: React.FC<{
           className="spark-card p-6 flex flex-col sm:flex-row items-start sm:items-center gap-5"
           style={{ border: "1px solid var(--spark-border)" }}
         >
-          <SparkIllustration kind="reports-pos" size="sm" className="shrink-0" />
           <div className="space-y-2 min-w-0">
+            <h2 className="display text-lg font-bold m-0">
+              {pos.unavailableMessage ?? "Retailer sales unavailable"}
+            </h2>
             <p
-              className="text-xs font-semibold m-0"
+              className="text-xs font-semibold m-0 mt-1"
               style={{ color: "var(--spark-warn-badge-ink)" }}
             >
               Retailer sales unavailable
             </p>
-            <h2 className="display text-lg font-bold m-0">
-              {pos.unavailableMessage ?? "Retailer sales unavailable"}
-            </h2>
             <p className="text-xs m-0" style={META}>
               Upload a permissioned retailer POS CSV below (Store × SKU × Week) to unlock register sales coverage, crew-purchase adjusted velocity, and baseline-gated ROI.
             </p>

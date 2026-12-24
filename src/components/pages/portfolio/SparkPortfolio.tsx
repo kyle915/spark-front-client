@@ -917,7 +917,7 @@ export const PortfolioBodyView: React.FC<{
                   border: "1px solid var(--spark-hairline, var(--spark-border))",
                 }}
               >
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-ok-ink)" }}>
+                <div className="flex items-center gap-1.5 text-xs font-semibold " style={{ color: "var(--spark-ok-ink)" }}>
                   <Award size={13} aria-hidden="true" />
                   <span>Top converting brand</span>
                 </div>
@@ -958,7 +958,7 @@ export const PortfolioBodyView: React.FC<{
                   border: "1px solid var(--spark-hairline, var(--spark-border))",
                 }}
               >
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide" style={META}>
+                <div className="flex items-center gap-1.5 text-xs font-semibold" style={META}>
                   <TrendingUp size={13} aria-hidden="true" />
                   <span>Top volume brand</span>
                 </div>
@@ -1004,7 +1004,7 @@ export const PortfolioBodyView: React.FC<{
                   className="flex items-center justify-between gap-2"
                 >
                   <span
-                    className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide"
+                    className="flex items-center gap-1.5 text-xs font-semibold"
                     style={{
                       color:
                         attentionCount > 0
@@ -1352,7 +1352,7 @@ export const PortfolioBodyView: React.FC<{
                           ) : null}
                         </div>
                         <span
-                          className="shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold tab-num whitespace-nowrap"
+                          className="shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold tab-num whitespace-nowrap"
                           style={pacingBadge.style}
                         >
                           {pacingBadge.label}
@@ -1662,17 +1662,10 @@ export const PortfolioBodyView: React.FC<{
                               <span
                                 aria-hidden="true"
                                 data-volume-microbar="sampled"
-                                className="block w-full h-1 rounded-full mt-1 overflow-hidden"
-                                style={{
-                                  background: "rgba(var(--spark-ink-rgb), 0.08)",
-                                }}
+                                className="spark-bar mt-1"
                               >
                                 <span
-                                  className="block h-full rounded-full"
-                                  style={{
-                                    width: `${sampledBarPct}%`,
-                                    background: "var(--spark-sky)",
-                                  }}
+                                  style={{ width: `${sampledBarPct}%` }}
                                 />
                               </span>
                             </div>
@@ -1687,17 +1680,10 @@ export const PortfolioBodyView: React.FC<{
                               <span
                                 aria-hidden="true"
                                 data-volume-microbar="sold"
-                                className="block w-full h-1 rounded-full mt-1 overflow-hidden"
-                                style={{
-                                  background: "rgba(var(--spark-ink-rgb), 0.08)",
-                                }}
+                                className="spark-bar mt-1"
                               >
                                 <span
-                                  className="block h-full rounded-full"
-                                  style={{
-                                    width: `${soldBarPct}%`,
-                                    background: "var(--spark-ok-ink)",
-                                  }}
+                                  style={{ width: `${soldBarPct}%` }}
                                 />
                               </span>
                             </div>
@@ -1748,18 +1734,10 @@ export const PortfolioBodyView: React.FC<{
                                     aria-valuemin={0}
                                     aria-valuemax={100}
                                     data-pacing-bar="true"
-                                    className="block w-full h-1.5 rounded-full mt-1 overflow-hidden"
-                                    style={{
-                                      background:
-                                        "rgba(var(--spark-ink-rgb), 0.09)",
-                                    }}
+                                    className="spark-bar mt-1"
                                   >
                                     <span
-                                      className="block h-full rounded-full"
-                                      style={{
-                                        width: `${pacingFillPct}%`,
-                                        background: pacingBarColor,
-                                      }}
+                                      style={{ width: `${pacingFillPct}%`, background: pacingBarColor }}
                                     />
                                   </span>
                                 </>
@@ -2108,7 +2086,6 @@ export const SparkPortfolio: React.FC = () => {
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px]">
         <SparkPageHeader
-          eyebrow="Multi-Brand Executive Portfolio"
           title="Portfolio Overview"
           support="Aggregate sampling velocity, conversion, monthly budget burn, pending approvals, and upcoming schedule across every brand you manage."
           action={

@@ -93,9 +93,9 @@ export function audienceBadgeMeta(audience: string): {
   }
   return {
     label: "Clients & Admins",
-    bg: "rgba(43,76,8,0.10)",
-    color: "var(--spark-ok-ink, #2b4c08)",
-    border: "rgba(43,76,8,0.25)",
+    bg: "rgba(23, 104, 62,0.10)",
+    color: "var(--spark-ok-ink, #17683e)",
+    border: "rgba(23, 104, 62,0.25)",
   };
 }
 
@@ -108,9 +108,9 @@ export function confidenceBadgeMeta(confidence: string): {
   if (confidence === "high") {
     return {
       label: "High confidence",
-      bg: "rgba(43,76,8,0.10)",
-      color: "var(--spark-ok-ink, #2b4c08)",
-      border: "rgba(43,76,8,0.25)",
+      bg: "rgba(23, 104, 62,0.10)",
+      color: "var(--spark-ok-ink, #17683e)",
+      border: "rgba(23, 104, 62,0.25)",
     };
   }
   if (confidence === "low") {

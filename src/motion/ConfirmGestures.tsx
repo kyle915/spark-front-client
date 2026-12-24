@@ -196,7 +196,7 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
   // Guard white/near-white hex accents so the track never vanishes against a
   // light card, and pick readable dark/light ink automatically when hex is given.
   const accentLum = hexLuminanceForSwipe(accent);
-  const safeAccent = accentLum !== null && accentLum > 0.84 ? "#1c1917" : accent;
+  const safeAccent = accentLum !== null && accentLum > 0.84 ? "#171a1c" : accent;
   const safeLum = hexLuminanceForSwipe(safeAccent);
   const isDarkBg = safeLum !== null && safeLum < 0.36;
   const resolvedTextColor =
@@ -288,7 +288,7 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
       style={{
         minHeight: 54,
         width: "100%",
-        borderRadius: 14,
+        borderRadius: "var(--spark-radius-control)",
         background: safeAccent,
         color: resolvedTextColor,
         opacity: disabled && !busy && !done ? 0.5 : 1,

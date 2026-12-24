@@ -40,19 +40,19 @@ const DEFAULT_INTENT_OPTIONS: ReadonlyArray<BuyerNextStepIntentOption> = [
   },
 ];
 
-const ink = "var(--recap-text, #14160f)";
-const muted = "var(--recap-muted, #5c6154)";
-const border = "var(--recap-border, #e2e4d8)";
-const okInk = "#2b4c08";
+const ink = "var(--recap-text, #171a1c)";
+const muted = "var(--recap-muted, #5b6469)";
+const border = "var(--recap-border, #e1e5e6)";
+const okInk = "#17683e";
 
 export function BuyerNextStepCard({
   kind,
   token,
   brandName,
   defaultCompany,
-  accentHex = "#14160f",
+  accentHex = "#171a1c",
   eyebrow = "Next step for retail buyers",
-  eyebrowClassName = "text-xs font-semibold uppercase tracking-[0.08em] m-0",
+  eyebrowClassName = "text-xs font-semibold m-0",
   heading,
   description,
   radiogroupAriaLabel = "Request type",
@@ -61,7 +61,7 @@ export function BuyerNextStepCard({
   intentOptions = DEFAULT_INTENT_OPTIONS,
   credentials,
   buildCopySummary,
-  cardShadow = "0 1px 3px rgba(20, 22, 15, 0.04)",
+  cardShadow = "0 1px 3px rgba(23, 26, 28, 0.04)",
   dataNoPrint = false,
   footerHint,
 }: {
@@ -226,8 +226,8 @@ export function BuyerNextStepCard({
             role="status"
             className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
             style={{
-              background: "#ebf3e1",
-              border: "1px solid rgba(43, 76, 8, 0.22)",
+              background: "#e8f2ec",
+              border: "1px solid rgba(23, 104, 62, 0.22)",
               color: okInk,
             }}
           >
@@ -245,7 +245,7 @@ export function BuyerNextStepCard({
                 <button
                   type="button"
                   onClick={() => void handleCopySummary()}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
                   style={{
                     background: "#ffffff",
                     color: ink,
@@ -287,9 +287,9 @@ export function BuyerNextStepCard({
                     tabIndex={selected ? 0 : -1}
                     onClick={() => setIntent(opt.value)}
                     onKeyDown={(e) => handleRadioKeyDown(e, idx)}
-                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-2"
+                    className="px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-2"
                     style={{
-                      background: selected ? selectedAccentBg : "#f6f6f2",
+                      background: selected ? selectedAccentBg : "#f2f4f4",
                       color: selected ? selectedAccentInk : ink,
                       border: `1px solid ${selected ? selectedAccentBg : border}`,
                     }}
@@ -314,7 +314,7 @@ export function BuyerNextStepCard({
                   placeholder="Jordan Rivera"
                   className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
-                    background: "#fafaf7",
+                    background: "#f8f9f9",
                     border: `1px solid ${border}`,
                     color: ink,
                   }}
@@ -334,7 +334,7 @@ export function BuyerNextStepCard({
                   placeholder="jordan@retailer.com"
                   className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
-                    background: "#fafaf7",
+                    background: "#f8f9f9",
                     border: `1px solid ${border}`,
                     color: ink,
                   }}
@@ -353,7 +353,7 @@ export function BuyerNextStepCard({
                   placeholder={companyPlaceholder}
                   className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
-                    background: "#fafaf7",
+                    background: "#f8f9f9",
                     border: `1px solid ${border}`,
                     color: ink,
                   }}
@@ -372,7 +372,7 @@ export function BuyerNextStepCard({
                   placeholder={doorsPlaceholder}
                   className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1"
                   style={{
-                    background: "#fafaf7",
+                    background: "#f8f9f9",
                     border: `1px solid ${border}`,
                     color: ink,
                   }}
@@ -392,7 +392,7 @@ export function BuyerNextStepCard({
                 placeholder={activeIntent.placeholder}
                 className="w-full rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-offset-1 resize-y"
                 style={{
-                  background: "#fafaf7",
+                  background: "#f8f9f9",
                   border: `1px solid ${border}`,
                   color: ink,
                 }}
@@ -414,7 +414,7 @@ export function BuyerNextStepCard({
                 <button
                   type="button"
                   onClick={() => void handleCopySummary()}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
                   style={{
                     background: "#ffffff",
                     color: ink,
@@ -436,11 +436,11 @@ export function BuyerNextStepCard({
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
                 style={{
-                  background: "#14160f",
+                  background: "#171a1c",
                   color: "#ffffff",
-                  border: "1px solid #14160f",
+                  border: "1px solid #171a1c",
                 }}
               >
                 <Send size={13} strokeWidth={2} />

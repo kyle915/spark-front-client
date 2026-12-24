@@ -89,9 +89,9 @@ export function RecapClientSignoff({
         data-testid="recap-feedback-resolution-reply"
         className="mt-3 rounded-xl px-3.5 py-2.5 text-xs"
         style={{
-          background: "var(--spark-ok-bg, #ebf3e1)",
-          border: "1px solid var(--spark-ok-border, rgba(43, 76, 8, 0.24))",
-          color: "var(--spark-ok-ink, #2b4c08)",
+          background: "var(--spark-ok-bg, #e8f2ec)",
+          border: "1px solid var(--spark-ok-border, rgba(23, 104, 62, 0.24))",
+          color: "var(--spark-ok-ink, #17683e)",
         }}
       >
         <p className="font-semibold m-0">Resolved · {summary}</p>
@@ -139,28 +139,27 @@ export function RecapClientSignoff({
           borderColor:
             existingStatus === "has_feedback" && !isResolved
               ? "color-mix(in srgb, var(--spark-orange, #ef5a2a) 45%, transparent)"
-              : "var(--spark-ok-border, rgba(43, 76, 8, 0.28))",
+              : "var(--spark-ok-border, rgba(23, 104, 62, 0.28))",
         }}
       >
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color:
               existingStatus === "has_feedback" && !isResolved
                 ? "var(--spark-orange, #ef5a2a)"
-                : "var(--spark-ok-ink, #2b4c08)",
+                : "var(--spark-ok-ink, #17683e)",
           }}
         >
-          CLIENT FEEDBACK
+          Client feedback
         </p>
         {existingStatus === "looks_good" ? (
           <div
-            className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold"
             style={{
-              background: "var(--spark-ok-bg, #ebf3e1)",
-              border: "1px solid var(--spark-ok-border, rgba(43, 76, 8, 0.28))",
-              color: "var(--spark-ok-ink, #2b4c08)",
+              background: "var(--spark-ok-bg, #e8f2ec)",
+              border: "1px solid var(--spark-ok-border, rgba(23, 104, 62, 0.28))",
+              color: "var(--spark-ok-ink, #17683e)",
             }}
           >
             <Check size={13} strokeWidth={2.25} aria-hidden="true" />
@@ -180,7 +179,7 @@ export function RecapClientSignoff({
         {existingAt ? (
           <p
             className="mono text-xs mt-2"
-            style={{ color: "var(--recap-faint, #7a7f70)" }}
+            style={{ color: "var(--recap-faint, #6b7479)" }}
           >
             {new Date(existingAt).toLocaleString()}
           </p>
@@ -208,7 +207,7 @@ export function RecapClientSignoff({
                   type="button"
                   disabled={resolving}
                   onClick={() => setResolutionDraft(preset)}
-                  className="px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition hover:opacity-85"
+                  className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition hover:opacity-85"
                   style={{
                     background: "var(--spark-surface-2)",
                     border: "1px solid var(--spark-border)",
@@ -302,13 +301,12 @@ export function RecapClientSignoff({
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-orange, #ef5a2a)",
           }}
         >
-          AWAITING IGNITE APPROVAL
+          Awaiting Ignite approval
         </p>
-        <p className="mt-2 text-sm" style={{ color: "var(--recap-muted, #5c6154)" }}>
+        <p className="mt-2 text-sm" style={{ color: "var(--recap-muted, #5b6469)" }}>
           This recap is still a draft. The brand can’t see it, and client
           sign-off opens once it’s approved.
         </p>
@@ -359,11 +357,10 @@ export function RecapClientSignoff({
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--recap-brand, var(--spark-lime))",
           }}
         >
-          YOUR FEEDBACK
+          Your feedback
         </p>
         <p
           className="mt-2 text-sm font-medium"
@@ -371,7 +368,7 @@ export function RecapClientSignoff({
         >
           What looks off, or what feedback can we share with our team?
         </p>
-        <p className="mt-1 text-xs" style={{ color: "var(--recap-muted, #5c6154)" }}>
+        <p className="mt-1 text-xs" style={{ color: "var(--recap-muted, #5b6469)" }}>
           Your comment is automatically sent straight to the Ignite ops team.
         </p>
         <textarea
@@ -387,7 +384,7 @@ export function RecapClientSignoff({
           className="w-full mt-3 rounded-xl px-3 py-2 text-sm"
           style={{
             background: "var(--recap-bg, var(--spark-bg))",
-            border: "1px solid var(--spark-border, #1f2418)",
+            border: "1px solid var(--spark-border, #24292b)",
             color: "var(--recap-text, var(--spark-text))",
           }}
         />
@@ -419,7 +416,7 @@ export function RecapClientSignoff({
             className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
             style={{
               background: "transparent",
-              border: "1px solid var(--spark-border, #1f2418)",
+              border: "1px solid var(--spark-border, #24292b)",
               color: "var(--recap-text, var(--spark-text))",
             }}
           >
@@ -439,28 +436,27 @@ export function RecapClientSignoff({
         className="spark-card p-5"
         style={{
           borderColor: isGreat
-            ? "var(--spark-ok-border, rgba(43, 76, 8, 0.28))"
+            ? "var(--spark-ok-border, rgba(23, 104, 62, 0.28))"
             : "color-mix(in srgb, var(--recap-brand, #f2f3ee) 40%, transparent)",
         }}
       >
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color: isGreat
-              ? "var(--spark-ok-ink, #2b4c08)"
+              ? "var(--spark-ok-ink, #17683e)"
               : "var(--recap-brand, var(--spark-lime))",
           }}
         >
-          {isFeedback ? "YOUR FEEDBACK" : "YOUR SIGN-OFF"}
+          {isFeedback ? "Your feedback" : "Your sign-off"}
         </p>
         {isGreat ? (
           <div
-            className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold"
             style={{
-              background: "var(--spark-ok-bg, #ebf3e1)",
-              border: "1px solid var(--spark-ok-border, rgba(43, 76, 8, 0.28))",
-              color: "var(--spark-ok-ink, #2b4c08)",
+              background: "var(--spark-ok-bg, #e8f2ec)",
+              border: "1px solid var(--spark-ok-border, rgba(23, 104, 62, 0.28))",
+              color: "var(--spark-ok-ink, #17683e)",
             }}
           >
             <Check size={13} strokeWidth={2.25} aria-hidden="true" />
@@ -473,7 +469,7 @@ export function RecapClientSignoff({
               : "Need more photos"}
           </p>
         )}
-        <p className="mt-1 text-sm" style={{ color: "var(--recap-muted, #5c6154)" }}>
+        <p className="mt-1 text-sm" style={{ color: "var(--recap-muted, #5b6469)" }}>
           {isGreat
             ? "Thanks — we let the Ignite team know everything looks good."
             : isFeedback
@@ -485,7 +481,7 @@ export function RecapClientSignoff({
             className="mt-2 text-sm rounded-xl px-3 py-2"
             style={{
               background: "var(--recap-bg, var(--spark-bg))",
-              border: "1px solid var(--spark-border, #e2e4d8)",
+              border: "1px solid var(--spark-border, #e1e5e6)",
               color: "var(--recap-text, var(--spark-text))",
             }}
           >
@@ -495,7 +491,7 @@ export function RecapClientSignoff({
         {existingAt ? (
           <p
             className="mono text-xs mt-2"
-            style={{ color: "var(--recap-faint, #7a7f70)" }}
+            style={{ color: "var(--recap-faint, #6b7479)" }}
           >
             {new Date(existingAt).toLocaleString()}
           </p>
@@ -508,7 +504,7 @@ export function RecapClientSignoff({
               disabled={busy}
               onClick={() => openFeedback("")}
               className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
-              style={{ color: "var(--recap-muted, #5c6154)" }}
+              style={{ color: "var(--recap-muted, #5b6469)" }}
             >
               Have feedback or spot something off? Leave a comment
             </button>
@@ -520,7 +516,7 @@ export function RecapClientSignoff({
                 disabled={busy}
                 onClick={() => openFeedback(existingComment ?? "")}
                 className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
-                style={{ color: "var(--recap-muted, #5c6154)" }}
+                style={{ color: "var(--recap-muted, #5b6469)" }}
               >
                 Add or update comment
               </button>
@@ -529,7 +525,7 @@ export function RecapClientSignoff({
                 disabled={busy}
                 onClick={() => onSubmit("looks_good", "")}
                 className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
-                style={{ color: "var(--spark-ok-ink, var(--recap-brand, #2b4c08))" }}
+                style={{ color: "var(--spark-ok-ink, var(--recap-brand, #17683e))" }}
               >
                 Mark “This is great”
               </button>
@@ -541,7 +537,7 @@ export function RecapClientSignoff({
               disabled={busy}
               onClick={() => openFeedback("")}
               className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
-              style={{ color: "var(--recap-muted, #5c6154)" }}
+              style={{ color: "var(--recap-muted, #5b6469)" }}
             >
               Leave feedback
             </button>
@@ -556,11 +552,10 @@ export function RecapClientSignoff({
       <p
         className="mono text-xs"
         style={{
-          letterSpacing: "0.18em",
           color: "var(--recap-brand, var(--spark-lime))",
         }}
       >
-        YOUR SIGN-OFF
+        Your sign-off
       </p>
       <p
         className="mt-2 text-sm font-medium"
@@ -568,7 +563,7 @@ export function RecapClientSignoff({
       >
         How does this recap look?
       </p>
-      <p className="mt-1 text-xs" style={{ color: "var(--recap-muted, #5c6154)" }}>
+      <p className="mt-1 text-xs" style={{ color: "var(--recap-muted, #5b6469)" }}>
         Tap “This is great” if everything looks right, or leave a comment and it
         automatically sends to our team.
       </p>
@@ -592,7 +587,7 @@ export function RecapClientSignoff({
           className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
           style={{
             background: "transparent",
-            border: "1px solid var(--spark-border, #1f2418)",
+            border: "1px solid var(--spark-border, #24292b)",
             color: "var(--recap-text, var(--spark-text))",
           }}
         >

@@ -88,7 +88,6 @@ const LocationForm = ({
       </div>
 
       <SparkPageHeader
-        eyebrow="Catalogs"
         title={isEdit ? "Edit Location" : "Create Location"}
         support={
           isEdit
@@ -239,7 +238,7 @@ export function LocationsPage() {
             aria-hidden="true"
           />
           <input
-            className="spark-input text-xs rounded-[8px] pl-8 pr-3 py-2 w-full"
+            className="spark-input text-xs rounded-md pl-8 pr-3 py-2 w-full"
             placeholder="Search locations…"
             value={rawQ}
             onChange={(e) => {
@@ -283,7 +282,6 @@ export const LocationsList = () => {
   return (
     <Layout>
       <SparkPageHeader
-        eyebrow="Catalogs"
         title="Locations"
         support="Manage cities, ZIP codes, and markets across your activations."
         className="mb-4"

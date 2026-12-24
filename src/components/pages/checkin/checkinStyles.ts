@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 // Shared check-in chrome styles, extracted from SparkCheckin.tsx in the step split.
 
-const DARK_INK = "#1c1917";
+const DARK_INK = "#171a1c";
 
 function parseHexRgb(raw: string | null | undefined): [number, number, number] | null {
   const cleaned = (raw ?? "").trim().replace(/^#/, "");
@@ -34,9 +34,9 @@ export function hexRelativeLuminance(hex: string | null | undefined): number | n
 }
 
 /**
- * Filled button / pill background that never disappears into Check-In's cream
- * (`#faf7f1`) or white (`#ffffff`) cards when a dark-theme brand stores
- * `#ffffff` / `#f4f4f0` as `brand.primaryColor`.
+ * Filled button / pill background that never disappears into Check-In's white
+ * (`#f2f4f4`) or white (`#ffffff`) cards when a dark-theme brand stores
+ * `#ffffff` / `#f2f4f4` as `brand.primaryColor`.
  */
 export function safeButtonAccent(accent: string | null | undefined): string {
   const lum = hexRelativeLuminance(accent);
@@ -56,9 +56,9 @@ export function inkOnAccent(bgHex: string | null | undefined): string {
 }
 
 /**
- * High-contrast stroke / text color on Check-In's `#faf7f1` / `#ffffff` surfaces.
- * White (`#ffffff`), cream (`#faf9f5`), and bright lime (`#c5f546`) fail WCAG
- * contrast as text or outlines on cream — fall back to `#1c1917` dark ink so
+ * High-contrast stroke / text color on Check-In's `#f2f4f4` / `#ffffff` surfaces.
+ * White (`#ffffff`), white (`#f8f9f9`), and bright lime (`#c5f546`) fail WCAG
+ * contrast as text or outlines on white — fall back to `#171a1c` dark ink so
  * buttons like `+ Swag (Library)` never turn invisible on light-accent brands.
  */
 export function inkAccentOnLight(accent: string | null | undefined): string {
@@ -80,8 +80,8 @@ export const resourceCard = (accent: string) => {
     gap: 12,
     width: "100%",
     padding: "13px 16px",
-    borderRadius: 12,
-    border: tooLight ? "1px solid rgba(28, 25, 23, 0.18)" : `1px solid ${accent}55`,
+    borderRadius: "var(--spark-radius-control)",
+    border: tooLight ? "1px solid rgba(23, 26, 28, 0.18)" : `1px solid ${accent}55`,
     background: tooLight ? "#ffffff" : `${accent}14`,
     color: "inherit",
     textDecoration: "none",
@@ -95,8 +95,8 @@ export const resourceCard = (accent: string) => {
 
 export const wrap: CSSProperties = {
   minHeight: "100dvh",
-  background: "#faf7f1",
-  color: "#1c1917",
+  background: "#ffffff",
+  color: "#171a1c",
   display: "flex",
   justifyContent: "center",
   alignItems: "flex-start",
@@ -105,10 +105,9 @@ export const wrap: CSSProperties = {
 };
 export const card: CSSProperties = {
   background: "#fff",
-  border: "1px solid rgba(0,0,0,0.08)",
-  borderRadius: 16,
+  border: "1px solid #d5d9da",
+  borderRadius: "var(--spark-radius-card)",
   padding: 18,
-  boxShadow: "0 1px 2px rgba(20, 22, 15, 0.04), 0 8px 24px -12px rgba(20, 22, 15, 0.08)",
 };
 export const h2: CSSProperties = { fontSize: 16, fontWeight: 700, margin: 0 };
 export const label: CSSProperties = {
@@ -116,12 +115,12 @@ export const label: CSSProperties = {
   fontSize: 14,
   fontWeight: 700,
   marginBottom: 4,
-  color: "#1c1917",
+  color: "#171a1c",
   opacity: 1,
 };
-/** Helper copy on cream. Solid stone — washed 12–13px at 0.5–0.7 failed contrast. */
+/** Helper copy on white. Solid stone — washed 12–13px at 0.5–0.7 failed contrast. */
 export const helperText: CSSProperties = {
-  color: "#44403c",
+  color: "#434a4e",
   fontSize: 13,
   lineHeight: 1.45,
   opacity: 1,
@@ -132,14 +131,14 @@ export const input: CSSProperties = {
   padding: "13px 12px",
   minHeight: 48,
   fontSize: 16,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid rgba(0,0,0,0.15)",
   background: "#fff",
   color: "#14181a",
   marginTop: 8,
   outline: "none",
 };
-export const errText: CSSProperties = { color: "#EF5A2A", fontSize: 13, marginTop: 10, marginBottom: 0 };
+export const errText: CSSProperties = { color: "#ab3a0c", fontSize: 13, marginTop: 10, marginBottom: 0 };
 export const photoBadge: CSSProperties = {
   position: "absolute",
   inset: 0,
@@ -157,7 +156,7 @@ export const photoRemove: CSSProperties = {
   height: 26,
   borderRadius: 999,
   border: "1px solid rgba(255, 255, 255, 0.32)",
-  background: "rgba(20, 22, 15, 0.82)",
+  background: "rgba(23, 26, 28, 0.82)",
   color: "#fff",
   fontSize: 15,
   fontWeight: 700,
@@ -176,7 +175,7 @@ export function primaryBtn(accent: string): CSSProperties {
     flex: 1,
     padding: "14px 16px",
     minHeight: 52,
-    borderRadius: 12,
+    borderRadius: "var(--spark-radius-control)",
     border: "none",
     background: bg,
     color: inkOnAccent(bg),
@@ -189,7 +188,7 @@ export const secondaryBtn: CSSProperties = {
   flex: 1,
   padding: "14px 16px",
   minHeight: 52,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid rgba(0,0,0,0.18)",
   background: "transparent",
   color: "#14181a",

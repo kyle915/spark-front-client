@@ -118,7 +118,7 @@ describe("coBrandRecap photo slice routing & CoBrandSections rendering", () => {
     const html = renderToStaticMarkup(<Harness />);
     expect(renderedFields).toEqual(["f-notes", "f-photo"]);
     expect(html).toContain("Brand B shelf photo");
-    expect(html).toContain("4px solid #1c1917");
+    expect(html).toContain("4px solid #171a1c");
   });
 
   it("validates required co-brand photo fields and attaches uploaded files per brand slice", () => {

@@ -14,11 +14,9 @@ import Layout from "@/layout/Layout";
 import { InkSwitch } from "@/motion/InkSwitch";
 import { LeafTabs } from "@/motion/LeafTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { requestsHubTabsFor } from "@/shared/sparkHubNav";
-import type { SparkIllustrationKind } from "@/shared/sparkIllustrationRegistry";
 import { useAuthStore } from "@/store/authStore";
 import {
   PLAN_ACTIVITIES,
@@ -268,12 +266,6 @@ function parseSortKeyParam(raw: string | null): FieldPlanSortKey | null {
     return raw as FieldPlanSortKey;
   }
   return null;
-}
-
-function fieldTacticIllustration(tacticId: string): SparkIllustrationKind {
-  if (tacticId === "event_activation") return "channel-event";
-  if (tacticId === "product_seeding") return "channel-seeding";
-  return "channel-field";
 }
 
 function BookingReadinessBadge({ row }: { row: FmEvent }) {
@@ -966,7 +958,6 @@ export default function FieldMarketing() {
   );
 
   const confirmCopy = confirmRow ? deleteConfirmCopy(confirmRow) : null;
-  const activeChannelIllustration = fieldTacticIllustration(tactic);
 
   const renderListEmptyState = () =>
     events.length > 0 && hasLocalFilter ? (
@@ -1098,9 +1089,8 @@ export default function FieldMarketing() {
         ) : (
           <button
             type="button"
-            className="inline-flex items-center mono text-xs font-semibold px-2.5 py-0.5 rounded-full cursor-pointer transition-opacity hover:opacity-85"
+            className="inline-flex items-center mono text-xs font-semibold px-2.5 py-0.5 rounded-md cursor-pointer transition-opacity hover:opacity-85"
             style={{
-              letterSpacing: "0.02em",
               color: DANGER_INK,
               background: "rgba(210, 72, 27, 0.12)",
               border: "1px solid rgba(210, 72, 27, 0.38)",
@@ -1387,16 +1377,8 @@ export default function FieldMarketing() {
           />
         ) : null}
         <SparkPageHeader
-          eyebrow="Torch THC · Plans"
           title="Plans"
           infoTip="Filter by market, RMM, or month and push rows to Ignite to execute. Retail sampling stays on Master Tracker."
-          action={
-            <SparkIllustration
-              kind={activeChannelIllustration}
-              size="xs"
-              className="hidden sm:block shrink-0"
-            />
-          }
         />
         <ProgramSwitch active="field" />
 
@@ -1729,7 +1711,7 @@ export default function FieldMarketing() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
-                <tr className="text-left text-xs font-semibold uppercase tracking-[0.08em] bg-spark-surface-2 border-b border-spark-border text-spark-meta">
+                <tr className="text-left text-xs font-semibold bg-spark-surface-2 border-b border-spark-border text-spark-meta">
                   <th className="px-3.5 py-2.5 w-10">
                     <CanEdit>
                     <input
@@ -1748,7 +1730,7 @@ export default function FieldMarketing() {
                   <th className="px-3 py-2.5" aria-sort={ariaSortFor("date")}>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("date")}
                     >
                       Date{sortArrow("date")}
@@ -1757,7 +1739,7 @@ export default function FieldMarketing() {
                   <th className="px-3 py-2.5" aria-sort={ariaSortFor("market")}>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("market")}
                     >
                       Market{sortArrow("market")}
@@ -1769,7 +1751,7 @@ export default function FieldMarketing() {
                   >
                     <button
                       type="button"
-                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("rmm")}
                     >
                       RMM{sortArrow("rmm")}
@@ -1778,7 +1760,7 @@ export default function FieldMarketing() {
                   <th className="px-3 py-2.5" aria-sort={ariaSortFor("activity")}>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("activity")}
                     >
                       Activity{sortArrow("activity")}
@@ -1787,7 +1769,7 @@ export default function FieldMarketing() {
                   <th className="px-3 py-2.5" aria-sort={ariaSortFor("name")}>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("name")}
                     >
                       Name{sortArrow("name")}
@@ -1799,7 +1781,7 @@ export default function FieldMarketing() {
                   >
                     <button
                       type="button"
-                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center justify-end gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("days")}
                     >
                       Days{sortArrow("days")}
@@ -1811,7 +1793,7 @@ export default function FieldMarketing() {
                   >
                     <button
                       type="button"
-                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center justify-end gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("cans")}
                     >
                       Cans{sortArrow("cans")}
@@ -1823,7 +1805,7 @@ export default function FieldMarketing() {
                   >
                     <button
                       type="button"
-                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center justify-end gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("pours")}
                     >
                       Pours{sortArrow("pours")}
@@ -1835,7 +1817,7 @@ export default function FieldMarketing() {
                   >
                     <button
                       type="button"
-                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center justify-end gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("cases")}
                     >
                       Cases{sortArrow("cases")}
@@ -1847,7 +1829,7 @@ export default function FieldMarketing() {
                   >
                     <button
                       type="button"
-                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center justify-end gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("emails")}
                     >
                       Emails{sortArrow("emails")}
@@ -1856,7 +1838,7 @@ export default function FieldMarketing() {
                   <th className="px-3 py-2.5" aria-sort={ariaSortFor("status")}>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      className="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
                       onClick={() => toggleSort("status")}
                     >
                       Status{sortArrow("status")}
@@ -2454,7 +2436,7 @@ export default function FieldMarketing() {
                   {/* Planned/logged metric grid */}
                   <div className="grid grid-cols-4 gap-1.5 rounded-lg p-2 bg-spark-surface-2 border border-spark-hairline tabular-nums">
                     <div>
-                      <span className="block text-xs uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-xs text-spark-meta">
                         Cans
                       </span>
                       <span
@@ -2470,7 +2452,7 @@ export default function FieldMarketing() {
                       </span>
                     </div>
                     <div>
-                      <span className="block text-xs uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-xs text-spark-meta">
                         Pours
                       </span>
                       <span
@@ -2486,7 +2468,7 @@ export default function FieldMarketing() {
                       </span>
                     </div>
                     <div>
-                      <span className="block text-xs uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-xs text-spark-meta">
                         Cases
                       </span>
                       <span
@@ -2502,7 +2484,7 @@ export default function FieldMarketing() {
                       </span>
                     </div>
                     <div>
-                      <span className="block text-xs uppercase tracking-[0.06em] text-spark-meta">
+                      <span className="block text-xs text-spark-meta">
                         Emails
                       </span>
                       <span
@@ -2648,7 +2630,7 @@ export default function FieldMarketing() {
                   <table className="w-full border-collapse text-sm">
                     <thead>
                       <tr
-                        className="text-left text-xs font-semibold uppercase tracking-[0.08em]"
+                        className="text-left text-xs font-semibold"
                         style={{
                           background: "var(--spark-surface-2)",
                           borderTop: "1px solid var(--spark-hairline)",
@@ -2821,11 +2803,11 @@ export default function FieldMarketing() {
             <div
               data-testid="field-plan-readiness-summary"
               role="status"
-              className="rounded-full shadow-md"
+              className="rounded-md shadow-md"
               style={{ background: "var(--spark-surface)" }}
             >
               <div
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium"
                 style={{
                   color: "var(--spark-warn-badge-ink)",
                   background: "var(--spark-warn-bg)",
