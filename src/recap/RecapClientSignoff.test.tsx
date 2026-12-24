@@ -45,6 +45,22 @@ describe("RecapClientSignoff", () => {
     );
   });
 
+  it.each([false, true])("keeps Ignite's reply next to an old looks_good (view only: %s)", (readOnly) => {
+    const html = renderToStaticMarkup(
+      <RecapClientSignoff
+        approved
+        readOnly={readOnly}
+        existingStatus="looks_good"
+        resolutionNote="Updated recap numbers"
+        resolvedAt="2026-12-07T18:00:00Z"
+        onSubmit={noop}
+      />,
+    );
+    expect(html).toContain("Updated recap numbers");
+    expect(html.includes("Leave feedback")).toBe(!readOnly);
+    expect(html).not.toMatch(ASKS_FOR_APPROVAL);
+  });
+
   it("keeps an old request for more photos, with a way to leave feedback", () => {
     const html = renderToStaticMarkup(
       <RecapClientSignoff

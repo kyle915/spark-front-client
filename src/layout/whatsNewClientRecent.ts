@@ -16,9 +16,9 @@ export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "2026-12-24s136",
     date: "December 24, 2026",
-    title: "Recaps no longer need your approval",
+    title: "Recaps from Ignite no longer need your approval",
     items: [
-      "Spark no longer asks brands to sign off on a recap. Ignite still approves each one before the brand sees it.",
+      "When Ignite runs your program, our team checks and approves each recap before you see it. Spark no longer asks you to sign off on it too.",
       "Approvals now shows only the activation requests that wait for a decision.",
       "If something looks off, choose Leave feedback on the recap. It goes to the Ignite team.",
     ],

@@ -126,7 +126,15 @@ export function RecapClientSignoff({
   }, [isFeedbackOpen]);
 
   if (readOnly) {
-    if (!done || (existingStatus === "looks_good" && !onResolve)) return null;
+    if (!done) return null;
+    if (existingStatus === "looks_good" && !onResolve) {
+      // The old answer is history, but a reply from Ignite is still theirs to read.
+      return isResolved ? (
+        <div className="spark-card p-5 [&>div]:mt-0" data-testid="recap-client-feedback-reply">
+          {renderResolutionReply()}
+        </div>
+      ) : null;
+    }
     const label = statusLabelFor(existingStatus);
     const showOpsResolver =
       canResolve &&
@@ -482,29 +490,29 @@ export function RecapClientSignoff({
   }
 
   return (
-    <div
-      className="spark-card p-5 flex flex-wrap items-center justify-between gap-3"
-      data-testid="recap-client-feedback"
-    >
-      <p
-        className="m-0 text-sm"
-        style={{ color: "var(--recap-text, var(--spark-text))" }}
-      >
-        Something look off? Tell the Ignite team.
-      </p>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => openFeedback("")}
-        className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
-        style={{
-          background: "transparent",
-          border: "1px solid var(--spark-border, #24292b)",
-          color: "var(--recap-text, var(--spark-text))",
-        }}
-      >
-        Leave feedback
-      </button>
+    <div className="spark-card p-5" data-testid="recap-client-feedback">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p
+          className="m-0 text-sm"
+          style={{ color: "var(--recap-text, var(--spark-text))" }}
+        >
+          Something look off? Tell the Ignite team.
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => openFeedback("")}
+          className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
+          style={{
+            background: "transparent",
+            border: "1px solid var(--spark-border, #24292b)",
+            color: "var(--recap-text, var(--spark-text))",
+          }}
+        >
+          Leave feedback
+        </button>
+      </div>
+      {renderResolutionReply()}
     </div>
   );
 }
