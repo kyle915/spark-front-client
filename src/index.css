@@ -4745,9 +4745,13 @@ main table th {
    `transform`: the -translate-x-1/2 in the markup sets the same property, and
    with a transform here the two added up. */
 /* A bar at the foot of the window that belongs to the page: it starts where the
-   sidebar ends. */
+   sidebar ends, and keeps the same room as the page for a scrollbar, so its
+   button ends where the form ends. */
 .spark-foot-bar {
   left: 0;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
 }
 @media (min-width: 768px) {
   .spark-foot-bar {

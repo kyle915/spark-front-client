@@ -20,6 +20,7 @@ const narrowQuery = () =>
   typeof window !== "undefined" && typeof window.matchMedia === "function"
     ? window.matchMedia(NARROW)
     : null;
+const isNarrow = () => narrowQuery()?.matches ?? false;
 
 /** Each of the two widths keeps the person's own choice. Without one, only the narrow one starts closed. */
 function readCollapsed(narrow: boolean): boolean {
@@ -33,7 +34,7 @@ function readCollapsed(narrow: boolean): boolean {
 
 /** For the placeholder drawn before the real sidebar, so the page does not step sideways. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const sidebarStartsCollapsed = () => readCollapsed(narrowQuery()?.matches ?? false);
+export const sidebarStartsCollapsed = () => readCollapsed(isNarrow());
 
 function saveCollapsed(narrow: boolean, collapsed: boolean): void {
   const value = collapsed ? "1" : "0";
@@ -65,28 +66,21 @@ const MobileNavContext = createContext<MobileNavContextValue | null>(null);
 
 export function MobileNavProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [narrow, setNarrow] = useState(() => narrowQuery()?.matches ?? false);
-  const [collapsed, setCollapsedState] = useState<boolean>(() => readCollapsed(narrow));
+  const [collapsed, setCollapsedState] = useState<boolean>(sidebarStartsCollapsed);
   const { pathname } = useLocation();
 
   useEffect(() => {
     const query = narrowQuery();
     if (!query) return;
-    const follow = () => {
-      setNarrow(query.matches);
-      setCollapsedState(readCollapsed(query.matches));
-    };
+    const follow = () => setCollapsedState(readCollapsed(query.matches));
     query.addEventListener?.("change", follow);
     return () => query.removeEventListener?.("change", follow);
   }, []);
 
-  const setCollapsed = useCallback(
-    (next: boolean) => {
-      setCollapsedState(next);
-      saveCollapsed(narrow, next);
-    },
-    [narrow],
-  );
+  const setCollapsed = useCallback((next: boolean) => {
+    setCollapsedState(next);
+    saveCollapsed(isNarrow(), next);
+  }, []);
 
   const toggleCollapsed = useCallback(() => setCollapsed(!collapsed), [collapsed, setCollapsed]);
 
