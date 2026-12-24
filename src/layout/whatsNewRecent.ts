@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s138o",
+    date: "December 24, 2026",
+    title: "Recap emails are tried again when they do not go out",
+    staffOnly: true,
+    items: [
+      "If the mail service does not take a \"your recap is ready\" email, Spark sends it again after 10 minutes, 1, 4 and 12 hours. Before, nobody tried again.",
+      "Only the people who were missed are emailed again. Nobody gets a second copy.",
+      "If it still does not go out, the team gets an alert that names each recap, so you can send the link by hand.",
+    ],
+  },
+  {
     id: "2026-12-24s137o",
     date: "December 24, 2026",
     title: "See who is booked and who fits, and assign them right away",
@@ -515,6 +526,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-24s138o",
   "2026-12-24s137o",
   "2026-12-24s136",
   "2026-12-24s135o",
