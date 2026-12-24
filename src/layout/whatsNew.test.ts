@@ -420,9 +420,9 @@ describe("whatsNewFor", () => {
     }
 
     expect(whatsNewFor(true)[0]?.id).toBe("2026-12-24s132");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-24s132");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-24s133o");
     expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-24s132");
-    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-24s132");
+    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-24s133o");
     expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-24s132");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
@@ -1005,7 +1005,7 @@ describe("whatsNewFor", () => {
     expect(clientIds.has("2026-12-21s108")).toBe(true);
     expect(staffIds.has("2026-12-21s108")).toBe(true);
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-24s132");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-24s132");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-24s133o");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
       expect(text).not.toMatch(/Listen \(60s\)|Weekly Audio Brief/i);
@@ -1013,7 +1013,7 @@ describe("whatsNewFor", () => {
   });
 
   it("splits the December 23 daily-work notes between clients and staff", () => {
-    const top = recentWhatsNewFor(false).slice(0, 19).map((e) => [e.id, Boolean(e.staffOnly)]);
+    const top = recentWhatsNewFor(false).slice(1, 20).map((e) => [e.id, Boolean(e.staffOnly)]);
     expect(top).toEqual([
       ["2026-12-24s132", false],
       ["2026-12-24s132o", true],
@@ -1036,9 +1036,9 @@ describe("whatsNewFor", () => {
       ["2026-12-23s119", false],
     ]);
     // The note on photos follows, then the December 22 one on ambassador sign-in, for staff only.
-    expect(recentWhatsNewFor(false)[19]?.id).toBe("2026-12-23s118");
+    expect(recentWhatsNewFor(false)[20]?.id).toBe("2026-12-23s118");
     expect(whatsNewFor(true).some((e) => e.id === "2026-12-23s118")).toBe(true);
-    expect(recentWhatsNewFor(false)[20]?.id).toBe("2026-12-22s119o");
+    expect(recentWhatsNewFor(false)[21]?.id).toBe("2026-12-22s119o");
     expect(whatsNewFor(true).some((e) => e.id === "2026-12-22s119o")).toBe(false);
     const forClients = recentWhatsNewFor(true).slice(0, 8);
     expect(forClients.map((e) => e.id)).toEqual([
@@ -1058,14 +1058,14 @@ describe("whatsNewFor", () => {
       );
     }
     // Conversion rates have two notes of their own, between the newest notes and these.
-    const besideRates = [...recentWhatsNewFor(false).slice(0, 6), ...recentWhatsNewFor(false).slice(12, 18)];
+    const besideRates = [...recentWhatsNewFor(false).slice(1, 7), ...recentWhatsNewFor(false).slice(13, 19)];
     for (const { title, items } of besideRates) {
       expect([title, ...items].join("\n")).not.toMatch(/conversion|—/i);
     }
   });
 
   it("says the dashboard fills in faster, and keeps the work queue for staff", () => {
-    const forStaff = recentWhatsNewFor(false).slice(2, 6).map((e) => [e.id, Boolean(e.staffOnly)]);
+    const forStaff = recentWhatsNewFor(false).slice(3, 7).map((e) => [e.id, Boolean(e.staffOnly)]);
     expect(forStaff).toEqual([
       ["2026-12-24s130", false],
       ["2026-12-24s130o", true],
@@ -1075,13 +1075,22 @@ describe("whatsNewFor", () => {
     const faster = whatsNewFor(true)[2];
     expect(faster?.items.join("\n")).toContain("Every section and every number is the same as before.");
     expect([faster?.title, ...(faster?.items ?? [])].join("\n")).not.toMatch(/needs you|staff|admin/i);
-    for (const item of recentWhatsNewFor(false).slice(0, 6).flatMap((e) => e.items)) {
+    for (const item of recentWhatsNewFor(false).slice(1, 7).flatMap((e) => e.items)) {
       expect(item.length).toBeLessThanOrEqual(280);
     }
   });
 
+  it("tells staff about fewer false store flags, and keeps that from clients", () => {
+    const [flags] = recentWhatsNewFor(false);
+    expect(flags?.id).toBe("2026-12-24s133o");
+    expect(flags?.staffOnly).toBe(true);
+    expect(flags?.items.join("\n")).toContain("Another store number, town or chain is still flagged.");
+    expect(whatsNewFor(true).some((e) => e.id === flags?.id || /another store/i.test(e.title))).toBe(false);
+    for (const item of flags?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);
+  });
+
   it("tells clients and staff about the new look, and says that no number changed", () => {
-    const [forClients, forStaff] = recentWhatsNewFor(false).slice(0, 2);
+    const [forClients, forStaff] = recentWhatsNewFor(false).slice(1, 3);
     expect(forClients?.staffOnly).toBeFalsy();
     expect(forStaff?.staffOnly).toBe(true);
     expect(whatsNewFor(true).some((e) => e.id === forStaff?.id)).toBe(false);
