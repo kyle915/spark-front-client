@@ -24,8 +24,14 @@ const AUTHENTICATED_ROUTES: readonly AuthenticatedRouteCase[] = [
   {
     // Opens with the results and the staff-only section loaded.
     path: "/#staff-only",
-    readyText: "What to do next",
+    readyText: "Staff only",
     afterReady: async (page) => {
+      // The link goes past "What to do next", which loads once it is near the
+      // screen. On a slow machine it was never near, so go there.
+      await expect(async () => {
+        await page.locator("#what-next").scrollIntoViewIfNeeded();
+        await expect(page.getByText("What to do next").and(page.locator(":visible")).first()).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 20_000 });
       // Rebook is up front and the other decisions open from the row's menu.
       // Leave the form open so its fields are checked for contrast and fit.
       const list = page.locator("#what-next");
