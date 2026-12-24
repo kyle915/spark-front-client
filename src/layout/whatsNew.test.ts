@@ -426,9 +426,9 @@ describe("whatsNewFor", () => {
     }
 
     expect(whatsNewFor(true)[0]?.id).toBe("2026-12-24s132");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-24s134o");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-24s135o");
     expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-24s132");
-    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-24s134o");
+    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-24s135o");
     expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-24s132");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
@@ -1011,7 +1011,7 @@ describe("whatsNewFor", () => {
     expect(clientIds.has("2026-12-21s108")).toBe(true);
     expect(staffIds.has("2026-12-21s108")).toBe(true);
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-24s132");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-24s134o");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-24s135o");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
       expect(text).not.toMatch(/Listen \(60s\)|Weekly Audio Brief/i);
@@ -1094,9 +1094,16 @@ describe("whatsNewFor", () => {
     for (const item of flags?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);
   });
 
+  it("tells staff that ambassador profiles open again, and keeps that from clients", () => {
+    const [profiles] = recentWhatsNewFor(false);
+    expect(profiles?.id).toBe("2026-12-24s135o");
+    expect(profiles?.staffOnly).toBe(true);
+    expect(whatsNewFor(true).some((e) => e.id === profiles?.id || /notes and reviews/i.test(e.title))).toBe(false);
+    for (const item of profiles?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);
+  });
+
   it("tells staff that errors on a page are now reported, and keeps that from clients", () => {
-    const [errors] = recentWhatsNewFor(false);
-    expect(errors?.id).toBe("2026-12-24s134o");
+    const errors = recentWhatsNewFor(false).find((e) => e.id === "2026-12-24s134o");
     expect(errors?.staffOnly).toBe(true);
     expect(whatsNewFor(true).some((e) => e.id === errors?.id || /page breaks/i.test(e.title))).toBe(false);
     for (const item of errors?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);

@@ -13,6 +13,7 @@ import { displayEmail, displayPersonName, displayPhone } from "@/utils/personDis
 import { isWalkupPlaceholderEmail } from "@/utils/clientSafeBaName";
 import SparkOverlay from "@/shared/SparkOverlay";
 import SparkConfirm from "@/shared/SparkConfirm";
+import { RetryOnFailure } from "@/shared/RetryOnFailure";
 import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
 import BAComplianceVaultSection from "./BAComplianceVaultSection";
 import BAAvailabilitySection from "./BAAvailabilitySection";
@@ -77,6 +78,21 @@ const StatBlock: React.FC<{ value: string; label: string }> = ({
     </p>
     <p className="label-mini mt-0.5">{label}</p>
   </div>
+);
+
+/** One staff section. If it cannot load, the rest of the profile stays. */
+const StaffSection: React.FC<{
+  what: string;
+  ambassadorId: string;
+  section: React.ComponentType<{ ambassadorId: string; attempt?: number }>;
+}> = ({ what, ambassadorId, section: Section }) => (
+  <RetryOnFailure what={what} resetKey={ambassadorId} className="mt-5">
+    {(attempt, waiting) => (
+      <Suspense fallback={waiting}>
+        <Section ambassadorId={ambassadorId} attempt={attempt} />
+      </Suspense>
+    )}
+  </RetryOnFailure>
 );
 
 const ProfileInner: React.FC<{
@@ -604,23 +620,17 @@ const ProfileInner: React.FC<{
 
       {/* Admin Compliance Credential Vault */}
       {isAdmin && p.ambassador?.id ? (
-        <Suspense fallback={null}>
-          <BAComplianceVaultSection ambassadorId={p.ambassador.id} />
-        </Suspense>
+        <StaffSection what="Credentials" ambassadorId={p.ambassador.id} section={BAComplianceVaultSection} />
       ) : null}
 
       {/* Admin Availability & Blackouts */}
       {isAdmin && p.ambassador?.id ? (
-        <Suspense fallback={null}>
-          <BAAvailabilitySection ambassadorId={p.ambassador.id} />
-        </Suspense>
+        <StaffSection what="Availability" ambassadorId={p.ambassador.id} section={BAAvailabilitySection} />
       ) : null}
 
       {/* Admin Internal Notes & Post-Shift Reviews */}
       {isAdmin && p.ambassador?.id ? (
-        <Suspense fallback={null}>
-          <BANotesReviewsSection ambassadorId={p.ambassador.id} />
-        </Suspense>
+        <StaffSection what="Notes and reviews" ambassadorId={p.ambassador.id} section={BANotesReviewsSection} />
       ) : null}
 
       {/* Gig history */}
@@ -710,7 +720,9 @@ export default function BAProfileModal({
           </div>
         }
       >
+        {/* Keyed, so an open question or a half-typed note never follows to the next person. */}
         <ProfileInner
+          key={ambassadorUuid}
           ambassadorUuid={ambassadorUuid}
           autoOpenDm={autoOpenDm}
           onClose={onClose}

@@ -29,9 +29,11 @@ const labelMini: React.CSSProperties = {
   color: "var(--spark-text-meta)",
 };
 
-export const BAAvailabilitySection: React.FC<{ ambassadorId: string }> = ({
-  ambassadorId,
-}) => {
+export const BAAvailabilitySection: React.FC<{
+  ambassadorId: string;
+  /** Goes up with each "Try again", so the retry reaches the server. */
+  attempt?: number;
+}> = ({ ambassadorId, attempt = 0 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [fetchKey, setFetchKey] = useState(0);
 
@@ -51,8 +53,8 @@ export const BAAvailabilitySection: React.FC<{ ambassadorId: string }> = ({
     AmbassadorAvailabilityQuery,
     { ambassadorId },
     {
-      fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only",
-      fetchKey,
+      fetchPolicy: fetchKey + attempt === 0 ? "store-and-network" : "network-only",
+      fetchKey: `${attempt}.${fetchKey}`,
     },
   );
 
