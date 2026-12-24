@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { noResults, openStory } from "./fixtures/dashboardStory";
+import { fieldPhotos } from "./fixtures/fieldPhotos";
 
 const stage = (page: Page) => page.locator("[data-program-performance-stage]").first();
 const box = async (at: Locator) => (await at.boundingBox())!;
@@ -151,4 +152,16 @@ test("a box with a border keeps room around its words", async ({ page }) => {
   });
   expect(room.line).toBe(1);
   expect(Math.min(room.left, room.right)).toBeGreaterThanOrEqual(16);
+});
+
+test("the results never slide sideways when the keyboard reaches the photo arrows", async ({ page }) => {
+  await openStory(page, "client-single", { width: 700, photos: fieldPhotos(6) });
+  const stage = page.locator("[data-program-performance-stage]");
+  await expect(stage.getByRole("button", { name: "Next photos" })).toBeVisible({ timeout: 20_000 });
+  // The arrows stand a little outside the section's edge. A browser must not be able to scroll to them.
+  const moved = await stage.evaluate((el) => {
+    el.scrollLeft = 50;
+    return el.scrollLeft;
+  });
+  expect(moved).toBe(0);
 });

@@ -1243,7 +1243,7 @@ export function RecapQuickPeekSheet({
                           eager={idx < 12}
                           alt={p.label}
                           className="w-full h-full"
-                          unavailableLabel="—"
+                          retryHere={false}
                         />
                       </button>
                     );

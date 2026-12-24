@@ -17,6 +17,8 @@ export interface RecapPhotoImgProps {
   fit?: "cover" | "contain";
   darkSurface?: boolean;
   unavailableLabel?: string;
+  /** False for a small photo in a strip: choosing it shows it large, with its own Retry. */
+  retryHere?: boolean;
   retryDelayMs?: number;
   onClick?: React.MouseEventHandler<HTMLImageElement>;
   /** Told when every address failed, so a grid can leave the photo out. */
@@ -46,6 +48,7 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
   fit = "cover",
   darkSurface = false,
   unavailableLabel = PHOTO_UNAVAILABLE,
+  retryHere = true,
   retryDelayMs = 800,
   onClick,
   onFailed,
@@ -85,7 +88,7 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
         label={unavailableLabel}
         className={className}
         style={{ background: groundBg, color: metaColor, ...style }}
-        onRetry={retry}
+        onRetry={retryHere ? retry : undefined}
         retryColor={darkSurface ? "#f2f3ee" : "var(--recap-text, var(--spark-text, #171a1c))"}
       />
     );

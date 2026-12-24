@@ -458,9 +458,9 @@ export default function ChartBlock({
 
     return (
       <div className="flex items-center gap-1.5 flex-wrap shrink-0 print:hidden">
-        {/* Two sets of choices side by side need more room between them than inside one. */}
+        {/* A line between two sets of choices, or they read as one. */}
         {viewAction ? (
-          <div className={`max-sm:hidden ${hasTable && !tableInMenu ? "me-5" : ""}`}>{viewAction}</div>
+          <div className={`max-sm:hidden ${hasTable && !tableInMenu ? "border-e border-spark-border pe-2.5 me-1" : ""}`}>{viewAction}</div>
         ) : null}
         {hasTable && !tableInMenu ? (
           <div className="pill-group max-sm:!hidden" role="group" aria-label={`${title} view`}>

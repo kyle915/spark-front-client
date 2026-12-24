@@ -1374,7 +1374,7 @@ const ProgramPerformanceStageInner: React.FC<
     <section
       data-program-performance-stage="true"
       aria-label={sectionTitle || "Program performance"}
-      className={shouldCollapseEmpty ? "w-full overflow-hidden" : "spark-card w-full overflow-hidden"}
+      className={shouldCollapseEmpty ? "w-full overflow-clip" : "spark-card w-full overflow-clip"}
     >
       <div
         className="px-4 py-2.5 sm:px-5"
@@ -1631,7 +1631,7 @@ const ProgramPerformanceStageInner: React.FC<
     return (
       <details
         data-testid="empty-program-stage-disclosure"
-        className="group spark-card w-full overflow-hidden"
+        className="group spark-card w-full overflow-clip"
       >
         <summary className="px-4 py-3 sm:px-5 list-none cursor-pointer flex flex-wrap items-center justify-between gap-2.5 [&::-webkit-details-marker]:hidden">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">

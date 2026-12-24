@@ -1169,7 +1169,6 @@ export const RequestQuickPeekSheet: React.FC<{
                             rawUrl={rc.heroUrl}
                             width={400}
                             preferDirectThumb
-                            unavailableLabel=""
                             alt={rc.name || "Recap photo"}
                             className="w-9 h-9 rounded-md shrink-0 overflow-hidden"
                           />

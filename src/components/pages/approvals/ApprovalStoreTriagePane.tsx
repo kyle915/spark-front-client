@@ -718,7 +718,6 @@ export const ApprovalStoreTriagePane: React.FC<{
               width={400}
               preferDirectThumb
               eager
-              unavailableLabel=""
               alt={item.venue || item.title || "Recap photo"}
               className="w-16 h-16 rounded-xl shrink-0 overflow-hidden"
               style={{ border: RULE }}

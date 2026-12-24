@@ -429,7 +429,7 @@ export function PhotoLightbox({
                   darkSurface
                   alt=""
                   className="w-full h-full"
-                  unavailableLabel="—"
+                  retryHere={false}
                 />
               </button>
             );

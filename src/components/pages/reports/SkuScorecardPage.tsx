@@ -361,7 +361,7 @@ export const SkuComparisonMatrix: React.FC<{
                       "1px solid var(--spark-hairline, var(--spark-border))",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-x-2 gap-y-1 flex-wrap">
+                  <div className="flex items-center sm:justify-between gap-x-2 gap-y-1 flex-wrap">
                     <span
                       className="text-base font-bold"
                       style={{
@@ -416,7 +416,7 @@ export const SkuComparisonMatrix: React.FC<{
                       "1px solid var(--spark-hairline, var(--spark-border))",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center sm:justify-between gap-2 flex-wrap">
                     <span
                       className={`text-base font-bold ${tint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
                       style={{
@@ -505,7 +505,7 @@ export const SkuComparisonMatrix: React.FC<{
                         "1px solid var(--spark-hairline, var(--spark-border))",
                     }}
                   >
-                    <div className="flex items-center justify-between gap-x-2 gap-y-1 flex-wrap">
+                    <div className="flex items-center sm:justify-between gap-x-2 gap-y-1 flex-wrap">
                       <span
                         className={`text-base font-bold ${tint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
                         style={{
@@ -584,7 +584,7 @@ export const SkuComparisonMatrix: React.FC<{
                       "1px solid var(--spark-hairline, var(--spark-border))",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center sm:justify-between gap-2 flex-wrap">
                     <span
                       className="text-base font-bold"
                       style={{

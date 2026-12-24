@@ -4,12 +4,18 @@ import { describe, expect, it, vi } from "vitest";
 import { PhotoUnavailable } from "./PhotoUnavailable";
 
 describe("PhotoUnavailable", () => {
-  it("offers another try on a small tile and on a large one", () => {
-    const html = renderToStaticMarkup(<PhotoUnavailable alt="Receipt 2" onRetry={vi.fn()} />);
-    // The small tile is the button itself, with words for a screen reader.
-    expect(html).toMatch(/role="button"[^>]*aria-label="Photo unavailable\. Try again"[^>]*class="spark-photo-missing-sign is-button"/);
-    expect(html).toContain(">Retry</span>");
-    expect(html).toContain('role="group"');
+  it("offers another try, and says what is wrong, whatever its own words are", () => {
+    for (const label of [undefined, "Credential preview unavailable"]) {
+      const html = renderToStaticMarkup(<PhotoUnavailable alt="Receipt 2" label={label} onRetry={vi.fn()} />);
+      expect(html).toContain('role="group" aria-label="Receipt 2. Photo unavailable"');
+      expect(html).toContain(`>${label ?? "Photo unavailable"}</span>`);
+      expect(html).toMatch(/role="button"[^>]*aria-label="Retry the photo"[^>]*>Retry<\/span>/);
+    }
+  });
+
+  it("keeps initials as they are where nothing can be tried", () => {
+    const html = renderToStaticMarkup(<PhotoUnavailable alt="" label="CS" />);
+    expect(html).toMatch(/>CS<\/div>$/);
   });
 
   it("is only a sign where nothing can be tried", () => {
