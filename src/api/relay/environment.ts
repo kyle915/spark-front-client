@@ -17,6 +17,7 @@ import {
   startCountsHeartbeat,
 } from "./countsRefresh";
 import { trackLiveQueries } from "./liveQueries";
+import { noteTokenGiven, signInHasEnded } from "./signInEnd";
 import {
   clearGraphQLQueryCache,
   fetchWithQueryResponseCache,
@@ -186,6 +187,7 @@ export async function refreshAccessTokenSingleFlight(
       const refreshData = refreshResult?.data?.refreshToken;
       if (refreshData?.success && refreshData?.token?.token) {
         const newToken: string = refreshData.token.token;
+        noteTokenGiven(newToken);
         writeLocalStorage("@token", newToken);
         useAuthStore.setState({
           token: newToken,
@@ -367,6 +369,17 @@ function fetchGraphQLRaw(
   return trackRequest(waitThenSend(query, variables, operationName, operationKind));
 }
 
+/** The token to ask with: a sign-in that has ended is renewed first, once for everybody who waits. */
+async function renewedIfEnded(asked: string): Promise<string> {
+  if (!signInHasEnded(asked)) return asked;
+  const { token, refreshToken } = useAuthStore.getState();
+  const held = sanitizeToken(token);
+  if (held && held !== asked && !signInHasEnded(held)) return held;
+  // Nothing to renew with: the server decides, as this device's clock may be wrong.
+  if (!sanitizeToken(refreshToken) && !sanitizeToken(readLocalStorage("@refreshToken"))) return asked;
+  return (await refreshAccessTokenSingleFlight()) ?? asked;
+}
+
 /** Reads take turns; a change someone made goes out at once. */
 async function waitThenSend(
   query: string,
@@ -375,15 +388,20 @@ async function waitThenSend(
   operationKind: "query" | "mutation" | "subscription",
 ): Promise<GraphQLResponse> {
   // Read before any wait: the answer belongs to the person and brand that asked.
-  const token =
+  const asked =
     sanitizeToken(readLocalStorage("@token")) ??
     sanitizeToken(useAuthStore.getState().token);
   const tenantHeader = selectedTenantHeader();
   const person = personNumber;
   const leave = operationKind === "query" ? await takeTurn() : undefined;
   try {
-    // Signed out while waiting: the question is not sent for someone who left.
-    if (person !== personNumber) return { data: null } as unknown as GraphQLResponse;
+    const token = asked && person === personNumber ? await renewedIfEnded(asked) : asked;
+    // Signed out while waiting: the question is not sent for someone who left. A change
+    // they made was not saved, and says so the way a refusal does.
+    if (person !== personNumber) {
+      const errors = operationKind === "mutation" ? [{ message: "Authentication required." }] : undefined;
+      return { data: null, ...(errors ? { errors } : {}) } as unknown as GraphQLResponse;
+    }
     return await sendGraphQL(query, variables, operationName, operationKind, token, tenantHeader);
   } finally {
     leave?.();

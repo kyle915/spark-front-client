@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { login as loginService } from "@api/auth/login";
+import { noteTokenGiven } from "@api/relay/signInEnd";
 import type { MeUser } from "@api/auth/me";
 import { themes } from "@/theme/themes";
 import { resetHotRelayDataPrefetch } from "@/lib/hotRelayPrefetchState";
@@ -241,6 +242,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { token } = await loginService(username, password);
       const authToken = token.token;
       const refreshToken = token.refreshToken;
+      get().logout(); // Nothing of the last person may be left, here or in storage.
+      noteTokenGiven(authToken);
       safeSetItem("@token", authToken);
       if (refreshToken) {
         safeSetItem("@refreshToken", refreshToken);
@@ -274,6 +277,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   socialLogin: async (token: string, refreshToken: string) => {
     set({ loading: true, error: null });
     try {
+      get().logout(); // Nothing of the last person may be left, here or in storage.
+      noteTokenGiven(token);
       safeSetItem("@token", token);
       if (refreshToken) {
         safeSetItem("@refreshToken", refreshToken);
@@ -353,9 +358,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { fetchMe } = await import("@api/auth/me");
       const me = await fetchMe();
       // Ignore stale response if the user signed out or switched accounts while
-      // `fetchMe()` was in flight.
+      // `fetchMe()` was in flight. A renewed sign-in is the same person: it has
+      // a new token, here and in storage, and keeps its refresh token.
       const currentToken = safeGetItem("@token") ?? get().token;
-      if (currentToken !== expectedToken) return;
+      const renewed =
+        hydrated.refreshToken !== null &&
+        safeGetItem("@refreshToken") === hydrated.refreshToken &&
+        currentToken !== null &&
+        currentToken === get().token;
+      if (currentToken !== expectedToken && !renewed) return;
 
       persistUserSnapshot(me);
       const latest = get();
