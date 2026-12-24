@@ -76,7 +76,7 @@ const Inner: React.FC<Props> = ({ tenantId, month, fallbackMonth, className }) =
       <p className="spark-section-note mb-3">{h.label}</p>
       <div className="flex flex-col sm:flex-row gap-4 items-start">
         {h.photo ? (
-          <Link to={recapHref("custom", h.photo.recapUuid)} className="shrink-0 block">
+          <Link to={recapHref("custom", h.photo.recapUuid)} className="shrink-0 block w-full sm:w-auto">
             <RecapPhotoImg
               displayUrl={h.photo.url}
               rawUrl={h.photo.url}

@@ -165,3 +165,50 @@ test("the results never slide sideways when the keyboard reaches the photo arrow
   });
   expect(moved).toBe(0);
 });
+
+for (const picture of ["does-not-load", "wide-table"]) {
+  test(`on a phone the month's highlight keeps room for its photo (${picture})`, async ({ page }) => {
+    await openStory(page, "client-single", { path: "/", width: 390, height: 844, photos: fieldPhotos(1) });
+    await page.route(/graphql$/, async (route) => {
+      const body = route.request().postData() ?? "";
+      if (!body.includes("MonthHighlightQuery")) return route.fallback();
+      return route.fulfill({
+        json: {
+          data: {
+            monthHighlight: {
+              month: "2026-12",
+              label: "December 2026",
+              caption: "Shoppers liked the citrus.",
+              captionSource: "recap",
+              recaps: 41,
+              store: null,
+              quote: { text: "I would buy this today.", recapUuid: "rc-1", recapKind: "custom" },
+              photo: {
+                url: `https://storage.googleapis.com/spark-e2e-assets/field-0/${picture}.jpg`,
+                category: "Sampling",
+                recapUuid: "rc-1",
+              },
+            },
+          },
+        },
+      });
+    });
+    await page.goto("/reports");
+    const section = page.getByRole("region", { name: "Highlight, December 2026" });
+    await expect(section).toBeAttached({ timeout: 20_000 });
+    await section.scrollIntoViewIfNeeded();
+    if (picture === "does-not-load") {
+      await expect(section.getByText("Retry", { exact: true })).toBeAttached({ timeout: 10_000 });
+    } else {
+      await expect
+        .poll(() => section.locator("img").first().evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+    }
+    const wide = await section.evaluate((el) => {
+      const photo = el.querySelector("a:has(> div)")!.getBoundingClientRect();
+      const text = el.querySelector("p + div")!.getBoundingClientRect();
+      return Math.round((100 * photo.width) / text.width);
+    });
+    expect(wide).toBeGreaterThan(95);
+  });
+}
