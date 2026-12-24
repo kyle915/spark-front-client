@@ -150,7 +150,7 @@ describe("Wave 15 Track F3 — Item #8: Consumer Rebates, Brand Kit Studio Speci
     authState.tenantId = null;
   });
 
-  it("locks CampaignUpload and ReceiptUpload onto light editorial paper, uses skeleton-block, PublicDeadLink, collapsible optional fields with needs_eyes auto-expand, and receipt/reward illustrations", () => {
+  it("locks CampaignUpload and ReceiptUpload onto light editorial paper, uses skeleton-block, PublicDeadLink, collapsible optional fields with needs_eyes auto-expand, and no illustrations", () => {
     const campaignSrc = read("src/public/receipts/CampaignUpload.tsx");
     const receiptSrc = read("src/public/receipts/ReceiptUpload.tsx");
 
@@ -158,11 +158,11 @@ describe("Wave 15 Track F3 — Item #8: Consumer Rebates, Brand Kit Studio Speci
       expect(src).toContain('data-theme="light"');
       expect(src).toContain('data-spark-mode="light"');
       expect(src).toContain('colorScheme: "light"');
-      expect(src).toContain('"#fafaf7"');
+      expect(src).toContain('"#f8f9f9"');
       expect(src).toContain("skeleton-block");
       expect(src).toContain("PublicDeadLink");
-      expect(src).toContain('kind="receipts"');
-      expect(src).toContain('kind="rebate-reward"');
+      // No illustrations on the page
+      expect(src).not.toContain("SparkIllustration");
       expect(src).toContain("Add optional details");
       expect(src).toContain("aria-expanded={detailsOpen}");
       expect(src).not.toContain('data-theme="spark-v2"');
@@ -184,7 +184,7 @@ describe("Wave 15 Track F3 — Item #8: Consumer Rebates, Brand Kit Studio Speci
     );
     expect(campaignHtml).toContain('data-theme="light"');
     expect(campaignHtml).toContain("skeleton-block");
-    expect(campaignHtml).toContain("#fafaf7");
+    expect(campaignHtml).toContain("#f8f9f9");
 
     const receiptHtml = renderToStaticMarkup(
       <MemoryRouter initialEntries={["/receipt-upload/tok-123"]}>
@@ -195,7 +195,7 @@ describe("Wave 15 Track F3 — Item #8: Consumer Rebates, Brand Kit Studio Speci
     );
     expect(receiptHtml).toContain('data-theme="light"');
     expect(receiptHtml).toContain("skeleton-block");
-    expect(receiptHtml).toContain("#fafaf7");
+    expect(receiptHtml).toContain("#f8f9f9");
   });
 
   it("wires receipts illustration into SparkReceipts empty states", () => {
@@ -238,16 +238,16 @@ describe("Wave 15 Track F3 — Item #8: Consumer Rebates, Brand Kit Studio Speci
     expect(brandKitHtml).not.toContain("data-spark-illustration");
   });
 
-  it("flattens PublicPitch loading shell, adds pitch-folio Passcode Gate, editorial fallback cover, and dark-stage projector Presentation Mode with collapsible filmstrip", () => {
+  it("flattens PublicPitch loading shell, adds Passcode Gate, editorial fallback cover, and dark-stage projector Presentation Mode with collapsible filmstrip", () => {
     const pitchSrc = read("src/public/pitch/PublicPitch.tsx");
 
     // Flattened shell (legacy double-bezel wrapper retired)
     expect(pitchSrc).not.toContain("rounded-[1.5rem] p-1.5");
     expect(pitchSrc).toContain("rounded-2xl p-5 sm:p-6 space-y-4");
 
-    // Passcode gate with pitch-folio illustration
+    // Passcode gate, without an illustration
     expect(pitchSrc).toContain('data-testid="pitch-passcode-gate"');
-    expect(pitchSrc).toContain('kind="pitch-folio"');
+    expect(pitchSrc).not.toContain("SparkIllustration");
     expect(pitchSrc).toContain("Private Client Dossier");
 
     // Architectural editorial fallback cover when pitchCoverImageUrl is absent
@@ -261,7 +261,7 @@ describe("Wave 15 Track F3 — Item #8: Consumer Rebates, Brand Kit Studio Speci
 
     // True dark-stage projector Presentation Mode with collapsible filmstrip
     expect(pitchSrc).toContain('data-testid={presenting ? "pitch-projector-stage" : undefined}');
-    expect(pitchSrc).toContain('background: "#0e100c"');
+    expect(pitchSrc).toContain('background: "#111415"');
     expect(pitchSrc).toContain("projectorFilmstripOpen");
     expect(pitchSrc).toContain("Show filmstrip");
     expect(pitchSrc).toContain("Hide filmstrip");

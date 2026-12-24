@@ -29,7 +29,7 @@ export interface OfflineQueueDrawerProps {
 const backdropStyle: CSSProperties = {
   position: "fixed",
   inset: 0,
-  background: "rgba(28, 25, 23, 0.55)",
+  background: "rgba(23, 26, 28, 0.55)",
   zIndex: 80,
   display: "flex",
   alignItems: "flex-end",
@@ -41,7 +41,7 @@ const sheetStyle: CSSProperties = {
   maxHeight: "78vh",
   overflowY: "auto",
   background: "#ffffff",
-  color: "#1c1917",
+  color: "#171a1c",
   borderTopLeftRadius: 20,
   borderTopRightRadius: 20,
   padding: "18px 16px 24px",
@@ -91,7 +91,7 @@ export default function OfflineQueueDrawer({
             <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
               {tf(lang, "Offline upload queue")} ({items.length})
             </h3>
-            <p style={{ margin: "2px 0 0", fontSize: 12, color: "#57534e" }}>
+            <p style={{ margin: "2px 0 0", fontSize: 12, color: "#5b6469" }}>
               {isOnline ? "Online · ready to sync" : "Offline · saved safely on this device"}
             </p>
           </div>
@@ -101,10 +101,10 @@ export default function OfflineQueueDrawer({
             style={{
               minHeight: 44,
               padding: "8px 14px",
-              borderRadius: 10,
-              border: "1px solid rgba(28, 25, 23, 0.16)",
+              borderRadius: "var(--spark-radius-control)",
+              border: "1px solid rgba(23, 26, 28, 0.16)",
               background: "transparent",
-              color: "#57534e",
+              color: "#5b6469",
               fontSize: 13,
               fontWeight: 600,
               cursor: "pointer",
@@ -115,7 +115,7 @@ export default function OfflineQueueDrawer({
         </div>
 
         {items.length === 0 ? (
-          <p style={{ margin: "12px 0", fontSize: 13, color: "#57534e" }}>
+          <p style={{ margin: "12px 0", fontSize: 13, color: "#5b6469" }}>
             {tf(lang, "All caught up — nothing waiting to upload.")}
           </p>
         ) : (
@@ -128,12 +128,12 @@ export default function OfflineQueueDrawer({
                   key={item.id}
                   data-testid={`offline-queue-item-${item.kind}`}
                   style={{
-                    borderRadius: 12,
+                    borderRadius: "var(--spark-radius-control)",
                     padding: "10px 12px",
                     border: item.rejected
                       ? "1px solid rgba(185, 28, 28, 0.35)"
-                      : "1px solid rgba(28, 25, 23, 0.12)",
-                    background: item.rejected ? "#fef2f2" : "#fafaf8",
+                      : "1px solid rgba(23, 26, 28, 0.12)",
+                    background: item.rejected ? "#fef2f2" : "#f8f9f9",
                   }}
                 >
                   <div
@@ -150,7 +150,7 @@ export default function OfflineQueueDrawer({
                         fontSize: 12,
                         fontWeight: 700,
                         padding: "2px 7px",
-                        borderRadius: 999,
+                        borderRadius: "var(--spark-radius-control)",
                         background: item.rejected ? "#fee2e2" : "#fef3c7",
                         color: item.rejected ? "#991b1b" : "#92400e",
                       }}
@@ -158,7 +158,7 @@ export default function OfflineQueueDrawer({
                       {item.rejected ? "Needs review" : tf(lang, "Pending sync")}
                     </span>
                   </div>
-                  <p style={{ margin: "4px 0 0", fontSize: 12, color: "#57534e" }}>
+                  <p style={{ margin: "4px 0 0", fontSize: 12, color: "#5b6469" }}>
                     {item.detail}
                   </p>
                   {item.error ? (
@@ -174,7 +174,7 @@ export default function OfflineQueueDrawer({
                         style={{
                           marginTop: 10,
                           padding: "8px 10px",
-                          borderRadius: 10,
+                          borderRadius: "var(--spark-radius-control)",
                           background: "#ffffff",
                           border: "1px solid rgba(185, 28, 28, 0.35)",
                         }}
@@ -193,10 +193,10 @@ export default function OfflineQueueDrawer({
                               flex: 1,
                               minHeight: 44,
                               padding: "8px 12px",
-                              borderRadius: 8,
-                              border: "1px solid rgba(28, 25, 23, 0.18)",
+                              borderRadius: "var(--spark-radius-control)",
+                              border: "1px solid rgba(23, 26, 28, 0.18)",
                               background: "#ffffff",
-                              color: "#1c1917",
+                              color: "#171a1c",
                               fontSize: 13,
                               fontWeight: 600,
                               cursor: "pointer",
@@ -215,7 +215,7 @@ export default function OfflineQueueDrawer({
                               flex: 1,
                               minHeight: 44,
                               padding: "8px 12px",
-                              borderRadius: 8,
+                              borderRadius: "var(--spark-radius-control)",
                               border: "1px solid #b91c1c",
                               background: "#b91c1c",
                               color: "#ffffff",
@@ -247,10 +247,10 @@ export default function OfflineQueueDrawer({
                           style={{
                             minHeight: 44,
                             padding: "8px 14px",
-                            borderRadius: 8,
-                            border: "1px solid rgba(28, 25, 23, 0.22)",
+                            borderRadius: "var(--spark-radius-control)",
+                            border: "1px solid rgba(23, 26, 28, 0.22)",
                             background: "#ffffff",
-                            color: "#1c1917",
+                            color: "#171a1c",
                             fontSize: 13,
                             fontWeight: 700,
                             cursor: retrying || !isOnline ? "not-allowed" : "pointer",
@@ -270,9 +270,9 @@ export default function OfflineQueueDrawer({
                             style={{
                               minHeight: 44,
                               padding: "8px 14px",
-                              borderRadius: 8,
-                              border: "1px solid #1c1917",
-                              background: "#1c1917",
+                              borderRadius: "var(--spark-radius-control)",
+                              border: "1px solid #171a1c",
+                              background: "#171a1c",
                               color: "#ffffff",
                               fontSize: 13,
                               fontWeight: 700,
@@ -290,7 +290,7 @@ export default function OfflineQueueDrawer({
                             style={{
                               minHeight: 44,
                               padding: "8px 14px",
-                              borderRadius: 8,
+                              borderRadius: "var(--spark-radius-control)",
                               border: "1px solid rgba(185, 28, 28, 0.35)",
                               background: "#ffffff",
                               color: "#991b1b",
@@ -320,9 +320,9 @@ export default function OfflineQueueDrawer({
               width: "100%",
               minHeight: 46,
               padding: "11px 14px",
-              borderRadius: 12,
+              borderRadius: "var(--spark-radius-control)",
               border: "none",
-              background: "#1c1917",
+              background: "#171a1c",
               color: "#ffffff",
               fontSize: 13.5,
               fontWeight: 700,

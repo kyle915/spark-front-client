@@ -69,7 +69,7 @@ function MonthGrid({
 
   return (
     <div className="min-w-0">
-      <p className="text-center text-base font-bold text-spark-text mb-4 tracking-wide">
+      <p className="text-center text-base font-bold text-spark-text mb-4">
         {format(month, "MMMM yyyy")}
       </p>
 
@@ -200,7 +200,7 @@ export function DateRangePicker({
           aria-expanded={isOpen}
           aria-haspopup="dialog"
           onClick={() => setIsOpen((o) => !o)}
-          className="w-full min-h-11 bg-spark-surface border border-spark-border text-spark-text rounded-full px-4 pr-12 flex items-center gap-2 text-sm text-left cursor-pointer transition-colors hover:bg-spark-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/25"
+          className="w-full min-h-11 bg-spark-surface border border-spark-border text-spark-text rounded-md px-4 pr-12 flex items-center gap-2 text-sm text-left cursor-pointer transition-colors hover:bg-spark-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-text/25"
         >
           <Calendar className="h-4 w-4 text-spark-meta shrink-0" strokeWidth={1.85} aria-hidden="true" />
           <span
@@ -219,7 +219,7 @@ export function DateRangePicker({
               type="button"
               aria-label="Clear date range"
               onClick={clearRange}
-              className="p-1 hover:bg-spark-surface-2 rounded-full text-spark-meta hover:text-spark-text transition-colors"
+              className="p-1 hover:bg-spark-surface-2 rounded-md text-spark-meta hover:text-spark-text transition-colors"
             >
               <X className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             </button>

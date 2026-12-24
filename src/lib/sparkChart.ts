@@ -21,11 +21,16 @@ import { readAppearance } from "@/theme/appearance";
 
 const light = (): boolean => readAppearance() === "light";
 
+/** True for a reader who asked their device for less motion: charts draw at once. */
+const stillCharts = (): boolean =>
+  typeof window !== "undefined" &&
+  Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+
 /** The single-series colour: ink in light mode, off-white in dark. */
-export const chartInk = (): string => (light() ? "#14160f" : "#f2f3ee");
+export const chartInk = (): string => (light() ? "#171a1c" : "#f2f3ee");
 
 /** Context marks: the bars that are not the point, last period's line. */
-export const chartQuiet = (): string => inkRgba(light() ? 0.22 : 0.28);
+export const chartQuiet = (): string => inkRgba(light() ? 0.34 : 0.36);
 
 /** Text on a chart. Never the series colour. */
 export const chartText = (): string => inkRgba(0.78);
@@ -170,44 +175,6 @@ export function colorWithAlpha(color: string, alpha: number): string {
   return inkRgba(clamped);
 }
 
-export interface LineAreaGradientContext {
-  chart?: {
-    ctx?: Pick<CanvasRenderingContext2D, "createLinearGradient">;
-    chartArea?: { top: number; bottom: number };
-  };
-}
-
-/**
- * Scriptable vertical linear gradient for line/area charts:
- * fades from `topOpacity` (default 12%) at the top of the plot area to 0% at the baseline.
- */
-export function verticalAreaGradient(
-  strokeColor?: string,
-  topOpacity = 0.12,
-): (ctx: LineAreaGradientContext) => string | CanvasGradient {
-  return (ctx: LineAreaGradientContext) => {
-    const stroke = strokeColor ?? chartInk();
-    const fallback = colorWithAlpha(stroke, topOpacity);
-    const chart = ctx?.chart;
-    const canvasCtx = chart?.ctx;
-    const area = chart?.chartArea;
-    if (
-      !canvasCtx ||
-      typeof canvasCtx.createLinearGradient !== "function" ||
-      !area ||
-      !Number.isFinite(area.top) ||
-      !Number.isFinite(area.bottom) ||
-      area.bottom <= area.top
-    ) {
-      return fallback;
-    }
-    const gradient = canvasCtx.createLinearGradient(0, area.top, 0, area.bottom);
-    gradient.addColorStop(0, colorWithAlpha(stroke, topOpacity));
-    gradient.addColorStop(1, colorWithAlpha(stroke, 0));
-    return gradient;
-  };
-}
-
 export interface HoverComparisonCardData {
   title: string;
   isProvisional: boolean;
@@ -288,9 +255,9 @@ function getOrCreateTooltipEl(chart: Chart): HTMLDivElement | null {
     el.style.minWidth = "144px";
     el.style.maxWidth = "280px";
     el.style.background = "var(--spark-surface, #ffffff)";
-    el.style.border = "1px solid var(--spark-border, rgba(20,22,15,0.14))";
+    el.style.border = "1px solid var(--spark-border, rgba(23, 26, 28,0.14))";
     el.style.boxShadow = "var(--spark-elev-2, 0 8px 24px rgba(0,0,0,0.14))";
-    el.style.color = "var(--spark-text, #14160f)";
+    el.style.color = "var(--spark-text, #171a1c)";
     el.style.fontSize = "12px";
     el.style.lineHeight = "1.35";
     el.style.fontVariantNumeric = "tabular-nums";
@@ -317,7 +284,7 @@ export interface SparkExternalTooltipContext {
 
 /**
  * External HTML hover card for Chart.js charts (replaces Chart.js's built-in
- * #14160f canvas tooltip). Renders aligned Current | Prior | Variance columns
+ * #171a1c canvas tooltip). Renders aligned Current | Prior | Variance columns
  * when 2 comparable numeric series are hovered, or clean labeled rows otherwise.
  */
 export function sparkExternalHtmlTooltip(
@@ -538,7 +505,7 @@ export function lineSeries({
     cubicInterpolationMode: "monotone",
     tension: 0.25,
     fill: area && !quiet ? "origin" : false,
-    backgroundColor: area && !quiet ? verticalAreaGradient(stroke, 0.12) : stroke,
+    backgroundColor: area && !quiet ? colorWithAlpha(stroke, 0.06) : stroke,
     pointRadius: data.map((_, i) => (i === last && !quiet ? 4 : 0)),
     pointHoverRadius: 5,
     pointBackgroundColor,
@@ -587,8 +554,8 @@ export function chartOptions<T extends "bar" | "line">({
   const valueTick = {
     color: chartTextMuted(),
     font: {
-      family: "'JetBrains Mono', ui-monospace, monospace",
-      size: 11.5,
+      family: "'Geist', system-ui, sans-serif",
+      size: 12,
     },
     padding: 8,
   };
@@ -611,7 +578,10 @@ export function chartOptions<T extends "bar" | "line">({
     ticks: {
       ...valueTick,
       maxTicksLimit: 5,
-      callback: (v: string | number) => format(Number(v)),
+      // A count has no halves: a small chart would print 0, 1, 1, 2, 2. Leaving
+      // the half steps out (null also drops their grid line) prints 0, 1, 2.
+      callback: (v: string | number) =>
+        format === compactNumber && !Number.isInteger(Number(v)) ? null : format(Number(v)),
     },
   };
   const categoryAxis = {
@@ -627,7 +597,7 @@ export function chartOptions<T extends "bar" | "line">({
     responsive: true,
     maintainAspectRatio: false,
     indexAxis: horizontal ? "y" : "x",
-    animation: { duration: 250 },
+    animation: stillCharts() ? false : { duration: 250 },
     interaction: { mode: horizontal ? "nearest" : "index", intersect: false, axis: horizontal ? "y" : "x" },
     layout: { padding: { top: 20, right: horizontal ? 44 : 8 } },
     scales: horizontal
@@ -651,7 +621,7 @@ export function chartOptions<T extends "bar" | "line">({
       tooltip: {
         enabled: !useExternalHtml,
         ...(useExternalHtml ? { external: sparkExternalHtmlTooltip } : {}),
-        backgroundColor: "#14160f",
+        backgroundColor: "#171a1c",
         titleColor: "rgba(242,243,238,0.72)",
         bodyColor: "#f2f3ee",
         titleFont: { size: 12, weight: "normal" },
@@ -1155,7 +1125,7 @@ export function horizontalReferenceLinePlugin({
         ctx.setLineDash([]);
 
         if (trimmed) {
-          ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
+          ctx.font = "600 12px 'Geist', system-ui, sans-serif";
           const tw = Math.ceil(ctx.measureText(trimmed).width);
           const pillW = tw + 12;
           const pillH = 18;
@@ -1166,7 +1136,7 @@ export function horizontalReferenceLinePlugin({
           const pillY =
             chartArea.top >= pillH + 4 ? chartArea.top - pillH - 2 : chartArea.top + 4;
 
-          tracePillRect(ctx, pillX, pillY, pillW, pillH, 999);
+          tracePillRect(ctx, pillX, pillY, pillW, pillH, 3);
           ctx.fillStyle = chartSurface();
           ctx.fill();
           ctx.lineWidth = 1;
@@ -1191,7 +1161,7 @@ export function horizontalReferenceLinePlugin({
         ctx.setLineDash([]);
 
         if (trimmed) {
-          ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
+          ctx.font = "600 12px 'Geist', system-ui, sans-serif";
           const tw = Math.ceil(ctx.measureText(trimmed).width);
           const pillW = tw + 12;
           const pillH = 18;
@@ -1201,7 +1171,7 @@ export function horizontalReferenceLinePlugin({
               ? y - pillH - 4
               : Math.min(chartArea.bottom - pillH - 2, y + 4);
 
-          tracePillRect(ctx, pillX, pillY, pillW, pillH, 999);
+          tracePillRect(ctx, pillX, pillY, pillW, pillH, 3);
           ctx.fillStyle = chartSurface();
           ctx.fill();
           ctx.lineWidth = 1;
@@ -1245,7 +1215,7 @@ export function valueLabels(
           typeof v === "number" ? v : null,
         );
         ctx.save();
-        ctx.font = "600 12px 'Space Grotesk', system-ui, sans-serif";
+        ctx.font = "600 12px 'Geist', system-ui, sans-serif";
         ctx.fillStyle = chartText();
         for (const i of labelledPoints(values, mode)) {
           const el = meta.data[i];

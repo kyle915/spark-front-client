@@ -135,12 +135,12 @@ interface StoreDossierPayload {
   store?: StoreDossierStoreData;
 }
 
-const ink = "var(--recap-text, #14160f)";
-const muted = "var(--recap-muted, #5c6154)";
-const border = "var(--recap-border, #e2e4d8)";
-const okInk = "#2b4c08";
-const okBg = "#ebf3e1";
-const okBorder = "rgba(43, 76, 8, 0.24)";
+const ink = "var(--recap-text, #171a1c)";
+const muted = "var(--recap-muted, #5b6469)";
+const border = "var(--recap-border, #e1e5e6)";
+const okInk = "#17683e";
+const okBg = "#e8f2ec";
+const okBorder = "rgba(23, 104, 62, 0.24)";
 const warnInk = "#9f1239";
 const warnBg = "#fff1f2";
 const warnBorder = "rgba(159, 18, 57, 0.24)";
@@ -150,7 +150,7 @@ const GALLERY_PREVIEW_CAP = 8;
 function deltaBadgeStyle(deltaPp: number | null | undefined): React.CSSProperties {
   if (deltaPp == null) {
     return {
-      background: "#f4f5ef",
+      background: "#f2f4f4",
       color: muted,
       border: `1px solid ${border}`,
     };
@@ -682,7 +682,7 @@ export const PublicStoreDossier: React.FC = () => {
   const paperCardStyle: React.CSSProperties = {
     background: "#ffffff",
     border: `1px solid ${border}`,
-    boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))",
+    boxShadow: "var(--spark-elev-1, 0 8px 24px rgba(23, 26, 28, 0.08))",
   };
 
   const handleCopyLink = async () => {
@@ -756,7 +756,7 @@ export const PublicStoreDossier: React.FC = () => {
                 type="button"
                 data-testid="dossier-copy-link-btn"
                 onClick={() => void handleCopyLink()}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 style={{
                   background: "#ffffff",
                   color: ink,
@@ -774,7 +774,7 @@ export const PublicStoreDossier: React.FC = () => {
                 type="button"
                 data-testid="dossier-copy-brief-btn"
                 onClick={() => void handleCopyBrief()}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 style={{
                   background: "#ffffff",
                   color: ink,
@@ -791,7 +791,7 @@ export const PublicStoreDossier: React.FC = () => {
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 style={{
                   background: "#ffffff",
                   color: ink,
@@ -806,7 +806,7 @@ export const PublicStoreDossier: React.FC = () => {
                   type="button"
                   disabled={zipBusy}
                   onClick={() => void handleDownloadPhotosZip()}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   style={{
                     background: "#ffffff",
                     color: ink,
@@ -824,7 +824,7 @@ export const PublicStoreDossier: React.FC = () => {
               menuTestId="dossier-mobile-export-menu"
               menuAriaLabel="Export store dossier actions"
               triggerLabel={<span>Export</span>}
-              menuShadow="var(--spark-elev-2, 0 18px 36px rgba(20, 22, 15, 0.1))"
+              menuShadow="var(--spark-elev-2, 0 18px 36px rgba(23, 26, 28, 0.1))"
               chevronStrokeWidth={1.75}
               items={[
                 {
@@ -876,11 +876,11 @@ export const PublicStoreDossier: React.FC = () => {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
               style={{
-                background: "#14160f",
+                background: "#171a1c",
                 color: "#ffffff",
-                border: "1px solid #14160f",
+                border: "1px solid #171a1c",
               }}
             >
               <Printer size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -1099,7 +1099,7 @@ export const PublicStoreDossier: React.FC = () => {
                   <div
                     key={w.label}
                     className="rounded-lg p-2.5"
-                    style={{ background: "#f6f6f2" }}
+                    style={{ background: "#f2f4f4" }}
                   >
                     <div style={{ color: muted }}>{w.label}</div>
                     <div className="font-bold text-sm mt-0.5" style={{ color: ink }}>
@@ -1186,7 +1186,7 @@ export const PublicStoreDossier: React.FC = () => {
                 <table className="w-full text-xs sm:text-sm border-collapse">
                   <thead>
                     <tr
-                      className="text-xs uppercase tracking-wider"
+                      className="text-xs"
                       style={{ color: muted, borderBottom: `1px solid ${border}` }}
                     >
                       <th
@@ -1202,7 +1202,7 @@ export const PublicStoreDossier: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => toggleProdSort("label")}
-                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                           style={{ color: "inherit" }}
                         >
                           <span>SKU</span>
@@ -1222,7 +1222,7 @@ export const PublicStoreDossier: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => toggleProdSort("samples")}
-                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                           style={{ color: "inherit" }}
                         >
                           <span>Samples</span>
@@ -1242,7 +1242,7 @@ export const PublicStoreDossier: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => toggleProdSort("sold")}
-                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                           style={{ color: "inherit" }}
                         >
                           <span>Units Sold</span>
@@ -1262,7 +1262,7 @@ export const PublicStoreDossier: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => toggleProdSort("conv")}
-                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                           style={{ color: "inherit" }}
                         >
                           <span>Conversion %</span>
@@ -1310,7 +1310,7 @@ export const PublicStoreDossier: React.FC = () => {
                       return (
                         <tr
                           className="font-semibold"
-                          style={{ borderTop: `1.5px solid ${border}`, background: "#fafaf6" }}
+                          style={{ borderTop: `1.5px solid ${border}`, background: "#f8f9f9" }}
                         >
                           <td className="py-2.5 pr-3" style={{ color: ink }}>
                             Total ({sortedProducts.length} {sortedProducts.length === 1 ? "SKU" : "SKUs"})
@@ -1347,9 +1347,9 @@ export const PublicStoreDossier: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setLightboxIdx(0)}
-                    className="no-print print:hidden text-xs font-semibold px-3 py-1 rounded-full cursor-pointer transition hover:opacity-85"
+                    className="no-print print:hidden text-xs font-semibold px-3 py-1 rounded-md cursor-pointer transition hover:opacity-85"
                     style={{
-                      background: "#fafaf6",
+                      background: "#f8f9f9",
                       color: ink,
                       border: `1px solid ${border}`,
                     }}
@@ -1390,7 +1390,7 @@ export const PublicStoreDossier: React.FC = () => {
                           <span
                             className="no-print print:hidden absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
                             style={{
-                              background: "rgba(20, 22, 15, 0.62)",
+                              background: "rgba(23, 26, 28, 0.62)",
                               color: "#ffffff",
                             }}
                           >
@@ -1427,9 +1427,9 @@ export const PublicStoreDossier: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowAllVisits((v) => !v)}
-                    className="no-print print:hidden text-xs font-semibold px-3 py-1 rounded-full cursor-pointer transition hover:opacity-85"
+                    className="no-print print:hidden text-xs font-semibold px-3 py-1 rounded-md cursor-pointer transition hover:opacity-85"
                     style={{
-                      background: "#fafaf6",
+                      background: "#f8f9f9",
                       color: ink,
                       border: `1px solid ${border}`,
                     }}
@@ -1444,7 +1444,7 @@ export const PublicStoreDossier: React.FC = () => {
                 <table className="w-full text-xs sm:text-sm border-collapse">
                   <thead>
                     <tr
-                      className="text-xs uppercase tracking-wider"
+                      className="text-xs"
                       style={{ color: muted, borderBottom: `1px solid ${border}` }}
                     >
                       <th
@@ -1460,7 +1460,7 @@ export const PublicStoreDossier: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => toggleVisitSort("date")}
-                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                           style={{ color: "inherit" }}
                         >
                           <span>Date</span>
@@ -1480,7 +1480,7 @@ export const PublicStoreDossier: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => toggleVisitSort("consumers")}
-                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                           style={{ color: "inherit" }}
                         >
                           <span>Sampled</span>
@@ -1500,7 +1500,7 @@ export const PublicStoreDossier: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => toggleVisitSort("unitsSold")}
-                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                           style={{ color: "inherit" }}
                         >
                           <span>Units sold</span>
@@ -1520,7 +1520,7 @@ export const PublicStoreDossier: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => toggleVisitSort("conversion")}
-                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                           style={{ color: "inherit" }}
                         >
                           <span>Conv %</span>
@@ -1559,7 +1559,7 @@ export const PublicStoreDossier: React.FC = () => {
                       return (
                         <tr
                           className="font-semibold"
-                          style={{ borderTop: `1.5px solid ${border}`, background: "#fafaf6" }}
+                          style={{ borderTop: `1.5px solid ${border}`, background: "#f8f9f9" }}
                         >
                           <td className="py-2 pr-3" style={{ color: ink }}>
                             {showAllVisits || sortedVisits.length <= 20
@@ -1594,9 +1594,9 @@ export const PublicStoreDossier: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowAllQuotes((q) => !q)}
-                    className="no-print print:hidden text-xs font-semibold px-3 py-1 rounded-full cursor-pointer transition hover:opacity-85"
+                    className="no-print print:hidden text-xs font-semibold px-3 py-1 rounded-md cursor-pointer transition hover:opacity-85"
                     style={{
-                      background: "#fafaf6",
+                      background: "#f8f9f9",
                       color: ink,
                       border: `1px solid ${border}`,
                     }}
@@ -1630,7 +1630,7 @@ export const PublicStoreDossier: React.FC = () => {
               token={token}
               brandName={brandName}
               defaultCompany={store.benchmark?.chainName || store.name || undefined}
-              accentHex={data.brand?.primary || "#14160f"}
+              accentHex={data.brand?.primary || "#171a1c"}
               eyebrowClassName="text-xs font-medium m-0"
               heading={`Follow up on ${brandName} at ${store.name}`}
               description={`Send a direct request to the ${brandName} team with this store's verified performance attached. Replies go straight to your inbox.`}
@@ -1640,7 +1640,7 @@ export const PublicStoreDossier: React.FC = () => {
               intentOptions={STORE_INTENT_OPTIONS}
               credentials="omit"
               dataNoPrint
-              cardShadow="var(--spark-elev-1, 0 8px 24px rgba(20, 22, 15, 0.08))"
+              cardShadow="var(--spark-elev-1, 0 8px 24px rgba(23, 26, 28, 0.08))"
               buildCopySummary={({ intent: activeIntent, note, shareUrl }) =>
                 [
                   `${activeIntent.subjectPrefix ?? "Buyer inquiry"}: ${brandName} @ ${store.name}`,

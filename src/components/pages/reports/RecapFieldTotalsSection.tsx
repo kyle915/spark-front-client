@@ -21,6 +21,7 @@ import {
 } from "./recapFieldTotals";
 import { useConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
 import ProgramTotals, { TotalsNotLoaded } from "./ProgramTotals";
+import { NO_RECAPS_LINE } from "@/shared/emptyLine";
 
 const SHOW_FIRST = 8;
 
@@ -71,12 +72,11 @@ const CountingSwitch: React.FC<{
 
   return (
     <div
-      className="flex items-center justify-between gap-3 flex-wrap rounded-xl px-3 py-2 mb-3 print:hidden"
-      style={{ border: "1px solid var(--spark-hairline)" }}
+      className="flex items-center justify-between gap-3 flex-wrap border-t border-spark-hairline py-3 mt-3 print:hidden"
     >
       <p className="text-xs min-w-0" style={{ color: "var(--spark-text-meta)" }}>
         <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
-          Staff setting ·{" "}
+          Staff setting:{" "}
         </span>
         {confirming
           ? enabled
@@ -93,7 +93,7 @@ const CountingSwitch: React.FC<{
               type="button"
               onClick={() => set(!enabled)}
               disabled={saving}
-              className="px-3 py-1.5 rounded-xl text-sm font-semibold disabled:opacity-50"
+              className="dash-btn px-3 py-1.5 rounded-lg text-sm font-semibold disabled:opacity-50"
               style={btn}
             >
               {enabled ? "Yes, count every recap" : "Yes, count once per store per day"}
@@ -101,7 +101,7 @@ const CountingSwitch: React.FC<{
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="px-3 py-1.5 rounded-xl text-sm"
+              className="dash-btn px-3 py-1.5 rounded-lg text-sm"
               style={btn}
             >
               Cancel
@@ -111,7 +111,7 @@ const CountingSwitch: React.FC<{
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="px-3 py-1.5 rounded-xl text-sm"
+            className="dash-btn px-3 py-1.5 rounded-lg text-sm"
             style={btn}
           >
             {enabled ? "Count every recap" : "Count once per store per day"}
@@ -145,7 +145,7 @@ const Body: React.FC<Props> = ({ tenantId, startDate, endDate, states, chains })
 
   return (
     <>
-      <p className="spark-section-note mb-3">
+      <p className="spark-section-note mb-3" data-when-filled>
         {countingBasisLine(perStoreDay)}
       </p>
       {isAdmin ? (
@@ -157,19 +157,23 @@ const Body: React.FC<Props> = ({ tenantId, startDate, endDate, states, chains })
       ) : null}
       {sections.length === 0 ? (
         split.parts.length > 0 ? null : (
-          <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-            No approved recaps with numbers in this range yet.
+          <p className="spark-section-line" data-section-empty>
+            {NO_RECAPS_LINE}
           </p>
         )
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className={sections.length > 1 ? "grid gap-x-14 gap-y-4 lg:grid-cols-2" : undefined}>
           {sections.map((sec) => {
             const all = open[sec.section];
             const shown = all ? sec.fields : sec.fields.slice(0, SHOW_FIRST);
             return (
               <section key={sec.section} className="spark-card p-5" aria-label={sec.section}>
                 <h3 className="spark-section-subtitle mb-3">{sec.section}</h3>
-                <dl className="m-0">
+                <dl
+                  className={
+                    sections.length > 1 ? "m-0" : "m-0 lg:grid lg:grid-cols-2 lg:gap-x-14"
+                  }
+                >
                   {shown.map((f) => (
                     <div
                       key={f.label}
@@ -293,7 +297,7 @@ export const ProgramTotalsWithRetry: React.FC<Props> = (props) => {
 };
 
 const RecapFieldTotalsSection: React.FC<Props> = (props) => (
-  <div>
+  <div className="spark-fills">
     <h2 className="spark-section-title mb-3" data-fold-title>All recap metrics</h2>
     <ProgramTotalsWithRetry {...props} />
     <Suspense

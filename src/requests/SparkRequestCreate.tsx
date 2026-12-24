@@ -10,6 +10,7 @@ import {
 import { useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 // GooglePlacesInput powers the Address field's autocomplete and, via
 // matchTimezoneOption, derives the venue's timezone from the picked
 // place — mirroring the external /spark-form. This pulls the Google
@@ -161,13 +162,13 @@ import {
 const inputStyle: React.CSSProperties = {
   background: "var(--spark-bg)",
   border: "1px solid var(--spark-border)",
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   padding: "0.75rem 0.95rem",
   color: "var(--spark-text)",
   fontSize: "0.9rem",
   outline: "none",
   width: "100%",
-  fontFamily: "Space Grotesk, sans-serif",
+  fontFamily: "var(--font-display)",
 };
 
 /**
@@ -846,7 +847,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
     <div
       ref={containerRef}
       data-testid="request-templates-strip"
-      className="relative rounded-[8px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+      className="relative rounded-md px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
       style={{
         background: "var(--spark-surface)",
         border: "1px solid var(--spark-border)",
@@ -866,7 +867,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className="inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
             style={{
               background: menuOpen
                 ? "var(--spark-surface-2)"
@@ -887,7 +888,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
             <div
               role="menu"
               data-testid="request-templates-menu"
-              className="absolute left-0 top-full z-40 mt-1.5 w-[312px] rounded-[8px] p-2"
+              className="absolute left-0 top-full z-40 mt-1.5 w-[312px] rounded-md p-2"
               style={{
                 background: "var(--spark-surface)",
                 color: "var(--spark-text)",
@@ -897,7 +898,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
             >
               <div className="px-2 pb-1.5 flex items-center justify-between">
                 <span
-                  className="text-xs font-semibold uppercase tracking-wider"
+                  className="text-xs font-semibold"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   Saved templates
@@ -927,7 +928,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
                     return (
                       <div
                         key={tpl.id}
-                        className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-[8px] spark-row-hover"
+                        className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-md spark-row-hover"
                       >
                         <button
                           type="button"
@@ -958,7 +959,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
                           onClick={() => handleDelete(tpl)}
                           title={`Delete template ${tpl.name}`}
                           aria-label={`Delete template ${tpl.name}`}
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] transition hover:opacity-80 cursor-pointer bg-transparent border-0 p-0"
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition hover:opacity-80 cursor-pointer bg-transparent border-0 p-0"
                           style={{ color: "var(--spark-text-meta)" }}
                         >
                           <X size={12} strokeWidth={1.9} aria-hidden />
@@ -977,7 +978,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
             {tenantTemplates.slice(0, 3).map((tpl) => (
               <span
                 key={tpl.id}
-                className="inline-flex items-center rounded-[8px] text-xs overflow-hidden"
+                className="inline-flex items-center rounded-md text-xs overflow-hidden"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -1039,7 +1040,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
               }}
               placeholder="Template name…"
               aria-label="Template name"
-              className="rounded-[8px] px-2.5 py-1.5 text-xs outline-none w-[176px] sm:w-[210px]"
+              className="rounded-md px-2.5 py-1.5 text-xs outline-none w-[176px] sm:w-[210px]"
               style={{
                 background: "var(--spark-bg)",
                 border: "1px solid var(--spark-border)",
@@ -1051,7 +1052,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
               data-testid="request-template-save-confirm"
               disabled={isSavingPrefs}
               onClick={handleSave}
-              className="rounded-[8px] px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-50"
+              className="rounded-md px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-50"
               style={{
                 background: "var(--spark-lime)",
                 color: "var(--spark-on-accent)",
@@ -1067,7 +1068,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
                 setDraftName("");
               }}
               aria-label="Cancel saving template"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] transition hover:opacity-80 cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md transition hover:opacity-80 cursor-pointer"
               style={{
                 background: "transparent",
                 border: "1px solid var(--spark-border)",
@@ -1082,7 +1083,7 @@ const RequestTemplatesBar: React.FC<RequestTemplatesBarProps> = ({
             type="button"
             data-testid="request-template-save-toggle"
             onClick={() => setSavingOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-xs font-medium transition hover:opacity-85 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition hover:opacity-85 cursor-pointer whitespace-nowrap"
             style={{
               background: "transparent",
               border: "1px solid var(--spark-border)",
@@ -2600,7 +2601,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
     <form
       onSubmit={onSubmit}
       noValidate
-      className={`space-y-6 max-w-5xl mx-auto px-1 sm:px-0 ${entryMode === "single" ? "pb-36 md:pb-24" : "pb-12"}`}
+      className={`space-y-6 max-w-5xl ${entryMode === "single" ? "pb-36 md:pb-24" : "pb-12"}`}
     >
       {/* Repeat-venue suggestions defer until the venue/address input is
           engaged or prefilled via URL — keeping 5 heavy workspace queries
@@ -2617,20 +2618,20 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       {/* Studio Header + Mode Switch */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p
-            className="text-xs font-medium"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            {publicTenant?.name
-              ? `${publicTenant.name} · New activation`
-              : "New activation"}
-          </p>
           <h1
-            className="display text-3xl sm:text-4xl font-semibold mt-1"
+            className="display text-3xl sm:text-4xl font-semibold"
             style={{ letterSpacing: "-0.03em" }}
           >
             Schedule an activation
           </h1>
+          {publicTenant?.name ? (
+            <p
+              className="text-xs font-medium mt-1"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {publicTenant.name}
+            </p>
+          ) : null}
           <p
             className="text-sm mt-1.5"
             style={{ color: "var(--spark-text-meta)" }}
@@ -2994,7 +2995,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                         </div>
                         <div className="shrink-0 text-right">
                           <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
+                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                             style={{
                               background: "var(--spark-surface-2)",
                               border: "1px solid var(--spark-border)",
@@ -3085,25 +3086,16 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               <>
                 <div id="request-field-date" className="sm:col-span-2">
                   <label htmlFor="request-date" className="label-mini block mb-1.5">Visit date *</label>
-                  <div className="flex flex-wrap gap-2 mb-2">
+                  <div role="group" aria-label="Quick dates" className="pill-group flex-wrap gap-y-0 mb-2">
                     {quickDatePresets.map((p) => {
                       const selected = date === p.iso;
                       return (
                         <button
                           key={p.label}
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => setDate(p.iso)}
-                          className="mono text-xs px-2.5 py-1.5 rounded-lg transition"
-                          style={{
-                            letterSpacing: "0.14em",
-                            background: selected
-                              ? "var(--spark-lime, #f2f3ee)"
-                              : "rgba(var(--spark-ink-rgb),0.04)",
-                            color: selected ? "var(--spark-on-accent)" : "rgba(var(--spark-ink-rgb),0.7)",
-                            border: selected
-                              ? "1px solid var(--spark-lime, #f2f3ee)"
-                              : "1px solid rgba(var(--spark-ink-rgb),0.1)",
-                          }}
+                          className={`pill-btn ${selected ? "on" : ""}`}
                         >
                           {p.label}
                         </button>
@@ -3626,11 +3618,10 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               <p
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.18em",
                   color: "var(--spark-lime)",
                 }}
               >
-                + {extraDates.length} ADDITIONAL VISIT{extraDates.length === 1 ? "" : "S"}
+                + {extraDates.length} additional visit{extraDates.length === 1 ? "" : "s"}
               </p>
               {extraDates.map((d, idx) => (
                 <div key={idx} className="flex items-center gap-2">
@@ -3651,7 +3642,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                     }
                     aria-label={`Remove additional visit ${idx + 1}`}
                     title="Remove visit date"
-                    className="spark-btn-ghost shrink-0 w-9 h-9 !p-0 rounded-full grid place-items-center text-sm cursor-pointer"
+                    className="spark-btn-ghost shrink-0 w-9 h-9 !p-0 rounded-md grid place-items-center text-sm cursor-pointer"
                     style={{
                       color: "var(--spark-flag-ink, var(--spark-orange))",
                     }}
@@ -3663,7 +3654,6 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               <p
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.14em",
                   color: "var(--spark-text-meta)",
                 }}
               >
@@ -3678,7 +3668,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               <button
                 type="button"
                 onClick={() => setExtraDates((d) => [...d, ""])}
-                className="spark-btn-ghost rounded-full !px-3.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                className="spark-btn-ghost rounded-md !px-3.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                 style={{ minHeight: 36 }}
               >
                 + Another visit at this venue
@@ -3692,7 +3682,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                       ...generateWeeklyRepeatDates(date, prev, 3),
                     ]);
                   }}
-                  className="spark-btn-ghost rounded-full !px-3.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  className="spark-btn-ghost rounded-md !px-3.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                   style={{ minHeight: 36 }}
                 >
                   + Repeat weekly ×3
@@ -3706,7 +3696,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             <div className="flex items-center gap-2">
               <span className="label-mini">BAs</span>
               <div
-                className="inline-flex items-center rounded-full"
+                className="inline-flex items-center rounded-md"
                 style={{
                   background: "var(--spark-bg)",
                   border: "1px solid var(--spark-border)",
@@ -3798,11 +3788,10 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                   }}
                   className="mono text-xs transition cursor-pointer"
                   style={{
-                    letterSpacing: "0.14em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  × CLEAR
+                  × Clear
                 </button>
               )}
             </div>
@@ -3867,17 +3856,16 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                           <span
                             className="mono text-xs text-center"
                             style={{
-                              letterSpacing: "0.12em",
                               color: "var(--spark-text-meta)",
                             }}
                           >
-                            NO IMAGE
+                            No image
                           </span>
                         </div>
                       )}
                       {on && (
                         <span
-                          className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full grid place-items-center font-bold"
+                          className="absolute top-1.5 right-1.5 w-5 h-5 rounded-md grid place-items-center font-bold"
                           style={{
                             background: "var(--spark-lime)",
                             color: "var(--spark-on-accent)",
@@ -4111,14 +4099,10 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       <div
         role="region"
         aria-label="Booking summary and submit"
-        className="fixed left-0 right-0 bottom-14 md:bottom-0 z-40 mb-[env(safe-area-inset-bottom,0px)] md:mb-0 md:pb-[env(safe-area-inset-bottom,0px)]"
-        style={{
-          background: "color-mix(in srgb, var(--spark-bg) 94%, transparent)",
-          backdropFilter: "blur(12px)",
-          borderTop: "1px solid var(--spark-border)",
-        }}
+        className="spark-foot-bar fixed right-0 bottom-14 md:bottom-0 z-40 md:z-30 mb-[env(safe-area-inset-bottom,0px)] md:mb-0 md:pb-[env(safe-area-inset-bottom,0px)]"
+        style={{ ...SOLID_STICKY_BAR, borderTop: "1px solid var(--spark-border)" }}
       >
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
+        <div className="max-w-5xl mx-5 sm:mx-6 lg:mx-9 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1 flex items-center gap-4">
             <button
               type="button"
@@ -4203,7 +4187,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
 
 const LOADING_FORM_FALLBACK = (
   <div
-    className="max-w-5xl mx-auto space-y-6"
+    className="max-w-5xl space-y-6"
     aria-busy="true"
     aria-label="Loading activation form"
   >

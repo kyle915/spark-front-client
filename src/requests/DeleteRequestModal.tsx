@@ -86,16 +86,15 @@ export default function DeleteRequestModal({
           className="p-5"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
+          <h2 className="display text-xl font-bold">Delete this gig?</h2>
           <p
-            className="mono text-xs mb-1"
+            className="mono text-xs mt-1"
             style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-orange)",
+              color: "var(--spark-text-meta)",
             }}
           >
-            DELETE GIG
+            Delete gig
           </p>
-          <h2 className="display text-xl font-bold">Delete this gig?</h2>
           {label && (
             <p
               className="text-sm mt-1 truncate"
@@ -117,7 +116,6 @@ export default function DeleteRequestModal({
               <p
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.14em",
                   color: "var(--spark-orange)",
                 }}
               >

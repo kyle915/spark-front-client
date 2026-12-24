@@ -7,6 +7,7 @@ import {
   sharePercent,
   sparseMonthFlags,
   splitMonthlyTrend,
+  wrapWords,
 } from "./chartRows";
 
 describe("chart rows", () => {
@@ -20,6 +21,18 @@ describe("chart rows", () => {
     expect(rankRows(rows).map((r) => r.label)).toEqual(["B", "D", "A", "C"]);
     expect(rankRows(rows, 2).map((r) => r.label)).toEqual(["B", "D"]);
     expect(rows[0].label).toBe("A");
+  });
+
+  it("breaks a long label between words and never cuts one", () => {
+    const upTo = (n: number) => (line: string) => line.length <= n;
+    expect(wrapWords("Sampling Event", upTo(20))).toBe("Sampling Event");
+    expect(wrapWords("Sampling Event", upTo(10))).toEqual(["Sampling", "Event"]);
+    expect(wrapWords("Retail Demo and Field Event", upTo(12))).toEqual([
+      "Retail Demo",
+      "and Field",
+      "Event",
+    ]);
+    expect(wrapWords("Merchandising", upTo(5))).toBe("Merchandising");
   });
 
   it("sums rows that carry the same label", () => {

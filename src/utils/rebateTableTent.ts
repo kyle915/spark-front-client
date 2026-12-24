@@ -96,12 +96,12 @@ export function renderRebateTableTentDataUrl(
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  const ink = "#14160f";
-  const muted = "#575c4f";
+  const ink = "#171a1c";
+  const muted = "#5b6469";
   const accent = (opts.accentColor || "").trim() || ink;
 
   // Warm paper canvas
-  ctx.fillStyle = "#f9f8f3";
+  ctx.fillStyle = "#f8f9f9";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   // Double-rule editorial print frame
@@ -110,7 +110,7 @@ export function renderRebateTableTentDataUrl(
   drawRoundedRect(ctx, 44, 44, WIDTH - 88, HEIGHT - 88, 36);
   ctx.stroke();
 
-  ctx.strokeStyle = "#d5d6ce";
+  ctx.strokeStyle = "#d5d9da";
   ctx.lineWidth = 2;
   drawRoundedRect(ctx, 64, 64, WIDTH - 128, HEIGHT - 128, 26);
   ctx.stroke();
@@ -182,7 +182,7 @@ export function renderRebateTableTentDataUrl(
   ctx.fillStyle = "#ffffff";
   drawRoundedRect(ctx, qrFrameX, qrFrameY, qrFrameSize, qrFrameSize, 32);
   ctx.fill();
-  ctx.strokeStyle = "#d5d6ce";
+  ctx.strokeStyle = "#d5d9da";
   ctx.lineWidth = 3;
   ctx.stroke();
 
@@ -212,7 +212,7 @@ export function renderRebateTableTentDataUrl(
   ctx.fillStyle = "#ffffff";
   drawRoundedRect(ctx, stepBoxX, stepsY - 46, stepBoxW, 92, 20);
   ctx.fill();
-  ctx.strokeStyle = "#e2e3dc";
+  ctx.strokeStyle = "#e3e6e7";
   ctx.lineWidth = 2;
   ctx.stroke();
 

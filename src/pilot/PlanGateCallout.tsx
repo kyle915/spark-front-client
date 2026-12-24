@@ -32,7 +32,7 @@ export const PlanGateCallout: React.FC<PlanGateCalloutProps> = ({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="px-2.5 py-0.5 rounded-full text-xs font-semibold mono"
+              className="px-2.5 py-0.5 rounded-md text-xs font-semibold mono"
               style={{ background: badge.bg, color: badge.fg }}
             >
               Requires {badge.label} ({badge.priceSummary})
@@ -50,7 +50,7 @@ export const PlanGateCallout: React.FC<PlanGateCalloutProps> = ({
 
         <Link
           to="/plans-billing"
-          className="px-4 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-opacity hover:opacity-90"
+          className="px-4 py-2.5 rounded-lg text-xs font-bold transition-opacity hover:opacity-90"
           style={{
             background: "var(--pilot-cta-bg)",
             color: "var(--pilot-cta-fg)",

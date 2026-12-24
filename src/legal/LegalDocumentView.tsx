@@ -329,7 +329,7 @@ export default function LegalDocumentView({ doc }: { doc: LegalDocument }) {
                         key={item.path}
                         to={item.path}
                         aria-current={active ? "page" : undefined}
-                        className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                        className={`rounded-md border px-3 py-1 text-xs font-medium transition-colors ${
                           active
                             ? "border-[var(--spark-text)] bg-[var(--spark-text)] text-[var(--spark-surface)]"
                             : "border-[var(--spark-border)] bg-transparent text-[var(--spark-text-secondary)] hover:bg-[var(--spark-surface-2)] hover:text-[var(--spark-text)]"

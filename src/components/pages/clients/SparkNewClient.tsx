@@ -110,13 +110,13 @@ type Draft = {
 const inputStyle: React.CSSProperties = {
   background: "var(--spark-bg)",
   border: "1px solid var(--spark-border)",
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   padding: "0.75rem 0.95rem",
   color: "var(--spark-text)",
   fontSize: "0.9rem",
   outline: "none",
   width: "100%",
-  fontFamily: "Space Grotesk, sans-serif",
+  fontFamily: "var(--font-display)",
 };
 
 export default function SparkNewClient() {
@@ -133,7 +133,7 @@ export default function SparkNewClient() {
   const [draft, setDraft] = useState<Draft>({
     name: "",
     slug: "",
-    brandColor: "#14160f",
+    brandColor: "#171a1c",
     logoUrl: "",
     donorTemplateId: "",
     newTemplateName: "",
@@ -659,12 +659,12 @@ export default function SparkNewClient() {
     <Layout>
       <div className="space-y-6 max-w-3xl" style={{ paddingBottom: "6rem" }}>
         <div>
-          <p className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
-            Onboarding · New brand
-          </p>
-          <h1 className="display text-4xl font-bold mt-2" style={{ letterSpacing: "-0.04em" }}>
+          <h1 className="display text-4xl font-bold" style={{ letterSpacing: "-0.04em" }}>
             Launch a client
           </h1>
+          <p className="text-xs font-medium mt-1" style={{ color: "var(--spark-text-meta)" }}>
+            Onboarding · New brand
+          </p>
           <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
             Launch a new client workspace with defaults, recap template, and
             brand kit. Preview everything before launch. Requests stay
@@ -678,7 +678,7 @@ export default function SparkNewClient() {
               key={s}
               type="button"
               onClick={() => i < stepIndex && setStep(s)}
-              className="text-xs font-medium px-3 py-1.5 rounded-full"
+              className="text-xs font-medium px-3 py-1.5 rounded-md"
               style={{
                 background: s === step ? "var(--spark-lime)" : "var(--spark-card)",
                 color: s === step ? "var(--spark-on-accent)" : "rgba(var(--spark-ink-rgb),0.6)",
@@ -836,7 +836,7 @@ export default function SparkNewClient() {
                   <div>
                     <label className="label-mini block mb-1.5">Brand color</label>
                     <div className="flex items-center gap-2">
-                      <input type="color" value={draft.brandColor} onChange={(e) => set("brandColor", e.target.value)} style={{ width: 44, height: 44, background: "transparent", border: "1px solid var(--spark-border)", borderRadius: 10, cursor: "pointer" }} />
+                      <input type="color" value={draft.brandColor} onChange={(e) => set("brandColor", e.target.value)} style={{ width: 44, height: 44, background: "transparent", border: "1px solid var(--spark-border)", borderRadius: "var(--spark-radius-control)", cursor: "pointer" }} />
                       <input style={inputStyle} value={draft.brandColor} onChange={(e) => set("brandColor", e.target.value)} />
                     </div>
                   </div>

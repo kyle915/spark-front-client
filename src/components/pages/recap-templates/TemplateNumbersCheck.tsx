@@ -21,7 +21,7 @@ export const TemplateNumbersCheckPanel: React.FC<{
   onSaveAndReview: () => void;
   onSaveAnyway: () => void;
 }> = ({ preview, busy, saveLabel, onKeepEditing, onSaveAndReview, onSaveAnyway }) => (
-  <div role="alert" className="spark-card p-5" style={{ borderRadius: 16 }}>
+  <div role="alert" className="spark-card p-5" style={{ borderRadius: "var(--spark-radius-control)" }}>
     <p className="text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
       Check the numbers before this goes live
     </p>

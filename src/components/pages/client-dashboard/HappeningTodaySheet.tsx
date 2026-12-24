@@ -374,7 +374,7 @@ const HappeningTodaySheet: React.FC<HappeningTodaySheetProps> = ({
                           </p>
                         </div>
                         <span
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold shrink-0"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold shrink-0"
                           style={{
                             background: "var(--spark-surface)",
                             border: "1px solid var(--spark-border)",

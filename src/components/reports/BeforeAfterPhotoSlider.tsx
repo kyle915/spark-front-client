@@ -41,9 +41,9 @@ export const BeforeAfterPhotoSlider: React.FC<BeforeAfterPhotoSliderProps> = ({
   lightTheme = false,
 }) => {
   const [splitPct, setSplitPct] = useState<number>(50);
-  const borderCol = lightTheme ? "#e2e4d8" : "var(--spark-border)";
-  const textCol = lightTheme ? "#14160f" : "var(--spark-text)";
-  const metaCol = lightTheme ? "#5c6154" : "var(--spark-text-meta)";
+  const borderCol = lightTheme ? "#e1e5e6" : "var(--spark-border)";
+  const textCol = lightTheme ? "#171a1c" : "var(--spark-text)";
+  const metaCol = lightTheme ? "#5b6469" : "var(--spark-text-meta)";
 
   const beforeShort = formatSliderDate(beforeDate);
   const afterShort = formatSliderDate(afterDate);
@@ -59,7 +59,7 @@ export const BeforeAfterPhotoSlider: React.FC<BeforeAfterPhotoSliderProps> = ({
         className="relative w-full aspect-[4/3] rounded-xl overflow-hidden select-none"
         style={{
           border: `1px solid ${borderCol}`,
-          background: "#14160F",
+          background: "#171a1c",
         }}
       >
         <RecapPhotoImg
@@ -99,10 +99,10 @@ export const BeforeAfterPhotoSlider: React.FC<BeforeAfterPhotoSliderProps> = ({
           }}
         >
           <div
-            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full flex items-center justify-center"
+            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-md flex items-center justify-center"
             style={{
               background: "#ffffff",
-              color: "#14160F",
+              color: "#171a1c",
               boxShadow: "0 2px 8px rgba(0,0,0,0.35)",
             }}
           >
@@ -110,9 +110,9 @@ export const BeforeAfterPhotoSlider: React.FC<BeforeAfterPhotoSliderProps> = ({
           </div>
         </div>
         <span
-          className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
+          className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md text-xs font-semibold"
           style={{
-            background: "rgba(20, 22, 15, 0.8)",
+            background: "rgba(23, 26, 28, 0.8)",
             color: "#ffffff",
           }}
         >
@@ -120,9 +120,9 @@ export const BeforeAfterPhotoSlider: React.FC<BeforeAfterPhotoSliderProps> = ({
           {firstFacings != null ? ` (${firstFacings} facings)` : ""}
         </span>
         <span
-          className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
+          className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-md text-xs font-semibold"
           style={{
-            background: "rgba(20, 22, 15, 0.8)",
+            background: "rgba(23, 26, 28, 0.8)",
             color: "#ffffff",
           }}
         >
@@ -147,16 +147,16 @@ export const BeforeAfterPhotoSlider: React.FC<BeforeAfterPhotoSliderProps> = ({
         </span>
         {firstFacings != null && latestFacings != null ? (
           <span
-            className="font-semibold tab-num px-2 py-0.5 rounded-full"
+            className="font-semibold tab-num px-2 py-0.5 rounded-md"
             style={
               computedDelta != null && computedDelta > 0
                 ? {
-                    background: lightTheme ? "#ebf3e1" : "var(--spark-ok-bg)",
-                    color: lightTheme ? "#2b4c08" : "var(--spark-ok-ink)",
-                    border: `1px solid ${lightTheme ? "rgba(43,76,8,0.24)" : "var(--spark-ok-border)"}`,
+                    background: lightTheme ? "#e8f2ec" : "var(--spark-ok-bg)",
+                    color: lightTheme ? "#17683e" : "var(--spark-ok-ink)",
+                    border: `1px solid ${lightTheme ? "rgba(23, 104, 62,0.24)" : "var(--spark-ok-border)"}`,
                   }
                 : {
-                    background: lightTheme ? "#f4f5ef" : "var(--spark-surface-2)",
+                    background: lightTheme ? "#f2f4f4" : "var(--spark-surface-2)",
                     color: textCol,
                     border: `1px solid ${borderCol}`,
                   }

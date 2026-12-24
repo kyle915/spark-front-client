@@ -42,7 +42,7 @@ import {
 const controlStyle: React.CSSProperties = {
   background: "var(--spark-bg)",
   border: "1px solid var(--spark-border)",
-  borderRadius: 10,
+  borderRadius: "var(--spark-radius-control)",
   padding: "0.5rem 0.7rem",
   color: "var(--spark-text)",
   fontSize: "0.875rem",
@@ -283,7 +283,7 @@ const Loaded: React.FC<{
                 className="grid gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)]"
                 style={{
                   padding: "0.75rem",
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   border: "1px solid var(--spark-border)",
                 }}
               >

@@ -54,10 +54,9 @@ export const StaffingGlanceCard: React.FC<{ refreshKey?: number; attempt?: numbe
       </div>
       <div
         aria-hidden="true"
-        className="h-1.5 rounded-full overflow-hidden bg-[rgba(var(--spark-ink-rgb),0.08)]"
+        className="spark-bar"
       >
         <div
-          className="h-full rounded-full bg-[var(--spark-text-secondary)]"
           style={{ width: `${summary.fillPct}%` }}
         />
       </div>
@@ -80,7 +79,7 @@ export const StaffingGlanceCard: React.FC<{ refreshKey?: number; attempt?: numbe
                     ? `${day.label} (${day.ymd}): ${day.unstaffed} unstaffed of ${day.total}`
                     : `${day.label} (${day.ymd}): all ${day.total} staffed`
               }
-              className="rounded-[8px] px-0.5 py-1 text-center no-underline transition border border-spark-border bg-spark-surface-2 hover:opacity-90"
+              className="rounded-md px-0.5 py-1 text-center no-underline transition border border-spark-border bg-spark-surface-2 hover:opacity-90"
             >
               <span className="block text-xs truncate text-spark-meta">{day.label}</span>
               <span
@@ -97,7 +96,7 @@ export const StaffingGlanceCard: React.FC<{ refreshKey?: number; attempt?: numbe
       </div>
       <Link
         to={unstaffed > 0 ? "/schedule?filter=unstaffed" : "/schedule"}
-        className="inline-block text-xs font-medium underline underline-offset-2 text-spark-secondary"
+        className="dash-btn-text inline-block text-xs font-medium underline underline-offset-2 text-spark-secondary"
       >
         {unstaffed > 0
           ? `Staff ${unstaffed.toLocaleString("en-US")} open ${unstaffed === 1 ? "shift" : "shifts"}`

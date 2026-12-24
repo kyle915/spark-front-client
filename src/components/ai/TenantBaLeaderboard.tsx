@@ -132,7 +132,7 @@ const VsBannerAvgPill: React.FC<{
       data-testid="ba-vs-banner-pill"
       data-direction={isPositive ? "up" : isNegative ? "down" : "flat"}
       title={BANNER_BENCHMARK_TOOLTIP}
-      className="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num whitespace-nowrap"
+      className="inline-flex items-center justify-center rounded-md px-2 py-0.5 text-xs font-semibold tab-num whitespace-nowrap"
       style={
         isPositive
           ? {
@@ -176,7 +176,7 @@ const ReliabilityPill: React.FC<{
   return (
     <span
       data-testid="ba-reliability-pill"
-      className="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num whitespace-nowrap"
+      className="inline-flex items-center justify-center rounded-md px-2 py-0.5 text-xs font-semibold tab-num whitespace-nowrap"
       style={
         high
           ? {
@@ -284,7 +284,7 @@ export const TenantBaLeaderboardView: React.FC<{
   const overflow = sortedItems.length - VISIBLE_LIMIT;
 
   return (
-    <div className="spark-card p-6 lg:p-8" style={{ borderRadius: 22 }}>
+    <div className="spark-card p-6 lg:p-8" style={{ borderRadius: "var(--spark-radius-control)" }}>
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div>
           <h2
@@ -303,11 +303,11 @@ export const TenantBaLeaderboardView: React.FC<{
         {items.length > 0 && (
           <p
             className="mono text-xs m-0"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            BA LEADERBOARD
-            {rangeLabel ? ` · ${rangeLabel.toUpperCase()}` : ""}
-            {showReach ? " · BY REACH" : " · BY RATING"}
+            BA leaderboard
+            {rangeLabel ? ` · ${rangeLabel}` : ""}
+            {showReach ? " · By reach" : " · By rating"}
           </p>
         )}
       </div>
@@ -412,7 +412,7 @@ export const TenantBaLeaderboardView: React.FC<{
                         </p>
                         <p
                           className="mono text-xs m-0 mt-0.5 truncate"
-                          style={{ color: "var(--spark-text-meta)", letterSpacing: "0.02em" }}
+                          style={{ color: "var(--spark-text-meta)" }}
                         >
                           <span className="tab-num">{entry.shiftsWorked}</span>
                           {entry.shiftsWorked === 1 ? " shift" : " shifts"}
@@ -479,7 +479,7 @@ export const TenantBaLeaderboardView: React.FC<{
                 type="button"
                 onClick={() => setShowAll((v) => !v)}
                 className="mono text-xs bg-transparent border-0 p-0 cursor-pointer hover:underline"
-                style={{ letterSpacing: "0.06em", color: "var(--spark-text-meta)" }}
+                style={{ color: "var(--spark-text-meta)" }}
               >
                 {showAll ? "Show top 10" : `+${overflow} more`}
               </button>

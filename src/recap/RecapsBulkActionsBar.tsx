@@ -363,7 +363,7 @@ export default function RecapsBulkActionsBar({
           phase={approvePhase}
           onClick={onApproveSelected}
           disabled={isBulkApproving}
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold disabled:opacity-40 cursor-pointer"
+          className="px-3.5 py-1.5 rounded-md text-xs font-semibold disabled:opacity-40 cursor-pointer"
           style={limeBtn}
           pendingLabel="Approving…"
           successLabel="Approved"
@@ -435,7 +435,7 @@ export default function RecapsBulkActionsBar({
       )}
       {!isClient && (
         <label
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer select-none"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs cursor-pointer select-none"
           style={{
             border: "1px solid var(--spark-border)",
             color: includeInternalPdfNotes
@@ -464,7 +464,7 @@ export default function RecapsBulkActionsBar({
           selectedIds.size === 0 ||
           selectedIds.size > CAMPAIGN_REPORT_MAX
         }
-        className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-40"
+        className="px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer disabled:opacity-40"
         style={limeBtn}
         title={
           selectedIds.size > CAMPAIGN_REPORT_MAX

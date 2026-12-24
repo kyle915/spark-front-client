@@ -60,8 +60,8 @@ export function computeRunwayBarMeta(
     pct,
     tone: "healthy",
     label,
-    fillCss: "var(--spark-ok-ink, #2b4c08)",
-    textCss: "var(--spark-ok-ink, #2b4c08)",
+    fillCss: "var(--spark-ok-ink, #17683e)",
+    textCss: "var(--spark-ok-ink, #17683e)",
   };
 }
 

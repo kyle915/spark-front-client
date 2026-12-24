@@ -7,20 +7,17 @@ import { ProgramProofTriptych } from "@/public/program/PublicProgram";
 import { StoreProofTriptych } from "@/public/store/PublicStoreDossier";
 import { PublicPhotoAlbumHeroSpread } from "@/public/photos/PublicPhotoAlbum";
 import { CaseDropCardView } from "@/public/drops/PublicCaseDrop";
-import { ExpressConfirmationChannelSpot } from "@/public/form/SparkPublicExpressForm";
 import { BaVerifiedCredentialCard } from "@/public/training/TrainingHub";
 import { trainingHubTheme } from "@/public/training/trainingHubTheme";
 import {
-  PLAN_CHANNELS,
   PLAN_CHANNEL_ORDER,
-  channelIllustrationForActivationType,
-  channelIllustrationForKey,
+  classifyRequestChannelClient,
 } from "@/plans/planChannels";
 
 const ROOT = resolve(__dirname, "..");
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), "utf8");
 
-describe("Wave 15 Item #9 — Public Parity, Channel Miniatures, BA Credential & Empty States", () => {
+describe("Wave 15 Item #9 — Public Parity, Channels, BA Credential & Empty States", () => {
   it("1. flattens legacy double-bezel wrappers on PublicProgram, PublicStoreDossier, and BuyerNextStepCard", () => {
     for (const rel of [
       "src/public/program/PublicProgram.tsx",
@@ -193,7 +190,7 @@ describe("Wave 15 Item #9 — Public Parity, Channel Miniatures, BA Credential &
     expect(dropSrc).toContain("<PublicDeadLink");
     expect(dropSrc).toContain("skeleton-block");
     expect(dropSrc).not.toContain("Loading delivery card…");
-    expect(dropSrc).toContain('kind="channel-field"');
+    expect(dropSrc).not.toContain("SparkIllustration");
 
     const dropHtml = renderToStaticMarkup(
       <CaseDropCardView
@@ -223,8 +220,8 @@ describe("Wave 15 Item #9 — Public Parity, Channel Miniatures, BA Credential &
         onConfirm={() => {}}
       />,
     );
-    expect(dropHtml).toContain('data-spark-illustration="channel-field"');
-    expect(dropHtml).toContain("/illustrations/channel-field.webp");
+    // No illustrations on the delivery page
+    expect(dropHtml).not.toContain("data-spark-illustration");
 
     const approveSrc = read("src/public/approve/PublicApprove.tsx");
     expect(approveSrc).toContain("PublicDeadLink");
@@ -232,56 +229,21 @@ describe("Wave 15 Item #9 — Public Parity, Channel Miniatures, BA Credential &
     expect(approveSrc).toContain("skeleton-block");
   });
 
-  it("4. maps all 4 activation channel miniatures cleanly across planChannels, PlansList, PlanDetail, FieldMarketing, and SparkPublicExpressForm", () => {
+  it("4. sorts activation types into the 4 channels, with no illustrations on PlansList, PlanDetail, FieldMarketing or SparkPublicExpressForm", () => {
     expect(PLAN_CHANNEL_ORDER).toEqual([
       "retail",
       "event_activation",
       "field_sampling",
       "product_seeding",
     ]);
-    expect(channelIllustrationForKey("retail")).toBe("channel-retail");
-    expect(channelIllustrationForKey("event_activation")).toBe("channel-event");
-    expect(channelIllustrationForKey("field_sampling")).toBe("channel-field");
-    expect(channelIllustrationForKey("product_seeding")).toBe("channel-seeding");
-    for (const key of PLAN_CHANNEL_ORDER) {
-      expect(PLAN_CHANNELS[key].illustration).toBe(channelIllustrationForKey(key));
-    }
-
-    expect(channelIllustrationForActivationType("In-Store Tasting")).toBe("channel-retail");
-    expect(channelIllustrationForActivationType("Festival / On-Premise")).toBe("channel-event");
-    expect(channelIllustrationForActivationType("Trade Show Booth")).toBe("channel-event");
-    expect(channelIllustrationForActivationType("Field Marketing Merchandising")).toBe("channel-field");
-    expect(channelIllustrationForActivationType("Street Team Guerilla")).toBe("channel-field");
-    expect(channelIllustrationForActivationType("Influencer Gifting & Seeding")).toBe("channel-seeding");
-    expect(channelIllustrationForActivationType("Wholesale Case Drop")).toBe("channel-seeding");
-    expect(channelIllustrationForActivationType(null, null)).toBe("channel-retail");
-
-    // Express form confirmation miniature rendering + fallback
-    expect(
-      renderToStaticMarkup(
-        <ExpressConfirmationChannelSpot requestTypeName="Retail Sampling" />,
-      ),
-    ).toContain('data-spark-illustration="channel-retail"');
-    expect(
-      renderToStaticMarkup(
-        <ExpressConfirmationChannelSpot requestTypeName="Event Activation" />,
-      ),
-    ).toContain('data-spark-illustration="channel-event"');
-    expect(
-      renderToStaticMarkup(
-        <ExpressConfirmationChannelSpot requestTypeName="Field Sampling" />,
-      ),
-    ).toContain('data-spark-illustration="channel-field"');
-    expect(
-      renderToStaticMarkup(
-        <ExpressConfirmationChannelSpot requestTypeName="Product Seeding" />,
-      ),
-    ).toContain('data-spark-illustration="channel-seeding"');
-    expect(
-      renderToStaticMarkup(
-        <ExpressConfirmationChannelSpot requestTypeName="" />,
-      ),
-    ).toContain('data-spark-illustration="channel-retail"');
+    expect(classifyRequestChannelClient("In-Store Tasting")).toBe("retail");
+    expect(classifyRequestChannelClient("Festival / On-Premise")).toBe("event_activation");
+    expect(classifyRequestChannelClient("Trade Show Booth")).toBe("event_activation");
+    expect(classifyRequestChannelClient("Field Marketing Merchandising")).toBe("field_sampling");
+    expect(classifyRequestChannelClient("Street Team Guerilla")).toBe("field_sampling");
+    expect(classifyRequestChannelClient("Influencer Gifting & Seeding")).toBe("product_seeding");
+    expect(classifyRequestChannelClient("Wholesale Case Drop")).toBe("product_seeding");
+    expect(classifyRequestChannelClient(null, null)).toBe("retail");
 
     const plansListSrc = read("src/plans/PlansList.tsx");
     expect(plansListSrc).not.toContain("SparkIllustration");
@@ -292,15 +254,11 @@ describe("Wave 15 Item #9 — Public Parity, Channel Miniatures, BA Credential &
     expect(planDetailSrc).toContain("SparkEmptyState");
 
     const fieldSrc = read("src/field/FieldMarketing.tsx");
-    expect(fieldSrc).toContain("SparkIllustration");
+    expect(fieldSrc).not.toContain("SparkIllustration");
     expect(fieldSrc).toContain("SparkEmptyState");
-    expect(fieldSrc).toContain('"channel-field"');
-    expect(fieldSrc).toContain('"channel-event"');
-    expect(fieldSrc).toContain('"channel-seeding"');
 
     const expressSrc = read("src/public/form/SparkPublicExpressForm.tsx");
-    expect(expressSrc).toContain("SparkIllustration");
-    expect(expressSrc).toContain("ExpressConfirmationChannelSpot");
+    expect(expressSrc).not.toContain("SparkIllustration");
   });
 
   it("5. renders screenshot-ready BA Verified Credential Card with ba-certified seal and skeleton-block on TrainingHub", () => {

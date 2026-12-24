@@ -143,7 +143,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
                   ) : null}
                   {sig.stockoutRisk ? (
                     <span
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
+                      className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold"
                       style={{
                         color: "var(--spark-flag-ink)",
                         background: "rgba(239, 90, 42, 0.1)",
@@ -155,7 +155,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
                   ) : null}
                   {sig.reorderOpportunity ? (
                     <span
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
+                      className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold"
                       style={{
                         color: "var(--spark-text)",
                         background: "rgba(var(--spark-ink-rgb), 0.06)",
@@ -167,7 +167,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
                   ) : null}
                   {sig.managerContact ? (
                     <span
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs"
+                      className="inline-flex items-center rounded-md px-2 py-0.5 text-xs"
                       style={{
                         color: "var(--spark-text-secondary)",
                         border: "1px solid var(--spark-border)",
@@ -213,7 +213,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
                 })()}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
                 <a
                   href={buildStoreSignalMailto(sig, brandName)}
                   className="spark-btn-ghost inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors no-underline hover:bg-[var(--spark-surface-2)]"

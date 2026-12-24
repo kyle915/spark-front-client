@@ -60,18 +60,18 @@ export function trainingHubTheme(
   }
   return {
     isLiquidDeath: false,
-    displayFont: "'Space Grotesk', 'Helvetica Neue', Arial, sans-serif",
-    bg: "#f6f6f2",
-    text: "#14160f",
-    accent: "#14160f",
-    secondary: "rgba(20, 22, 15, 0.78)",
-    muted: "rgba(20, 22, 15, 0.58)",
+    displayFont: "'Geist', 'Geist Fallback', 'Helvetica Neue', Arial, sans-serif",
+    bg: "#ffffff",
+    text: "#171a1c",
+    accent: "#171a1c",
+    secondary: "rgba(23, 26, 28, 0.78)",
+    muted: "rgba(23, 26, 28, 0.58)",
     cardBg: "#ffffff",
-    cardBorder: "#dcddd5",
-    description: "rgba(20, 22, 15, 0.76)",
-    buttonBg: "#14160f",
+    cardBorder: "#d5d9da",
+    description: "rgba(23, 26, 28, 0.76)",
+    buttonBg: "#171a1c",
     buttonColor: "#ffffff",
-    videoButtonBg: "#14160f",
+    videoButtonBg: "#171a1c",
   };
 }
 

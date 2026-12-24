@@ -139,7 +139,6 @@ export default function ChartCard({
   return (
     <div
       className={cn("spark-card p-5 w-full", className)}
-      style={{ borderRadius: 20 }}
     >
       <div
         className={cn(

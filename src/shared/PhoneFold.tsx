@@ -110,7 +110,7 @@ export const PhoneFold: React.FC<PhoneFoldProps> = ({
       ref={root}
       id={id}
       data-phone-fold={folds ? (open ? "open" : "folded") : ""}
-      className={`phone-fold ${className}`.trim()}
+      className={`phone-fold ${folds ? "is-row" : ""} ${className}`.trim()}
       {...rest}
     >
       {folds ? (

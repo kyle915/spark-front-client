@@ -10,14 +10,12 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { useSearchParams } from "react-router";
 import {
   ArrowDownUp,
-  Award,
   Bookmark,
   Check,
   Copy,
   Download,
   MessageSquare,
   MessageSquareQuote,
-  Palette,
   Presentation,
   Search,
   Store,
@@ -172,15 +170,14 @@ const ScorecardSkeleton: React.FC = () => (
 
 const LeaderPill: React.FC = () => (
   <span
-    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-semibold shrink-0"
+    className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold shrink-0"
     style={{
       background: "var(--spark-ok-bg)",
       color: "var(--spark-ok-ink)",
       border: "1px solid var(--spark-ok-border)",
     }}
   >
-    <Award size={11} strokeWidth={2.2} aria-hidden="true" />
-    <span>Leader</span>
+    Leader
   </span>
 );
 
@@ -351,7 +348,7 @@ export const SkuComparisonMatrix: React.FC<{
                 background: "var(--spark-surface)",
               }}
             >
-              Units / Demo
+              Units / demo
             </th>
             {items.map((sku) => {
               const isLeader = winners.unitsPerDemoMaxId === sku.productId;
@@ -362,10 +359,9 @@ export const SkuComparisonMatrix: React.FC<{
                   style={{
                     borderLeft:
                       "1px solid var(--spark-hairline, var(--spark-border))",
-                    ...(isLeader ? { background: "var(--spark-ok-bg)" } : {}),
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-x-2 gap-y-1 flex-wrap">
                     <span
                       className="text-base font-bold"
                       style={{
@@ -488,7 +484,7 @@ export const SkuComparisonMatrix: React.FC<{
                   background: "var(--spark-surface)",
                 }}
               >
-                First-Time Buyer %
+                First-time buyer %
               </th>
               {items.map((sku) => {
                 const isLeader = winners.firstTimeMaxId === sku.productId;
@@ -509,7 +505,7 @@ export const SkuComparisonMatrix: React.FC<{
                         "1px solid var(--spark-hairline, var(--spark-border))",
                     }}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-x-2 gap-y-1 flex-wrap">
                       <span
                         className={`text-base font-bold ${tint ? "inline-flex items-center px-1.5 py-0.5 rounded-md" : ""}`.trim()}
                         style={{
@@ -574,7 +570,7 @@ export const SkuComparisonMatrix: React.FC<{
                 background: "var(--spark-surface)",
               }}
             >
-              Units Sold
+              Units sold
             </th>
             {items.map((sku) => {
               const isLeader = winners.unitsSoldMaxId === sku.productId;
@@ -680,7 +676,7 @@ export const SkuComparisonMatrix: React.FC<{
             >
               <span className="inline-flex items-center gap-1.5">
                 <Store size={13} strokeWidth={1.85} aria-hidden="true" />
-                <span>Top Retailers</span>
+                <span>Top retailers</span>
               </span>
             </th>
             {items.map((sku) => (
@@ -748,7 +744,7 @@ export const SkuComparisonMatrix: React.FC<{
                   strokeWidth={1.85}
                   aria-hidden="true"
                 />
-                <span>Shopper Feedback</span>
+                <span>Shopper feedback</span>
               </span>
             </th>
             {items.map((sku) => (
@@ -822,7 +818,7 @@ export const SkuComparisonMatrix: React.FC<{
 
 /**
  * Pure presentation component for the All SKUs sortable table with single-hue
- * rate cell tints (`Values & colors` toggle), inline volume micro-bars under
+ * rate cell tints (`Shade by value`, off to begin with), inline volume micro-bars under
  * Samples & Sold, and a sticky `Total / Avg` footer row.
  */
 export const SkuScorecardTable: React.FC<{
@@ -996,24 +992,10 @@ export const SkuScorecardTable: React.FC<{
             type="button"
             aria-pressed={showRateColors}
             onClick={onToggleRateColors}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition"
-            style={
-              showRateColors
-                ? {
-                    background: "var(--spark-ok-bg)",
-                    color: "var(--spark-ok-ink)",
-                    border: "1px solid var(--spark-ok-border)",
-                  }
-                : {
-                    background: "var(--spark-surface)",
-                    color: "var(--spark-text-secondary)",
-                    border: "1px solid var(--spark-border)",
-                  }
-            }
-            title="Toggle single-hue magnitude tinting on rate columns"
+            className="spark-shade-switch"
+            title="Shade every rate in the table by how high it is"
           >
-            <Palette size={12.5} strokeWidth={1.9} aria-hidden="true" />
-            <span>{showRateColors ? "Values & colors" : "Values only"}</span>
+            Shade by value
           </button>
           <span
             className="text-xs"
@@ -1027,21 +1009,17 @@ export const SkuScorecardTable: React.FC<{
       {keyTakeaways ? (
         <div
           data-testid="sku-scorecard-key-takeaways"
-          className="rounded-xl p-3.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs tab-num"
-          style={{
-            background: "var(--spark-surface-2)",
-            border: "1px solid var(--spark-border)",
-          }}
+          className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-4 text-xs tab-num"
         >
           <div className="min-w-0">
             <p
-              className="text-xs font-semibold uppercase tracking-wider m-0"
+              className="text-xs font-medium m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              Top-Converting SKU
+              Top-converting SKU
             </p>
             <p
-              className="text-xs font-bold m-0 mt-1 truncate"
+              className="text-base font-semibold m-0 mt-1 truncate"
               style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
               title={keyTakeaways.topConverter?.productName}
             >
@@ -1070,13 +1048,13 @@ export const SkuScorecardTable: React.FC<{
 
           <div className="min-w-0">
             <p
-              className="text-xs font-semibold uppercase tracking-wider m-0"
+              className="text-xs font-medium m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              Top Volume Driver
+              Top volume driver
             </p>
             <p
-              className="text-xs font-bold m-0 mt-1 truncate"
+              className="text-base font-semibold m-0 mt-1 truncate"
               style={{ color: "var(--spark-text)" }}
               title={keyTakeaways.topVolume?.productName}
             >
@@ -1096,13 +1074,13 @@ export const SkuScorecardTable: React.FC<{
 
           <div className="min-w-0">
             <p
-              className="text-xs font-semibold uppercase tracking-wider m-0"
+              className="text-xs font-medium m-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              Biggest Period Mover
+              Biggest change in these dates
             </p>
             <p
-              className="text-xs font-bold m-0 mt-1 truncate"
+              className="text-base font-semibold m-0 mt-1 truncate"
               style={{ color: "var(--spark-text)" }}
               title={keyTakeaways.moverHeadline}
             >
@@ -1247,7 +1225,7 @@ export const SkuScorecardTable: React.FC<{
                       type="button"
                       aria-pressed={inDeck}
                       onClick={() => onToggleSku(item.productId)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold shrink-0 cursor-pointer transition"
                       style={
                         inDeck
                           ? {
@@ -1286,7 +1264,7 @@ export const SkuScorecardTable: React.FC<{
                         className="text-xs m-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
-                        Units / Demo
+                        Units / demo
                       </p>
                       <p
                         className="text-sm font-bold m-0 mt-0.5"
@@ -1342,7 +1320,7 @@ export const SkuScorecardTable: React.FC<{
                         className="text-xs m-0"
                         style={{ color: "var(--spark-text-meta)" }}
                       >
-                        Units Sold
+                        Units sold
                       </p>
                       <div className="flex items-baseline gap-1.5 mt-0.5">
                         <span
@@ -1475,7 +1453,7 @@ export const SkuScorecardTable: React.FC<{
                     ? [
                         {
                           key: "firstTimePct",
-                          label: "First-Time",
+                          label: "First-time",
                           align: "right",
                         } as const,
                       ]
@@ -1525,10 +1503,10 @@ export const SkuScorecardTable: React.FC<{
                 );
               })}
               <th className="px-2.5 lg:px-3 py-2.5 font-semibold whitespace-nowrap">
-                Top Retailer
+                Top retailer
               </th>
               <th className="pl-2.5 lg:pl-3 pr-4 py-2.5 font-semibold whitespace-nowrap">
-                Top Theme
+                Top theme
               </th>
             </tr>
           </thead>
@@ -1617,7 +1595,7 @@ export const SkuScorecardTable: React.FC<{
                     <TableHairlineMeter
                       pct={samplesBarPct}
                       name="samples"
-                      align="right"
+                      align="left"
                       className="ml-auto max-w-[84px]"
                     />
                   </td>
@@ -1634,7 +1612,7 @@ export const SkuScorecardTable: React.FC<{
                       pct={soldBarPct}
                       name="units-sold"
                       tone="ok"
-                      align="right"
+                      align="left"
                       className="ml-auto max-w-[84px]"
                     />
                     {item.weeklyTrend && item.weeklyTrend.length >= 2 && !soldNotByProduct(item) ? (
@@ -1670,7 +1648,7 @@ export const SkuScorecardTable: React.FC<{
                         pct={item.conversionPct}
                         name="conversion"
                         tone={showRateColors && !lowSample ? "ok" : "default"}
-                        align="right"
+                        align="left"
                         className="ml-auto max-w-[84px]"
                       />
                     ) : null}
@@ -1721,7 +1699,7 @@ export const SkuScorecardTable: React.FC<{
                           pct={item.firstTimePct}
                           name="first-time"
                           tone={showRateColors && !lowSample ? "ok" : "default"}
-                          align="right"
+                          align="left"
                           className="ml-auto max-w-[84px]"
                         />
                       ) : null}
@@ -1907,7 +1885,7 @@ const SkuScorecardBody: React.FC<{
   const [sortKey, setSortKey] = useState<SkuSortKey>("unitsSold");
   const [sortDir, setSortDir] = useState<SkuSortDir>("desc");
   const [skuSearch, setSkuSearch] = useState(initialSkuParam);
-  const [showRateColors, setShowRateColors] = useState(true);
+  const [showRateColors, setShowRateColors] = useState(false);
   const [briefCopied, setBriefCopied] = useState(false);
   const showAlert = useAlertStore((s) => s.showAlert);
 
@@ -2043,7 +2021,7 @@ const SkuScorecardBody: React.FC<{
 
   return (
     <div
-      className="space-y-6 transition-opacity duration-150"
+      className="space-y-8 transition-opacity duration-150"
       style={{ opacity: isPending ? 0.65 : 1 }}
       aria-busy={isPending ? "true" : undefined}
     >
@@ -2056,13 +2034,13 @@ const SkuScorecardBody: React.FC<{
           </p>
         </div>
         <div className="spark-card p-4">
-          <p className="label-mini">Demos Logged</p>
+          <p className="label-mini">Demos logged</p>
           <p className="text-2xl font-bold tab-num mt-1">
             <CountReel value={scorecard.totalDemos} />
           </p>
         </div>
         <div className="spark-card p-4">
-          <p className="label-mini">Samples Handed Out</p>
+          <p className="label-mini">Samples handed out</p>
           <p className="text-2xl font-bold tab-num mt-1">
             <CountReel value={scorecard.totalSamples} />
           </p>
@@ -2070,8 +2048,8 @@ const SkuScorecardBody: React.FC<{
         <div className="spark-card p-4">
           <p className="label-mini">
             {scorecard.unattributedUnitsSold > 0
-              ? "SKU-Attributed Sold"
-              : "Units Sold"}
+              ? "Sold, by SKU"
+              : "Units sold"}
           </p>
           <p className="text-2xl font-bold tab-num mt-1">
             <CountReel value={scorecard.totalUnitsSold} />
@@ -2115,7 +2093,7 @@ const SkuScorecardBody: React.FC<{
         />
       ) : (
         <>
-          {/* Side-by-Side Comparison Deck */}
+          {/* Side-by-side Comparison Deck */}
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -2147,7 +2125,7 @@ const SkuScorecardBody: React.FC<{
                       ) : (
                         <>
                           <Copy size={12} strokeWidth={1.75} />
-                          Copy Line-Review Brief
+                          Copy line-review brief
                         </>
                       )}
                     </button>
@@ -2181,7 +2159,7 @@ const SkuScorecardBody: React.FC<{
                       aria-pressed={selected}
                       onClick={() => handleToggleSku(item.productId)}
                       title={item.productName}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer max-w-[14rem]"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer max-w-[14rem]"
                       style={
                         selected
                           ? {
@@ -2316,7 +2294,7 @@ export default function SkuScorecardPage() {
 
   return (
     <Layout>
-      <div className="space-y-6 w-full max-w-[1600px] spark-scale">
+      <div className="spark-dash spark-scale">
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         {tenantId ? (
           <>
@@ -2351,7 +2329,7 @@ export default function SkuScorecardPage() {
                     data-testid="toggle-saved-views-btn"
                     aria-expanded={savedViewsOpen}
                     onClick={() => setSavedViewsOpen((v) => !v)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition whitespace-nowrap"
                     style={
                       savedViewsOpen
                         ? {

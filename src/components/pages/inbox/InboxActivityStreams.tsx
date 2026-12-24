@@ -243,14 +243,14 @@ export const RecentActivityStream: React.FC<{
           <button
             type="button"
             onClick={() => setFilterMode("all")}
-            className={`pill-btn !py-1 !px-2.5 !text-xs ${filterMode === "all" ? "on" : ""}`}
+            className={`pill-btn !text-xs ${filterMode === "all" ? "on" : ""}`}
           >
             All activity ({rows.length})
           </button>
           <button
             type="button"
             onClick={() => setFilterMode("unread")}
-            className={`pill-btn !py-1 !px-2.5 !text-xs ${filterMode === "unread" ? "on" : ""}`}
+            className={`pill-btn !text-xs ${filterMode === "unread" ? "on" : ""}`}
           >
             Unread ({unreadCount})
           </button>
@@ -668,7 +668,7 @@ export const ClientFeedbackStream: React.FC<{
               key={id}
               type="button"
               onClick={() => setFilter(id)}
-              className={`pill-btn !py-1 !px-2.5 !text-xs ${filter === id ? "on" : ""}`}
+              className={`pill-btn !text-xs ${filter === id ? "on" : ""}`}
             >
               {label}
             </button>
@@ -771,7 +771,7 @@ export const ClientFeedbackStream: React.FC<{
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold"
                           style={
                             isResolved
                               ? {
@@ -869,7 +869,7 @@ export const ClientFeedbackStream: React.FC<{
                                 key={preset}
                                 type="button"
                                 onClick={() => setNoteDraft(preset)}
-                                className="px-2.5 py-1 rounded-full text-xs cursor-pointer"
+                                className="px-2.5 py-1 rounded-md text-xs cursor-pointer"
                                 style={{
                                   background: "rgba(var(--spark-ink-rgb), 0.05)",
                                   border: "1px solid var(--spark-border)",

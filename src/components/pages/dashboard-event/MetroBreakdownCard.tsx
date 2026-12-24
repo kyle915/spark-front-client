@@ -156,7 +156,7 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId, startDate, endDate }) =
               className="text-xs"
               style={{
                 padding: "6px 8px",
-                borderRadius: 8,
+                borderRadius: "var(--spark-radius-control)",
                 background: "rgba(var(--spark-ink-rgb),0.04)",
                 border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                 color: "var(--spark-text)",
@@ -177,7 +177,7 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId, startDate, endDate }) =
             className="text-xs"
             style={{
               padding: "6px 8px",
-              borderRadius: 8,
+              borderRadius: "var(--spark-radius-control)",
               background: "rgba(var(--spark-ink-rgb),0.04)",
               border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
               color: "var(--spark-text)",
@@ -203,7 +203,7 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId, startDate, endDate }) =
         <ScrollTable>
           <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
             <thead>
-              <tr style={{ borderBottom: "1px solid var(--spark-border, #1f2418)" }}>
+              <tr style={{ borderBottom: "1px solid var(--spark-border, #24292b)" }}>
                 <th
                   className="text-left py-2 pr-3 font-normal text-spark-meta"
                 >

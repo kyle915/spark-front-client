@@ -61,7 +61,7 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
       role="status"
       aria-live="polite"
       data-chart-hover-card="true"
-      className={`pointer-events-none rounded-[10px] px-3 py-2 tab-num absolute z-20 max-sm:bottom-full max-sm:inset-x-0 max-sm:mb-1 sm:top-1 sm:min-w-[210px] sm:max-w-[300px] sm:left-[var(--spark-hover-left)] sm:[transform:translateX(var(--spark-hover-tx))] ${className}`.trim()}
+      className={`pointer-events-none rounded-md px-3 py-2 tab-num absolute z-20 max-sm:bottom-full max-sm:inset-x-0 max-sm:mb-1 sm:top-1 sm:min-w-[210px] sm:max-w-[300px] sm:left-[var(--spark-hover-left)] sm:[transform:translateX(var(--spark-hover-tx))] ${className}`.trim()}
       style={
         {
           "--spark-hover-left": `${clampedX}%`,
@@ -86,7 +86,7 @@ export const ChartHoverCard: React.FC<ChartHoverCardProps> = ({
         </span>
         {data.isProvisional ? (
           <span
-            className="inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap shrink-0"
+            className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap shrink-0"
             style={{
               background: "var(--spark-surface-2)",
               color: "var(--spark-text-secondary)",

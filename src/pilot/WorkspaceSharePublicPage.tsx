@@ -103,7 +103,7 @@ export const WorkspaceSharePublicPage: React.FC = () => {
                   <div
                     key={idx}
                     className="skeleton-block"
-                    style={{ height: 82, borderRadius: 10 }}
+                    style={{ height: 82, borderRadius: "var(--spark-radius-control)" }}
                   />
                 ))}
               </div>
@@ -161,15 +161,15 @@ export const WorkspaceSharePublicPage: React.FC = () => {
               className="pb-5 space-y-2"
               style={{ borderBottom: "1px solid var(--spark-border)" }}
             >
-              <p className="spark-section-kicker m-0">
-                Approved field activation recap
-              </p>
               <h1
                 className="editorial-serif text-3xl sm:text-4xl font-semibold tracking-tight m-0"
                 style={{ color: "var(--spark-text)" }}
               >
                 {visit?.storeLabel || data.brandName || "Field Activation"}
               </h1>
+              <p className="spark-section-kicker m-0 mt-1">
+                Approved field activation recap
+              </p>
               <p
                 className="text-xs tab-num m-0"
                 style={{ color: "var(--spark-text-secondary)" }}

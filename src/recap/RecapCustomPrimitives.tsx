@@ -14,12 +14,12 @@ const dangerBtn: React.CSSProperties = {
   color: "var(--spark-orange)",
   border: "1px solid rgba(239,90,42,0.4)",
 };
-const muted: React.CSSProperties = { color: "var(--recap-muted, #5c6154)" };
-const faint: React.CSSProperties = { color: "var(--recap-faint, #7a7f70)" };
-const lime: React.CSSProperties = { color: "var(--recap-heading, #3f5c12)" };
+const muted: React.CSSProperties = { color: "var(--recap-muted, #5b6469)" };
+const faint: React.CSSProperties = { color: "var(--recap-faint, #6b7479)" };
+const lime: React.CSSProperties = { color: "var(--recap-heading, #171a1c)" };
 const inset: React.CSSProperties = {
   border: "1px solid var(--recap-border, var(--spark-border))",
-  background: "rgba(20, 22, 15, 0.03)",
+  background: "rgba(23, 26, 28, 0.03)",
 };
 
 export const KpiCardContainer = ({
@@ -36,7 +36,7 @@ export const KpiCardContainer = ({
   <div className={`spark-card p-6 ${className ?? ""}`}>
     <p
       className="text-sm font-semibold mb-4 flex items-center gap-2"
-      style={{ color: "var(--recap-heading, #3f5c12)" }}
+      style={{ color: "var(--recap-heading, #171a1c)" }}
     >
       {icon}
       {formatRecapFieldLabel(title)}
@@ -295,7 +295,7 @@ export const ProductSamplesEditor = ({
                   />
                 ) : (
                   <span
-                    className="text-xs font-bold tracking-wider"
+                    className="text-xs font-bold"
                     style={faint}
                   >
                     SKU
@@ -339,7 +339,7 @@ export const ProductSamplesEditor = ({
                   ) : null}
                   {p.productTypeName ? (
                     <p
-                      className="text-xs uppercase tracking-wider truncate m-0"
+                      className="text-xs truncate m-0"
                       style={muted}
                     >
                       {p.productTypeName}
@@ -362,8 +362,8 @@ export const ProductSamplesEditor = ({
           );
         })}
       </div>
-      <p className="mono text-xs mt-3" style={{ ...lime, letterSpacing: "0.14em" }}>
-        {totalUnits} UNIT{totalUnits === 1 ? "" : "S"} SAMPLED
+      <p className="mono text-xs mt-3" style={{ ...lime }}>
+        {totalUnits} unit{totalUnits === 1 ? "" : "s"} sampled
       </p>
     </>
   );

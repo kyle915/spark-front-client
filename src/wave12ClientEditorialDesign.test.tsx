@@ -93,12 +93,12 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
     expect(custom).toContain('className="text-xl font-bold tab-num"');
     expect(custom).toContain('className="font-bold tab-num"');
     expect(custom).toContain('className="checkbox checkbox-xs"');
-    expect(custom).toContain('accentColor: "var(--spark-orange)"');
+    expect(custom).toContain('accentColor: "var(--spark-text)"');
   });
 
-  it("3. RecapPhotoReusePanel uses Spark tokens & 12px radius, and RecapAiQaCard flattens nested boxes into hairline sections", () => {
+  it("3. RecapPhotoReusePanel uses Spark tokens & the control radius, and RecapAiQaCard flattens nested boxes into hairline sections", () => {
     const reuseSrc = read("src/recap/RecapPhotoReusePanel.tsx");
-    expect(reuseSrc).toContain("borderRadius: 12");
+    expect(reuseSrc).toContain('borderRadius: "var(--spark-radius-control)"');
     expect(reuseSrc).not.toContain("borderRadius: 18");
     expect(reuseSrc).toContain("var(--spark-surface)");
     expect(reuseSrc).toContain("var(--spark-text)");
@@ -112,7 +112,7 @@ describe("Wave 12 — Track 2 Client-Facing Editorial Polish & Visual Hierarchy"
     );
     expect(reuseHtml).toContain("Photo reuse");
     expect(reuseHtml).toContain("Check photos");
-    expect(reuseHtml).toContain("border-radius:12px");
+    expect(reuseHtml).toContain("border-radius:var(--spark-radius-control)");
 
     const aiQaSrc = read("src/recap/RecapAiQaCard.tsx");
     expect(aiQaSrc).not.toContain('className="rounded-lg p-2.5');

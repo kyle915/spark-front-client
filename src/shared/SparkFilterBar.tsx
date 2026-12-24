@@ -11,7 +11,8 @@ export function SparkFilterBar({
   trailing,
   className = "",
 }: {
-  label?: ReactNode;
+  /** Names the bar for a screen reader. Not drawn: the page title is above it. */
+  label?: string;
   search?: ReactNode;
   children?: ReactNode;
   trailing?: ReactNode;
@@ -21,9 +22,8 @@ export function SparkFilterBar({
     <div
       className={`spark-filter-bar ${className}`.trim()}
       role="toolbar"
-      aria-label={typeof label === "string" ? label : "Filters"}
+      aria-label={label ?? "Filters"}
     >
-      {label ? <span className="label-mini mr-1">{label}</span> : null}
       {search}
       {children}
       {trailing ? <span className="flex-1 min-w-[0.5rem]" /> : null}

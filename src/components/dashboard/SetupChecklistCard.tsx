@@ -79,7 +79,7 @@ const Body: React.FC<{ tenantId: string; attempt: number; onDismiss: () => void 
       <section
         aria-label="Workspace setup"
         data-testid="setup-checklist-compact-bar"
-        className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-full px-3.5 py-1.5 text-xs"
+        className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-md px-3.5 py-1.5 text-xs"
         style={{
           background: "var(--spark-surface)",
           border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -127,7 +127,7 @@ const Body: React.FC<{ tenantId: string; attempt: number; onDismiss: () => void 
             onClick={() => setExpanded(true)}
             aria-expanded={false}
             data-testid="setup-checklist-expand-btn"
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium cursor-pointer transition spark-row-hover"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium cursor-pointer transition spark-row-hover"
             style={{
               color: "var(--spark-text-secondary)",
               background: "transparent",
@@ -188,19 +188,14 @@ const Body: React.FC<{ tenantId: string; attempt: number; onDismiss: () => void 
         </div>
       </div>
       <div
-        className="h-1 rounded-full mb-4 overflow-hidden"
-        style={{ background: "var(--spark-border)" }}
+        className="spark-bar mb-4"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.done}
       >
         <div
-          className="h-full rounded-full"
-          style={{
-            width: `${(progress.done / progress.total) * 100}%`,
-            background: "var(--spark-text)",
-          }}
+          style={{ width: `${(progress.done / progress.total) * 100}%` }}
         />
       </div>
       <ol className="space-y-3">

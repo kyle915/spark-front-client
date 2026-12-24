@@ -570,7 +570,7 @@ describe("Google Maps components with mocked @vis.gl/react-google-maps", () => {
     ]);
     expect(captured.mapCalls[0]?.gestureHandling).toBe("cooperative");
     expect(captured.mapCalls[0]?.scrollwheel).toBe(false);
-    expect(captured.mapCalls[0]?.backgroundColor).toBe("#f1f1ee");
+    expect(captured.mapCalls[0]?.backgroundColor).toBe("#f0f2f2");
   });
 
   it("renders ShiftReplayPanel without mapId, with attribution ID, styles, and SvgMarker pins", () => {

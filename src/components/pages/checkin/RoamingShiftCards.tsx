@@ -30,7 +30,7 @@ function MapAddressLink({
         color: "inherit",
         textDecoration: "underline",
         textUnderlineOffset: 3,
-        textDecorationColor: "rgba(28, 25, 23, 0.35)",
+        textDecorationColor: "rgba(23, 26, 28, 0.35)",
         ...style,
       }}
     >
@@ -225,7 +225,7 @@ export default function RoamingShiftCards({
           <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>
             Log your stop
           </p>
-          <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "4px 0 10px" }}>
+          <p style={{ color: "#434a4e", fontSize: 12, opacity: 1, margin: "4px 0 10px" }}>
             Where are you sampling? Tap this at each spot. We grab the
             location for you — the name is just so you recognise it later.
           </p>
@@ -260,10 +260,10 @@ export default function RoamingShiftCards({
             <div style={{ marginTop: 12 }}>
               <p
                 className="mono"
-                style={{ fontSize: 12, opacity: 0.5, margin: "0 0 6px", letterSpacing: "0.1em" }}
+                style={{ fontSize: 12, opacity: 0.5, margin: "0 0 6px" }}
               >
-                {stops.length + effectiveRoaming.pendingStops.length} STOP
-                {stops.length + effectiveRoaming.pendingStops.length === 1 ? "" : "S"} TODAY
+                {stops.length + effectiveRoaming.pendingStops.length} stop
+                {stops.length + effectiveRoaming.pendingStops.length === 1 ? "" : "s"} today
               </p>
               {stops.map((st, i) => (
                 <div
@@ -368,7 +368,7 @@ export default function RoamingShiftCards({
             </p>
           ) : null}
 
-          <p style={{ color: "#44403c", fontSize: 12, opacity: 1, marginTop: 8 }}>
+          <p style={{ color: "#434a4e", fontSize: 12, opacity: 1, marginTop: 8 }}>
             {effectiveRoaming.driveActive
               ? "Tap Stop when you park. We measure the driving distance between where you started and where you stopped."
               : "Tap Start before you pull away, Stop when you park. Log each leg separately."}

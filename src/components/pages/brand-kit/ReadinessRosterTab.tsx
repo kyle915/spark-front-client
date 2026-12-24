@@ -395,7 +395,7 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
           <table className="w-full text-xs sm:text-sm border-collapse min-w-[680px]">
             <thead>
               <tr
-                className="text-xs uppercase tracking-wider"
+                className="text-xs"
                 style={{
                   color: "var(--spark-text-meta)",
                   borderBottom: "1px solid var(--spark-border)",
@@ -414,7 +414,7 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
                   <button
                     type="button"
                     onClick={() => toggleSort("name")}
-                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                     style={{ color: "inherit" }}
                   >
                     Ambassador
@@ -440,7 +440,7 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
                   <button
                     type="button"
                     onClick={() => toggleSort("status")}
-                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                     style={{ color: "inherit" }}
                   >
                     Readiness
@@ -466,7 +466,7 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
                   <button
                     type="button"
                     onClick={() => toggleSort("nextShiftDate")}
-                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                     style={{ color: "inherit" }}
                   >
                     Next shift
@@ -492,7 +492,7 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
                   <button
                     type="button"
                     onClick={() => toggleSort("upcomingShiftCount")}
-                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                    className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold"
                     style={{ color: "inherit" }}
                   >
                     Shifts

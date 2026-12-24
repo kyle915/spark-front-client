@@ -52,7 +52,7 @@ const DecideMutation = graphql`
 export type StoreNumber = NonNullable<RecapStoreNumberQuery$data["recapStoreNumber"]>;
 type Action = "accept" | "dismiss" | "set";
 
-const muted: CSSProperties = { color: "var(--recap-muted, #5c6154)" };
+const muted: CSSProperties = { color: "var(--recap-muted, #5b6469)" };
 const quietButton = "px-3 py-2 rounded-lg text-sm";
 const outline: CSSProperties = { border: "1px solid var(--recap-border, var(--spark-border))" };
 const primary: CSSProperties = {

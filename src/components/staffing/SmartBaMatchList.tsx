@@ -132,12 +132,11 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 <span className="truncate">{m.name}</span>
                 {m.brandCertified ? (
                   <span
-                    className="mono text-xs shrink-0 uppercase"
+                    className="mono text-xs shrink-0"
                     style={{
-                      letterSpacing: "0.1em",
                       color: summaryColor,
                       border: `1px solid ${onOps ? "var(--spark-border)" : "rgba(20,83,45,0.25)"}`,
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       padding: "1px 6px",
                     }}
                   >
@@ -146,14 +145,13 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 ) : null}
                 {m.holdsBrandKit ? (
                   <span
-                    className="mono text-xs shrink-0 uppercase"
+                    className="mono text-xs shrink-0"
                     title={m.heldKitLabel || "Holds reusable demo kit for this brand"}
                     style={{
-                      letterSpacing: "0.1em",
                       color: onOps ? "var(--spark-ok-ink)" : FOREST,
                       background: onOps ? "var(--spark-ok-bg)" : "rgba(20,83,45,0.08)",
                       border: `1px solid ${onOps ? "var(--spark-ok-border)" : "rgba(20,83,45,0.28)"}`,
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       padding: "1px 6px",
                     }}
                   >
@@ -162,14 +160,13 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 ) : null}
                 {m.isComplianceReady === false && (m.readinessMissing?.length ?? 0) > 0 ? (
                   <span
-                    className="mono text-xs font-semibold shrink-0 uppercase"
+                    className="mono text-xs font-semibold shrink-0"
                     title={`Pre-shift readiness missing: ${m.readinessMissing!.join(", ")}`}
                     style={{
-                      letterSpacing: "0.06em",
                       color: "var(--spark-warn-badge-ink)",
                       background: "var(--spark-warn-bg)",
                       border: "1px solid var(--spark-warn-border)",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       padding: "1px 7px",
                     }}
                   >
@@ -187,11 +184,10 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                       "This ambassador has an overlapping shift across tenants."
                     }
                     style={{
-                      letterSpacing: "0.06em",
                       color: "var(--spark-danger-ink)",
                       background: "var(--spark-danger-bg)",
                       border: "1px solid var(--spark-danger-border)",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       padding: "1px 7px",
                     }}
                   >
@@ -205,11 +201,10 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                       "Tight travel buffer between shifts."
                     }
                     style={{
-                      letterSpacing: "0.06em",
                       color: "var(--spark-warn-badge-ink)",
                       background: "var(--spark-warn-bg)",
                       border: "1px solid var(--spark-warn-border)",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       padding: "1px 7px",
                     }}
                   >
@@ -244,14 +239,13 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                     key={ri}
                     className="mono text-xs shrink-0"
                     style={{
-                      letterSpacing: "0.12em",
                       color: onOps ? "var(--spark-text-secondary)" : FOREST_MUTED,
                       background: onOps
                         ? "rgba(var(--spark-ink-rgb),0.05)"
                         : "rgba(20, 83, 45, 0.06)",
                       border: `1px solid ${onOps ? "var(--spark-border)" : "rgba(20,83,45,0.2)"}`,
                       padding: "1px 6px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                     }}
                   >
                     {reason}
@@ -264,16 +258,15 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                 <span
                   className="mono text-xs whitespace-nowrap"
                   style={{
-                    letterSpacing: "0.14em",
                     color: accent,
                   }}
                 >
-                  ✓ ON SHIFT
+                  ✓ On shift
                 </span>
               ) : busy ? (
                 <span
                   className="mono text-xs"
-                  style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+                  style={{ color: "var(--spark-text-meta)" }}
                 >
                   …
                 </span>
@@ -287,20 +280,11 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                     {m.score}
                   </span>
                   <div
-                    className="h-1 w-full overflow-hidden rounded-full"
-                    style={{
-                      background: onOps
-                        ? "rgba(var(--spark-ink-rgb),0.08)"
-                        : "rgba(20, 83, 45, 0.12)",
-                    }}
+                    className="spark-bar"
                     aria-hidden
                   >
                     <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${Math.max(0, Math.min(100, m.score))}%`,
-                        background: accent,
-                      }}
+                      style={{ width: `${Math.max(0, Math.min(100, m.score))}%`, background: accent }}
                     />
                   </div>
                 </>

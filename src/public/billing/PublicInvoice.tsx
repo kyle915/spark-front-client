@@ -45,9 +45,9 @@ type PublicInvoiceData = {
 
 type ApiError = { error: string; message: string };
 
-const INK = "var(--recap-text, #14160f)";
-const MUTED = "var(--recap-muted, #5c6154)";
-const BORDER = "var(--recap-border, #e2e4d8)";
+const INK = "var(--recap-text, #171a1c)";
+const MUTED = "var(--recap-muted, #5b6469)";
+const BORDER = "var(--recap-border, #e1e5e6)";
 
 function errorCopy(status: number, code: string, serverMessage?: string): string {
   if (status === 410 || code === "expired" || code === "revoked" || code === "void") {
@@ -92,9 +92,9 @@ const statusBadgeStyle = (status: string): { label: string; bg: string; color: s
     case "paid":
       return {
         label: "Paid",
-        bg: "rgba(63, 92, 18, 0.11)",
-        color: "#2b4c08",
-        border: "rgba(63, 92, 18, 0.28)",
+        bg: "rgba(23, 104, 62, 0.11)",
+        color: "#17683e",
+        border: "rgba(23, 104, 62, 0.28)",
       };
     case "sent":
       return {
@@ -113,16 +113,16 @@ const statusBadgeStyle = (status: string): { label: string; bg: string; color: s
     case "draft":
       return {
         label: "Draft",
-        bg: "#f4f5ef",
-        color: "#5c6154",
-        border: "#e2e4d8",
+        bg: "#f2f4f4",
+        color: "#5b6469",
+        border: "#e1e5e6",
       };
     default:
       return {
         label: (status || "Open").charAt(0).toUpperCase() + (status || "open").slice(1).toLowerCase(),
-        bg: "#f4f5ef",
-        color: "#5c6154",
-        border: "#e2e4d8",
+        bg: "#f2f4f4",
+        color: "#5b6469",
+        border: "#e1e5e6",
       };
   }
 };
@@ -508,7 +508,7 @@ const PublicInvoice: React.FC = () => {
                     style={{
                       background: "#ffffff",
                       border: `1px solid ${BORDER}`,
-                      boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
+                      boxShadow: "0 12px 28px rgba(23, 26, 28, 0.12)",
                     }}
                   >
                     <button
@@ -583,7 +583,7 @@ const PublicInvoice: React.FC = () => {
                   onClick={() => void handlePayNow()}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-55 border-0"
                   style={{
-                    background: "#2b4c08",
+                    background: "#17683e",
                     color: "#ffffff",
                   }}
                   title="Pay this invoice online"
@@ -619,7 +619,7 @@ const PublicInvoice: React.FC = () => {
             data-testid="public-invoice-pay-notice"
             className="no-print print:hidden rounded-xl px-4 py-3 text-xs leading-relaxed"
             style={{
-              background: "#f8f8f4",
+              background: "#f8f9f9",
               color: MUTED,
               border: `1px solid ${BORDER}`,
             }}
@@ -637,18 +637,18 @@ const PublicInvoice: React.FC = () => {
           {/* Header */}
           <div className="flex items-start justify-between gap-4 flex-wrap spark-print-keep-together">
             <div>
-              <p
-                className="mono text-xs font-semibold"
-                style={{ letterSpacing: "0.18em", color: MUTED }}
-              >
-                INVOICE
-              </p>
               <h1
-                className="editorial-serif text-3xl sm:text-4xl font-medium mt-1 tab-num"
+                className="editorial-serif text-3xl sm:text-4xl font-medium tab-num"
                 style={{ letterSpacing: "-0.02em", color: INK }}
               >
                 {invoice.number}
               </h1>
+              <p
+                className="mono text-xs font-semibold mt-1"
+                style={{ color: MUTED }}
+              >
+                Invoice
+              </p>
               <p className="text-sm mt-2" style={{ color: MUTED }}>
                 Billed to{" "}
                 <span className="font-semibold" style={{ color: INK }}>
@@ -687,7 +687,7 @@ const PublicInvoice: React.FC = () => {
                   className="text-xs font-semibold"
                   style={{
                     color: MUTED,
-                    background: "#f8f8f4",
+                    background: "#f8f9f9",
                   }}
                 >
                   <th className="text-left font-semibold px-4 py-2.5">Description</th>
@@ -778,9 +778,9 @@ const PublicInvoice: React.FC = () => {
             >
               <p
                 className="mono text-xs font-semibold mb-1.5"
-                style={{ letterSpacing: "0.16em", color: MUTED }}
+                style={{ color: MUTED }}
               >
-                NOTES
+                Notes
               </p>
               <p
                 className="text-sm whitespace-pre-wrap leading-relaxed"
@@ -794,9 +794,9 @@ const PublicInvoice: React.FC = () => {
 
         <footer
           className="text-center mono text-xs pb-4"
-          style={{ letterSpacing: "0.16em", color: MUTED }}
+          style={{ color: MUTED }}
         >
-          SPARK BY IGNITE · INVOICE
+          Spark by Ignite · Invoice
         </footer>
       </main>
         </RecapDocument>

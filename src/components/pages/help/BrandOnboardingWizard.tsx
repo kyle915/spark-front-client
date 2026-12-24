@@ -14,7 +14,6 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   contrastRatio,
   evaluateElementContrast,
@@ -263,17 +262,7 @@ export const BrandOnboardingWizard: React.FC = () => {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-4 min-w-0">
-          <SparkIllustration
-            kind="brand-setup"
-            size="sm"
-            className="hidden sm:block shrink-0"
-            style={{ width: 112, height: 84 }}
-          />
           <div className="space-y-1 min-w-0">
-            <p className="mono text-xs uppercase tracking-[0.16em]" style={META}>
-              LIVE WORKSPACE ONBOARDING ·{" "}
-              {snapshot?.tenantName?.toUpperCase() || "BRAND SETUP"}
-            </p>
             <h2
               className="display text-lg sm:text-xl font-bold"
               style={{ letterSpacing: "-0.02em" }}
@@ -282,6 +271,10 @@ export const BrandOnboardingWizard: React.FC = () => {
                 ? "Your brand workspace is launch-ready"
                 : "Finish setting up your brand workspace"}
             </h2>
+            <p className="mono text-xs mt-1" style={META}>
+              Live workspace onboarding ·{" "}
+              {snapshot?.tenantName || "Brand setup"}
+            </p>
             <p className="text-xs sm:text-sm" style={SECONDARY}>
               Each step syncs live with your real Brand Kit, product catalog, and workspace team.
             </p>
@@ -291,7 +284,7 @@ export const BrandOnboardingWizard: React.FC = () => {
         <div className="flex items-center gap-2">
           {summary ? (
             <span
-              className="px-2.5 py-1 rounded-full text-xs font-semibold tab-num"
+              className="px-2.5 py-1 rounded-md text-xs font-semibold tab-num"
               style={
                 summary.isComplete
                   ? OK_PILL
@@ -320,8 +313,7 @@ export const BrandOnboardingWizard: React.FC = () => {
 
       {summary ? (
         <div
-          className="h-2 w-full rounded-full overflow-hidden"
-          style={{ background: "var(--spark-surface-2)" }}
+          className="spark-bar"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={summary.totalCount}
@@ -329,11 +321,8 @@ export const BrandOnboardingWizard: React.FC = () => {
           aria-label="Brand onboarding completion"
         >
           <div
-            className="h-full rounded-full transition-[width] duration-300"
-            style={{
-              width: `${summary.pct}%`,
-              background: "var(--spark-ok-ink)",
-            }}
+            className="transition-[width] duration-300"
+            style={{ width: `${summary.pct}%` }}
           />
         </div>
       ) : null}
@@ -384,7 +373,7 @@ export const BrandOnboardingWizard: React.FC = () => {
                     className="flex items-start gap-2.5 text-left min-w-0 flex-1 cursor-pointer bg-transparent border-0 p-0"
                   >
                     <span
-                      className="mt-0.5 w-6 h-6 rounded-full shrink-0 flex items-center justify-center mono text-xs font-bold"
+                      className="mt-0.5 w-6 h-6 rounded-md shrink-0 flex items-center justify-center mono text-xs font-bold"
                       style={
                         step.done
                           ? {
@@ -412,7 +401,7 @@ export const BrandOnboardingWizard: React.FC = () => {
                   </button>
 
                   <span
-                    className="px-2 py-0.5 rounded-full text-xs font-semibold shrink-0"
+                    className="px-2 py-0.5 rounded-md text-xs font-semibold shrink-0"
                     style={
                       step.done
                         ? OK_PILL
@@ -530,8 +519,8 @@ export const BrandOnboardingWizard: React.FC = () => {
                       className="rounded-lg px-2.5 py-2 flex flex-wrap items-center justify-between gap-2"
                       style={{
                         background: "#FFFFFF",
-                        border: "1px solid #E2E4D8",
-                        color: "#14160F",
+                        border: "1px solid #e1e5e6",
+                        color: "#171a1c",
                       }}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -546,7 +535,7 @@ export const BrandOnboardingWizard: React.FC = () => {
                         </span>
                         <span
                           className="inline-flex items-center gap-1.5 text-xs font-medium truncate"
-                          style={{ color: "#52554A" }}
+                          style={{ color: "#5b6469" }}
                         >
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
@@ -558,13 +547,13 @@ export const BrandOnboardingWizard: React.FC = () => {
                       </div>
 
                       <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold tab-num shrink-0"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold tab-num shrink-0"
                         style={
                           accentContrast.paperEval.passes
                             ? {
-                                background: "rgba(63, 92, 18, 0.11)",
-                                color: "#2B4C08",
-                                border: "1px solid rgba(63, 92, 18, 0.28)",
+                                background: "rgba(23, 104, 62, 0.11)",
+                                color: "#17683e",
+                                border: "1px solid rgba(23, 104, 62, 0.28)",
                               }
                             : {
                                 background: "rgba(180, 83, 9, 0.10)",

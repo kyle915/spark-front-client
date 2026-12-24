@@ -228,7 +228,7 @@ const StoreProfileSkeleton: React.FC = () => (
         <div
           key={i}
           className="skeleton-block aspect-[4/3]"
-          style={{ borderRadius: 12 }}
+          style={{ borderRadius: "var(--spark-radius-control)" }}
         />
       ))}
     </div>
@@ -782,8 +782,8 @@ export const StoreProfileContent: React.FC<{
               data-testid="store-profile-triage-status"
               className={
                 triageEntry.status === "done"
-                  ? "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border"
-                  : "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-spark-surface-2 text-spark-secondary border border-spark-border"
+                  ? "inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-medium bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border"
+                  : "inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-medium bg-spark-surface-2 text-spark-secondary border border-spark-border"
               }
             >
               {triageEntry.status === "done" ? (
@@ -1717,7 +1717,7 @@ export const StoreProfileContent: React.FC<{
                   type="button"
                   onClick={() => setVisitFilter(pill.key)}
                   aria-pressed={active}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium tab-num transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium tab-num transition cursor-pointer ${
                     active
                       ? "bg-spark-text text-spark-surface border border-spark-text"
                       : "bg-transparent text-spark-secondary border border-spark-border"
@@ -1838,7 +1838,7 @@ export const StoreProfileContent: React.FC<{
                         <div className="text-[12.5px] flex flex-wrap items-center gap-2 shrink-0 text-spark-meta">
                           {shelfPillText ? (
                             <span
-                              className={`text-xs font-semibold px-2 py-0.5 rounded-full tab-num ${
+                              className={`text-xs font-semibold px-2 py-0.5 rounded-md tab-num ${
                                 isOosOrMissing
                                   ? ""
                                   : "bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border"
@@ -1856,7 +1856,7 @@ export const StoreProfileContent: React.FC<{
                               {shelfPillText}
                             </span>
                           ) : hasShelfSignal ? (
-                            <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-spark-border text-spark-secondary bg-spark-surface-2">
+                            <span className="text-xs font-medium px-2 py-0.5 rounded-md border border-spark-border text-spark-secondary bg-spark-surface-2">
                               Shelf signal
                             </span>
                           ) : null}
@@ -1864,7 +1864,7 @@ export const StoreProfileContent: React.FC<{
                             <button
                               type="button"
                               onClick={() => setLightboxIndex(photoInfo.firstIndex)}
-                              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full cursor-pointer transition hover:opacity-80 border border-spark-border text-spark-secondary bg-transparent"
+                              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md cursor-pointer transition hover:opacity-80 border border-spark-border text-spark-secondary bg-transparent"
                               title="Inspect photos from this visit"
                             >
                               <Camera size={11} aria-hidden="true" />
@@ -2268,7 +2268,6 @@ export const StoreProfileContent: React.FC<{
         ) : null
       ) : (
         <SparkPageHeader
-          eyebrow="Store"
           title={store.name || "Store"}
           support={where || undefined}
           action={actionBar}

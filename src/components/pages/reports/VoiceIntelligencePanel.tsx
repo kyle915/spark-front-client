@@ -3,7 +3,6 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   ArrowUpDown,
   MessageSquareQuote,
-  TrendingUp,
 } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
@@ -172,35 +171,23 @@ const SentimentStripInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   return (
     <div
       data-testid="voice-sentiment-strip"
-      className="spark-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      className="spark-card p-4"
     >
-      <div className="space-y-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <TrendingUp size={14} style={{ color: "var(--spark-lime)" }} />
-          <span className="text-xs font-semibold" style={TEXT}>
-            Summary of shopper comments
-          </span>
-          <span className="text-xs tab-num" style={META}>
-            Written by AI from{" "}
-            {s.sampleSize > 0 ? `${s.sampleSize.toLocaleString()} ` : ""}
-            shopper comments on approved recaps, not only the dates on this page
-          </span>
-        </div>
-        {s.summary ? (
-          <p className="text-xs m-0 leading-relaxed" style={META}>
-            {s.summary}
-          </p>
-        ) : null}
-      </div>
-      {themes.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5 shrink-0">
-          {themes.slice(0, 4).map((t) => (
-            <span key={t.label} className="chip chip-sm chip-muted">
-              {t.label}
-            </span>
-          ))}
-        </div>
+      <h3 className="spark-section-subtitle">Summary of shopper comments</h3>
+      {s.summary ? (
+        <p className="text-sm m-0 mt-1 max-w-[44rem] leading-relaxed" style={TEXT}>
+          {s.summary}
+        </p>
       ) : null}
+      {themes.length > 0 ? (
+        <p className="text-sm m-0 mt-1" style={META}>
+          Themes: {themes.slice(0, 4).map((t) => t.label).join(", ")}
+        </p>
+      ) : null}
+      <p className="spark-section-note tab-num">
+        Written by AI from {s.sampleSize > 0 ? `${s.sampleSize.toLocaleString()} ` : ""}
+        shopper comments on approved recaps, not only the dates on this page
+      </p>
     </div>
   );
 };
@@ -385,8 +372,7 @@ const VoiceIntelligenceInner: React.FC<
                 Notes leaned toward buying in {ofRecaps(intent.likely, totalKnownIntent)}
               </p>
               <div
-                className="h-2.5 w-full rounded-full overflow-hidden flex"
-                style={{ background: "var(--spark-surface-2)" }}
+                className="spark-bar w-full !flex gap-0.5"
                 role="img"
                 aria-label={`Recaps whose notes lean toward buying: ${intent.likely}, mixed: ${intent.mixed}, away from buying: ${intent.unlikely}`}
               >
@@ -545,7 +531,7 @@ const VoiceIntelligenceInner: React.FC<
                 <span className="text-xs font-semibold" style={TEXT}>
                   Voice breakdown by slice
                 </span>
-                <div className="inline-flex rounded-lg p-0.5 gap-1" style={{ border: "1px solid var(--spark-border)" }}>
+                <div className="pill-group">
                   {(
                     [
                       ["sku", "By SKU"],
@@ -556,13 +542,9 @@ const VoiceIntelligenceInner: React.FC<
                     <button
                       key={key}
                       type="button"
+                      aria-pressed={sliceTab === key}
                       onClick={() => setSliceTab(key)}
-                      className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition"
-                      style={
-                        sliceTab === key
-                          ? { background: "var(--spark-lime)", color: "var(--spark-on-accent)" }
-                          : { background: "transparent", color: "var(--spark-text-secondary)" }
-                      }
+                      className={`pill-btn ${sliceTab === key ? "on" : ""}`}
                     >
                       {label}
                     </button>
@@ -699,17 +681,13 @@ const VoiceIntelligenceInner: React.FC<
                               <span>{row.recapsCount}</span>
                               <div
                                 aria-hidden="true"
-                                className="h-[2px] w-full rounded-full mt-1 overflow-hidden bg-[rgba(var(--spark-ink-rgb),0.08)]"
+                                className="spark-bar mt-1"
                               >
                                 {recapsBarPct > 0 ? (
                                   <div
                                     data-magnitude-bar="voice-recaps"
-                                    className="h-full w-full rounded-full transition-transform duration-200"
-                                    style={{
-                                      transform: `scaleX(${Math.max(0, Math.min(1, recapsBarPct / 100))})`,
-                                      transformOrigin: "left center",
-                                      background: "rgba(var(--spark-ink-rgb), 0.42)",
-                                    }}
+                                    className="w-full transition-transform duration-200"
+                                    style={{ transform: `scaleX(${Math.max(0, Math.min(1, recapsBarPct / 100))})`, transformOrigin: "left center" }}
                                   />
                                 ) : null}
                               </div>

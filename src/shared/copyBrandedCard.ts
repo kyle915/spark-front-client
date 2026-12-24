@@ -212,23 +212,23 @@ export interface CopyBrandedCardDeps {
 }
 
 const PALETTE = {
-  canvasBg: "#FAF9F5",
+  canvasBg: "#f8f9f9",
   surface: "#FFFFFF",
-  surfaceMuted: "#F2F1EA",
-  border: "#DCDDD5",
-  borderStrong: "#C6C8BD",
-  ink: "#14160F",
-  secondary: "#4F5447",
-  meta: "#767B6C",
+  surfaceMuted: "#f2f4f4",
+  border: "#d5d9da",
+  borderStrong: "#c5cbcd",
+  ink: "#171a1c",
+  secondary: "#5b6469",
+  meta: "#6b7479",
   accent: "#C4D82E",
-  upInk: "#2B4C08",
+  upInk: "#17683e",
   upBg: "#E7F2D4",
-  flatInk: "#4F5447",
-  flatBg: "#EFEFE9",
-  photoStage: "#14160F",
+  flatInk: "#5b6469",
+  flatBg: "#eef1f1",
+  photoStage: "#171a1c",
 } as const;
 
-const DISPLAY_FONT = '"Space Grotesk", "Geist", system-ui, -apple-system, sans-serif';
+const DISPLAY_FONT = '"Geist", system-ui, -apple-system, sans-serif';
 const SERIF_FONT = '"Newsreader", Georgia, "Times New Roman", serif';
 const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
 const SPARK_LOGO_PATH = "/legal/spark-logo.png";
@@ -925,7 +925,7 @@ function renderFieldPhoto(
     drawImageCover(ctx, photoAsset, frameX, frameY, frameW, frameH);
   } else {
     // Clean editorial fallback when external photo lacks CORS headers
-    ctx.fillStyle = "#1B1E16";
+    ctx.fillStyle = "#1c2022";
     ctx.fillRect(frameX, frameY, frameW, frameH);
     ctx.font = `600 15px ${MONO_FONT}`;
     ctx.fillStyle = "rgba(242, 243, 238, 0.72)";
@@ -950,8 +950,8 @@ function renderFieldPhoto(
   if (spec.badge) {
     ctx.font = `600 13px ${MONO_FONT}`;
     const bw = Math.ceil(ctx.measureText(spec.badge.toUpperCase()).width + 24);
-    fillRoundedRect(ctx, frameX + 20, frameY + 20, bw, 30, 999, "rgba(20, 22, 15, 0.82)");
-    ctx.fillStyle = "#F6F6F2";
+    fillRoundedRect(ctx, frameX + 20, frameY + 20, bw, 30, 999, "rgba(23, 26, 28, 0.82)");
+    ctx.fillStyle = "#ffffff";
     ctx.textBaseline = "middle";
     ctx.fillText(spec.badge.toUpperCase(), frameX + 32, frameY + 35);
   }
@@ -1071,7 +1071,7 @@ function renderPhotoCollage(
     if (asset) {
       drawImageCover(ctx, asset, slot.x, slot.y, slot.w, slot.h);
     } else {
-      ctx.fillStyle = "#1B1E16";
+      ctx.fillStyle = "#1c2022";
       ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
       ctx.font = `600 12px ${MONO_FONT}`;
       ctx.fillStyle = "rgba(242, 243, 238, 0.72)";
@@ -1098,8 +1098,8 @@ function renderPhotoCollage(
       const pillH = 26;
       const pillX = slot.x + 10;
       const pillY = slot.y + slot.h - pillH - 10;
-      fillRoundedRect(ctx, pillX, pillY, pillW, pillH, 999, "rgba(20, 22, 15, 0.78)");
-      ctx.fillStyle = "#F6F6F2";
+      fillRoundedRect(ctx, pillX, pillY, pillW, pillH, 999, "rgba(23, 26, 28, 0.78)");
+      ctx.fillStyle = "#ffffff";
       ctx.textBaseline = "middle";
       ctx.fillText(clipped, pillX + 10, pillY + pillH / 2 + 0.5, pillW - 20);
     }
@@ -1265,7 +1265,7 @@ function renderDaypartHeatmap(
             ? "#CBE581"
             : ratio >= 0.45
               ? "#E2F0BA"
-              : "#F2F7E2";
+              : "#e8f2ec";
       fillRoundedRect(ctx, cx, ry, colW, rowH, 12, fill, PALETTE.border, 1);
 
       if (cell && cell.recaps > 0) {
@@ -1568,15 +1568,15 @@ function renderRankedBars(
       const isLeader = idx === leaderIdx && safeVal > 0;
 
       // Subtle warm full-width row track
-      fillRoundedRect(ctx, trackX, ry, trackW, rowH, 10, "#F7F6F1");
+      fillRoundedRect(ctx, trackX, ry, trackW, rowH, 10, "#f8f9f9");
 
       // Proportional rounded fill bar
       const barW = Math.max(12, Math.round(trackW * fillRatio));
       const barFill = row.quiet
-        ? "#F0EFE8"
+        ? "#f2f4f4"
         : isLeader
           ? PALETTE.upBg
-          : "#E9E9E0";
+          : "#e3e6e7";
       fillRoundedRect(ctx, trackX, ry, barW, rowH, 10, barFill);
 
       // Crisp left accent bar on leader row

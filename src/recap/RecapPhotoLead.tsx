@@ -43,7 +43,7 @@ export function RecapPhotoLead({
             className={`relative block aspect-[4/3] overflow-hidden rounded-xl border-0 p-0 cursor-pointer ${
               large ? "col-span-2" : ""
             }`}
-            style={{ background: "var(--spark-surface-2, rgba(20, 22, 15, 0.06))" }}
+            style={{ background: "var(--spark-surface-2, rgba(23, 26, 28, 0.06))" }}
           >
             <RecapPhotoImg
               displayUrl={photo.displayUrl}

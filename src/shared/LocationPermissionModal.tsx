@@ -36,11 +36,11 @@ function AddressBarDiagram({ kind }: { kind: LocationGuideSpec["barDiagramKind"]
           alignItems: "center",
           gap: 10,
           padding: "10px 12px",
-          borderRadius: 12,
-          background: "#f6f6f2",
-          border: "1px solid #e2e4d8",
+          borderRadius: "var(--spark-radius-control)",
+          background: "#f2f4f4",
+          border: "1px solid #e1e5e6",
           fontSize: 12.5,
-          color: "#1c1917",
+          color: "#171a1c",
         }}
       >
         <span
@@ -49,8 +49,8 @@ function AddressBarDiagram({ kind }: { kind: LocationGuideSpec["barDiagramKind"]
             alignItems: "center",
             justifyContent: "center",
             padding: "4px 9px",
-            borderRadius: 8,
-            background: "#14160f",
+            borderRadius: "var(--spark-radius-control)",
+            background: "#171a1c",
             color: "#ffffff",
             fontWeight: 700,
             fontSize: 12.5,
@@ -58,10 +58,10 @@ function AddressBarDiagram({ kind }: { kind: LocationGuideSpec["barDiagramKind"]
         >
           iPhone Settings
         </span>
-        <span style={{ color: "#78716c" }}>→</span>
+        <span style={{ color: "#5b6469" }}>→</span>
         <span style={{ fontWeight: 600 }}>Chrome</span>
-        <span style={{ color: "#78716c" }}>→</span>
-        <span style={{ fontWeight: 700, color: "#2b4c08" }}>Location: While Using</span>
+        <span style={{ color: "#5b6469" }}>→</span>
+        <span style={{ fontWeight: 700, color: "#17683e" }}>Location: While Using</span>
       </div>
     );
   }
@@ -74,9 +74,9 @@ function AddressBarDiagram({ kind }: { kind: LocationGuideSpec["barDiagramKind"]
         alignItems: "center",
         gap: 10,
         padding: "9px 12px",
-        borderRadius: 999,
-        background: "#1c1917",
-        color: "#f5f5f4",
+        borderRadius: "var(--spark-radius-control)",
+        background: "#171a1c",
+        color: "#ffffff",
         fontSize: 13,
       }}
     >
@@ -87,7 +87,7 @@ function AddressBarDiagram({ kind }: { kind: LocationGuideSpec["barDiagramKind"]
           justifyContent: "center",
           gap: 4,
           padding: "4px 9px",
-          borderRadius: 999,
+          borderRadius: "var(--spark-radius-control)",
           background: "#ef5a2a",
           color: "#ffffff",
           fontWeight: 700,
@@ -162,7 +162,7 @@ export function LocationPermissionModal({
   if (!open) return null;
 
   const spec = LOCATION_GUIDE_SPECS[platform];
-  const accent = safeButtonAccent(accentColor || "#14160f");
+  const accent = safeButtonAccent(accentColor || "#171a1c");
   const accentInk = inkOnAccent(accent);
 
   const runLiveTest = () => {
@@ -216,13 +216,13 @@ export function LocationPermissionModal({
           maxHeight: "calc(100dvh - 32px)",
           overflowY: "auto",
           background: "#ffffff",
-          color: "#1c1917",
-          borderRadius: 20,
-          border: "1px solid #e7e5e4",
+          color: "#171a1c",
+          borderRadius: "var(--spark-radius-control)",
+          border: "1px solid #e1e5e6",
           boxShadow: "0 24px 48px rgba(0, 0, 0, 0.28)",
           padding: "20px 18px 18px",
           fontFamily:
-            "var(--font-body, 'Space Grotesk', system-ui, -apple-system, sans-serif)",
+            "var(--font-body, 'Geist', system-ui, -apple-system, sans-serif)",
         }}
       >
         {/* Header */}
@@ -241,16 +241,14 @@ export function LocationPermissionModal({
                 alignItems: "center",
                 gap: 6,
                 padding: "3px 9px",
-                borderRadius: 999,
+                borderRadius: "var(--spark-radius-control)",
                 fontSize: 12,
                 fontWeight: 700,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
                 background:
                   testState === "granted"
-                    ? "rgba(43, 76, 8, 0.12)"
+                    ? "rgba(23, 104, 62, 0.12)"
                     : "rgba(239, 90, 42, 0.12)",
-                color: testState === "granted" ? "#2b4c08" : "#9a3412",
+                color: testState === "granted" ? "#17683e" : "#9a3412",
                 marginBottom: 8,
               }}
             >
@@ -278,7 +276,7 @@ export function LocationPermissionModal({
                 letterSpacing: "-0.02em",
                 margin: 0,
                 lineHeight: 1.25,
-                color: "#14160f",
+                color: "#171a1c",
               }}
             >
               {testState === "granted"
@@ -290,7 +288,7 @@ export function LocationPermissionModal({
                 style={{
                   fontSize: 13,
                   lineHeight: 1.45,
-                  color: "#57534e",
+                  color: "#5b6469",
                   margin: "6px 0 0",
                 }}
               >
@@ -307,9 +305,9 @@ export function LocationPermissionModal({
               width: 34,
               height: 34,
               borderRadius: 999,
-              border: "1px solid #e7e5e4",
-              background: "#faf7f1",
-              color: "#44403c",
+              border: "1px solid #e1e5e6",
+              background: "#f2f4f4",
+              color: "#434a4e",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
@@ -329,10 +327,10 @@ export function LocationPermissionModal({
               role="status"
               style={{
                 padding: "12px 14px",
-                borderRadius: 12,
-                background: "rgba(43, 76, 8, 0.09)",
-                border: "1px solid rgba(43, 76, 8, 0.28)",
-                color: "#2b4c08",
+                borderRadius: "var(--spark-radius-control)",
+                background: "rgba(23, 104, 62, 0.09)",
+                border: "1px solid rgba(23, 104, 62, 0.28)",
+                color: "#17683e",
                 fontSize: 13.5,
                 lineHeight: 1.45,
                 fontWeight: 600,
@@ -348,7 +346,7 @@ export function LocationPermissionModal({
                 marginTop: 14,
                 width: "100%",
                 padding: "13px 16px",
-                borderRadius: 12,
+                borderRadius: "var(--spark-radius-control)",
                 border: "none",
                 background: accent,
                 color: accentInk,
@@ -368,7 +366,7 @@ export function LocationPermissionModal({
                 style={{
                   marginTop: 14,
                   padding: "10px 12px",
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   background: "#fffbeb",
                   border: "1px solid rgba(180, 83, 9, 0.32)",
                   color: "#78350f",
@@ -410,13 +408,13 @@ export function LocationPermissionModal({
                     className="spark-press"
                     style={{
                       padding: "5px 11px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       fontSize: 12,
                       fontWeight: 600,
                       cursor: "pointer",
-                      border: active ? "1px solid #14160f" : "1px solid #d6d3d1",
-                      background: active ? "#14160f" : "#faf7f1",
-                      color: active ? "#ffffff" : "#44403c",
+                      border: active ? "1px solid #171a1c" : "1px solid #d5d9da",
+                      background: active ? "#171a1c" : "#f2f4f4",
+                      color: active ? "#ffffff" : "#434a4e",
                     }}
                   >
                     {tab.shortLabel}
@@ -431,7 +429,7 @@ export function LocationPermissionModal({
               <p
                 style={{
                   fontSize: 12,
-                  color: "#57534e",
+                  color: "#5b6469",
                   margin: "6px 2px 0",
                   lineHeight: 1.4,
                 }}
@@ -447,7 +445,7 @@ export function LocationPermissionModal({
                 style={{
                   marginTop: 14,
                   padding: "11px 13px",
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   background: "rgba(239, 90, 42, 0.09)",
                   border: "1px solid rgba(239, 90, 42, 0.35)",
                   color: "#9a3412",
@@ -468,7 +466,7 @@ export function LocationPermissionModal({
                 style={{
                   marginTop: 14,
                   padding: "10px 12px",
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   background: "#fffbeb",
                   border: "1px solid rgba(180, 83, 9, 0.32)",
                   color: "#78350f",
@@ -501,8 +499,8 @@ export function LocationPermissionModal({
                     alignItems: "flex-start",
                     gap: 10,
                     padding: "10px 12px",
-                    borderRadius: 12,
-                    background: "#faf7f1",
+                    borderRadius: "var(--spark-radius-control)",
+                    background: "#f2f4f4",
                     border: "1px solid #ede9fe00",
                   }}
                 >
@@ -512,7 +510,7 @@ export function LocationPermissionModal({
                       width: 22,
                       height: 22,
                       borderRadius: 999,
-                      background: "#14160f",
+                      background: "#171a1c",
                       color: "#ffffff",
                       fontSize: 12,
                       fontWeight: 700,
@@ -530,7 +528,7 @@ export function LocationPermissionModal({
                       style={{
                         fontSize: 13.5,
                         fontWeight: 700,
-                        color: "#1c1917",
+                        color: "#171a1c",
                         lineHeight: 1.3,
                       }}
                     >
@@ -539,7 +537,7 @@ export function LocationPermissionModal({
                     <div
                       style={{
                         fontSize: 12.5,
-                        color: "#57534e",
+                        color: "#5b6469",
                         marginTop: 2,
                         lineHeight: 1.42,
                       }}
@@ -555,7 +553,7 @@ export function LocationPermissionModal({
               <p
                 style={{
                   fontSize: 12,
-                  color: "#78716c",
+                  color: "#5b6469",
                   margin: "10px 2px 0",
                   lineHeight: 1.42,
                 }}
@@ -581,7 +579,7 @@ export function LocationPermissionModal({
                 style={{
                   width: "100%",
                   padding: "13px 16px",
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   border: "none",
                   background: accent,
                   color: accentInk,
@@ -602,10 +600,10 @@ export function LocationPermissionModal({
                 style={{
                   width: "100%",
                   padding: "10px 14px",
-                  borderRadius: 12,
-                  border: "1px solid #e7e5e4",
+                  borderRadius: "var(--spark-radius-control)",
+                  border: "1px solid #e1e5e6",
                   background: "#ffffff",
-                  color: "#57534e",
+                  color: "#5b6469",
                   fontSize: 13.5,
                   fontWeight: 600,
                   cursor: "pointer",

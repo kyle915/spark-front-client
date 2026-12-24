@@ -40,7 +40,7 @@ import {
 
 const IGNITE_HOME = "https://igniteproductions.co";
 const FALLBACK_ACCENT = "#C4D82E";
-const ORANGE = "#EF5A2A";
+const ORANGE = "#ab3a0c";
 const BA_CONTACT_STORAGE_KEY = "spark_public_job_board_ba_contact";
 const BA_CONTACT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -271,7 +271,7 @@ function GigBadgesRow({ gig }: { gig: Gig }) {
         <span
           style={{
             ...pill,
-            background: "#1c1917",
+            background: "#171a1c",
             color: "#ffffff",
             fontVariantNumeric: "tabular-nums",
           }}
@@ -296,9 +296,9 @@ function GigBadgesRow({ gig }: { gig: Gig }) {
         <span
           style={{
             ...pill,
-            background: "#f5f5f4",
-            color: "#44403c",
-            border: "1px solid #e7e5e4",
+            background: "#f2f4f4",
+            color: "#434a4e",
+            border: "1px solid #e1e5e6",
           }}
         >
           {kindLabel}
@@ -312,7 +312,7 @@ export function PublicGigCard({
   gig,
   selected,
   accent = FALLBACK_ACCENT,
-  ink = "#1c1917",
+  ink = "#171a1c",
   onToggle,
   waitlistOpen = false,
   waitlistConfirmation = null,
@@ -358,27 +358,27 @@ export function PublicGigCard({
         <span
           style={{
             ...pill,
-            background: gig.full ? "#f5f5f4" : "#f0fdf4",
-            color: gig.full ? "#78716c" : "#166534",
+            background: gig.full ? "#f2f4f4" : "#f0fdf4",
+            color: gig.full ? "#5b6469" : "#166534",
           }}
         >
           {spotsCopy(gig)}
         </span>
       </span>
-      <span style={{ display: "block", fontSize: 14, color: "#44403c", marginTop: 2 }}>
+      <span style={{ display: "block", fontSize: 14, color: "#434a4e", marginTop: 2 }}>
         {gig.timeLabel}
       </span>
       <span style={{ display: "block", fontSize: 15, fontWeight: 600, marginTop: 8 }}>
         {gig.venue}
       </span>
-      <span style={{ display: "block", fontSize: 13, color: "#78716c", marginTop: 2 }}>
+      <span style={{ display: "block", fontSize: 13, color: "#5b6469", marginTop: 2 }}>
         {[gig.market, gig.typeLabel, gig.sampling ? `${gig.sampling} samples` : ""]
           .filter(Boolean)
           .join(" · ")}
       </span>
       <GigBadgesRow gig={gig} />
       {gig.skus.length ? (
-        <span style={{ display: "block", fontSize: 13, color: "#57534e", marginTop: 6 }}>
+        <span style={{ display: "block", fontSize: 13, color: "#5b6469", marginTop: 6 }}>
           {gig.skus.join(", ")}
         </span>
       ) : null}
@@ -394,7 +394,7 @@ export function PublicGigCard({
         aria-pressed={selected}
         style={{
           ...gigCard,
-          borderColor: selected ? accent : "#e7e5e4",
+          borderColor: selected ? accent : "#e1e5e6",
           boxShadow: selected ? `0 0 0 2px ${accent}` : gigCard.boxShadow,
           cursor: "pointer",
         }}
@@ -405,7 +405,7 @@ export function PublicGigCard({
             style={{
               ...check,
               background: selected ? accent : "#fff",
-              borderColor: selected ? accent : "#d6d3d1",
+              borderColor: selected ? accent : "#d5d9da",
               color: ink,
             }}
           >
@@ -424,18 +424,18 @@ export function PublicGigCard({
     <div
       style={{
         ...gigCard,
-        background: "#fcfbf9",
-        borderColor: waitlistConfirmation ? "#86efac" : "#e7e5e4",
+        background: "#fbfcfc",
+        borderColor: waitlistConfirmation ? "#86efac" : "#e1e5e6",
       }}
     >
-      <div style={{ display: "flex", gap: 14, alignItems: "flex-start", opacity: 0.85 }}>
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-start", opacity: 0.94 }}>
         <span
           aria-hidden
           style={{
             ...check,
-            background: "#f5f5f4",
-            borderColor: "#d6d3d1",
-            color: "#a8a29e",
+            background: "#f2f4f4",
+            borderColor: "#d5d9da",
+            color: "#8a9397",
           }}
         >
           —
@@ -447,7 +447,7 @@ export function PublicGigCard({
         style={{
           marginTop: 12,
           paddingTop: 12,
-          borderTop: "1px solid #efebe6",
+          borderTop: "1px solid #e9eced",
         }}
       >
         {waitlistConfirmation ? (
@@ -455,7 +455,7 @@ export function PublicGigCard({
             role="status"
             style={{
               padding: "10px 12px",
-              borderRadius: 12,
+              borderRadius: "var(--spark-radius-control)",
               background: "#f0fdf4",
               border: "1px solid #86efac",
               color: "#166534",
@@ -481,8 +481,8 @@ export function PublicGigCard({
             noValidate
             style={{
               background: "#ffffff",
-              border: "1px solid #e7e5e4",
-              borderRadius: 14,
+              border: "1px solid #e1e5e6",
+              borderRadius: "var(--spark-radius-control)",
               padding: "12px 14px",
             }}
           >
@@ -494,16 +494,16 @@ export function PublicGigCard({
                 gap: 8,
               }}
             >
-              <span style={{ fontSize: 13, fontWeight: 700, color: "#1c1917" }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: "#171a1c" }}>
                 Join backup waitlist · {gig.venue}
               </span>
               {effectiveWaitlistCount > 0 ? (
-                <span style={{ fontSize: 12, color: "#57534e", fontWeight: 600 }}>
+                <span style={{ fontSize: 12, color: "#5b6469", fontWeight: 600 }}>
                   {effectiveWaitlistCount} waiting
                 </span>
               ) : null}
             </div>
-            <p style={{ fontSize: 12.5, color: "#57534e", margin: "4px 0 0" }}>
+            <p style={{ fontSize: 12.5, color: "#5b6469", margin: "4px 0 0" }}>
               We&apos;ll reach out first if an ambassador releases this shift.
             </p>
             <label htmlFor={`waitlist-name-${gig.id}`} style={{ ...fieldLabel, marginTop: 10 }}>
@@ -545,7 +545,7 @@ export function PublicGigCard({
               />
             </label>
             <label htmlFor={`waitlist-note-${gig.id}`} style={{ ...fieldLabel, marginTop: 10 }}>
-              Note <span style={{ fontWeight: 400, color: "#78716c" }}>(optional)</span>
+              Note <span style={{ fontWeight: 400, color: "#5b6469" }}>(optional)</span>
               <input
                 id={`waitlist-note-${gig.id}`}
                 style={input}
@@ -570,7 +570,7 @@ export function PublicGigCard({
                   minHeight: 44,
                   padding: "10px 14px",
                   fontSize: 14,
-                  background: "#1c1917",
+                  background: "#171a1c",
                   color: "#ffffff",
                   opacity: waitlistSubmitting ? 0.7 : 1,
                 }}
@@ -602,7 +602,7 @@ export function PublicGigCard({
               flexWrap: "wrap",
             }}
           >
-            <span style={{ fontSize: 12.5, color: "#57534e" }}>
+            <span style={{ fontSize: 12.5, color: "#5b6469" }}>
               {effectiveWaitlistCount > 0
                 ? `${effectiveWaitlistCount} on backup waitlist`
                 : "Shift full — join backup waitlist if a spot opens"}
@@ -612,9 +612,9 @@ export function PublicGigCard({
               onClick={() => onOpenWaitlist?.(gig.id)}
               style={{
                 ...calBtn,
-                background: "#1c1917",
+                background: "#171a1c",
                 color: "#ffffff",
-                borderColor: "#1c1917",
+                borderColor: "#171a1c",
                 minHeight: 44,
                 padding: "10px 14px",
               }}
@@ -659,37 +659,37 @@ function releaseStatusHeading(info: ShiftReleasePayload): {
   switch (info.status) {
     case "can_release":
       return {
-        eyebrowText: `${info.brandLabel.toUpperCase()} · SHIFT RELEASE`,
+        eyebrowText: `${info.brandLabel} · Shift release`,
         headline: `Can't make ${info.venue}?`,
         tone: "neutral",
       };
     case "released":
       return {
-        eyebrowText: "SHIFT RELEASED",
+        eyebrowText: "Shift released",
         headline: "Your spot has been re-opened.",
         tone: "success",
       };
     case "urgent_window":
       return {
-        eyebrowText: `WITHIN ${info.minLeadHours} HOURS · STAFFING APPROVAL REQUIRED`,
+        eyebrowText: `Within ${info.minLeadHours} Hours · Staffing approval required`,
         headline: `This shift starts in ${Math.max(0, Math.round(info.hoursUntilStart))}h — auto-drop is locked.`,
         tone: "urgent",
       };
     case "escalated":
       return {
-        eyebrowText: "URGENT ALERT SENT TO STAFFING",
+        eyebrowText: "Urgent alert sent to staffing",
         headline: "Stay reachable — staffing has been paged.",
         tone: "urgent",
       };
     case "already_released":
       return {
-        eyebrowText: "SHIFT RELEASED",
+        eyebrowText: "Shift released",
         headline: "This shift has already been released.",
         tone: "neutral",
       };
     case "already_started":
       return {
-        eyebrowText: "SHIFT IN PROGRESS",
+        eyebrowText: "Shift in progress",
         headline: "This shift has already started.",
         tone: "urgent",
       };
@@ -728,14 +728,14 @@ export function BookedShiftActionsCard({
     <div style={bookedCard}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#1c1917" }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#171a1c" }}>
             {shift.venue}
           </div>
-          <div style={{ fontSize: 13, color: "#57534e", marginTop: 2 }}>
+          <div style={{ fontSize: 13, color: "#5b6469", marginTop: 2 }}>
             {[shift.dateLabel, shift.timeLabel].filter(Boolean).join(" · ")}
           </div>
           {shift.address ? (
-            <div style={{ fontSize: 13, color: "#44403c", marginTop: 3 }}>
+            <div style={{ fontSize: 13, color: "#434a4e", marginTop: 3 }}>
               {shift.address}
             </div>
           ) : null}
@@ -760,7 +760,7 @@ export function BookedShiftActionsCard({
           style={{
             marginTop: 12,
             padding: "10px 12px",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             background: "#fffbeb",
             border: "1px solid #d97706",
             display: "flex",
@@ -783,7 +783,7 @@ export function BookedShiftActionsCard({
               display: "inline-flex",
               alignItems: "center",
               padding: "7px 12px",
-              borderRadius: 8,
+              borderRadius: "var(--spark-radius-control)",
               background: "var(--spark-ok-bg, #ecfccb)",
               border: "1px solid var(--spark-ok-border, #a3e635)",
               color: "var(--spark-ok-ink)",
@@ -804,9 +804,9 @@ export function BookedShiftActionsCard({
             download={icsName}
             style={{
               ...calBtn,
-              background: "#1c1917",
+              background: "#171a1c",
               color: "#ffffff",
-              borderColor: "#1c1917",
+              borderColor: "#171a1c",
             }}
           >
             Add to Calendar (.ics)
@@ -817,9 +817,9 @@ export function BookedShiftActionsCard({
             onClick={() => downloadShiftsIcs([shift])}
             style={{
               ...calBtn,
-              background: "#1c1917",
+              background: "#171a1c",
               color: "#ffffff",
-              borderColor: "#1c1917",
+              borderColor: "#171a1c",
             }}
           >
             Download .ics
@@ -849,7 +849,7 @@ export function BookedShiftActionsCard({
               href={checkin}
               target="_blank"
               rel="noreferrer"
-              style={{ color: "#1c1917", fontWeight: 600, textDecoration: "underline", textDecorationColor: safeButtonAccent(accent) }}
+              style={{ color: "#171a1c", fontWeight: 600, textDecoration: "underline", textDecorationColor: safeButtonAccent(accent) }}
             >
               Check-in &amp; recap link
             </a>
@@ -859,7 +859,7 @@ export function BookedShiftActionsCard({
               href={training}
               target="_blank"
               rel="noreferrer"
-              style={{ color: "#57534e", fontWeight: 600, textDecoration: "underline" }}
+              style={{ color: "#5b6469", fontWeight: 600, textDecoration: "underline" }}
             >
               BA training guide
             </a>
@@ -891,7 +891,7 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
       style={{
         marginTop: 12,
         paddingTop: 12,
-        borderTop: "1px solid #e7e5e4",
+        borderTop: "1px solid #e1e5e6",
         display: "flex",
         flexDirection: "column",
         gap: 8,
@@ -907,11 +907,11 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
           flexWrap: "wrap",
         }}
       >
-        <span style={{ fontSize: 13, fontWeight: 700, color: "#1c1917" }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "#171a1c" }}>
           {hasPlaybook ? "Store Playbook" : "Store Prep Kit"}
         </span>
         {playbook && playbook.priorVisits > 0 ? (
-          <span style={{ fontSize: 12.5, color: "#57534e", fontWeight: 600 }}>
+          <span style={{ fontSize: 12.5, color: "#5b6469", fontWeight: 600 }}>
             From {playbook.priorVisits} prior visit
             {playbook.priorVisits === 1 ? "" : "s"}
           </span>
@@ -925,7 +925,7 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
             color: "#78350f",
             background: "#fffbeb",
             border: "1px solid #b45309",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             padding: "8px 10px",
             fontWeight: 600,
           }}
@@ -934,7 +934,7 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
         </div>
       ) : null}
       {notes ? (
-        <div style={{ fontSize: 13, color: "#1c1917", lineHeight: 1.4, fontWeight: 600, whiteSpace: "pre-wrap" }}>
+        <div style={{ fontSize: 13, color: "#171a1c", lineHeight: 1.4, fontWeight: 600, whiteSpace: "pre-wrap" }}>
           {notes}
         </div>
       ) : null}
@@ -943,10 +943,10 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
           style={{
             fontSize: 13,
             lineHeight: 1.4,
-            color: "#1c1917",
-            background: "#f5f5f4",
-            border: "1px solid rgba(28, 25, 23, 0.12)",
-            borderRadius: 8,
+            color: "#171a1c",
+            background: "#f2f4f4",
+            border: "1px solid rgba(23, 26, 28, 0.12)",
+            borderRadius: "var(--spark-radius-control)",
             padding: "6px 9px",
             fontWeight: 700,
           }}
@@ -964,7 +964,7 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
             gap: 4,
             fontSize: 13,
             lineHeight: 1.4,
-            color: "#292524",
+            color: "#2c3235",
           }}
         >
           {playbook.tips.map((tip, idx) => (
@@ -973,10 +973,10 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
         </ul>
       ) : null}
       {benchmark ? (
-        <div style={{ fontSize: 12, color: "#57534e" }}>{benchmark}</div>
+        <div style={{ fontSize: 12, color: "#5b6469" }}>{benchmark}</div>
       ) : null}
       {last?.productOnShelf ? (
-        <div style={{ fontSize: 13, color: "#44403c" }}>
+        <div style={{ fontSize: 13, color: "#434a4e" }}>
           Last shelf:{" "}
           {last.productOnShelf === "yes"
             ? "on shelf"
@@ -987,7 +987,7 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
         </div>
       ) : null}
       {skus.length ? (
-        <div style={{ fontSize: 13, color: "#1c1917" }}>
+        <div style={{ fontSize: 13, color: "#171a1c" }}>
           <span style={{ fontWeight: 700 }}>SKUs: </span>
           {skus.join(" · ")}
         </div>
@@ -1022,7 +1022,7 @@ export function ShiftReleaseCard({
   const telHref = info.supportPhoneHref ? `tel:${info.supportPhoneHref}` : "";
 
   const borderTone =
-    tone === "urgent" ? ORANGE : tone === "success" ? "#16a34a" : "#e7e5e4";
+    tone === "urgent" ? ORANGE : tone === "success" ? "#16a34a" : "#e1e5e6";
 
   return (
     <section
@@ -1056,7 +1056,7 @@ export function ShiftReleaseCard({
         <div style={{ fontWeight: 700, fontSize: 15 }}>
           {info.brandLabel} · {info.venue}
         </div>
-        <div style={{ fontSize: 14, color: "#44403c", marginTop: 2 }}>
+        <div style={{ fontSize: 14, color: "#434a4e", marginTop: 2 }}>
           {[info.dateLabel, info.timeLabel, info.typeLabel].filter(Boolean).join(" · ")}
         </div>
       </div>
@@ -1087,7 +1087,7 @@ export function ShiftReleaseCard({
             disabled={submitting}
             style={{
               ...primaryBtn,
-              background: "#1c1917",
+              background: "#171a1c",
               color: "#ffffff",
               marginTop: 14,
               opacity: submitting ? 0.7 : 1,
@@ -1187,7 +1187,7 @@ export function ShiftReleaseCard({
             {smsHref ? (
               <a
                 href={smsHref}
-                style={{ ...calBtn, background: "#1c1917", color: "#fff", borderColor: "#1c1917" }}
+                style={{ ...calBtn, background: "#171a1c", color: "#fff", borderColor: "#171a1c" }}
               >
                 Text {info.supportPhone}
               </a>
@@ -1750,7 +1750,7 @@ export default function PublicJobBoard() {
           gap: 8,
           minHeight: 44,
           fontSize: 13,
-          color: "#44403c",
+          color: "#434a4e",
           cursor: "pointer",
         }}
       >
@@ -1765,7 +1765,7 @@ export default function PublicJobBoard() {
               setHasSavedContact(false);
             }
           }}
-          style={{ width: 16, height: 16, accentColor: "#1c1917" }}
+          style={{ width: 16, height: 16, accentColor: "#171a1c" }}
         />
         <span>Remember my info on this device</span>
       </label>
@@ -1786,7 +1786,7 @@ export default function PublicJobBoard() {
             padding: "8px 4px",
             fontSize: 12.5,
             fontWeight: 600,
-            color: "#57534e",
+            color: "#5b6469",
             textDecoration: "underline",
             cursor: "pointer",
           }}
@@ -1903,7 +1903,7 @@ export default function PublicJobBoard() {
           <>
             {results ? (
               <section style={{ ...panel, marginBottom: 20 }} aria-live="polite">
-                <p style={eyebrow}>{bookedCount ? "YOU'RE BOOKED" : "NOT BOOKED"}</p>
+                <p style={eyebrow}>{bookedCount ? "You're booked" : "Not booked"}</p>
                 <h1 style={{ ...title, marginBottom: 8 }}>
                   {bookedCount
                     ? `You're on ${bookedCount} gig${bookedCount === 1 ? "" : "s"}.`
@@ -1953,7 +1953,7 @@ export default function PublicJobBoard() {
                                   flexBasis: "100%",
                                   marginTop: 6,
                                   padding: "9px 12px",
-                                  borderRadius: 10,
+                                  borderRadius: "var(--spark-radius-control)",
                                   background: "#fff7ed",
                                   border: "1px solid #fdba74",
                                   fontSize: 13,
@@ -1964,7 +1964,7 @@ export default function PublicJobBoard() {
                               : {
                                   flexBasis: "100%",
                                   fontSize: 13,
-                                  color: "#57534e",
+                                  color: "#5b6469",
                                   marginTop: 2,
                                   lineHeight: 1.45,
                                 }
@@ -1980,7 +1980,7 @@ export default function PublicJobBoard() {
                                 target="_blank"
                                 rel="noreferrer"
                                 style={{
-                                  color: "#1c1917",
+                                  color: "#171a1c",
                                   fontWeight: 700,
                                   textDecoration: "underline",
                                 }}
@@ -2011,9 +2011,9 @@ export default function PublicJobBoard() {
                             download
                             style={{
                               ...calBtn,
-                              background: "#1c1917",
+                              background: "#171a1c",
                               color: "#ffffff",
-                              borderColor: "#1c1917",
+                              borderColor: "#171a1c",
                             }}
                           >
                             Add to Calendar (.ics)
@@ -2041,15 +2041,15 @@ export default function PublicJobBoard() {
                 }}
               >
                 <p style={{ ...eyebrow, margin: 0 }}>
-                  {brandLabel.toUpperCase()} · OPEN SHIFTS
+                  {brandLabel} · Open shifts
                 </p>
                 {referralCode ? (
                   <span
                     style={{
                       ...pill,
-                      background: "#f5f5f4",
-                      color: "#44403c",
-                      border: "1px solid #d6d3d1",
+                      background: "#f2f4f4",
+                      color: "#434a4e",
+                      border: "1px solid #d5d9da",
                       fontSize: 12.5,
                     }}
                   >
@@ -2068,9 +2068,9 @@ export default function PublicJobBoard() {
                   style={{
                     marginTop: 12,
                     padding: "10px 12px",
-                    borderRadius: 12,
-                    background: "#fafaf8",
-                    border: "1px solid rgba(28, 25, 23, 0.12)",
+                    borderRadius: "var(--spark-radius-control)",
+                    background: "#f8f9f9",
+                    border: "1px solid rgba(23, 26, 28, 0.12)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
@@ -2079,7 +2079,7 @@ export default function PublicJobBoard() {
                     fontSize: 13,
                   }}
                 >
-                  <span style={{ color: "#292524" }}>
+                  <span style={{ color: "#2c3235" }}>
                     <strong>
                       {board.trainingHub.enforcementMode === "required_claim"
                         ? "Required before claiming:"
@@ -2099,7 +2099,7 @@ export default function PublicJobBoard() {
                     target="_blank"
                     rel="noreferrer"
                     style={{
-                      color: "#1c1917",
+                      color: "#171a1c",
                       fontWeight: 700,
                       textDecoration: "underline",
                       whiteSpace: "nowrap",
@@ -2144,7 +2144,7 @@ export default function PublicJobBoard() {
                             justifyContent: "center",
                             border: "none",
                             background: "transparent",
-                            color: "#57534e",
+                            color: "#5b6469",
                             fontSize: 16,
                             fontWeight: 700,
                             cursor: "pointer",
@@ -2161,9 +2161,9 @@ export default function PublicJobBoard() {
                       onClick={() => setOpenOnly((prev) => !prev)}
                       style={{
                         ...chip,
-                        background: openOnly ? "#1c1917" : "#ffffff",
-                        color: openOnly ? "#ffffff" : "#1c1917",
-                        borderColor: openOnly ? "#1c1917" : "#d6d3d1",
+                        background: openOnly ? "#171a1c" : "#ffffff",
+                        color: openOnly ? "#ffffff" : "#171a1c",
+                        borderColor: openOnly ? "#171a1c" : "#d5d9da",
                         fontSize: 13,
                         minHeight: 44,
                         whiteSpace: "nowrap",
@@ -2188,9 +2188,9 @@ export default function PublicJobBoard() {
                             aria-pressed={active}
                             style={{
                               ...chip,
-                              background: active ? "#1c1917" : "#fff",
-                              color: active ? "#fff" : "#1c1917",
-                              borderColor: active ? "#1c1917" : "#e7e5e4",
+                              background: active ? "#171a1c" : "#fff",
+                              color: active ? "#fff" : "#171a1c",
+                              borderColor: active ? "#171a1c" : "#e1e5e6",
                             }}
                           >
                             {m || "All markets"}
@@ -2200,7 +2200,7 @@ export default function PublicJobBoard() {
                     </div>
                   ) : null}
                   {openOnly && fullShiftsCount > 0 ? (
-                    <p style={{ margin: 0, fontSize: 12, color: "#57534e" }}>
+                    <p style={{ margin: 0, fontSize: 12, color: "#5b6469" }}>
                       Hiding {fullShiftsCount} filled shift{fullShiftsCount === 1 ? "" : "s"}.
                     </p>
                   ) : null}
@@ -2279,7 +2279,7 @@ export default function PublicJobBoard() {
 
             {board.gigs.some((g) => !g.full) ? (
               <form ref={formRef} onSubmit={submit} style={{ ...panel, marginTop: 20 }} noValidate>
-                <p style={eyebrow}>YOUR INFO</p>
+                <p style={eyebrow}>Your info</p>
                 <h2 style={{ fontSize: 20, fontWeight: 700, margin: "0 0 4px" }}>
                   {selectedGigs.length
                     ? `Book ${selectedGigs.length} gig${selectedGigs.length === 1 ? "" : "s"}${
@@ -2324,7 +2324,7 @@ export default function PublicJobBoard() {
                   <span style={hint}>Your booking email (address, times, check-in link, BA materials) goes here.</span>
                 </label>
                 <label style={fieldLabel}>
-                  Note <span style={{ fontWeight: 400, color: "#78716c" }}>(optional)</span>
+                  Note <span style={{ fontWeight: 400, color: "#5b6469" }}>(optional)</span>
                   <textarea
                     style={{ ...input, minHeight: 72, resize: "vertical" }}
                     value={note}
@@ -2344,7 +2344,7 @@ export default function PublicJobBoard() {
                     {formError}
                   </p>
                 ) : null}
-                <p style={{ fontSize: 12, lineHeight: 1.45, color: "#57534e", margin: "14px 0 0" }}>
+                <p style={{ fontSize: 12, lineHeight: 1.45, color: "#5b6469", margin: "14px 0 0" }}>
                   By booking, you agree to the{" "}
                   <a href="/terms-of-service" target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
                     Terms of Service
@@ -2372,7 +2372,7 @@ export default function PublicJobBoard() {
                 aria-label="Saved contact preferences"
                 style={{ ...panel, marginTop: 16, padding: "14px 18px" }}
               >
-                <p style={{ ...eyebrow, marginBottom: 2 }}>WAITLIST CONTACT MEMORY</p>
+                <p style={{ ...eyebrow, marginBottom: 2 }}>Waitlist contact memory</p>
                 {contactMemoryRow}
               </section>
             ) : null}
@@ -2394,7 +2394,7 @@ export default function PublicJobBoard() {
                       style={{
                         fontSize: 13,
                         fontWeight: 700,
-                        color: "#1c1917",
+                        color: "#171a1c",
                         fontVariantNumeric: "tabular-nums",
                       }}
                     >
@@ -2438,12 +2438,12 @@ export default function PublicJobBoard() {
           Questions?{" "}
           <a
             href={`mailto:${board?.contactEmail || releaseInfo?.contactEmail || "staffing@igniteproductions.co"}`}
-            style={{ color: "#44403c" }}
+            style={{ color: "#434a4e" }}
           >
             {board?.contactEmail || releaseInfo?.contactEmail || "staffing@igniteproductions.co"}
           </a>
           {" · "}
-          <a href={IGNITE_HOME} style={{ color: "#44403c" }}>
+          <a href={IGNITE_HOME} style={{ color: "#434a4e" }}>
             igniteproductions.co
           </a>
         </p>
@@ -2455,13 +2455,13 @@ export default function PublicJobBoard() {
 
 const wrap: CSSProperties = {
   minHeight: "100dvh",
-  background: "#faf7f1",
-  color: "#1c1917",
+  background: "#ffffff",
+  color: "#171a1c",
   display: "flex",
   justifyContent: "center",
   alignItems: "flex-start",
   padding: "40px 16px 120px",
-  fontFamily: "system-ui, -apple-system, sans-serif",
+  fontFamily: "var(--font-body)",
 };
 const headerRow: CSSProperties = {
   display: "flex",
@@ -2472,24 +2472,23 @@ const headerRow: CSSProperties = {
 };
 const panel: CSSProperties = {
   background: "#fff",
-  border: "1px solid #e7e5e4",
-  borderRadius: 24,
+  border: "1px solid #e1e5e6",
+  borderRadius: "var(--spark-radius-control)",
   padding: "24px 20px",
-  boxShadow: "0 1px 2px rgba(28, 25, 23, 0.04)",
+  boxShadow: "0 1px 2px rgba(23, 26, 28, 0.04)",
   position: "relative",
 };
 const eyebrow: CSSProperties = {
   margin: "0 0 6px",
   fontSize: 12,
-  letterSpacing: "0.16em",
   fontWeight: 700,
-  color: "#78716c",
+  color: "#5b6469",
 };
 const title: CSSProperties = { fontSize: 26, lineHeight: 1.15, fontWeight: 800, margin: 0, letterSpacing: "-0.02em" };
-const support: CSSProperties = { fontSize: 15, lineHeight: 1.5, color: "#57534e", margin: "8px 0 0" };
+const support: CSSProperties = { fontSize: 15, lineHeight: 1.5, color: "#5b6469", margin: "8px 0 0" };
 const chip: CSSProperties = {
   border: "1px solid",
-  borderRadius: 999,
+  borderRadius: "var(--spark-radius-control)",
   padding: "10px 14px",
   fontSize: 14,
   fontWeight: 600,
@@ -2500,18 +2499,18 @@ const gigCard: CSSProperties = {
   width: "100%",
   textAlign: "left",
   background: "#fff",
-  border: "1px solid #e7e5e4",
-  borderRadius: 18,
+  border: "1px solid #e1e5e6",
+  borderRadius: "var(--spark-radius-control)",
   padding: 16,
-  color: "#1c1917",
+  color: "#171a1c",
   font: "inherit",
-  boxShadow: "0 1px 2px rgba(28, 25, 23, 0.04)",
+  boxShadow: "0 1px 2px rgba(23, 26, 28, 0.04)",
   transition: "box-shadow 120ms ease, border-color 120ms ease",
 };
 const check: CSSProperties = {
   width: 24,
   height: 24,
-  borderRadius: 8,
+  borderRadius: "var(--spark-radius-control)",
   border: "2px solid",
   display: "inline-flex",
   alignItems: "center",
@@ -2523,7 +2522,7 @@ const check: CSSProperties = {
 };
 const pill: CSSProperties = {
   display: "inline-block",
-  borderRadius: 999,
+  borderRadius: "var(--spark-radius-control)",
   padding: "3px 10px",
   fontSize: 12,
   fontWeight: 700,
@@ -2533,20 +2532,20 @@ const brief: CSSProperties = {
   display: "block",
   fontSize: 13,
   lineHeight: 1.45,
-  color: "#57534e",
+  color: "#5b6469",
   marginTop: 8,
   padding: "8px 10px",
-  background: "#faf7f1",
-  borderRadius: 10,
+  background: "#f2f4f4",
+  borderRadius: "var(--spark-radius-control)",
   whiteSpace: "pre-line",
 };
-const fieldLabel: CSSProperties = { display: "block", fontSize: 13, fontWeight: 600, marginTop: 14, color: "#44403c" };
+const fieldLabel: CSSProperties = { display: "block", fontSize: 13, fontWeight: 600, marginTop: 14, color: "#434a4e" };
 const input: CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
   padding: "12px 12px",
   fontSize: 16,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid rgba(0,0,0,0.15)",
   background: "#fff",
   color: "#14181a",
@@ -2554,12 +2553,12 @@ const input: CSSProperties = {
   outline: "none",
   fontFamily: "inherit",
 };
-const hint: CSSProperties = { display: "block", fontSize: 12, fontWeight: 400, color: "#78716c", marginTop: 6 };
+const hint: CSSProperties = { display: "block", fontSize: 12, fontWeight: 400, color: "#5b6469", marginTop: 6 };
 const primaryBtn: CSSProperties = {
   width: "100%",
   padding: "14px 16px",
   minHeight: 48,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: "none",
   fontSize: 16,
   fontWeight: 700,
@@ -2568,7 +2567,7 @@ const primaryBtn: CSSProperties = {
 const secondaryBtn: CSSProperties = {
   padding: "12px 16px",
   minHeight: 44,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid rgba(0,0,0,0.18)",
   background: "transparent",
   color: "#14181a",
@@ -2583,12 +2582,12 @@ const resultRow: CSSProperties = {
   justifyContent: "space-between",
   gap: 8,
   padding: "10px 0",
-  borderTop: "1px solid #f5f5f4",
+  borderTop: "1px solid #f2f4f4",
 };
 const bookedCard: CSSProperties = {
-  background: "#faf7f1",
-  border: "1px solid #e7e5e4",
-  borderRadius: 14,
+  background: "#f2f4f4",
+  border: "1px solid #e1e5e6",
+  borderRadius: "var(--spark-radius-control)",
   padding: "14px 14px",
 };
 const calBtn: CSSProperties = {
@@ -2597,10 +2596,10 @@ const calBtn: CSSProperties = {
   justifyContent: "center",
   padding: "10px 14px",
   minHeight: 44,
-  borderRadius: 10,
-  border: "1px solid #d6d3d1",
+  borderRadius: "var(--spark-radius-control)",
+  border: "1px solid #d5d9da",
   background: "#ffffff",
-  color: "#1c1917",
+  color: "#171a1c",
   fontSize: 13,
   fontWeight: 600,
   textDecoration: "none",
@@ -2612,31 +2611,31 @@ const releaseLinkBtn: CSSProperties = {
   padding: 0,
   fontSize: 12,
   fontWeight: 600,
-  color: "#78716c",
+  color: "#5b6469",
   textDecoration: "underline",
   cursor: "pointer",
 };
 const dismissBtn: CSSProperties = {
   background: "transparent",
-  border: "1px solid #e7e5e4",
-  borderRadius: 999,
+  border: "1px solid #e1e5e6",
+  borderRadius: "var(--spark-radius-control)",
   padding: "4px 10px",
   fontSize: 12,
   fontWeight: 600,
-  color: "#57534e",
+  color: "#5b6469",
   cursor: "pointer",
 };
 const releaseMetaBox: CSSProperties = {
-  background: "#faf7f1",
-  border: "1px solid #e7e5e4",
-  borderRadius: 12,
+  background: "#f2f4f4",
+  border: "1px solid #e1e5e6",
+  borderRadius: "var(--spark-radius-control)",
   padding: "10px 12px",
   marginTop: 10,
 };
 const urgentCalloutBox: CSSProperties = {
   background: "#fdeee8",
   border: `1px solid ${ORANGE}`,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   padding: "12px 14px",
   fontSize: 14,
   lineHeight: 1.5,
@@ -2648,10 +2647,10 @@ const stickyBar: CSSProperties = {
   right: 0,
   bottom: 0,
   padding: "12px 16px calc(12px + env(safe-area-inset-bottom))",
-  background: "rgba(250, 247, 241, 0.94)",
-  borderTop: "1px solid #e7e5e4",
+  background: "rgba(255, 255, 255, 0.94)",
+  borderTop: "1px solid #e1e5e6",
   display: "flex",
   justifyContent: "center",
   backdropFilter: "blur(8px)",
 };
-const footer: CSSProperties = { marginTop: 24, textAlign: "center", fontSize: 12, color: "#57534e" };
+const footer: CSSProperties = { marginTop: 24, textAlign: "center", fontSize: 12, color: "#5b6469" };

@@ -152,7 +152,7 @@ export const PresentModeControl: React.FC<PresentModeControlProps> = ({
         aria-pressed={presenting}
         onClick={() => togglePresentMode()}
         title="Toggle full-bleed Present Mode (⌘⇧P)"
-        className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition print:hidden ${className}`.trim()}
+        className={`${presenting ? "" : "dash-btn "}px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition print:hidden ${className}`.trim()}
         style={{
           border: presenting
             ? "1px solid var(--spark-lime)"
@@ -175,7 +175,7 @@ export const PresentModeControl: React.FC<PresentModeControlProps> = ({
               data-testid="spark-present-dock"
               role="toolbar"
               aria-label="Presentation mode controls"
-              className="fixed bottom-5 right-5 z-50 print:hidden inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium"
+              className="fixed bottom-5 right-5 z-50 print:hidden inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium"
               style={{
                 background: "var(--spark-surface, #0f1310)",
                 color: "var(--spark-text)",
@@ -211,7 +211,7 @@ export const PresentModeControl: React.FC<PresentModeControlProps> = ({
                     onClick={handleCopySummary}
                     title={copyLabel}
                     aria-label={copyLabel}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium cursor-pointer transition bg-transparent border-0 text-spark-secondary hover:text-spark-text hover:bg-spark-surface-2 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium cursor-pointer transition bg-transparent border-0 text-spark-secondary hover:text-spark-text hover:bg-spark-surface-2 whitespace-nowrap"
                   >
                     {copied ? (
                       <Check size={12.5} strokeWidth={1.75} aria-hidden="true" />
@@ -231,7 +231,7 @@ export const PresentModeControl: React.FC<PresentModeControlProps> = ({
               <button
                 type="button"
                 onClick={() => setPresentMode(false)}
-                className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition bg-transparent border-0 text-spark-text hover:bg-spark-surface-2 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition bg-transparent border-0 text-spark-text hover:bg-spark-surface-2 whitespace-nowrap"
               >
                 <span>Exit</span>
                 <kbd className="mono text-xs px-1.5 py-0.5 rounded border border-[var(--spark-border)] opacity-75">

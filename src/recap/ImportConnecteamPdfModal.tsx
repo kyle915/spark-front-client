@@ -537,7 +537,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-2xl spark-card overflow-hidden"
         style={{
-          borderRadius: 20,
+          borderRadius: "var(--spark-radius-control)",
           maxHeight: "85vh",
           display: "flex",
           flexDirection: "column",
@@ -545,7 +545,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
       >
         <div
           className="p-4 border-b"
-          style={{ borderColor: "var(--spark-border, #1f2418)" }}
+          style={{ borderColor: "var(--spark-border, #24292b)" }}
         >
           <h2 className="text-lg font-semibold">Import Connecteam PDF</h2>
           <p className="text-xs mt-1" style={{ color: "var(--spark-text-secondary)" }}>
@@ -582,7 +582,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                     }}
                     style={{
                       padding: "8px 10px",
-                      borderRadius: 8,
+                      borderRadius: "var(--spark-radius-control)",
                       background: "rgba(var(--spark-ink-rgb),0.04)",
                       border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                       color: "var(--spark-text)",
@@ -669,7 +669,6 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                                   className="block truncate mono text-xs mt-0.5"
                                   style={{
                                     color: "var(--spark-text-meta)",
-                                    letterSpacing: "0.04em",
                                   }}
                                 >
                                   {[when, ev.address]
@@ -690,10 +689,9 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                                     color: "var(--spark-ok-ink)",
                                     background: "var(--spark-ok-bg)",
                                     border: "1px solid var(--spark-ok-border)",
-                                    letterSpacing: "0.1em",
                                   }}
                                 >
-                                  ✓ RECAP FILED
+                                  ✓ Recap filed
                                 </span>
                               )}
                               {/* Client/brand label so it's always clear
@@ -754,7 +752,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                         onChange={(e) => setCName(e.target.value)}
                         style={{
                           padding: "8px 10px",
-                          borderRadius: 8,
+                          borderRadius: "var(--spark-radius-control)",
                           background: "rgba(var(--spark-ink-rgb),0.04)",
                           border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                           color: "var(--spark-text)",
@@ -767,7 +765,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                           onChange={(e) => setCDate(e.target.value)}
                           style={{
                             padding: "8px 10px",
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             background: "rgba(var(--spark-ink-rgb),0.04)",
                             border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                             color: "var(--spark-text)",
@@ -780,7 +778,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                           onChange={(e) => setCAddress(e.target.value)}
                           style={{
                             padding: "8px 10px",
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             background: "rgba(var(--spark-ink-rgb),0.04)",
                             border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                             color: "var(--spark-text)",
@@ -794,7 +792,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                           onChange={(e) => setCStart(e.target.value)}
                           style={{
                             padding: "8px 10px",
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             background: "rgba(var(--spark-ink-rgb),0.04)",
                             border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                             color: "var(--spark-text)",
@@ -807,7 +805,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                           onChange={(e) => setCEnd(e.target.value)}
                           style={{
                             padding: "8px 10px",
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             background: "rgba(var(--spark-ink-rgb),0.04)",
                             border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                             color: "var(--spark-text)",
@@ -821,7 +819,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                           }
                           style={{
                             padding: "8px 10px",
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             background: "rgba(var(--spark-ink-rgb),0.04)",
                             border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                             color: "var(--spark-text)",
@@ -843,7 +841,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                           className="w-full"
                           style={{
                             padding: "8px 10px",
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             background: "rgba(var(--spark-ink-rgb),0.04)",
                             border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                             color: "var(--spark-text)",
@@ -874,7 +872,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                           className="w-full"
                           style={{
                             padding: "8px 10px",
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             background: "rgba(var(--spark-ink-rgb),0.04)",
                             border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                             color: "var(--spark-text)",
@@ -945,7 +943,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                   className="w-full"
                   style={{
                     padding: "8px 10px",
-                    borderRadius: 8,
+                    borderRadius: "var(--spark-radius-control)",
                     background: "rgba(var(--spark-ink-rgb),0.04)",
                     border: templateId
                       ? "1px solid var(--spark-border)"
@@ -1036,7 +1034,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                   onChange={(e) => setTitle(e.target.value)}
                   style={{
                     padding: "8px 10px",
-                    borderRadius: 8,
+                    borderRadius: "var(--spark-radius-control)",
                     background: "rgba(var(--spark-ink-rgb),0.04)",
                     border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
                     color: "var(--spark-text)",
@@ -1048,7 +1046,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
         {/* Footer actions */}
         <div
           className="p-4 border-t flex items-center justify-end gap-2"
-          style={{ borderColor: "var(--spark-border, #1f2418)" }}
+          style={{ borderColor: "var(--spark-border, #24292b)" }}
         >
           <button
             type="button"

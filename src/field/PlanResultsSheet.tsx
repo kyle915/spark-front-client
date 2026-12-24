@@ -62,7 +62,7 @@ export default function PlanResultsSheet({
     <SparkSheet
       open={open}
       onOpenChange={onOpenChange}
-      eyebrow="PLAN · RESULTS"
+      eyebrow="Plan · Results"
       title={planName}
     >
       <div className="max-w-3xl mx-auto px-5 py-4 space-y-5">
@@ -95,7 +95,7 @@ export default function PlanResultsSheet({
             style={{ border: "1px solid var(--spark-border)" }}
           >
             <div
-              className="grid grid-cols-[1fr_80px_90px] gap-2 px-3 py-2 text-xs uppercase tracking-wider opacity-55"
+              className="grid grid-cols-[1fr_80px_90px] gap-2 px-3 py-2 text-xs opacity-55"
               style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.07)" }}
             >
               <span>Metric</span>
@@ -127,15 +127,10 @@ export default function PlanResultsSheet({
                   {pct != null ? (
                     <div className="mt-1.5 flex items-center gap-2">
                       <div
-                        className="h-1 flex-1 rounded-full overflow-hidden"
-                        style={{ background: "rgba(var(--spark-ink-rgb),0.08)" }}
+                        className="spark-bar flex-1"
                       >
                         <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${Math.min(100, pct)}%`,
-                            background: pct >= 100 ? "var(--spark-lime)" : "var(--spark-orange)",
-                          }}
+                          style={{ width: `${Math.min(100, pct)}%`, background: pct >= 100 ? "var(--spark-lime)" : "var(--spark-orange)" }}
                         />
                       </div>
                       <span className="text-xs tabular-nums opacity-60">

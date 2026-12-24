@@ -154,15 +154,14 @@ const BaActivationPanel: React.FC = () => {
                   className="text-left mono"
                   style={{
                     fontSize: 12,
-                    letterSpacing: "0.14em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  <th className="px-4 py-3">AMBASSADOR</th>
-                  <th className="px-4 py-3">STATUS</th>
-                  <th className="px-4 py-3">BOOKINGS</th>
-                  <th className="px-4 py-3">NEXT SHIFT</th>
-                  <th className="px-4 py-3">LAST SIGN-IN</th>
+                  <th className="px-4 py-3">Ambassador</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Bookings</th>
+                  <th className="px-4 py-3">Next shift</th>
+                  <th className="px-4 py-3">Last sign-in</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>

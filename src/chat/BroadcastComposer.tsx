@@ -102,9 +102,9 @@ const RecipientPicker: React.FC<{
           <div>
             <p
               className="mono text-xs px-3 pt-2 pb-1"
-              style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              GROUPS
+              Groups
             </p>
             {filteredGroups.map((g) => {
               const checked = selectedGroups.has(String(g.uuid));
@@ -137,9 +137,9 @@ const RecipientPicker: React.FC<{
         ) : null}
         <p
           className="mono text-xs px-3 pt-2 pb-1"
-          style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+          style={{ color: "var(--spark-text-meta)" }}
         >
-          AMBASSADORS
+          Ambassadors
         </p>
         {filteredBAs.length === 0 ? (
           <p className="px-3 py-3 text-sm" style={{ color: "var(--spark-text-meta)" }}>
@@ -258,9 +258,9 @@ const BroadcastComposer: React.FC<{
           <div>
             <p
               className="mono text-xs"
-              style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              COMMS · NEW MESSAGE
+              Comms · New message
             </p>
             <h3 className="display text-xl font-bold mt-0.5">New / group message</h3>
           </div>
@@ -284,17 +284,17 @@ const BroadcastComposer: React.FC<{
           <>
             <p
               className="mono text-xs mb-1.5"
-              style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              RECIPIENTS {totalRecipients > 0 ? `· ${totalRecipients} SELECTED` : ""}
+              Recipients {totalRecipients > 0 ? `· ${totalRecipients} selected` : ""}
             </p>
             <Suspense
               fallback={
                 <div
                   className="p-4 mono text-xs"
-                  style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+                  style={{ color: "var(--spark-text-meta)" }}
                 >
-                  LOADING RECIPIENTS…
+                  Loading recipients…
                 </div>
               }
             >

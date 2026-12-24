@@ -36,7 +36,7 @@ type Confirmation = Data["eventConfirmations"][number];
 const panel: React.CSSProperties = {
   background: "var(--spark-panel, rgba(var(--spark-ink-rgb),0.03))",
   border: "1px solid var(--spark-border)",
-  borderRadius: 16,
+  borderRadius: "var(--spark-radius-control)",
 };
 
 const labelMini: React.CSSProperties = {
@@ -48,7 +48,7 @@ const labelMini: React.CSSProperties = {
 const field: React.CSSProperties = {
   background: "rgba(var(--spark-ink-rgb),0.04)",
   border: "1px solid var(--spark-border)",
-  borderRadius: 10,
+  borderRadius: "var(--spark-radius-control)",
   padding: "9px 11px",
   fontSize: 14,
   color: "var(--spark-text)",
@@ -194,7 +194,7 @@ const ProductPicker: React.FC<{
         style={{
           maxHeight: 260,
           border: "1px solid var(--spark-border)",
-          borderRadius: 10,
+          borderRadius: "var(--spark-radius-control)",
           padding: 10,
         }}
       >
@@ -249,7 +249,7 @@ const ConfirmationStatusChip: React.FC<{
         ? {
             background: "rgba(239,90,42,0.12)",
             border: "1px solid rgba(239,90,42,0.4)",
-            color: "var(--spark-orange)",
+            color: "var(--spark-flag-ink)",
           }
         : {
             background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -379,7 +379,7 @@ const HistoryRow: React.FC<{
                   ? {
                       background: "rgba(239,90,42,0.12)",
                       border: "1px solid rgba(239,90,42,0.4)",
-                      color: "var(--spark-orange)",
+                      color: "var(--spark-flag-ink)",
                     }
                   : {
                       background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -404,7 +404,7 @@ const HistoryRow: React.FC<{
               style={{
                 background: "rgba(239,90,42,0.12)",
                 border: "1px solid rgba(239,90,42,0.4)",
-                color: "var(--spark-orange)",
+                color: "var(--spark-flag-ink)",
               }}
             >
               Cancelled
@@ -892,7 +892,6 @@ export default function SparkEventConfirmation() {
     <div className="p-5 md:p-8 space-y-5 max-w-7xl spark-scale">
       <SparkHubTabs tabs={SCHEDULE_HUB_TABS} ariaLabel="Schedule views" />
       <SparkPageHeader
-        eyebrow="Schedule · BA notifications"
         title="Send event confirmation"
         support="Email a BA their event details, then again 24 hours and 3 hours before the shift."
         action={

@@ -1740,7 +1740,7 @@ const GoalsLinks = {
 };
 
 /* -----------------------------------------------------------
-  ACTIVATION PLANS
+  Activation plans
 ----------------------------------------------------------- */
 const PlansLinks = {
   routes: [

@@ -83,14 +83,14 @@ export const WorkspaceInviteAcceptPage: React.FC = () => {
             )}
           </span>
           <div>
-            <p className="spark-section-kicker m-0">
-              Spark workspace invitation
-            </p>
-            <h1 className="display text-xl sm:text-2xl font-bold m-0 mt-0.5">
+            <h1 className="display text-xl sm:text-2xl font-bold m-0">
               {acceptedMembershipUuid
                 ? "You're in the workspace"
                 : "Accept workspace access"}
             </h1>
+            <p className="spark-section-kicker m-0 mt-1">
+              Spark workspace invitation
+            </p>
           </div>
         </div>
 

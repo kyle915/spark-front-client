@@ -66,7 +66,7 @@ export function ReceiptAdvisoryBanners({
             margin: 0,
             fontSize: 13,
             lineHeight: 1.35,
-            color: "#44403c",
+            color: "#434a4e",
           }}
         >
           {readingCount === 1
@@ -83,7 +83,7 @@ export function ReceiptAdvisoryBanners({
             data-receipt-blocker={blocking ? advisory.kind : undefined}
             style={{
               padding: "10px 12px",
-              borderRadius: 12,
+              borderRadius: "var(--spark-radius-control)",
               border: blocking ? "1.5px solid #dc2626" : "1px solid #d97706",
               background: blocking ? "#fef2f2" : "#fffbeb",
               display: "flex",
@@ -108,7 +108,7 @@ export function ReceiptAdvisoryBanners({
                 style={{
                   margin: "2px 0 0",
                   fontSize: 13,
-                  color: "#1c1917",
+                  color: "#171a1c",
                   lineHeight: 1.38,
                 }}
               >
@@ -123,10 +123,10 @@ export function ReceiptAdvisoryBanners({
                 style={{
                   minHeight: 44,
                   flexShrink: 0,
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   border: "1px solid rgba(120, 53, 15, 0.3)",
                   background: "#fff",
-                  color: "#1c1917",
+                  color: "#171a1c",
                   fontSize: 13,
                   fontWeight: 700,
                   padding: "0 12px",

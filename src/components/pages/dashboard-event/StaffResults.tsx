@@ -32,10 +32,10 @@ const StaffResults: React.FC<{ context: ProgramDashboardContext }> = ({
       id="staff-only"
       aria-labelledby="staff-only-title"
       data-present-hide="true"
-      className="spark-dash-anchor space-y-5 pt-6 border-t border-spark-border print:hidden"
+      className="spark-dash-anchor space-y-5 spark-chapter print:hidden"
     >
       <div>
-        <h2 id="staff-only-title" className="spark-section-title">
+        <h2 id="staff-only-title" className="spark-section-title spark-section-title--chapter">
           Staff only
         </h2>
         <p className="spark-section-note">

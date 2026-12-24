@@ -44,13 +44,18 @@ export function isFieldPhotoCategory(name: string | null | undefined): boolean {
   return !NOT_A_FIELD_PHOTO_RE.test(name ?? "");
 }
 
-export function pickFieldPhoto(
+const sourceOf = (file: FieldPhotoFile): string =>
+  recapDisplayUrl(file.displayUrl || file.url || "") || "";
+
+/** The photo and the file it came from. Photos in `failed` did not load, so another one stands in. */
+export function pickFieldPhotoFile(
   files: readonly (FieldPhotoFile | null | undefined)[] | null | undefined,
-): string | null {
+  failed?: ReadonlySet<string>,
+): { src: string; file: FieldPhotoFile } | null {
   const images = (files ?? []).filter((f): f is FieldPhotoFile => {
     if (!f) return false;
     const category = f.fileRecapCategory?.name;
-    if (!isFieldPhotoCategory(category)) return false;
+    if (!isFieldPhotoCategory(category) || failed?.has(sourceOf(f))) return false;
     return (
       recapGallerySlot({
         url: f.url,
@@ -66,6 +71,10 @@ export function pickFieldPhoto(
   const best =
     pool.find((f) => PREFERRED_RE.test(f.fileRecapCategory?.name ?? "")) ??
     pool[0];
-  const src = recapDisplayUrl(best.displayUrl || best.url || "");
-  return src || null;
+  const src = sourceOf(best);
+  return src ? { src, file: best } : null;
 }
+
+export const pickFieldPhoto = (
+  files: readonly (FieldPhotoFile | null | undefined)[] | null | undefined,
+): string | null => pickFieldPhotoFile(files)?.src ?? null;

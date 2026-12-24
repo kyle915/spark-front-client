@@ -23,9 +23,8 @@ export const DefaultRmmSelector: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
-            className="mono text-xs uppercase px-2 py-1 rounded-md shrink-0"
+            className="mono text-xs px-2 py-1 rounded-md shrink-0"
             style={{
-              letterSpacing: "0.14em",
               background: selectedPerson
                 ? "rgba(var(--spark-accent-rgb),0.14)"
                 : "rgba(var(--spark-ink-rgb),0.06)",
@@ -34,7 +33,7 @@ export const DefaultRmmSelector: React.FC<{
                 : "rgba(var(--spark-ink-rgb),0.6)",
             }}
           >
-            {selectedPerson ? "OVERRIDE ACTIVE" : "TERRITORY ROUTING"}
+            {selectedPerson ? "Override active" : "Territory routing"}
           </span>
           <span className="text-sm font-medium truncate">
             {selectedPerson

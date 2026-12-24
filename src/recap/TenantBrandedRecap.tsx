@@ -24,16 +24,16 @@ export function TenantBrandedRecap({
   const style: CSSProperties = {
     ...(cssVariables ?? {}),
     ["--recap-brand" as string]:
-      primary || cssVariables?.["--color-primary"] || "#3f5c12",
+      primary || cssVariables?.["--color-primary"] || "#171a1c",
     ["--recap-brand-ink" as string]:
-      cssVariables?.["--color-primary-content"] || "#f6f6f2",
-    ["--recap-heading" as string]: "#3f5c12",
-    ["--recap-bg" as string]: "#f6f6f2",
+      cssVariables?.["--color-primary-content"] || "#ffffff",
+    ["--recap-heading" as string]: "#171a1c",
+    ["--recap-bg" as string]: "#ffffff",
     ["--recap-surface" as string]: "#ffffff",
-    ["--recap-text" as string]: "#14160f",
-    ["--recap-muted" as string]: "#5c6154",
-    ["--recap-faint" as string]: "#7a7f70",
-    ["--recap-border" as string]: "#e2e4d8",
+    ["--recap-text" as string]: "#171a1c",
+    ["--recap-muted" as string]: "#5b6469",
+    ["--recap-faint" as string]: "#6b7479",
+    ["--recap-border" as string]: "#e1e5e6",
   };
   return (
     <div className={className} style={style} data-recap-brand="tenant">

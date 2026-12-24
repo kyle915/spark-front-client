@@ -23,9 +23,9 @@ import {
 
 type NormalizedPhotoAlbumItem = NormalizedPhotoAlbum["photos"][number];
 
-const INK = "var(--recap-text, #14160f)";
-const MUTED = "var(--recap-muted, #5c6154)";
-const BORDER = "var(--recap-border, #e2e4d8)";
+const INK = "var(--recap-text, #171a1c)";
+const MUTED = "var(--recap-muted, #5b6469)";
+const BORDER = "var(--recap-border, #e1e5e6)";
 
 /**
  * Asymmetric editorial lookbook hero spread for shared photo albums:
@@ -62,7 +62,7 @@ export function PublicPhotoAlbumHeroSpread({
         onClick={() => onOpen(idx)}
         aria-label={p.caption || p.store || p.retailer || `Inspect field photo ${idx + 1}`}
         className="group block w-full flex-1 text-left cursor-zoom-in p-0 border-0 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-inset"
-        style={{ background: "#f2f3ec" }}
+        style={{ background: "#ffffff" }}
       >
         <RecapPhotoImg
           displayUrl={p.url}
@@ -409,13 +409,6 @@ export const PublicPhotoAlbum: React.FC = () => {
       <main className="recap-doc-body space-y-6">
         <header className="px-1 pt-1 flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2 min-w-0">
-            <p
-              className="mono text-xs font-semibold uppercase tracking-widest m-0 tab-num"
-              style={{ color: MUTED }}
-            >
-              {data.brandName} · Curated Field Album · {data.photoCount}{" "}
-              {data.photoCount === 1 ? "photo" : "photos"}
-            </p>
             <h1
               className="editorial-serif font-medium m-0"
               style={{
@@ -427,6 +420,13 @@ export const PublicPhotoAlbum: React.FC = () => {
             >
               {data.title}
             </h1>
+            <p
+              className="mono text-xs font-semibold m-0 tab-num mt-1"
+              style={{ color: MUTED }}
+            >
+              {data.brandName} · Curated Field Album · {data.photoCount}{" "}
+              {data.photoCount === 1 ? "photo" : "photos"}
+            </p>
             {data.subtitle ? (
               <p
                 className="text-sm sm:text-base max-w-2xl leading-relaxed m-0"
@@ -448,13 +448,13 @@ export const PublicPhotoAlbum: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setCategoryFilter("all")}
-                  className="rounded-full px-3 py-1 text-xs font-semibold cursor-pointer transition"
+                  className="rounded-md px-3 py-1 text-xs font-semibold cursor-pointer transition"
                   style={
                     categoryFilter === "all"
                       ? {
-                          background: "#14160f",
+                          background: "#171a1c",
                           color: "#ffffff",
-                          border: "1px solid #14160f",
+                          border: "1px solid #171a1c",
                         }
                       : {
                           background: "#ffffff",
@@ -470,13 +470,13 @@ export const PublicPhotoAlbum: React.FC = () => {
                     key={cat}
                     type="button"
                     onClick={() => setCategoryFilter(cat)}
-                    className="rounded-full px-3 py-1 text-xs font-semibold cursor-pointer transition"
+                    className="rounded-md px-3 py-1 text-xs font-semibold cursor-pointer transition"
                     style={
                       categoryFilter === cat
                         ? {
-                            background: "#14160f",
+                            background: "#171a1c",
                             color: "#ffffff",
-                            border: "1px solid #14160f",
+                            border: "1px solid #171a1c",
                           }
                         : {
                             background: "#ffffff",
@@ -496,7 +496,7 @@ export const PublicPhotoAlbum: React.FC = () => {
                 aria-label="Filter album by market"
                 value={marketFilter}
                 onChange={(e) => setMarketFilter(e.target.value)}
-                className="rounded-full px-3 py-1 text-xs font-semibold cursor-pointer"
+                className="rounded-md px-3 py-1 text-xs font-semibold cursor-pointer"
                 style={{
                   background: "#ffffff",
                   color: INK,
@@ -553,7 +553,7 @@ export const PublicPhotoAlbum: React.FC = () => {
                         onClick={() => setLightboxIdx(idx)}
                         aria-label={p.caption || p.store || p.retailer || `Inspect field photo ${idx + 1}`}
                         className="block w-full text-left cursor-zoom-in p-0 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-recap-text focus-visible:ring-inset"
-                        style={{ background: "#f2f3ec" }}
+                        style={{ background: "#ffffff" }}
                       >
                         <RecapPhotoImg
                           displayUrl={p.url}

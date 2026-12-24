@@ -202,7 +202,6 @@ const ProductForm = () => {
     <Layout>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 max-w-4xl">
         <SparkPageHeader
-          eyebrow="Catalog"
           title="Create product"
           support="Add a SKU so it can be selected on requests, field check-ins, and recaps."
           action={

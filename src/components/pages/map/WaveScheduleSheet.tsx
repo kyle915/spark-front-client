@@ -232,7 +232,7 @@ const WAVE_SMART_SIGNALS_NO_STORE_SIGNALS_QUERY = `
 `;
 
 const META = { color: "var(--spark-text-meta)" } as const;
-const LABEL = "block text-xs font-semibold uppercase tracking-wider mb-1.5";
+const LABEL = "block text-xs font-semibold mb-1.5";
 
 function formatShortTime(hhmm: string): string {
   const m = hhmm.match(/^(\d{2}):(\d{2})$/);
@@ -892,7 +892,7 @@ const WaveScheduleSheetBody: React.FC<{
             <div className="flex items-center gap-2">
               <span
                 className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ background: "var(--spark-ok-ink, #2b4c08)" }}
+                style={{ background: "var(--spark-ok-ink, #17683e)" }}
                 aria-hidden="true"
               />
               <span
@@ -1197,7 +1197,7 @@ const WaveScheduleSheetBody: React.FC<{
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider" style={META}>
+          <span className="text-xs font-semibold" style={META}>
             Date cadence
           </span>
           <div className="flex gap-1.5">
@@ -1388,7 +1388,7 @@ const WaveScheduleSheetBody: React.FC<{
       {/* 4. Catalog SKUs */}
       <div>
         <div className="flex items-center justify-between gap-2 mb-1.5">
-          <span className="text-xs font-semibold uppercase tracking-wider" style={META}>
+          <span className="text-xs font-semibold" style={META}>
             SKUs ({selectedProductIds.size} selected)
           </span>
           {products.length > 0 ? (

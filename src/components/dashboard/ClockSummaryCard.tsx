@@ -114,7 +114,7 @@ const ClockFrame: React.FC<{
     <div className="mt-auto px-5 py-3 flex items-center justify-between gap-3 border-t border-spark-hairline text-xs">
       <Link
         to={tab === "today" ? "/live-board" : "/timesheet"}
-        className="font-medium underline underline-offset-2 text-spark-secondary"
+        className="dash-btn-text font-medium underline underline-offset-2 text-spark-secondary"
       >
         {tab === "today" ? "Open live board" : "Open timesheet"}
       </Link>
@@ -123,7 +123,7 @@ const ClockFrame: React.FC<{
           type="button"
           onClick={onRefresh}
           title="Check again now"
-          className="inline-flex items-center gap-1.5 cursor-pointer bg-transparent border-0 p-1 -m-1 text-spark-meta tab-num"
+          className="dash-btn-text inline-flex items-center gap-1.5 cursor-pointer bg-transparent border-0 p-1 -m-1 text-spark-meta tab-num"
         >
           Updated {syncLabel}
           <RefreshCw size={12} strokeWidth={1.9} aria-hidden="true" />

@@ -300,7 +300,7 @@ const Inner: React.FC = () => {
                   <span>All Stakeholders</span>
                   {directory.awaitingSignInCount > 0 ? (
                     <span
-                      className="label-mini px-1.5 py-0.5 rounded-full"
+                      className="label-mini px-1.5 py-0.5 rounded-md"
                       style={{
                         background: "var(--spark-warn-badge-bg)",
                         color: "var(--spark-warn-badge-ink)",
@@ -416,7 +416,7 @@ const Inner: React.FC = () => {
                         style={{
                           width: 36,
                           height: 36,
-                          borderRadius: 10,
+                          borderRadius: "var(--spark-radius-control)",
                           background: "rgba(var(--spark-accent-rgb),0.12)",
                           color: "var(--spark-ok-ink)",
                           display: "grid",
@@ -442,7 +442,7 @@ const Inner: React.FC = () => {
                     <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span
-                          className="text-xs px-2 py-0.5 rounded-full"
+                          className="text-xs px-2 py-0.5 rounded-md"
                           style={{
                             background: "var(--spark-surface-2)",
                             border: "1px solid var(--spark-border)",
@@ -459,7 +459,7 @@ const Inner: React.FC = () => {
                         </span>
                         {awaitingTotal > 0 ? (
                           <span
-                            className="text-xs px-2 py-0.5 rounded-full"
+                            className="text-xs px-2 py-0.5 rounded-md"
                             style={{
                               background: "var(--spark-warn-bg)",
                               border: "1px solid var(--spark-warn-border)",
@@ -508,7 +508,7 @@ const Inner: React.FC = () => {
                             color: "var(--spark-ok-ink)",
                           }}
                         >
-                          VIEW
+                          View
                         </button>
                       </div>
                     </div>
@@ -627,14 +627,14 @@ const Inner: React.FC = () => {
                         </span>
                         {isMulti ? (
                           <span
-                            className="label-mini px-2 py-0.5 rounded-full font-semibold"
+                            className="label-mini px-2 py-0.5 rounded-md font-semibold"
                             style={{
                               background: "rgba(95,184,239,0.14)",
                               border: "1px solid rgba(95,184,239,0.35)",
                               color: "var(--spark-sky)",
                             }}
                           >
-                            MULTI-BRAND · {person.brands.length}
+                            Multi-brand · {person.brands.length}
                           </span>
                         ) : null}
                       </div>
@@ -670,10 +670,10 @@ const Inner: React.FC = () => {
                           color: activation.tone,
                           border: `1px solid ${activation.tone}`,
                           padding: "2px 8px",
-                          borderRadius: 999,
+                          borderRadius: "var(--spark-radius-control)",
                         }}
                       >
-                        {activation.label.toUpperCase()}
+                        {activation.label}
                       </span>
 
                       <button
@@ -692,10 +692,10 @@ const Inner: React.FC = () => {
                         }}
                       >
                         {busy
-                          ? "SENDING…"
+                          ? "Sending…"
                           : justSent
-                            ? "INVITE SENT"
-                            : "RESEND INVITE"}
+                            ? "Invite sent"
+                            : "Resend invite"}
                       </button>
                     </div>
                   </div>
@@ -709,7 +709,7 @@ const Inner: React.FC = () => {
                   <button
                     type="button"
                     onClick={stakeholderSlice.showMore}
-                    className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                    className="px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition"
                     style={{
                       border: "1px solid var(--spark-border)",
                       background: "transparent",

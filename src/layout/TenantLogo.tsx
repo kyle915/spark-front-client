@@ -88,15 +88,8 @@ export function TenantLogo({
         fallback === "initials" ? tenantInitials(input.name) : null;
       return (
         <span
-          className="h-9 min-w-[2.25rem] px-2.5 rounded-[8px] text-xs font-semibold inline-flex items-center justify-center shrink-0"
-          style={{
-            background: tone === "light" ? "#f5f5f0" : "var(--spark-surface-2)",
-            color: tone === "light" ? "#1c1917" : "var(--spark-text)",
-            boxShadow:
-              tone === "light"
-                ? "inset 0 0 0 1px rgba(28, 25, 23, 0.14)"
-                : "inset 0 0 0 1px var(--spark-border)",
-          }}
+          className="h-9 px-1 text-sm font-semibold inline-flex items-center shrink-0"
+          style={{ color: tone === "light" ? "#171a1c" : "var(--spark-text)" }}
           title={label}
         >
           {headerInitials || label}
@@ -107,7 +100,7 @@ export function TenantLogo({
     return (
       <span
         className={[
-          "h-9 max-w-[10rem] px-2 rounded-[8px] overflow-hidden shrink-0 flex items-center justify-center",
+          "h-9 max-w-[10rem] px-2 rounded-md overflow-hidden shrink-0 flex items-center justify-center",
           isLoaded && !isBroken
             ? plate === "dark"
               ? "bg-black"
@@ -143,7 +136,7 @@ export function TenantLogo({
     return (
       <span
         className={[
-          "w-5 h-5 rounded-[6px] text-xs font-semibold flex items-center justify-center shrink-0",
+          "w-5 h-5 rounded-md text-xs font-semibold flex items-center justify-center shrink-0",
           active
             ? "bg-primary/25 text-primary"
             : "bg-base-300 text-base-content/65",
@@ -161,7 +154,7 @@ export function TenantLogo({
   return (
     <span
       className={[
-        "w-5 h-5 rounded-[6px] overflow-hidden shrink-0 flex items-center justify-center",
+        "w-5 h-5 rounded-md overflow-hidden shrink-0 flex items-center justify-center",
         isLoaded && !isBroken
           ? plate === "dark"
             ? "bg-black"

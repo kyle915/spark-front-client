@@ -56,30 +56,29 @@ const Inner: React.FC<{
   if (ranked.length === 0) return null;
 
   return (
-    <div className="spark-card p-5 lg:p-6" style={{ borderRadius: 22 }}>
+    <div className="spark-card p-5 lg:p-6" style={{ borderRadius: "var(--spark-radius-control)" }}>
       <div className="flex items-end justify-between mb-4 flex-wrap gap-2">
         <div>
-          <p
-            className="mono text-xs"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            WHERE THE PROGRAM LIVES · {rangeLabel.toUpperCase()}
-          </p>
           <h2
-            className="display text-lg font-bold mt-1"
+            className="display text-lg font-bold"
             style={{ letterSpacing: "-0.02em" }}
           >
             Top markets
           </h2>
+          <p
+            className="mono text-xs mt-1"
+            style={{
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            Where the program lives · {rangeLabel}
+          </p>
         </div>
         <p
           className="mono text-xs"
-          style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+          style={{ color: "var(--spark-text-meta)" }}
         >
-          BY APPROVED REACH
+          By approved reach
         </p>
       </div>
 

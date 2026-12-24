@@ -195,7 +195,6 @@ const Inner = () => {
   return (
     <div className="space-y-6 max-w-7xl">
       <SparkPageHeader
-        eyebrow="System · Compliance"
         title="Legal acceptances"
         support="Admin and brand users must accept the Terms of Service and Acceptable Use Policy, and acknowledge the Privacy Policy, before using Spark. Brand ambassadors are not included."
       />

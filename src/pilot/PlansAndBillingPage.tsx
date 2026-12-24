@@ -589,7 +589,7 @@ const PlansAndBillingBody: React.FC<{
         action={
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="px-2.5 py-0.5 rounded-full text-xs font-semibold mono"
+              className="px-2.5 py-0.5 rounded-md text-xs font-semibold mono"
               style={{ background: badge.bg, color: badge.fg }}
             >
               {ov.planDisplayName}
@@ -680,7 +680,7 @@ const PlansAndBillingBody: React.FC<{
             {readinessFlags.map((flag) => (
               <span
                 key={flag.label}
-                className="px-2.5 py-1 rounded-full text-xs font-semibold mono"
+                className="px-2.5 py-1 rounded-md text-xs font-semibold mono"
                 style={{
                   background: flag.ok
                     ? "var(--pilot-ok-bg)"
@@ -697,7 +697,7 @@ const PlansAndBillingBody: React.FC<{
               </span>
             ))}
             <span
-              className="px-2.5 py-1 rounded-full text-xs font-semibold mono"
+              className="px-2.5 py-1 rounded-md text-xs font-semibold mono"
               style={{
                 background: readiness.testSimulationActive
                   ? "var(--pilot-neutral-bg)"
@@ -910,12 +910,12 @@ const PlansAndBillingBody: React.FC<{
       <section className="spark-card p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-medium m-0" style={META}>
-              Monthly visit meter · {usage.monthKey} ({usage.businessTimezone})
-            </p>
-            <h2 className="display text-xl font-bold mt-1 mb-0">
+            <h2 className="display text-xl font-bold">
               {meter.summaryLabel}
             </h2>
+            <p className="text-xs font-medium m-0 mt-1 mb-0" style={META}>
+              Monthly visit meter · {usage.monthKey} ({usage.businessTimezone})
+            </p>
             <p className="text-xs mt-0.5 mb-0" style={META}>
               {meter.remainingLabel}
             </p>
@@ -923,7 +923,7 @@ const PlansAndBillingBody: React.FC<{
 
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="px-3 py-1 rounded-full text-xs font-semibold mono"
+              className="px-3 py-1 rounded-md text-xs font-semibold mono"
               style={{
                 background: "var(--pilot-ok-bg)",
                 color: "var(--pilot-ok-fg)",
@@ -949,7 +949,7 @@ const PlansAndBillingBody: React.FC<{
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs mono">
               <span
-                className="px-2 py-0.5 rounded-full font-semibold"
+                className="px-2 py-0.5 rounded-md font-semibold"
                 style={{
                   background: "var(--pilot-ok-bg)",
                   color: "var(--pilot-ok-fg)",
@@ -967,14 +967,14 @@ const PlansAndBillingBody: React.FC<{
             <div
               role="status"
               aria-label="Monthly visits are uncapped under your contracted plan"
-              className="w-full rounded-full overflow-hidden"
+              className="w-full rounded-md overflow-hidden"
               style={{
                 height: 12,
                 background: "var(--pilot-meter-track, var(--spark-surface-2))",
               }}
             >
               <div
-                className="h-full rounded-full"
+                className="h-full rounded-md"
                 style={{
                   width: "100%",
                   background:
@@ -1199,12 +1199,12 @@ const PlansAndBillingBody: React.FC<{
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-medium" style={META}>
-              Monthly tiers · configurable volume bands
-            </p>
-            <h2 className="display text-xl font-bold mt-1">
+            <h2 className="display text-xl font-bold">
               Compare Spark Software Plans
             </h2>
+            <p className="text-xs font-medium mt-1" style={META}>
+              Monthly tiers · configurable volume bands
+            </p>
           </div>
           <LeafTabs
             ariaLabel="Plan price horizon"
@@ -1231,13 +1231,13 @@ const PlansAndBillingBody: React.FC<{
                 badge={
                   isCurrent ? (
                     <span
-                      className="px-2 py-0.5 rounded-full text-xs font-bold mono"
+                      className="px-2 py-0.5 rounded-md text-xs font-bold mono"
                       style={{
                         background: "var(--pilot-cta-bg)",
                         color: "var(--pilot-cta-fg)",
                       }}
                     >
-                      CURRENT
+                      Current
                     </span>
                   ) : null
                 }

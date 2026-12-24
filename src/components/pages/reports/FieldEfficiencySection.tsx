@@ -2,7 +2,7 @@ import { Suspense, useMemo, useRef, useState } from "react";
 import { graphql } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link, useInRouterContext } from "react-router";
-import { ArrowDown, ArrowUp, ArrowUpDown, Palette, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, X } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
@@ -19,11 +19,16 @@ import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { useFoldNumber } from "@/shared/foldOnPhone";
 import { ScrollTable } from "@/shared/ScrollTable";
+import { TitleNote } from "@/shared/TitleNote";
+import { NO_RECAPS_LINE } from "@/shared/emptyLine";
 import { soldOfCounted } from "@/lib/resultLabels";
 import type { FieldEfficiencySectionQuery as QueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import {
   SAMPLES_PER_HOUR_CEILING,
   UNITS_PER_HOUR_CEILING,
+  LEAST_DEMOS,
+  amongEnoughDemos,
+  bestAnswer,
   cleanRates,
   efficiencyHeadline,
   formatStoreEfficiencyLabel,
@@ -41,6 +46,7 @@ import {
   rateCellTintStyle,
 } from "./tableMagnitudeMath";
 import { CanEdit } from "@/shared/ViewOnly";
+import { SectionFinding } from "./SectionFinding";
 
 const Query = graphql`
   query FieldEfficiencySectionQuery(
@@ -212,7 +218,7 @@ export const EfficiencyTable: React.FC<{
   showHourlyRates = true,
   cleanStoreLabels = false,
   initialSort = null,
-  initialShowRateColors = true,
+  initialShowRateColors = false,
   totalLabel = "All rows",
   tenantId,
   startDate,
@@ -366,24 +372,10 @@ export const EfficiencyTable: React.FC<{
           type="button"
           aria-pressed={showRateColors}
           onClick={() => setShowRateColors((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[7px] text-xs font-medium cursor-pointer transition"
-          style={
-            showRateColors
-              ? {
-                  background: "var(--spark-ok-bg)",
-                  color: "var(--spark-ok-ink)",
-                  border: "1px solid var(--spark-ok-border)",
-                }
-              : {
-                  background: "var(--spark-surface)",
-                  color: "var(--spark-text-secondary)",
-                  border: "1px solid var(--spark-border)",
-                }
-          }
-          title="Toggle single-hue magnitude tinting on hourly rate columns"
+          className="spark-shade-switch print:hidden"
+          title="Shade every rate in the table by how high it is"
         >
-          <Palette size={11.5} strokeWidth={1.9} aria-hidden="true" />
-          <span>{showRateColors ? "Values & colors" : "Values only"}</span>
+          Shade by value
         </button>
       </div>
       <ScrollTable className="-mx-1 px-1">
@@ -526,16 +518,11 @@ export const EfficiencyTable: React.FC<{
                     </div>
                     {recapsBarPct > 0 ? (
                       <div
-                        className="mt-1 h-1 w-full rounded-full overflow-hidden ml-auto max-w-[68px]"
-                        style={{ background: "rgba(var(--spark-ink-rgb),0.07)" }}
+                        className="spark-bar mt-1 ml-auto max-w-[68px]"
                         aria-hidden="true"
                       >
                         <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${recapsBarPct}%`,
-                            background: "rgba(var(--spark-ink-rgb),0.32)",
-                          }}
+                          style={{ width: `${recapsBarPct}%` }}
                         />
                       </div>
                     ) : null}
@@ -545,16 +532,11 @@ export const EfficiencyTable: React.FC<{
                       <div>{r.sampled.toLocaleString("en-US")}</div>
                       {sampledBarPct > 0 ? (
                         <div
-                          className="mt-1 h-1 w-full rounded-full overflow-hidden ml-auto max-w-[72px]"
-                          style={{ background: "rgba(var(--spark-ink-rgb),0.07)" }}
+                          className="spark-bar mt-1 ml-auto max-w-[72px]"
                           aria-hidden="true"
                         >
                           <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${sampledBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb),0.34)",
-                            }}
+                            style={{ width: `${sampledBarPct}%` }}
                           />
                         </div>
                       ) : null}
@@ -565,16 +547,11 @@ export const EfficiencyTable: React.FC<{
                       <div>{unitsSoldText(r)}</div>
                       {soldBarPct > 0 ? (
                         <div
-                          className="mt-1 h-1 w-full rounded-full overflow-hidden ml-auto max-w-[76px]"
-                          style={{ background: "rgba(var(--spark-ink-rgb),0.07)" }}
+                          className="spark-bar mt-1 ml-auto max-w-[76px]"
                           aria-hidden="true"
                         >
                           <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${soldBarPct}%`,
-                              background: "rgba(var(--spark-ok-rgb),0.72)",
-                            }}
+                            style={{ width: `${soldBarPct}%` }}
                           />
                         </div>
                       ) : null}
@@ -881,14 +858,7 @@ export const DayTimeHeatmap: React.FC<{
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="spark-section-subtitle">Day × time-of-day heatmap</h3>
             {bestSlotLabel ? (
-              <span
-                className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
-                style={{
-                  background: "var(--spark-ok-bg)",
-                  color: "var(--spark-ok-ink)",
-                  border: "1px solid var(--spark-ok-border)",
-                }}
-              >
+              <span className="text-xs font-semibold tab-num" style={{ color: "var(--spark-text)" }}>
                 {bestSlotLabel}
               </span>
             ) : null}
@@ -940,11 +910,7 @@ export const DayTimeHeatmap: React.FC<{
             </select>
           ) : null}
           <div
-            className="inline-flex rounded-lg p-0.5"
-            style={{
-              background: "var(--spark-surface-2)",
-              border: "1px solid var(--spark-border)",
-            }}
+            className="pill-group"
           >
             {(hasClockedHours
               ? ([
@@ -961,13 +927,9 @@ export const DayTimeHeatmap: React.FC<{
               <button
                 key={key}
                 type="button"
+                aria-pressed={effectiveMetric === key}
                 onClick={() => setMetric(key)}
-                className="px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer"
-                style={
-                  effectiveMetric === key
-                    ? { background: "var(--spark-lime)", color: "var(--spark-on-accent)" }
-                    : { color: "var(--spark-text-secondary)" }
-                }
+                className={`pill-btn ${effectiveMetric === key ? "on" : ""}`}
               >
                 {label}
               </button>
@@ -1091,7 +1053,7 @@ export const DayTimeHeatmap: React.FC<{
           role="dialog"
           aria-label={`${selectedFullDay} ${selectedCell.daypart} performance details`}
           data-testid="heatmap-cell-popover"
-          className="mt-3 rounded-[12px] p-4 space-y-3"
+          className="mt-3 rounded-md p-4 space-y-3"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
@@ -1236,6 +1198,24 @@ export const FieldEfficiencySkeleton: React.FC = () => (
   </div>
 );
 
+const TABLES_ID = "best-times-tables";
+
+const METHOD_NOTE = `Conversion and units sold by day, time and store. Conversion counts retail and on-premise recaps only, as in the results above. Each best day, time and store is the best of those with ${LEAST_DEMOS} or more demos.`;
+
+/** What the per-hour figures leave out, in the words the page used to print under them. */
+function hoursNote(recapsWithoutHours: number, ratesHeld: number): string {
+  const one = recapsWithoutHours === 1;
+  return [
+    "Demos with clocked hours only. Hours are clocked ambassador time.",
+    recapsWithoutHours > 0
+      ? `${recapsWithoutHours} activation${one ? " has" : "s have"} no clock times and ${one ? "is" : "are"} left out of the per-hour figures.`
+      : "",
+    ratesHeld > 0 ? "A per-hour figure is held when the clocked time cannot support it." : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 const Body: React.FC<{
   tenantId: string;
   startDate: string;
@@ -1247,9 +1227,12 @@ const Body: React.FC<{
   periodLabel?: string;
   /** The merged report already offers a rebook under its store ranking. */
   hideRebook?: boolean;
+  /** The full report keeps the tables open; the dashboard keeps them behind a button. */
+  tablesOpen?: boolean;
 }> = (props) => {
   const scope = useActiveTerritoryScope();
   const [bannerFilter, setBannerFilter] = useState("");
+  const [showTables, setShowTables] = useState(false);
   const resolvedStates =
     props.states && props.states.length > 0 ? props.states : props.extraStates;
   const resolvedChains =
@@ -1284,25 +1267,28 @@ const Body: React.FC<{
     eff && eff.total.recaps > 0
       ? Math.round((eff.total.sold / eff.total.recaps) * 10) / 10
       : null;
-  useFoldNumber(
-    eff && eff.total.hours > 0
-      ? `${samplesPerHourText(eff.total)} samples per staffed hour`
-      : overallUnitsPerDemo != null
-        ? `${overallUnitsPerDemo.toFixed(1)} units sold per activation`
-        : null,
-  );
+  const hasHeatmap = (eff?.heatmap ?? []).some((c) => c.recaps > 0);
   const hasAnyTimingData = Boolean(
     eff &&
       (eff.total.recaps > 0 ||
         eff.byWeekday.length > 0 ||
         eff.byDaypart.length > 0 ||
         eff.topStores.length > 0 ||
-        eff.heatmap.some((c) => c.recaps > 0)),
+        hasHeatmap),
+  );
+  useFoldNumber(
+    eff && eff.total.hours > 0
+      ? `${samplesPerHourText(eff.total)} samples per staffed hour`
+      : overallUnitsPerDemo != null
+        ? `${overallUnitsPerDemo.toFixed(1)} units sold per activation`
+        : hasAnyTimingData
+          ? null
+          : NO_RECAPS_LINE,
   );
   if (!eff || !hasAnyTimingData) {
     return (
-      <p className="text-sm" style={meta}>
-        No approved recaps in this range yet.
+      <p className="spark-section-line" data-section-empty>
+        {NO_RECAPS_LINE}
       </p>
     );
   }
@@ -1310,63 +1296,46 @@ const Body: React.FC<{
   const weekdays = eff.byWeekday.map(cleanRates);
   const dayparts = eff.byDaypart.map(cleanRates);
   const stores = eff.topStores.map(cleanRates);
-  const headline =
-    eff.headline.trim() || efficiencyHeadline(weekdays, dayparts) || "";
-  return (
+  /** The server's own sentence. It may be about samples where the first is about sales. */
+  const headline = eff.headline.trim();
+  const hasTables =
+    weekdays.length > 0 ||
+    dayparts.length > 0 ||
+    stores.length > 0 ||
+    hasHeatmap;
+  const bestDay = bestAnswer(weekdays, hasHours);
+  const bestTime = bestAnswer(dayparts, hasHours);
+  const answers = [
+    { what: "Best day", best: bestDay },
+    { what: "Best time of day", best: bestTime },
+    // Only the best sellers are listed, so this is the best of those.
+    { what: "Best of the top stores", best: bestAnswer(stores, hasHours) },
+  ].flatMap(({ what, best }) => (best ? [{ what, ...best }] : []));
+  // Said from the same rows as the answers under it, so the two always agree.
+  const best = hasHours
+    ? efficiencyHeadline(bestDay ? weekdays : [], bestTime ? dayparts : [])
+    : bestDay
+      ? `${FULL_WEEKDAY_NAMES[bestDay.row.label] ?? bestDay.row.label} demos sold the most units each.`
+      : null;
+  const finding =
+    best &&
+    amongEnoughDemos(
+      best,
+      hasHours && bestDay && bestTime ? "days and times" : bestDay ? "days" : "times of day",
+    );
+  const heatmap = (
+    <DayTimeHeatmap
+      cells={eff.heatmap ?? []}
+      retailers={eff.retailers ?? []}
+      selectedRetailer={bannerFilter}
+      onSelectRetailer={setBannerFilter}
+      periodLabel={props.periodLabel}
+      hasHours={hasHours}
+    />
+  );
+  const tables = (
     <>
-      <DayTimeHeatmap
-        cells={eff.heatmap ?? []}
-        retailers={eff.retailers ?? []}
-        selectedRetailer={bannerFilter}
-        onSelectRetailer={setBannerFilter}
-        periodLabel={props.periodLabel}
-        hasHours={hasHours}
-      />
-      {hasHours ? (
-        <div className="flex items-end gap-10 flex-wrap mb-4">
-          <div>
-            <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
-              {samplesPerHourText(eff.total)}
-            </p>
-            <p className="text-xs mt-1 text-spark-meta">Samples per staffed hour</p>
-          </div>
-          <div>
-            <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
-              {unitsPerHourText(eff.total)}
-            </p>
-            <p className="text-xs mt-1 text-spark-meta">Units sold per staffed hour</p>
-          </div>
-          {headline ? <p className="text-sm max-w-md">{headline}</p> : null}
-        </div>
-      ) : (
-        <div className="flex items-end justify-between gap-6 flex-wrap mb-4">
-          <div className="flex items-end gap-10 flex-wrap">
-            {overallConversionPct != null ? (
-              <div>
-                <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
-                  {overallConversionPct.toFixed(1)}%
-                </p>
-                <p className="text-xs mt-1 text-spark-meta">
-                  Conversion, {soldOfCounted(eff.total.conversionSold, eff.total.conversionBase)}
-                </p>
-              </div>
-            ) : null}
-            {overallUnitsPerDemo != null ? (
-              <div>
-                <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
-                  {overallUnitsPerDemo.toFixed(1)}
-                </p>
-                <p className="text-xs mt-1 text-spark-meta">Units sold per activation</p>
-              </div>
-            ) : null}
-          </div>
-          <p className="text-xs max-w-md m-0" style={meta}>
-            Per-hour rates need clocked shifts — showing conversion and per-demo velocity across{" "}
-            {eff.total.recaps.toLocaleString("en-US")}{" "}
-            {eff.total.recaps === 1 ? "activation" : "activations"}.
-          </p>
-        </div>
-      )}
+      {heatmap}
       {weekdays.length > 0 || dayparts.length > 0 ? (
         <div className="grid gap-4">
           {weekdays.length > 0 ? (
@@ -1429,16 +1398,105 @@ const Body: React.FC<{
           )}
         </div>
       ) : null}
-      {hasHours ? (
-        <p className="text-xs mt-3" style={meta}>
-          Hours are clocked ambassador time.
-          {eff.recapsWithoutHours > 0
-            ? ` ${eff.recapsWithoutHours} activation${eff.recapsWithoutHours === 1 ? " has" : "s have"} no clock times and ${eff.recapsWithoutHours === 1 ? "is" : "are"} left out of the per-hour figures.`
-            : ""}
-          {eff.ratesHeld > 0
-            ? " A per-hour figure is held when the clocked time cannot support it."
-            : ""}
-        </p>
+    </>
+  );
+  const overall = hasHours
+    ? {
+        title: "Per staffed hour",
+        note: hoursNote(eff.recapsWithoutHours, eff.ratesHeld),
+        figures: [
+          { what: "Samples per staffed hour", value: samplesPerHourText(eff.total), detail: null },
+          { what: "Units sold per staffed hour", value: unitsPerHourText(eff.total), detail: null },
+        ],
+      }
+    : {
+        title: "All activations",
+        note: `Per-hour rates need clocked shifts, so this shows conversion and units per demo across ${eff.total.recaps.toLocaleString("en-US")} ${eff.total.recaps === 1 ? "activation" : "activations"}.`,
+        figures: [
+          ...(overallConversionPct != null
+            ? [
+                {
+                  what: "Conversion",
+                  value: `${overallConversionPct.toFixed(1)}%`,
+                  detail: soldOfCounted(eff.total.conversionSold, eff.total.conversionBase),
+                },
+              ]
+            : []),
+          ...(overallUnitsPerDemo != null
+            ? [
+                {
+                  what: "Units sold per activation",
+                  value: overallUnitsPerDemo.toFixed(1),
+                  detail: null,
+                },
+              ]
+            : []),
+        ],
+      };
+  return (
+    <>
+      <SectionFinding text={finding || headline} />
+      {finding && headline && !finding.startsWith(headline.replace(/\.$/, "")) ? (
+        <p className="spark-section-note" data-testid="best-times-server-line">{headline}</p>
+      ) : null}
+      {answers.length > 0 ? (
+        <dl className="spark-answers mt-5" data-testid="best-times-answers">
+          {answers.map(({ what, row, figure }) => (
+            <div key={what}>
+              <dt>{what}</dt>
+              <dd>
+                <span className="spark-answer">
+                  {FULL_WEEKDAY_NAMES[row.label] ?? (formatStoreEfficiencyLabel(row.label) || row.label)}
+                </span>
+                <span className="spark-answer-figure tab-num">
+                  {figure}, {row.recaps.toLocaleString("en-US")} {row.recaps === 1 ? "demo" : "demos"}
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {overall.figures.length > 0 ? (
+        <>
+          <div className="flex flex-wrap items-center gap-x-1 mt-5 mb-2">
+            <h3 className="spark-section-subtitle">{overall.title}</h3>
+            <TitleNote note={overall.note} label="How these are counted" />
+          </div>
+          <dl className="spark-answers">
+            {overall.figures.map(({ what, value, detail }) => (
+              <div key={what}>
+                <dt>{what}</dt>
+                <dd>
+                  <span className="spark-answer tab-num">{value}</span>
+                  {detail ? <span className="spark-answer-figure tab-num">{detail}</span> : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      ) : null}
+      {hasTables && props.tablesOpen ? <div className="mt-6">{tables}</div> : null}
+      {hasTables && !props.tablesOpen ? (
+        <>
+          <button
+            type="button"
+            aria-expanded={showTables}
+            aria-controls={TABLES_ID}
+            onClick={() => setShowTables((v) => !v)}
+            className="spark-btn-ghost mt-2 print:hidden"
+          >
+            {showTables ? "Hide the full tables" : "Show the full tables by day, time and store"}
+            <ChevronDown
+              size={14}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`transition-transform motion-reduce:transition-none ${showTables ? "rotate-180" : ""}`}
+            />
+          </button>
+          <div id={TABLES_ID} className={showTables ? "mt-4" : "hidden print:block"}>
+            {tables}
+          </div>
+        </>
       ) : null}
     </>
   );
@@ -1459,14 +1517,23 @@ const FieldEfficiencySection: React.FC<{
   periodLabel?: string;
   /** The merged report already offers a rebook under its store ranking. */
   hideRebook?: boolean;
+  /** The full report keeps the tables open; the dashboard keeps them behind a button. */
+  tablesOpen?: boolean;
 }> = (props) => (
-  <div>
-    <h2 className="spark-section-title" data-fold-title>What works best</h2>
-    <p className="spark-section-note mb-4">
-      Conversion and units sold by day, time and store. Conversion counts retail and on-premise
-      recaps only, as in the results above.
-    </p>
-    <Suspense fallback={<FieldEfficiencySkeleton />}>
+  <div className="spark-fills pb-6">
+    <div className="flex flex-wrap items-center gap-x-1">
+      <h2 className="spark-section-title" data-fold-title>What works best</h2>
+      <span className="contents" data-when-filled>
+        <TitleNote note={METHOD_NOTE} />
+      </span>
+    </div>
+    <Suspense
+      fallback={
+        <div className="mt-4">
+          <FieldEfficiencySkeleton />
+        </div>
+      }
+    >
       <Body {...props} />
     </Suspense>
   </div>

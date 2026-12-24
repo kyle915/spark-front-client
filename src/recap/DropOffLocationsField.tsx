@@ -34,7 +34,7 @@ type Props = {
 const checkinInput: CSSProperties = {
   width: "100%",
   padding: "10px 12px",
-  borderRadius: 10,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid rgba(0,0,0,0.12)",
   fontSize: 15,
   background: "#fff",
@@ -216,13 +216,13 @@ export function DropOffLocationsField({
   const blockStyle: CSSProperties = isCheckin
     ? {
         border: "1px solid rgba(0,0,0,0.1)",
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         padding: 14,
         background: "rgba(0,0,0,0.02)",
       }
     : {
         border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         padding: 14,
         background: "rgba(var(--spark-ink-rgb),0.03)",
       };
@@ -240,7 +240,7 @@ export function DropOffLocationsField({
   const secondaryBtn: CSSProperties = isCheckin
     ? {
         padding: "8px 12px",
-        borderRadius: 10,
+        borderRadius: "var(--spark-radius-control)",
         border: "1px solid rgba(0,0,0,0.15)",
         background: "transparent",
         fontSize: 13,
@@ -249,7 +249,7 @@ export function DropOffLocationsField({
       }
     : {
         padding: "8px 12px",
-        borderRadius: 10,
+        borderRadius: "var(--spark-radius-control)",
         border: "1px solid rgba(var(--spark-ink-rgb),0.2)",
         background: "transparent",
         fontSize: 13,
@@ -379,7 +379,7 @@ export function DropOffLocationsField({
                     : {
                         width: "100%",
                         padding: "8px 12px",
-                        borderRadius: 8,
+                        borderRadius: "var(--spark-radius-control)",
                         border: "1px solid rgba(var(--spark-ink-rgb),0.15)",
                         background: "transparent",
                         color: "inherit",
@@ -455,7 +455,7 @@ export function DropOffLocationsField({
                           onClick={() => toggleSku(idx, p)}
                           style={{
                             padding: "6px 12px",
-                            borderRadius: 999,
+                            borderRadius: "var(--spark-radius-control)",
                             fontSize: 13,
                             cursor: "pointer",
                             border: on
@@ -500,7 +500,7 @@ export function DropOffLocationsField({
                                 style={{
                                   width: 34,
                                   height: 34,
-                                  borderRadius: 8,
+                                  borderRadius: "var(--spark-radius-control)",
                                   objectFit: "cover",
                                 }}
                               />

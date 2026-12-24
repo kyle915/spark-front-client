@@ -10,8 +10,8 @@ import { DropOffLocationsReadout } from "./DropOffLocationsReadout";
 import { isDropOffLocationsField } from "./dropOffLocations";
 import RecapPhotoImg from "./RecapPhotoImg";
 
-const rowBorder = "1px solid var(--recap-border, var(--spark-border, #e2e4d8))";
-const labelInk = "var(--recap-muted, #5c6154)";
+const rowBorder = "1px solid var(--recap-border, var(--spark-border, #e1e5e6))";
+const labelInk = "var(--recap-muted, #5b6469)";
 
 /** Grouped inset stack — Apple-settings rows on dark/light recap chrome. */
 export function RecapFieldStack({ children }: { children: ReactNode }) {
@@ -20,8 +20,8 @@ export function RecapFieldStack({ children }: { children: ReactNode }) {
       className="rounded-xl overflow-hidden divide-y"
       style={{
         border: rowBorder,
-        background: "rgba(20, 22, 15, 0.03)",
-        borderColor: "var(--recap-border, var(--spark-border, #e2e4d8))",
+        background: "rgba(23, 26, 28, 0.03)",
+        borderColor: "var(--recap-border, var(--spark-border, #e1e5e6))",
       }}
     >
       {children}
@@ -39,7 +39,7 @@ export function RecapFieldRow({
   return (
     <div
       className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3"
-      style={{ borderColor: "var(--recap-border, var(--spark-border, #e2e4d8))" }}
+      style={{ borderColor: "var(--recap-border, var(--spark-border, #e1e5e6))" }}
     >
       <span
         className="text-sm leading-snug flex-1 basis-[9.5rem] min-w-0 break-words"
@@ -49,7 +49,7 @@ export function RecapFieldRow({
       </span>
       <div
         className="min-w-0 max-w-full ml-auto text-right tabular-nums font-semibold text-base leading-snug break-words"
-        style={{ color: "var(--recap-text, #14160f)" }}
+        style={{ color: "var(--recap-text, #171a1c)" }}
       >
         {children}
       </div>
@@ -70,7 +70,7 @@ export function RecapChoiceList({ labels }: { labels: readonly string[] }) {
   return (
     <ul
       className="list-none m-0 p-0 space-y-0.5 text-sm font-medium leading-snug break-words"
-      style={{ color: "var(--recap-text, #14160f)" }}
+      style={{ color: "var(--recap-text, #171a1c)" }}
     >
       {labels.map((label) => (
         <li key={label}>{formatRecapProductName(label)}</li>
@@ -127,7 +127,7 @@ export function RecapShareFieldSections({
           >
             <p
               className="text-sm font-semibold mb-4"
-              style={{ color: "var(--recap-heading, #3f5c12)" }}
+              style={{ color: "var(--recap-heading, #171a1c)" }}
             >
               {formatRecapFieldLabel(section.name)}
             </p>
@@ -154,7 +154,7 @@ export function RecapShareFieldSections({
                         className="flex flex-wrap gap-2 px-4 py-3"
                         style={{
                           borderColor:
-                            "var(--recap-border, var(--spark-border, #e2e4d8))",
+                            "var(--recap-border, var(--spark-border, #e1e5e6))",
                         }}
                       >
                         {!hideLabel && (
@@ -181,9 +181,9 @@ export function RecapShareFieldSections({
                           key={f.name}
                           className="px-4 py-3 tabular-nums font-semibold text-base leading-snug break-words"
                           style={{
-                            color: "var(--recap-text, #14160f)",
+                            color: "var(--recap-text, #171a1c)",
                             borderColor:
-                              "var(--recap-border, var(--spark-border, #e2e4d8))",
+                              "var(--recap-border, var(--spark-border, #e1e5e6))",
                           }}
                         >
                           {formatRecapProductName(f.value || "—")}
@@ -203,7 +203,7 @@ export function RecapShareFieldSections({
                       className="px-4 py-3.5 space-y-1 min-w-0"
                       style={{
                         borderColor:
-                          "var(--recap-border, var(--spark-border, #e2e4d8))",
+                          "var(--recap-border, var(--spark-border, #e1e5e6))",
                       }}
                     >
                       {!hideLabel && (
@@ -216,7 +216,7 @@ export function RecapShareFieldSections({
                       )}
                       <p
                         className="text-sm leading-relaxed whitespace-pre-wrap break-words m-0 font-medium"
-                        style={{ color: "var(--recap-text, #14160f)" }}
+                        style={{ color: "var(--recap-text, #171a1c)" }}
                       >
                         {f.value}
                       </p>
@@ -238,7 +238,7 @@ export function RecapShareFieldSections({
                       src={src}
                       alt={formatRecapFieldLabel(f.name)}
                       className="max-h-64 w-auto rounded-lg object-contain"
-                      style={{ background: "#ffffff", border: "1px solid #1c1917" }}
+                      style={{ background: "#ffffff", border: "1px solid #171a1c" }}
                     />
                   ) : (
                     <RecapPhotoImg

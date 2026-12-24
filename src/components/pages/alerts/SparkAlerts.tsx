@@ -277,11 +277,10 @@ const Inner: React.FC = () => {
                         <span
                           className="mono text-xs"
                           style={{
-                            letterSpacing: "0.14em",
                             color: "var(--spark-text-meta)",
                           }}
                         >
-                          · {timeAgo(r.whenIso).toUpperCase()}
+                          · {timeAgo(r.whenIso)}
                         </span>
                       </div>
                       <p

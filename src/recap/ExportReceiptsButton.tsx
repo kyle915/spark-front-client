@@ -43,7 +43,7 @@ const lastFullMonth = (): { start: string; end: string } => {
 // A function so the colour scheme is read at render, not at import.
 const inputStyle = (): React.CSSProperties => ({
   padding: "8px 10px",
-  borderRadius: 8,
+  borderRadius: "var(--spark-radius-control)",
   background: "rgba(var(--spark-ink-rgb),0.04)",
   border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
   color: "var(--spark-text)",
@@ -152,11 +152,11 @@ export const ExportReceiptsButton: React.FC<Props> = ({
           <div
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md spark-card"
-            style={{ borderRadius: 20 }}
+            style={{ borderRadius: "var(--spark-radius-control)" }}
           >
             <div
               className="p-4 border-b"
-              style={{ borderColor: "var(--spark-border, #1f2418)" }}
+              style={{ borderColor: "var(--spark-border, #24292b)" }}
             >
               <h2 className="text-lg font-semibold">
                 Month-end receipts export
@@ -202,7 +202,7 @@ export const ExportReceiptsButton: React.FC<Props> = ({
             </div>
             <div
               className="p-4 border-t flex items-center justify-end gap-2"
-              style={{ borderColor: "var(--spark-border, #1f2418)" }}
+              style={{ borderColor: "var(--spark-border, #24292b)" }}
             >
               <button
                 type="button"

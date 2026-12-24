@@ -115,10 +115,10 @@ export const TrackerQuickEditPopover: React.FC<TrackerQuickEditPopoverProps> = (
       <div className="flex items-start justify-between gap-2 mb-3">
         <div className="min-w-0">
           <p
-            className="mono text-xs tracking-[0.14em]"
+            className="mono text-xs"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            QUICK EDIT
+            Quick edit
           </p>
           <p
             className="text-xs font-semibold truncate mt-0.5"

@@ -8,7 +8,7 @@ import { parseLocaleNumber } from "@/utils";
 import type { StoreRecommendation } from "./nextSteps";
 
 const FIELD =
-  "mt-1 w-full px-3 py-2 max-sm:min-h-11 rounded-[8px] text-sm border border-spark-border bg-spark-surface text-spark-text";
+  "mt-1 w-full px-3 py-2 max-sm:min-h-11 rounded-md text-sm border border-spark-border bg-spark-surface text-spark-text";
 
 const Field: React.FC<
   { label: string } & React.InputHTMLAttributes<HTMLInputElement>
@@ -91,7 +91,7 @@ export const StoreDecisionForm: React.FC<{
     <form
       onSubmit={save}
       aria-label={`Decision for ${item.subject}`}
-      className="mt-3 p-4 rounded-[8px] space-y-3 border border-spark-border bg-spark-surface-2"
+      className="mt-3 p-4 rounded-md space-y-3 border border-spark-border bg-spark-surface-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="Decision" className="flex flex-wrap gap-1.5">
@@ -101,7 +101,7 @@ export const StoreDecisionForm: React.FC<{
               type="button"
               aria-pressed={actionType === type}
               onClick={() => setActionType(type)}
-              className={`px-3 py-1.5 max-sm:min-h-11 rounded-[8px] text-xs font-medium cursor-pointer border ${
+              className={`px-3 py-1.5 max-sm:min-h-11 rounded-md text-xs font-medium cursor-pointer border ${
                 actionType === type
                   ? "border-spark-text bg-spark-surface text-spark-text"
                   : "border-spark-border bg-transparent text-spark-secondary"

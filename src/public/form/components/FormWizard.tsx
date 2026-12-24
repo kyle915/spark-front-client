@@ -47,12 +47,12 @@ export default function FormWizard({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.14em] opacity-55 mb-1 tab-num">
-            Step {current + 1} of {total}
-          </p>
           <h1 className="editorial-serif text-xl sm:text-2xl font-semibold tracking-tight">
             {steps[current].title}
           </h1>
+          <p className="text-xs font-medium opacity-55 tab-num mt-1">
+            Step {current + 1} of {total}
+          </p>
           {steps[current].description && (
             <p className="opacity-65 text-xs sm:text-sm mt-0.5">
               {steps[current].description}

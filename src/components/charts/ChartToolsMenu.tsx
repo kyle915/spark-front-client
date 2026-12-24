@@ -37,7 +37,7 @@ export const ChartToolsMenu: React.FC<{
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`More actions for ${title}`}
-        className="inline-flex items-center justify-center w-8 h-7 rounded-[8px] cursor-pointer border border-spark-border bg-transparent text-spark-secondary transition hover:bg-spark-surface-2"
+        className="dash-btn is-icon inline-flex items-center justify-center w-8 h-7 rounded-md cursor-pointer border border-spark-border bg-transparent text-spark-secondary transition hover:bg-spark-surface-2"
       >
         <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden="true" />
       </button>
@@ -45,7 +45,7 @@ export const ChartToolsMenu: React.FC<{
         role="menu"
         aria-label={`${title} actions`}
         aria-hidden={!open}
-        className={`${open ? "block" : "hidden"} absolute right-0 mt-1.5 w-48 rounded-[12px] p-1.5 z-40 bg-spark-surface border border-spark-border`}
+        className={`${open ? "block" : "hidden"} absolute right-0 mt-1.5 w-48 rounded-md p-1.5 z-40 bg-spark-surface border border-spark-border`}
         style={{ boxShadow: "var(--spark-elev-2)" }}
       >
         {phoneExtra ? <div className="sm:hidden px-1 pb-1.5">{phoneExtra}</div> : null}

@@ -234,9 +234,9 @@ export function ThirdPartyStoreMap({
         >
           <p
             className="mono text-xs mb-2"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            SUGGESTED MATCH
+            Suggested match
           </p>
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="min-w-0">
@@ -282,9 +282,9 @@ export function ThirdPartyStoreMap({
         <div className="space-y-2 mb-4">
           <p
             className="mono text-xs"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            {highConfidence ? "OR PICK A DIFFERENT MATCH" : "MAYBE A MATCH"}
+            {highConfidence ? "Or pick a different match" : "Maybe a match"}
           </p>
           {maybeHits.map((hit) => {
             const level = confidenceOf(hit);
@@ -323,8 +323,8 @@ export function ThirdPartyStoreMap({
 
       {!mapped ? (
         <div>
-          <label className="mono text-xs" style={{ letterSpacing: "0.14em" }}>
-            PICK A CHAIN OR STORE
+          <label className="mono text-xs">
+            Pick a chain or store
           </label>
           <input
             className="spark-input w-full mt-1 mb-2"

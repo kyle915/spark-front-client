@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useEffect } from "react";
 import type { ThumbWidth } from "@/utils/thumb";
+import { PHOTO_UNAVAILABLE, PhotoUnavailable } from "@/shared/PhotoUnavailable";
 import { useRecapPhotoSrc } from "./recapPhotoLoader";
 
 export interface RecapPhotoImgProps {
@@ -18,6 +19,8 @@ export interface RecapPhotoImgProps {
   unavailableLabel?: string;
   retryDelayMs?: number;
   onClick?: React.MouseEventHandler<HTMLImageElement>;
+  /** Told when every address failed, so a grid can leave the photo out. */
+  onFailed?: () => void;
 }
 
 /**
@@ -26,8 +29,8 @@ export interface RecapPhotoImgProps {
  * - Automatically decodes unconverted iPhone `.heic`/`.heif` files in-browser
  *   via pure-WASM `libheif-js` and caches the resulting `blob:` URL across the
  *   recap grid and lightbox.
- * - Uses subtle tinted loading ground + visible Retry fallback so tiles never
- *   sit as unexplained blank white boxes.
+ * - Uses a tinted ground while it loads. A photo that never does says so, with
+ *   Retry where there is room for it.
  */
 export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
   displayUrl,
@@ -42,9 +45,10 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
   imgStyle,
   fit = "cover",
   darkSurface = false,
-  unavailableLabel = "Photo unavailable",
+  unavailableLabel = PHOTO_UNAVAILABLE,
   retryDelayMs = 800,
   onClick,
+  onFailed,
 }) => {
   const {
     src,
@@ -63,53 +67,27 @@ export const RecapPhotoImg: React.FC<RecapPhotoImgProps> = ({
     retryDelayMs,
   });
 
+  useEffect(() => {
+    if (failed) onFailed?.();
+  }, [failed, onFailed]);
+
   const groundBg = darkSurface
     ? "rgba(255, 255, 255, 0.06)"
-    : "var(--spark-surface-2, rgba(20, 22, 15, 0.05))";
+    : "var(--spark-surface-2, rgba(23, 26, 28, 0.05))";
   const metaColor = darkSurface
     ? "rgba(255, 255, 255, 0.65)"
-    : "var(--recap-muted, var(--spark-text-meta, #5c6154))";
+    : "var(--recap-muted, var(--spark-text-meta, #5b6469))";
 
   if (failed) {
     return (
-      <div
-        className={`relative flex flex-col items-center justify-center gap-1.5 px-2 text-center select-none ${className}`.trim()}
+      <PhotoUnavailable
+        alt={alt}
+        label={unavailableLabel}
+        className={className}
         style={{ background: groundBg, color: metaColor, ...style }}
-        role="img"
-        aria-label={alt}
-      >
-        <span className="text-xs font-medium leading-tight">
-          {unavailableLabel}
-        </span>
-        <span
-          role="button"
-          tabIndex={0}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            retry();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              e.stopPropagation();
-              retry();
-            }
-          }}
-          className="px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-85"
-          style={{
-            border: darkSurface
-              ? "1px solid rgba(255,255,255,0.28)"
-              : "1px solid var(--spark-border)",
-            background: darkSurface
-              ? "rgba(255,255,255,0.08)"
-              : "var(--spark-surface, #ffffff)",
-            color: darkSurface ? "#f2f3ee" : "var(--spark-text, #14160f)",
-          }}
-        >
-          Retry
-        </span>
-      </div>
+        onRetry={retry}
+        retryColor={darkSurface ? "#f2f3ee" : "var(--recap-text, var(--spark-text, #171a1c))"}
+      />
     );
   }
 

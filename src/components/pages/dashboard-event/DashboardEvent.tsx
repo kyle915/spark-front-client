@@ -26,6 +26,12 @@ import { ProgramDashboard } from "./ProgramDashboard";
 import { StaffToday } from "./StaffToday";
 import { useQuietRefresh } from "./useQuietRefresh";
 
+/** Hidden while the page is presented, like the sections they lead to. */
+const STAFF_LINKS = [
+  { id: "ops-triage", label: "Needs you", staffOnly: true },
+  { id: "what-next", label: "Next steps", staffOnly: true },
+];
+
 const StaffResults = lazy(() => import("./StaffResults"));
 const WhatToDoNext = lazy(() => import("./WhatToDoNext"));
 
@@ -122,6 +128,7 @@ const StaffDashboard: React.FC = () => {
     <ProgramDashboard
       staff
       title="Dashboard"
+      linksBefore={STAFF_LINKS}
       results={results}
       controls={
         sheetUrl ? (
@@ -150,6 +157,7 @@ const StaffDashboard: React.FC = () => {
               title="Needs you"
               initialRows={5}
               collapsible
+              shortStages
             />
           </PhoneFold>
           <RetryOnFailure
@@ -195,8 +203,8 @@ const StaffDashboard: React.FC = () => {
             data-present-hide="true"
             className="spark-dash-anchor print:hidden"
           >
-            <DeferredReportBand minHeight={420}>
-              <Suspense fallback={<div style={{ minHeight: 420 }} aria-hidden="true" />}>
+            <DeferredReportBand minHeight={450}>
+              <Suspense fallback={<div style={{ minHeight: 450 }} aria-hidden="true" />}>
                 <WhatToDoNext context={context} />
               </Suspense>
             </DeferredReportBand>

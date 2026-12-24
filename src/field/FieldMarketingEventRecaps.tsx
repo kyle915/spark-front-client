@@ -265,7 +265,7 @@ export default function FieldMarketingEventRecaps({
           <table className="table table-sm w-full border-collapse">
             <thead>
               <tr
-                className="text-left text-xs font-semibold uppercase tracking-[0.08em]"
+                className="text-left text-xs font-semibold"
                 style={{
                   background: "var(--spark-surface-2)",
                   borderBottom: "1px solid var(--spark-border)",

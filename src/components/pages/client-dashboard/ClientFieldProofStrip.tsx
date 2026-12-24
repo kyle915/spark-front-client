@@ -4,21 +4,12 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { Link, useNavigate } from "react-router";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Maximize2,
-  MoreHorizontal,
-  Pin,
-  Share2,
-} from "lucide-react";
+import { Eye, FileText, Maximize2, Pin, Share2 } from "lucide-react";
 import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
 import { TenantPhotoGalleryQuery } from "@/api/queries/TenantPhotoGalleryQuery";
@@ -51,13 +42,15 @@ import { formatEventDisplayTitle } from "@/utils/eventDisplayTitle";
 import {
   FIELD_PHOTO_PAGE,
   leadLastToEnd,
-  pickFieldPhoto,
+  pickFieldPhotoFile,
 } from "@/utils/fieldPhoto";
 import { directThumbUrl, thumbSources } from "@/utils/thumb";
 import {
   buildClientProofQuickPeekItem,
   loadLocalPinnedUrls,
   photosByRecap,
+  RECENT_PHOTO_CARDS,
+  recentPhotoLimit,
   saveLocalPinnedUrls,
   type ProofRecapMetrics,
 } from "./clientProofHelpers";
@@ -65,8 +58,13 @@ import {
   computeSnapshotHorizon,
   type ClientSnapshotHorizon,
 } from "./clientSnapshotHelpers";
+import { RecentPhotosCarousel } from "./RecentPhotosCarousel";
+import { useFailedPhotos } from "@/shared/useFailedPhotos";
 import { CanEdit } from "@/shared/ViewOnly";
 import { useViewOnly, useViewOnlyPending } from "@/hooks/useViewOnly";
+
+const MENU_ICON = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
+const MENU_ITEM = "spark-row-overflow-item [@media(hover:none)]:min-h-11 max-md:min-h-11";
 
 type ProofFrame = {
   recapId: string;
@@ -116,17 +114,19 @@ export interface ClientFieldProofStripProps {
   endDate?: string;
   /** Fallback horizon when rendered standalone without explicit startDate/endDate. */
   horizon?: ClientSnapshotHorizon;
-  /** Compact 2x2 grid, full-width 4-up strip, or compact horizontal carousel on Client Home. */
+  /** Compact 2x2 grid, full-width 4-up strip, or the dashboard's row of recent photos. */
   layout?: "strip4" | "grid2x2" | "showcase";
+  /** The reader asked for every photo, so the Photos section can open on all of them. */
+  onSeeAll?: () => void;
   /** Above 0, asks the server again after a failure. */
   attempt?: number;
 }
 
 /**
- * 4-up editorial contact strip (or above-the-fold 2x2 proof grid) on the Client
- * Dashboard: real approved setup and sampling frames with in-place PhotoLightbox,
- * always-visible touch-friendly footer actions (Quick peek, LikeBurst Pin to Deck,
- * and Copy card).
+ * One photo per approved demo. On the dashboard ("showcase") it is the row of
+ * recent photos: a press opens the viewer, and each card's menu holds quick look,
+ * the recap, copy card, pin and share. The two older layouts are a 4-up strip and
+ * a 2x2 grid with those actions in each card's footer.
  */
 export function ClientFieldProofStrip({
   tenantId,
@@ -134,6 +134,7 @@ export function ClientFieldProofStrip({
   endDate: propEndDate,
   horizon = "30d",
   layout = "strip4",
+  onSeeAll,
   attempt = 0,
 }: ClientFieldProofStripProps) {
   const freshness = {
@@ -171,7 +172,7 @@ export function ClientFieldProofStrip({
   const recapData = useLazyLoadQuery<ReportsFieldPhotosQueryType>(
     ReportsFieldPhotosQuery,
     {
-      first: 10,
+      first: RECENT_PHOTO_CARDS,
       filters: {
         tenantId,
         startDate,
@@ -183,6 +184,14 @@ export function ClientFieldProofStrip({
     freshness,
   );
 
+  const { failed: failedNow, noteFailed } = useFailedPhotos();
+  // Held by recap: a photo that turns out not to load moves the others up a place.
+  // The row stays as it was while the viewer is open, so the viewer can say what
+  // happened to its photo in place of closing by itself.
+  const [enlarged, setEnlarged] = useState<{ uuid: string; failed: ReadonlySet<string> } | null>(
+    null,
+  );
+  const failed = enlarged?.failed ?? failedNow;
   const frames = useMemo(() => {
     const candidates: ProofFrame[] = [];
     const recaps = new Map(
@@ -193,12 +202,10 @@ export function ClientFieldProofStrip({
       const node = recaps.get(shot.uuid);
       const store = node?.eventRetailer || shot.store;
       const state = node?.eventState || shot.state || null;
-      const src = pickFieldPhoto(files);
-      if (!src) continue;
-      const matchedFile = files.find(
-        (f) => f?.displayUrl === src || f?.url === src,
-      );
-      const rawCat = matchedFile?.fileRecapCategory?.name?.trim() ?? "";
+      const picked = pickFieldPhotoFile(files, failed);
+      if (!picked) continue;
+      const { src, file } = picked;
+      const rawCat = file.fileRecapCategory?.name?.trim() ?? "";
       const display = formatEventDisplayTitle({
         rawName: store,
         retailerName: store,
@@ -223,8 +230,15 @@ export function ClientFieldProofStrip({
         dateLabel: formatEventDate(shot.eventDate),
         categoryLabel: rawCat && !/receipt|expense/i.test(rawCat) ? rawCat : "",
         fileCount: node?.customRecapFiles?.length ?? files.length,
-        leadLast: Boolean(matchedFile?.leadLast),
+        leadLast: Boolean(file.leadLast),
       });
+    }
+
+    if (layout === "showcase") {
+      // A receipt, a screenshot or a blurry photo only when there is nothing better to show.
+      return leadLastToEnd(
+        candidates.sort((a, b) => b.rawDate.localeCompare(a.rawDate)),
+      ).slice(0, recentPhotoLimit(candidates.length, gallery.tenantPhotoGallery.total));
     }
 
     const distinct: ProofFrame[] = [];
@@ -239,50 +253,20 @@ export function ClientFieldProofStrip({
         distinct.push(item);
       }
     }
-    return leadLastToEnd([...distinct, ...overflow]).slice(0, layout === "showcase" ? 10 : 4);
-  }, [gallery, recapData, layout]);
+    return leadLastToEnd([...distinct, ...overflow]).slice(0, 4);
+  }, [gallery, recapData, layout, failed]);
 
-  const carouselRef = useRef<HTMLDivElement | null>(null);
-  const [scrollState, setScrollState] = useState({
-    canPrev: false,
-    canNext: false,
-  });
-
-  const syncScrollState = useCallback(() => {
-    const el = carouselRef.current;
-    if (!el) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    setScrollState({
-      canPrev: el.scrollLeft > 4,
-      canNext: maxScroll - el.scrollLeft > 4,
-    });
-  }, []);
-
-  useEffect(() => {
-    if (layout !== "showcase") return;
-    const el = carouselRef.current;
-    if (!el) return;
-    syncScrollState();
-    const ro =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => syncScrollState())
-        : null;
-    ro?.observe(el);
-    return () => {
-      ro?.disconnect();
-    };
-  }, [layout, frames.length, syncScrollState]);
-
-  const scrollCarousel = useCallback((direction: -1 | 1) => {
-    const el = carouselRef.current;
-    if (!el) return;
-    const delta = Math.max(240, Math.round(el.clientWidth * 0.75)) * direction;
-    el.scrollBy({ left: delta, behavior: "smooth" });
-  }, []);
-
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [peekIndex, setPeekIndex] = useState<number | null>(null);
-  const [openMenuUuid, setOpenMenuUuid] = useState<string | null>(null);
+  const [peeked, setPeeked] = useState<string | null>(null);
+  const placeOf = (uuid: string | null) => {
+    const at = uuid === null ? -1 : frames.findIndex((frame) => frame.uuid === uuid);
+    return at === -1 ? null : at;
+  };
+  const lightboxIndex = placeOf(enlarged?.uuid ?? null);
+  const peekIndex = placeOf(peeked);
+  const setLightboxIndex = (at: number) => {
+    const frame = frames[at];
+    setEnlarged(frame ? { uuid: frame.uuid, failed } : null);
+  };
   const [peekMounted, setPeekMounted] = useState(false);
   useEffect(() => {
     if (peekIndex !== null) setPeekMounted(true);
@@ -304,8 +288,8 @@ export function ClientFieldProofStrip({
   }, [tenantId]);
 
   useEffect(() => {
-    setLightboxIndex(null);
-    setPeekIndex(null);
+    setEnlarged(null);
+    setPeeked(null);
   }, [startDate, endDate]);
 
   // Single indexed lookup of pinned Photo Wall refs so Pin to Deck badges sync without hydrating 600 rows.
@@ -447,7 +431,7 @@ export function ClientFieldProofStrip({
   );
 
   const shareFrameRecap = useCallback(
-    async (frame: ProofFrame, idx: number) => {
+    async (frame: ProofFrame) => {
       let token = metricsByUuid[frame.uuid]?.shareToken ?? null;
       if (!token) {
         try {
@@ -469,7 +453,7 @@ export function ClientFieldProofStrip({
       }
       const copied = await copyPublicShareLink(token);
       if (!copied) {
-        setPeekIndex(idx);
+        setPeeked(frame.uuid);
       }
     },
     [metricsByUuid, copyPublicShareLink],
@@ -488,7 +472,84 @@ export function ClientFieldProofStrip({
     [frames],
   );
 
-  if (frames.length === 0) return null;
+  if (frames.length === 0 && layout !== "showcase") return null;
+
+  const savedHere = hasLocalOnlyPin ? (
+    <span
+      className="text-xs font-medium px-2 py-0.5 rounded-full"
+      style={{
+        background: "var(--spark-surface-2)",
+        color: "var(--spark-text-meta)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      Saved on this device
+    </span>
+  ) : null;
+
+  const menu = (index: number, close: () => void) => {
+    const frame = frames[index];
+    const pinned = isFramePinned(frame);
+    const pick = (run: () => void) => () => {
+      close();
+      run();
+    };
+    return (
+      <>
+        <button
+          type="button"
+          role="menuitem"
+          className={MENU_ITEM}
+          onClick={pick(() => setPeeked(frame.uuid))}
+        >
+          <Eye {...MENU_ICON} />
+          Quick look
+        </button>
+        <Link
+          to={`/recap/view-custom/${frame.uuid}`}
+          role="menuitem"
+          className={MENU_ITEM}
+          onClick={close}
+        >
+          <FileText {...MENU_ICON} />
+          Open recap
+        </Link>
+        <CopyBrandedCardButton
+          variant="menu"
+          className={MENU_ITEM}
+          onStart={close}
+          card={{
+            kind: "field-photo",
+            photoUrl: frame.original,
+            fallbackPhotoUrl: frame.url,
+            title: frame.storeLabel,
+            subtitle: frame.dateLabel || null,
+            caption: frame.categoryLabel || null,
+          }}
+        />
+        <CanEdit>
+          <button
+            type="button"
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={pick(() => void togglePinFrame(frame))}
+          >
+            <Pin {...MENU_ICON} />
+            {pinned ? "Unpin" : "Pin"}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={pick(() => void shareFrameRecap(frame))}
+          >
+            <Share2 {...MENU_ICON} />
+            Share
+          </button>
+        </CanEdit>
+      </>
+    );
+  };
 
   const peekItem = activePeekFrame
     ? buildClientProofQuickPeekItem(
@@ -497,112 +558,124 @@ export function ClientFieldProofStrip({
       )
     : null;
 
+  const stepPeek = (by: -1 | 1) => {
+    const next = peekIndex === null ? undefined : frames[peekIndex + by];
+    if (next) setPeeked(next.uuid);
+  };
+
+  const overlays = (
+    <>
+      {lightboxIndex != null && lightboxPhotos.length > 0 ? (
+        <Suspense fallback={null}>
+          <PhotoLightbox
+            photos={lightboxPhotos}
+            index={lightboxIndex}
+            loop={lightboxPhotos.length > 1}
+            onClose={() => setEnlarged(null)}
+            onStep={setLightboxIndex}
+          />
+        </Suspense>
+      ) : null}
+
+      {peekMounted || peekItem !== null ? (
+        <Suspense fallback={null}>
+          <RecapQuickPeekSheet
+            recap={peekItem}
+            open={peekItem !== null}
+            onOpenChange={(next) => {
+              if (!next) setPeeked(null);
+            }}
+            index={peekIndex ?? 0}
+            total={frames.length}
+            onPrev={() => stepPeek(-1)}
+            onNext={() => stepPeek(1)}
+            isClient
+            onCopyShareLink={async (item) => {
+              await copyPublicShareLink(item.shareToken);
+            }}
+            onOpenFull={(item) => {
+              setPeeked(null);
+              navigate(`/recap/view-custom/${item.uuid}`);
+            }}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  );
+
+  if (layout === "showcase") {
+    return (
+      <>
+        <RecentPhotosCarousel
+          photos={frames.map((frame) => ({
+            key: frame.uuid,
+            url: frame.original,
+            store: frame.retailerName,
+            place: [frame.cityState ?? frame.stateCode ?? "", frame.dateLabel],
+            pinned: isFramePinned(frame),
+          }))}
+          total={gallery.tenantPhotoGallery.total}
+          note={savedHere}
+          onOpen={setLightboxIndex}
+          onNear={() => {
+            void loadPhotoLightbox().catch(() => {});
+          }}
+          onSeeAll={onSeeAll}
+          onFailed={noteFailed}
+          noneLoaded={frames.length === 0 && failed.size > 0}
+          menu={menu}
+        />
+        {overlays}
+      </>
+    );
+  }
+
   return (
     <>
       <section
-        className={
-          layout === "showcase"
-            ? "space-y-3"
-            : layout === "grid2x2"
-              ? "spark-card p-4 sm:p-5"
-              : "spark-card p-5 sm:p-6"
-        }
-        aria-label={layout === "showcase" ? "Recent photos" : "Recent field proof"}
+        className={layout === "grid2x2" ? "spark-card p-4 sm:p-5" : "spark-card p-5 sm:p-6"}
+        aria-label="Recent field proof"
       >
         <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3.5">
           <div className="flex items-baseline gap-2.5 flex-wrap">
-            <h2 className="spark-section-title">
-              {layout === "showcase" ? "Recent photos" : "Recent field proof"}
-            </h2>
-            {hasLocalOnlyPin ? (
-              <span
-                className="text-xs font-medium px-2 py-0.5 rounded-full"
-                style={{
-                  background: "var(--spark-surface-2)",
-                  color: "var(--spark-text-meta)",
-                  border: "1px solid var(--spark-border)",
-                }}
-              >
-                Saved on this device
-              </span>
-            ) : null}
+            <h2 className="spark-section-title">Recent field proof</h2>
+            {savedHere}
           </div>
-          {layout === "showcase" ? (
-            scrollState.canPrev || scrollState.canNext ? (
-              <div
-                className="hidden sm:inline-flex items-center gap-1"
-                role="group"
-                aria-label="Scroll recent photos"
-              >
-                <button
-                  type="button"
-                  onClick={() => scrollCarousel(-1)}
-                  disabled={!scrollState.canPrev}
-                  aria-label="Previous photos"
-                  className="h-7 w-7 rounded-[8px] inline-flex items-center justify-center border border-spark-border bg-spark-surface text-spark-secondary transition hover:bg-spark-surface-2 hover:text-spark-text disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <ChevronLeft size={15} strokeWidth={1.75} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollCarousel(1)}
-                  disabled={!scrollState.canNext}
-                  aria-label="Next photos"
-                  className="h-7 w-7 rounded-[8px] inline-flex items-center justify-center border border-spark-border bg-spark-surface text-spark-secondary transition hover:bg-spark-surface-2 hover:text-spark-text disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <ChevronRight size={15} strokeWidth={1.75} aria-hidden />
-                </button>
-              </div>
-            ) : null
-          ) : (
-            <div className="flex items-center gap-3.5 text-xs font-medium">
-              <Link
-                to="/photos"
-                className="no-underline hover:underline"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                Photo wall
-              </Link>
-              <Link
-                to="/recaps/list"
-                className="no-underline hover:underline"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                All recaps
-              </Link>
-            </div>
-          )}
+          <div className="flex items-center gap-3.5 text-xs font-medium">
+            <Link
+              to="/photos"
+              className="no-underline hover:underline"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Photo wall
+            </Link>
+            <Link
+              to="/recaps/list"
+              className="no-underline hover:underline"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              All recaps
+            </Link>
+          </div>
         </div>
 
         <div
-          ref={layout === "showcase" ? carouselRef : undefined}
-          onScroll={layout === "showcase" ? syncScrollState : undefined}
           className={
-            layout === "showcase"
-              ? "flex gap-3 overflow-x-auto print:flex-wrap print:overflow-visible snap-x snap-mandatory scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              : layout === "grid2x2"
-                ? "grid grid-cols-2 gap-2.5 sm:gap-3"
-                : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            layout === "grid2x2"
+              ? "grid grid-cols-2 gap-2.5 sm:gap-3"
+              : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
           }
         >
           {frames.map((frame, idx) => {
             const pinned = isFramePinned(frame);
             const isGrid = layout === "grid2x2";
-            const isShowcase = layout === "showcase";
-            const menuOpen = openMenuUuid === frame.uuid;
             return (
               <article
                 key={frame.uuid}
-                className={`group flex flex-col min-w-0 ${
-                  isShowcase
-                    ? "w-[220px] sm:w-[248px] shrink-0 snap-start gap-2"
-                    : isGrid
-                      ? "gap-1.5"
-                      : "gap-2.5"
-                }`}
+                className={`group flex flex-col min-w-0 ${isGrid ? "gap-1.5" : "gap-2.5"}`}
               >
                 <div
-                  className={`relative w-full overflow-hidden ${isShowcase ? "rounded-[14px]" : "rounded-[8px]"}`}
+                  className="relative w-full overflow-hidden rounded-[8px]"
                   style={{
                     aspectRatio: "4 / 3",
                     background: "var(--spark-surface-2)",
@@ -613,7 +686,7 @@ export function ClientFieldProofStrip({
                   <button
                     data-print-keep
                     type="button"
-                    onClick={() => setPeekIndex(idx)}
+                    onClick={() => setPeeked(frame.uuid)}
                     aria-label={`Quick peek recap from ${frame.storeLabel}`}
                     className="block w-full h-full p-0 border-0 bg-transparent cursor-pointer"
                   >
@@ -623,121 +696,6 @@ export function ClientFieldProofStrip({
                       className="transition-transform duration-300 ease-out group-hover:scale-[1.02]"
                     />
                   </button>
-                  {isShowcase ? (
-                    <>
-                      <div
-                        className="hidden sm:flex items-center gap-1 absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150"
-                        role="group"
-                        aria-label={`Actions for ${frame.storeLabel}`}
-                      >
-                        <LikeBurst active={pinned}>
-                          <CanEdit>
-                          <button
-                            type="button"
-                            aria-pressed={pinned}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void togglePinFrame(frame);
-                            }}
-                            className="h-7 px-2 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer border-0"
-                            style={{
-                              background: pinned
-                                ? "var(--spark-lime)"
-                                : "rgba(15, 19, 16, 0.78)",
-                              color: pinned
-                                ? "var(--spark-on-accent)"
-                                : "#f6f6f2",
-                            }}
-                          >
-                            <Pin size={12} strokeWidth={2} aria-hidden />
-                            <span>{pinned ? "Pinned" : "Pin"}</span>
-                          </button>
-                          </CanEdit>
-                        </LikeBurst>
-                        <CanEdit>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void shareFrameRecap(frame, idx);
-                          }}
-                          className="h-7 px-2 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer border-0"
-                          style={{
-                            background: "rgba(15, 19, 16, 0.78)",
-                            color: "#f6f6f2",
-                          }}
-                        >
-                          <Share2 size={12} strokeWidth={2} aria-hidden />
-                          <span>Share</span>
-                        </button>
-                        </CanEdit>
-                      </div>
-                      <div className="sm:hidden absolute top-2.5 right-2.5 z-20">
-                        <CanEdit>
-                        <button
-                          type="button"
-                          aria-haspopup="menu"
-                          aria-expanded={menuOpen}
-                          aria-label={`Photo actions for ${frame.storeLabel}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setOpenMenuUuid((cur) => (cur === frame.uuid ? null : frame.uuid));
-                          }}
-                          className="h-8 w-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer border-0"
-                          style={{
-                            background: "rgba(15, 19, 16, 0.78)",
-                            color: "#f6f6f2",
-                          }}
-                        >
-                          <MoreHorizontal size={16} strokeWidth={2} aria-hidden />
-                        </button>
-                        </CanEdit>
-                        {menuOpen ? (
-                          <div
-                            role="menu"
-                            className="absolute right-0 mt-1.5 w-36 rounded-[8px] py-1 shadow-lg"
-                            style={{
-                              background: "var(--spark-surface)",
-                              border: "1px solid var(--spark-border)",
-                            }}
-                          >
-                            <CanEdit>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenMenuUuid(null);
-                                void togglePinFrame(frame);
-                              }}
-                              className="w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2 bg-transparent border-0 cursor-pointer"
-                              style={{ color: "var(--spark-text)" }}
-                            >
-                              <Pin size={12.5} strokeWidth={2} aria-hidden />
-                              <span>{pinned ? "Unpin" : "Pin"}</span>
-                            </button>
-                            </CanEdit>
-                            <CanEdit>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenMenuUuid(null);
-                                void shareFrameRecap(frame, idx);
-                              }}
-                              className="w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2 bg-transparent border-0 cursor-pointer"
-                              style={{ color: "var(--spark-text)" }}
-                            >
-                              <Share2 size={12.5} strokeWidth={2} aria-hidden />
-                              <span>Share</span>
-                            </button>
-                            </CanEdit>
-                          </div>
-                        ) : null}
-                      </div>
-                    </>
-                  ) : null}
                   {isGrid ? (
                     <button
                       type="button"
@@ -770,40 +728,7 @@ export function ClientFieldProofStrip({
                   ) : null}
                 </div>
 
-                {isShowcase ? (
-                  <button
-                    type="button"
-                    data-print-keep
-                    onClick={() => setPeekIndex(idx)}
-                    className="flex flex-col gap-0.5 min-w-0 w-full text-left bg-transparent border-0 p-0 cursor-pointer"
-                  >
-                    <span className="flex items-baseline justify-between gap-2 min-w-0 w-full">
-                      <span
-                        className="block text-[13px] font-medium break-words hover:underline min-w-0 flex-1"
-                        style={{
-                          color: "var(--spark-text)",
-                          textUnderlineOffset: "3px",
-                        }}
-                      >
-                        {frame.retailerName}
-                      </span>
-                      <span
-                        className="text-xs tab-num shrink-0 whitespace-nowrap"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        {frame.dateLabel || "Approved"}
-                      </span>
-                    </span>
-                    {frame.cityState ? (
-                      <span
-                        className="block text-xs"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        {frame.cityState}
-                      </span>
-                    ) : null}
-                  </button>
-                ) : isGrid ? (
+                {isGrid ? (
                   <div className="flex flex-col gap-1.5 min-w-0 px-0.5">
                     <button
                       type="button"
@@ -813,7 +738,7 @@ export function ClientFieldProofStrip({
                       onFocus={() => {
                         void loadRecapQuickPeekSheet().catch(() => {});
                       }}
-                      onClick={() => setPeekIndex(idx)}
+                      onClick={() => setPeeked(frame.uuid)}
                       className="flex items-baseline justify-between gap-2 min-w-0 w-full text-left bg-transparent border-0 p-0 cursor-pointer"
                       title={`Quick peek recap · ${frame.storeLabel}`}
                     >
@@ -878,7 +803,7 @@ export function ClientFieldProofStrip({
                       <CanEdit>
                       <button
                         type="button"
-                        onClick={() => void shareFrameRecap(frame, idx)}
+                        onClick={() => void shareFrameRecap(frame)}
                         aria-label={`Copy share link for ${frame.storeLabel}`}
                         title="Copy public recap share link"
                         className="h-8 px-2.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90 active:scale-[0.96]"
@@ -898,7 +823,7 @@ export function ClientFieldProofStrip({
                   <div className="flex flex-col gap-2 min-w-0 px-0.5">
                     <button
                       type="button"
-                      onClick={() => setPeekIndex(idx)}
+                      onClick={() => setPeeked(frame.uuid)}
                       className="min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer"
                       title={`Quick peek recap · ${frame.storeLabel}`}
                     >
@@ -934,7 +859,7 @@ export function ClientFieldProofStrip({
                         onFocus={() => {
                           void loadRecapQuickPeekSheet().catch(() => {});
                         }}
-                        onClick={() => setPeekIndex(idx)}
+                        onClick={() => setPeeked(frame.uuid)}
                         title="Quick peek recap KPIs & multi-photo filmstrip"
                         className="h-8 px-2.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
                         style={{
@@ -1015,48 +940,7 @@ export function ClientFieldProofStrip({
           })}
         </div>
       </section>
-
-      {lightboxIndex != null && lightboxPhotos.length > 0 ? (
-        <Suspense fallback={null}>
-          <PhotoLightbox
-            photos={lightboxPhotos}
-            index={lightboxIndex}
-            loop={lightboxPhotos.length > 1}
-            onClose={() => setLightboxIndex(null)}
-            onStep={setLightboxIndex}
-          />
-        </Suspense>
-      ) : null}
-
-      {peekMounted || peekItem !== null ? (
-        <Suspense fallback={null}>
-          <RecapQuickPeekSheet
-            recap={peekItem}
-            open={peekItem !== null}
-            onOpenChange={(next) => {
-              if (!next) setPeekIndex(null);
-            }}
-            index={peekIndex ?? 0}
-            total={frames.length}
-            onPrev={() =>
-              setPeekIndex((cur) => (cur != null && cur > 0 ? cur - 1 : cur))
-            }
-            onNext={() =>
-              setPeekIndex((cur) =>
-                cur != null && cur < frames.length - 1 ? cur + 1 : cur,
-              )
-            }
-            isClient
-            onCopyShareLink={async (item) => {
-              await copyPublicShareLink(item.shareToken);
-            }}
-            onOpenFull={(item) => {
-              setPeekIndex(null);
-              navigate(`/recap/view-custom/${item.uuid}`);
-            }}
-          />
-        </Suspense>
-      ) : null}
+      {overlays}
     </>
   );
 }

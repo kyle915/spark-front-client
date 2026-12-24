@@ -41,9 +41,9 @@ export type PublicShareHeaderProps = {
   dataNoPrint?: boolean;
 };
 
-const INK = "var(--recap-text, #14160f)";
-const MUTED = "var(--recap-muted, #5c6154)";
-const BORDER = "var(--recap-border, #e2e4d8)";
+const INK = "var(--recap-text, #171a1c)";
+const MUTED = "var(--recap-muted, #5b6469)";
+const BORDER = "var(--recap-border, #e1e5e6)";
 
 export function PublicShareHeader({
   brandName,
@@ -161,9 +161,9 @@ export function PublicShareHeader({
           title="Copy link to this page"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer whitespace-nowrap"
           style={{
-            background: copied ? "#ebf3e1" : "#ffffff",
-            color: copied ? "#2b4c08" : INK,
-            border: copied ? "1px solid rgba(43, 76, 8, 0.28)" : `1px solid ${BORDER}`,
+            background: copied ? "#e8f2ec" : "#ffffff",
+            color: copied ? "#17683e" : INK,
+            border: copied ? "1px solid rgba(23, 104, 62, 0.28)" : `1px solid ${BORDER}`,
           }}
         >
           {copied ? (
@@ -182,9 +182,9 @@ export function PublicShareHeader({
           title="Print or save as PDF"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
           style={{
-            background: "#14160f",
+            background: "#171a1c",
             color: "#ffffff",
-            border: "1px solid #14160f",
+            border: "1px solid #171a1c",
           }}
         >
           <Printer size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -213,7 +213,7 @@ export function PublicShareHeader({
     <header
       className={`print:hidden no-print border-b px-4 sm:px-6 py-3.5 ${className}`.trim()}
       style={{
-        background: "#faf9f5",
+        background: "#f8f9f9",
         borderColor: BORDER,
         color: INK,
       }}
@@ -224,7 +224,7 @@ export function PublicShareHeader({
             brandLogoPlate === "dark" ? (
               <span
                 className="inline-flex items-center justify-center rounded-lg px-2 py-1 shrink-0"
-                style={{ background: "#0A0B0D" }}
+                style={{ background: "#111415" }}
               >
                 <img
                   src={activeLogo}
@@ -270,7 +270,7 @@ export function PublicShareHeader({
         <div className="flex items-center gap-2.5 flex-wrap">
           {status ? (
             <span
-              className="px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider"
+              className="px-2.5 py-1 rounded-md text-xs font-semibold"
               style={{
                 background: "#ffffff",
                 color: MUTED,

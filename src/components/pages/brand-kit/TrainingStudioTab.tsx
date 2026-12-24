@@ -345,7 +345,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
             {studio.code ? (
               <span className="chip chip-sm chip-lime mono">{studio.code}</span>
             ) : (
-              <span className="chip chip-sm chip-muted">Not minted yet — save below to activate</span>
+              <span className="chip chip-sm chip-muted">Not live yet. Save below to turn it on</span>
             )}
             <span className="chip chip-sm chip-muted tab-num">
               v{studio.quizVersion} · {studio.certifiedCount} certified
@@ -400,7 +400,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+              <label className="block text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                 Hub title
               </label>
               <input
@@ -413,7 +413,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+              <label className="block text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                 Subtitle
               </label>
               <input
@@ -427,7 +427,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+              <label className="block text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                 Welcome intro
               </label>
               <textarea
@@ -441,7 +441,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+                <label className="block text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                   Passing score (%)
                 </label>
                 <input
@@ -455,7 +455,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+                <label className="block text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                   Re-certify after (days, optional)
                 </label>
                 <input
@@ -474,7 +474,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
             {studio.canManageEnforcement ? (
               <div className="space-y-3 pt-2" style={{ borderTop: "1px solid var(--spark-border)" }}>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+                  <label className="block text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                     Enforcement mode (Ignite ops)
                   </label>
                   <select
@@ -492,7 +492,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="block text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+                  <span className="block text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                     Required compliance credentials
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -565,7 +565,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
                           >
                             {res.title}
                           </a>
-                          <span className="chip chip-sm chip-muted uppercase">{res.kind}</span>
+                          <span className="chip chip-sm chip-muted">{res.kind}</span>
                           {res.metaLabel ? (
                             <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                               {res.metaLabel}
@@ -605,7 +605,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
               }}
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+                <span className="text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                   Add PDF, video, or guide
                 </span>
                 <label
@@ -701,7 +701,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+              <label className="block text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                 Compliance attestation checkbox
               </label>
               <textarea
@@ -730,7 +730,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--spark-text-secondary)" }}>
+                      <span className="text-xs font-semibold " style={{ color: "var(--spark-text-secondary)" }}>
                         Question {qIdx + 1}
                       </span>
                       <button

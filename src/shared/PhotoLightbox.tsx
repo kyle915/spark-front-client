@@ -32,16 +32,16 @@ export type PhotoLightboxItem = {
   caption?: string;
 };
 
-// The lightbox always sits on its own dark scrim, in either appearance, so
+// The lightbox always sits on its own dark page, in either appearance, so
 // its colours are fixed light-on-dark. Theme tokens flip to dark ink in light
 // mode, which made the arrows and close button black-on-black.
 const C = {
   text: "#f2f3ee",
   lime: "#f2f3ee",
   border: "rgba(255,255,255,0.32)",
-  surface: "#11140e",
-  muted: "rgba(255,255,255,0.55)",
-  faint: "rgba(255,255,255,0.4)",
+  surface: "#111415",
+  muted: "rgba(255,255,255,0.72)",
+  backdrop: "#0b0d0e",
 } as const;
 
 /**
@@ -176,10 +176,10 @@ export function PhotoLightbox({
     captionText && captionText !== cardTitle ? captionText : null;
 
   const arrowBtn: React.CSSProperties = {
-    background: "rgba(10,13,9,0.6)",
+    background: C.surface,
     color: C.text,
     border: `1px solid ${C.border}`,
-    borderRadius: 9999,
+    borderRadius: "var(--spark-radius-control)",
     width: 44,
     height: 44,
     lineHeight: 1,
@@ -206,8 +206,8 @@ export function PhotoLightbox({
         e.stopPropagation();
         onClose();
       }}
-      className="spark-scale fixed inset-0 m-0 z-[70] pointer-events-auto outline-none flex flex-col items-center justify-center p-4"
-      style={{ background: "rgba(10,13,9,0.78)", backdropFilter: "blur(10px)" }}
+      className="spark-scale fixed inset-0 m-0 z-[70] pointer-events-auto outline-none flex flex-col items-center justify-center px-0 pt-16 pb-4 sm:p-4"
+      style={{ background: C.backdrop }}
       role="dialog"
       aria-modal="true"
       aria-label={accessibleLabel}
@@ -239,10 +239,10 @@ export function PhotoLightbox({
         title="Close"
         className="fixed top-4 right-4 z-[71]"
         style={{
-          background: "rgba(10,13,9,0.6)",
+          background: C.surface,
           color: C.text,
           border: `1px solid ${C.border}`,
-          borderRadius: 9999,
+          borderRadius: "var(--spark-radius-control)",
           width: 40,
           height: 40,
           lineHeight: 1,
@@ -257,34 +257,32 @@ export function PhotoLightbox({
 
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex items-center gap-3 sm:gap-4 min-h-0 flex-1"
+        className="relative flex w-full sm:w-auto items-center sm:gap-4 min-h-0 flex-1"
         style={{ maxWidth: "100%", maxHeight: "100%" }}
       >
         {hasPrev ? (
-          <button type="button" onClick={stepPrev} aria-label="Previous photo" style={arrowBtn}>
+          <button
+            type="button"
+            onClick={stepPrev}
+            aria-label="Previous photo"
+            className="max-sm:absolute max-sm:left-2 max-sm:z-10"
+            style={arrowBtn}
+          >
             <ChevronLeft size={22} strokeWidth={1.75} aria-hidden="true" />
           </button>
         ) : (
-          <span aria-hidden style={{ width: 44, flex: "0 0 auto" }} />
+          <span aria-hidden className="max-sm:hidden" style={{ width: 44, flex: "0 0 auto" }} />
         )}
 
-        <figure
-          style={{
-            margin: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            maxWidth: "min(90vw, 1100px)",
-            minWidth: 0,
-          }}
-        >
+        {/* On a phone the words and the small pictures under the photo need 15.5rem of the screen. */}
+        <figure className="m-0 flex min-w-0 flex-col items-center [--photo-max:72vh] max-sm:[--photo-max:min(72vh,calc(100dvh-15.5rem))] max-sm:w-full sm:max-w-[min(90vw,1100px)]">
           <div
-            className="relative"
+            className="relative max-sm:!rounded-none max-sm:!border-x-0"
             style={{
               overflow: zoom > 1 ? "auto" : "hidden",
               maxWidth: "100%",
-              maxHeight: "72vh",
-              borderRadius: 16,
+              maxHeight: "var(--photo-max)",
+              borderRadius: "var(--spark-radius-control)",
               border: `1px solid ${C.border}`,
               background: C.surface,
               minWidth: stagePhoto.failed || waiting ? 260 : undefined,
@@ -332,7 +330,7 @@ export function PhotoLightbox({
                 onClick={() => setZoom((z) => (z === 1 ? 2 : 1))}
                 style={{
                   maxWidth: zoom === 1 ? "100%" : "none",
-                  maxHeight: zoom === 1 ? "72vh" : "none",
+                  maxHeight: zoom === 1 ? "var(--photo-max)" : "none",
                   width: zoom > 1 ? `${zoom * 100}%` : "auto",
                   objectFit: "contain",
                   display: "block",
@@ -345,6 +343,7 @@ export function PhotoLightbox({
           </div>
           {(captionText || nameText) && (
             <figcaption
+              className="px-4 sm:px-0"
               style={{
                 marginTop: 12,
                 fontSize: 13,
@@ -367,33 +366,39 @@ export function PhotoLightbox({
               )}
             </figcaption>
           )}
-          <p
-            className="mono"
-            style={{
-              marginTop: 8,
-              fontSize: 12,
-              letterSpacing: "0.14em",
-              color: C.faint,
-            }}
-          >
+          <p className="tab-num" style={{ marginTop: 8, fontSize: 12, color: C.muted }}>
             {index + 1} / {photos.length}
-            {zoom > 1 ? ` · ${zoom}×` : " · CLICK TO ZOOM"}
+            {zoom > 1 ? (
+              ` · ${zoom}×`
+            ) : (
+              <>
+                {" · "}
+                <span className="pointer-coarse:hidden">Click to zoom</span>
+                <span className="hidden pointer-coarse:inline">Tap to zoom</span>
+              </>
+            )}
           </p>
         </figure>
 
         {hasNext ? (
-          <button type="button" onClick={stepNext} aria-label="Next photo" style={arrowBtn}>
+          <button
+            type="button"
+            onClick={stepNext}
+            aria-label="Next photo"
+            className="max-sm:absolute max-sm:right-2 max-sm:z-10"
+            style={arrowBtn}
+          >
             <ChevronRight size={22} strokeWidth={1.75} aria-hidden="true" />
           </button>
         ) : (
-          <span aria-hidden style={{ width: 44, flex: "0 0 auto" }} />
+          <span aria-hidden className="max-sm:hidden" style={{ width: 44, flex: "0 0 auto" }} />
         )}
       </div>
 
       {photos.length > 1 && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="flex gap-2 overflow-x-auto mt-3 max-w-[min(90vw,1100px)] pb-1"
+          className="flex gap-2 overflow-x-auto mt-3 max-w-[min(92vw,1100px)] pb-1"
         >
           {photos.map((p, i) => {
             const on = i === index;
@@ -407,7 +412,7 @@ export function PhotoLightbox({
                   width: 48,
                   height: 48,
                   padding: 0,
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   overflow: "hidden",
                   border: on ? `2px solid ${C.lime}` : `1px solid ${C.border}`,
                   opacity: on ? 1 : 0.7,

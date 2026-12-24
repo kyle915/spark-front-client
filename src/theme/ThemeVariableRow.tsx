@@ -3,7 +3,7 @@ import type { TenantThemeVariableKey } from "@utils/tenantThemeConfig";
 import { TENANT_THEME_LABELS } from "@utils/tenantThemeConfig";
 
 const QUICK_SWATCHES = [
-  "#0A0B0D",
+  "#111415",
   "#141416",
   "#F2F3EE",
   "#C5F546",

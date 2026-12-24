@@ -37,10 +37,13 @@ function computeTipPosition(trigger: HTMLElement): TipPosition | null {
 export function SparkInfoTip({
   note,
   label = "How this is counted",
+  text,
   className = "",
 }: {
   note: string;
   label?: string;
+  /** Words beside the icon, where nothing next to it says what it is about. */
+  text?: string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -82,7 +85,7 @@ export function SparkInfoTip({
     <span
       id={tipId}
       role="tooltip"
-      className="spark-dark-surface rounded-[8px] px-2.5 py-1.5 text-xs font-normal leading-snug pointer-events-none"
+      className="spark-dark-surface rounded-md px-2.5 py-1.5 text-xs font-normal leading-snug pointer-events-none"
       style={
         pos
           ? {
@@ -96,7 +99,7 @@ export function SparkInfoTip({
               zIndex: 95,
               width: "max-content",
               maxWidth: "min(260px, calc(100vw - 24px))",
-              background: "var(--spark-toast-bg, #14160f)",
+              background: "var(--spark-toast-bg, #171a1c)",
               color: "var(--spark-toast-ink, #f2f3ee)",
               border: "1px solid rgba(255, 255, 255, 0.12)",
               boxShadow: "0 8px 24px rgba(0, 0, 0, 0.24)",
@@ -110,7 +113,7 @@ export function SparkInfoTip({
               zIndex: 95,
               width: "max-content",
               maxWidth: "min(260px, calc(100vw - 24px))",
-              background: "var(--spark-toast-bg, #14160f)",
+              background: "var(--spark-toast-bg, #171a1c)",
               color: "var(--spark-toast-ink, #f2f3ee)",
               border: "1px solid rgba(255, 255, 255, 0.12)",
               boxShadow: "0 8px 24px rgba(0, 0, 0, 0.24)",
@@ -147,7 +150,7 @@ export function SparkInfoTip({
         }}
         onFocus={openTip}
         onBlur={() => setOpen(false)}
-        className="inline-flex items-center justify-center w-5 h-5 rounded-md transition hover:opacity-100 focus-visible:opacity-100"
+        className={`inline-flex items-center justify-center rounded-md transition hover:opacity-100 focus-visible:opacity-100 ${text ? "gap-1.5 min-h-6 text-xs" : "w-5 h-5"}`}
         style={{
           color: "var(--spark-text-meta)",
           background: "transparent",
@@ -157,6 +160,7 @@ export function SparkInfoTip({
         }}
       >
         <Info size={13} strokeWidth={1.85} />
+        {text}
       </button>
       {tooltipNode
         ? typeof document !== "undefined" && document.body

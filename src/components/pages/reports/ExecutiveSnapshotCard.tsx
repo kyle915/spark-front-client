@@ -315,7 +315,7 @@ export const ExecutiveSnapshotCard: React.FC<{
       >
         <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
           <span
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0"
+            className="inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold shrink-0"
             style={{
               background: enabled
                 ? "var(--spark-ok-bg)"

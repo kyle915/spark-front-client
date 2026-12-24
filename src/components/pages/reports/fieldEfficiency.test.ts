@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  amongEnoughDemos,
+  bestAnswer,
   bestSlice,
   cleanRates,
   efficiencyHeadline,
@@ -76,6 +78,37 @@ describe("field efficiency", () => {
     ).toBe("Fridays sell the most per hour. Midday shifts sample the most per hour.");
   });
 
+  it("answers with the same row the headline names, and its own figure", () => {
+    const days = [row("Sat", { unitsPerHour: 4, recaps: 12 }), row("Tue", { unitsPerHour: 1 })];
+    expect(bestAnswer(days, true)).toMatchObject({
+      row: { label: "Sat", recaps: 12 },
+      figure: "4 units sold per staffed hour",
+    });
+    expect(
+      bestAnswer(
+        [row("Morning", { unitsPerHour: null, samplesPerHour: 40 }), row("Evening", { unitsPerHour: 0, samplesPerHour: 9 })],
+        true,
+      )?.figure,
+    ).toBe("40 samples per staffed hour");
+  });
+
+  it("gives no answer when two rows read the same, or there is only one", () => {
+    expect(bestAnswer([row("Sat", { unitsPerHour: 4.04 }), row("Sun", { unitsPerHour: 4.01 })], true)).toBeNull();
+    expect(bestAnswer([row("Sat")], true)).toBeNull();
+  });
+
+  it("ranks by units a demo when no shift has clocked hours", () => {
+    const day = (label: string, avgUnitsPerVisit: number | null, recaps = 5) => ({
+      ...row(label, { hours: 0, unitsPerHour: null, samplesPerHour: null, recaps }),
+      avgUnitsPerVisit,
+    });
+    expect(bestAnswer([day("Fri", 6.2), day("Sat", 9, 1), day("Sun", 3)], false)).toMatchObject({
+      row: { label: "Fri" },
+      figure: "6.2 units sold per demo",
+    });
+    expect(bestAnswer([day("Fri", null), day("Sun", 0)], false)).toBeNull();
+  });
+
   it("cleans embedded walk-in dates and program suffixes from store labels", () => {
     expect(
       formatStoreEfficiencyLabel(
@@ -89,6 +122,15 @@ describe("field efficiency", () => {
     ).toBe("Symmes Road, Fairfield, OH 45014");
     expect(formatStoreEfficiencyLabel("Village Keg Wine & Spirit Shoppe")).toBe(
       "Village Keg Wine & Spirit Shoppe",
+    );
+  });
+
+  it("says how many demos a day or time needs before it can be called best", () => {
+    expect(amongEnoughDemos("Saturdays and midday shifts sell the most per hour.", "days and times")).toBe(
+      "Among days and times with 2 or more demos, Saturdays and midday shifts sell the most per hour.",
+    );
+    expect(amongEnoughDemos("Midday shifts sell the most per hour.", "times of day")).toBe(
+      "Among times of day with 2 or more demos, midday shifts sell the most per hour.",
     );
   });
 });

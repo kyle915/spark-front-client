@@ -5,7 +5,7 @@
  * `.spark-app-shell`, and `.spark-studio-frame`. Strips interactive chrome,
  * resets sticky/scroll clipping, protects visual bands from page splits,
  * and ensures dark campaign report shells print on clean editorial white
- * paper with crisp `#14160f` ink and subtle `#d8dad0` hairlines.
+ * paper with crisp `#171a1c` ink and subtle `#d5d9da` hairlines.
  * ====================================================================== */
 @media print {
   @page {
@@ -16,7 +16,7 @@
   html,
   body {
     background: #ffffff !important;
-    color: #14160f !important;
+    color: #171a1c !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -67,7 +67,7 @@
   .recap-doc-page,
   [data-public-leavebehind] {
     background: #ffffff !important;
-    color: #14160f !important;
+    color: #171a1c !important;
     border-radius: 0 !important;
     padding: 0 !important;
     -webkit-print-color-adjust: exact;
@@ -76,8 +76,8 @@
 
   .recap-doc-header {
     background: #ffffff !important;
-    color: #14160f !important;
-    border-bottom: 1px solid #d8dad0 !important;
+    color: #171a1c !important;
+    border-bottom: 1px solid #d5d9da !important;
     display: flex !important;
   }
 
@@ -90,21 +90,21 @@
   [data-public-leavebehind="campaign-report"] article,
   [data-public-leavebehind="campaign-report"] .spark-card {
     background: #ffffff !important;
-    color: #14160f !important;
-    border-color: #d8dad0 !important;
+    color: #171a1c !important;
+    border-color: #d5d9da !important;
     box-shadow: none !important;
   }
 
   [data-public-leavebehind="campaign-report"] * {
-    color: #14160f !important;
-    border-color: #d8dad0 !important;
+    color: #171a1c !important;
+    border-color: #d5d9da !important;
     text-shadow: none !important;
   }
 
   /* Cards lose dark surfaces and drop shadows for crisp paper output */
   .spark-card {
     background: #ffffff !important;
-    border: 1px solid #d8dad0 !important;
+    border: 1px solid #d5d9da !important;
     box-shadow: none !important;
   }
 
@@ -124,7 +124,7 @@
 
   /* High-contrast archival ink hierarchy */
   body * {
-    color: #14160f !important;
+    color: #171a1c !important;
     text-shadow: none !important;
   }
 
@@ -134,20 +134,24 @@
   .spark-stat-hint,
   .spark-idx,
   .text-recap-muted {
-    color: #5c6154 !important;
+    color: #5b6469 !important;
   }
 
   /* Status chips print as crisp outline badges */
   .chip {
     background: transparent !important;
-    border: 1px solid #8a8e80 !important;
-    color: #14160f !important;
+    border: 1px solid #8a9397 !important;
+    color: #171a1c !important;
     box-shadow: none !important;
   }
 
   /* A chart is drawn for the screen's width: shrink it to the page's. */
   canvas {
     max-width: 100% !important;
+    height: auto !important;
+  }
+  /* Drawn taller beside its reasons, and the browser's own Print does not wait for it to redraw. */
+  .spark-stage-plot {
     height: auto !important;
   }
 
@@ -181,6 +185,15 @@
     background: transparent !important;
   }
 
+  /* So is the option you picked, and the best figure in a column. */
+  .recap-option-chip.is-selected,
+  .recap-doc .recap-program-chip.is-selected,
+  .spark-dash td span[style*="--spark-ok-bg"] {
+    background: transparent !important;
+    border-color: #171a1c !important;
+    font-weight: 700 !important;
+  }
+
   .spark-dash-bar {
     position: static !important;
   }
@@ -189,8 +202,67 @@
   }
 
   /* Taller than a page, so keeping it whole only leaves the page before it empty. */
-  [data-program-performance-stage] {
+  [data-program-performance-stage],
+  .spark-card:has([aria-label="Sampled to sold and SKU performance"]) {
     break-inside: auto !important;
+  }
+
+  /* What stands in twos on a laptop fits a page in twos as well. */
+  .spark-dash [class*="lg:grid-cols-2"]:not(:has(> :only-child)) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .spark-dash [class*="lg:grid-cols-2"]:not(.spark-card):not(:has(> :only-child)) {
+    column-gap: 2rem !important;
+  }
+  .spark-dash [class*="lg:grid-cols-2"] [class*="lg:grid-cols-2"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* Several tables or lists under one heading may go on over the page: a table by whole rows,
+     with its headings again. Otherwise the page before stays half empty. */
+  .spark-dash :is(.spark-card, .spark-print-keep, .phone-fold):has(:is(table, dl)),
+  .spark-dash .spark-print-flow {
+    break-inside: auto !important;
+  }
+  .spark-dash :is(dl > *, .spark-answers, blockquote, li),
+  .spark-dash section.spark-card[aria-label]:has(> * > table):not(:has(tbody > :nth-child(13))) {
+    break-inside: avoid !important;
+  }
+  .spark-dash .spark-answers {
+    break-before: avoid;
+  }
+
+  /* Nothing to type into or tick on paper. */
+  .spark-dash :is(input, select, :has(> input:not([type="checkbox"]))) {
+    display: none !important;
+  }
+
+  /* A heading never ends a page, and the chart keeps its own name with it. */
+  .spark-chapter,
+  .spark-section-title,
+  .spark-section-subtitle {
+    break-after: avoid;
+  }
+  /* A section kept whole keeps its heading already. Asked for twice, near the end of a
+     page, Chrome can leave the whole section off the paper. */
+  .spark-dash
+    :is(.spark-card, .spark-print-keep):not(:has(table, dl), [data-program-performance-stage], .spark-print-flow)
+    :is(.spark-section-title, .spark-section-subtitle) {
+    break-after: auto;
+  }
+  .spark-stage-split > *,
+  [data-testid="stage-ranked-lists"] > * {
+    break-inside: avoid;
+  }
+  /* With nothing to show it is a name and one line, on paper as on screen. */
+  .spark-card:has([data-section-empty]) {
+    border: 0 !important;
+  }
+  /* A switch leaves no empty frame behind once its buttons are off the paper. */
+  .spark-dash div:has(> button):not(:has(> :not(button))):not(:has(> [data-print-keep])),
+  .spark-dash [role="tablist"]:not(:has([data-print-keep])) {
+    display: none !important;
   }
 
   /* Let primary document containers fill printable page width */

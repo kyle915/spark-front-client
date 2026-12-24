@@ -321,7 +321,7 @@ export const RegionalAlertsCard: React.FC<{
             </h2>
             {subscriptions.length > 0 ? (
               <span
-                className="rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
+                className="rounded-md px-2 py-0.5 text-xs font-semibold tab-num"
                 style={{
                   background: "var(--spark-surface-2)",
                   ...BORDER,

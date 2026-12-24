@@ -35,18 +35,18 @@ type Palette = {
 };
 
 const LIGHT: Palette = {
-  land: "#f1f1ee",
-  park: "#e5e8df",
+  land: "#f0f2f2",
+  park: "#e4e8e6",
   water: "#d3dbe0",
   waterLabel: "#7d8990",
   road: "#ffffff",
-  roadEdge: "#e3e3de",
-  highway: "#e2e2dd",
-  highwayEdge: "#d0d1cb",
-  border: "#c9cac4",
-  label: "#7a7d75",
-  town: "#3f423b",
-  halo: "#f7f7f4",
+  roadEdge: "#e0e4e5",
+  highway: "#dfe3e4",
+  highwayEdge: "#cdd2d4",
+  border: "#c5cbcd",
+  label: "#5b6469",
+  town: "#3a4145",
+  halo: "#f7f8f8",
 };
 
 const DARK: Palette = {

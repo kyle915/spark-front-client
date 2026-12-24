@@ -2601,8 +2601,8 @@ export default function RecapForm({
           flexDirection: "column",
           gap: 6,
           padding: "6px 0 0",
-          background: "#faf7f1",
-          borderBottom: isPhotosOnly ? "1px solid rgba(28, 25, 23, 0.08)" : "none",
+          background: "#ffffff",
+          borderBottom: isPhotosOnly ? "1px solid rgba(23, 26, 28, 0.08)" : "none",
         }}
       >
         <div
@@ -2623,12 +2623,12 @@ export default function RecapForm({
               alignItems: "center",
               justifyContent: "center",
               gap: 4,
-              minHeight: 40,
+              minHeight: 44,
               padding: "0 11px 0 9px",
-              borderRadius: 10,
-              border: "1px solid rgba(28, 25, 23, 0.16)",
+              borderRadius: "var(--spark-radius-control)",
+              border: "1px solid rgba(23, 26, 28, 0.16)",
               background: "#ffffff",
-              color: "#1c1917",
+              color: "#171a1c",
               fontSize: 13.5,
               fontWeight: 600,
               cursor: busy ? "not-allowed" : "pointer",
@@ -2643,7 +2643,7 @@ export default function RecapForm({
               style={{
                 fontSize: 14,
                 fontWeight: 700,
-                color: "#1c1917",
+                color: "#171a1c",
                 lineHeight: 1.25,
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -2656,7 +2656,7 @@ export default function RecapForm({
               <div
                 aria-live="polite"
                 style={{
-                  color: "#57534e",
+                  color: "#5b6469",
                   fontSize: 12.5,
                   lineHeight: 1.25,
                   overflow: "hidden",
@@ -2696,8 +2696,9 @@ export default function RecapForm({
               }
               style={{
                 padding: "4px 10px",
-                minHeight: 34,
-                borderRadius: 999,
+                minWidth: 44,
+                minHeight: 44,
+                borderRadius: "var(--spark-radius-control)",
                 border:
                   remainingCount > 0
                     ? "1px solid rgba(239, 90, 42, 0.35)"
@@ -2763,14 +2764,14 @@ export default function RecapForm({
                   }}
                   style={{
                     padding: "6px 12px",
-                    minHeight: 36,
-                    borderRadius: 999,
+                    minHeight: 44,
+                    borderRadius: "var(--spark-radius-control)",
                     border: active
-                      ? "1px solid #1c1917"
-                      : "1px solid rgba(28, 25, 23, 0.14)",
-                    background: active ? "#1c1917" : "#ffffff",
-                    color: active ? "#ffffff" : "#44403c",
-                    fontSize: 12,
+                      ? "1px solid #171a1c"
+                      : "1px solid rgba(23, 26, 28, 0.14)",
+                    background: active ? "#171a1c" : "#ffffff",
+                    color: active ? "#ffffff" : "#434a4e",
+                    fontSize: 13,
                     fontWeight: 600,
                     cursor: "pointer",
                     whiteSpace: "nowrap",
@@ -2795,7 +2796,7 @@ export default function RecapForm({
             style={{
               height: 3,
               borderRadius: 999,
-              background: "rgba(28, 25, 23, 0.1)",
+              background: "rgba(23, 26, 28, 0.1)",
               overflow: "hidden",
               marginTop: showSectionJumpBar ? 0 : 2,
             }}
@@ -2822,18 +2823,18 @@ export default function RecapForm({
             justifyContent: "space-between",
             gap: "4px 10px",
             padding: "10px 14px",
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             background: "#ffffff",
-            border: "1px solid rgba(28, 25, 23, 0.1)",
+            border: "1px solid rgba(23, 26, 28, 0.1)",
             fontSize: 12.5,
             lineHeight: 1.4,
-            color: "#44403c",
+            color: "#434a4e",
           }}
         >
           {activeStoreLabel ? (
             <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-              <span style={{ color: "#78716c", fontWeight: 600 }}>{tf(lang, "Store")}: </span>
-              <strong style={{ color: "#1c1917" }}>{activeStoreLabel}</strong>
+              <span style={{ color: "#5b6469", fontWeight: 600 }}>{tf(lang, "Store")}: </span>
+              <strong style={{ color: "#171a1c" }}>{activeStoreLabel}</strong>
             </div>
           ) : null}
           {activeProgramLabel ? (
@@ -2843,10 +2844,10 @@ export default function RecapForm({
                 fontSize: 12.5,
                 fontWeight: 700,
                 padding: "2px 8px",
-                borderRadius: 999,
-                background: "#fafaf9",
-                border: "1px solid rgba(28, 25, 23, 0.12)",
-                color: "#1c1917",
+                borderRadius: "var(--spark-radius-control)",
+                background: "#f8f9f9",
+                border: "1px solid rgba(23, 26, 28, 0.12)",
+                color: "#171a1c",
               }}
             >
               {activeProgramLabel}
@@ -2864,9 +2865,9 @@ export default function RecapForm({
             alignItems: "center",
             gap: 10,
             padding: "10px 14px",
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             background: failedCount > 0 || isOffline ? "#fff7ed" : "#ffffff",
-            border: `1px solid ${failedCount > 0 || isOffline ? "#EF5A2A" : "rgba(0,0,0,0.14)"}`,
+            border: `1px solid ${failedCount > 0 || isOffline ? "#ab3a0c" : "rgba(0,0,0,0.14)"}`,
             boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
           }}
         >
@@ -2876,7 +2877,7 @@ export default function RecapForm({
             </span>
           )}
           {!isOffline && uploadingCount > 0 && failedCount === 0 && (
-            <span style={{ fontSize: 13, flex: 1, color: "#1c1917", fontWeight: 500 }}>
+            <span style={{ fontSize: 13, flex: 1, color: "#171a1c", fontWeight: 500 }}>
               Uploading {uploadingCount} photo{uploadingCount === 1 ? "" : "s"}…
               {doneCount > 0 ? ` (${doneCount} saved)` : ""}
             </span>
@@ -2898,7 +2899,7 @@ export default function RecapForm({
                     fontWeight: 700,
                     padding: "8px 12px",
                     minHeight: 44,
-                    borderRadius: 8,
+                    borderRadius: "var(--spark-radius-control)",
                     border: "1px solid #9a3412",
                     color: "#9a3412",
                     background: "#ffffff",
@@ -2935,9 +2936,9 @@ export default function RecapForm({
           style={{
             margin: 0,
             padding: "10px 12px",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             background: "#ecfccb",
-            color: "#365314",
+            color: "#17683e",
             fontSize: 14,
             lineHeight: 1.4,
           }}
@@ -2957,10 +2958,10 @@ export default function RecapForm({
           role="status"
           style={{
             padding: "10px 12px",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             border: "1px solid #a3a3a3",
             background: "#fff",
-            color: "#1c1917",
+            color: "#171a1c",
             fontSize: 14,
             lineHeight: 1.4,
           }}
@@ -3014,7 +3015,7 @@ export default function RecapForm({
         <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="store">
           <h2 style={h2}>{tf(lang, "Store")}</h2>
           <label htmlFor="recap-store-name" style={label}>
-            {tf(lang, "Store name")} <span style={{ color: "#EF5A2A" }}>*</span>
+            {tf(lang, "Store name")} <span style={{ color: "#ab3a0c" }}>*</span>
           </label>
           <input
             id="recap-store-name"
@@ -3025,7 +3026,7 @@ export default function RecapForm({
             onChange={(e) => setStore((s) => ({ ...s, name: e.target.value }))}
           />
           <label htmlFor="recap-store-number" style={{ ...label, marginTop: 10 }}>
-            {tf(lang, "Store #")} <span style={{ color: "#EF5A2A" }}>*</span>
+            {tf(lang, "Store #")} <span style={{ color: "#ab3a0c" }}>*</span>
           </label>
           <input
             id="recap-store-number"
@@ -3091,10 +3092,10 @@ export default function RecapForm({
           data-testid="recap-quick-fill-bar"
           style={{
             background: "#ffffff",
-            border: "1px solid rgba(28, 25, 23, 0.1)",
-            borderRadius: 14,
+            border: "1px solid rgba(23, 26, 28, 0.1)",
+            borderRadius: "var(--spark-radius-control)",
             padding: "8px 10px",
-            boxShadow: "0 1px 2px rgba(20, 22, 15, 0.04)",
+            boxShadow: "0 1px 2px rgba(23, 26, 28, 0.04)",
           }}
         >
           <div
@@ -3118,15 +3119,15 @@ export default function RecapForm({
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 6,
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: "0 10px",
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   border:
                     activeQuickFill === "voice"
-                      ? "1.5px solid #1c1917"
-                      : "1px solid rgba(28, 25, 23, 0.14)",
-                  background: activeQuickFill === "voice" ? "#1c1917" : "#fafaf9",
-                  color: activeQuickFill === "voice" ? "#ffffff" : "#1c1917",
+                      ? "1.5px solid #171a1c"
+                      : "1px solid rgba(23, 26, 28, 0.14)",
+                  background: activeQuickFill === "voice" ? "#171a1c" : "#f8f9f9",
+                  color: activeQuickFill === "voice" ? "#ffffff" : "#171a1c",
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: "pointer",
@@ -3167,15 +3168,15 @@ export default function RecapForm({
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 6,
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: "0 10px",
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   border:
                     activeQuickFill === "tally"
-                      ? "1.5px solid #1c1917"
-                      : "1px solid rgba(28, 25, 23, 0.14)",
-                  background: activeQuickFill === "tally" ? "#1c1917" : "#fafaf9",
-                  color: activeQuickFill === "tally" ? "#ffffff" : "#1c1917",
+                      ? "1.5px solid #171a1c"
+                      : "1px solid rgba(23, 26, 28, 0.14)",
+                  background: activeQuickFill === "tally" ? "#171a1c" : "#f8f9f9",
+                  color: activeQuickFill === "tally" ? "#ffffff" : "#171a1c",
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: "pointer",
@@ -3201,7 +3202,7 @@ export default function RecapForm({
                       fontWeight: 700,
                       fontVariantNumeric: "tabular-nums",
                       padding: "1px 6px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       background:
                         activeQuickFill === "tally"
                           ? "rgba(255, 255, 255, 0.18)"
@@ -3233,7 +3234,7 @@ export default function RecapForm({
                 display: activeQuickFill === "voice" ? "block" : "none",
                 marginTop: 10,
                 paddingTop: 10,
-                borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+                borderTop: "1px solid rgba(23, 26, 28, 0.08)",
               }}
             >
               <Suspense
@@ -3261,7 +3262,7 @@ export default function RecapForm({
                 display: activeQuickFill === "tally" ? "block" : "none",
                 marginTop: 10,
                 paddingTop: 10,
-                borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+                borderTop: "1px solid rgba(23, 26, 28, 0.08)",
               }}
             >
               <TallyPhotoCard
@@ -3279,7 +3280,7 @@ export default function RecapForm({
           ) : null}
 
           {unresolvedProductVoiceConflicts.length > 0 ? (
-            <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(28, 25, 23, 0.08)" }}>
+            <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(23, 26, 28, 0.08)" }}>
               {unresolvedProductVoiceConflicts.map((c) => {
                 const product = (template?.products ?? []).find((p) => p.id === c.id);
                 return (
@@ -3459,7 +3460,7 @@ export default function RecapForm({
                       alt=""
                       loading="lazy"
                       decoding="async"
-                      style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover", flexShrink: 0 }}
+                      style={{ width: 34, height: 34, borderRadius: "var(--spark-radius-control)", objectFit: "cover", flexShrink: 0 }}
                       onError={(e) => {
                         e.currentTarget.style.display = "none";
                       }}
@@ -3575,7 +3576,7 @@ export default function RecapForm({
                         alt=""
                         loading="lazy"
                         decoding="async"
-                        style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover", flexShrink: 0 }}
+                        style={{ width: 32, height: 32, borderRadius: "var(--spark-radius-control)", objectFit: "cover", flexShrink: 0 }}
                         onError={(e) => {
                           e.currentTarget.style.display = "none";
                         }}
@@ -3631,7 +3632,7 @@ export default function RecapForm({
         {buckets.length === 0 && !hasPhotoField ? (
           <>
             <label style={{ ...label, marginTop: isPhotosOnly || hideEngagementsInput ? 0 : 10 }}>
-              {tf(lang, "Photos")} <span style={{ color: "#EF5A2A" }}>*</span>
+              {tf(lang, "Photos")} <span style={{ color: "#ab3a0c" }}>*</span>
             </label>
             <div data-completeness-target="photos" style={{ scrollMarginTop: 108 }}>
               <PhotoGrid
@@ -3683,7 +3684,7 @@ export default function RecapForm({
       {buckets.length > 0 ? (
         <div style={{ ...card, scrollMarginTop: 108 }} data-completeness-target="section-photos">
           <h2 style={h2}>{tf(lang, "Photos")}</h2>
-          <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "6px 0 0" }}>
+          <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, margin: "6px 0 0" }}>
             {isPhotosOnly
               ? tf(lang, "Take photos now or choose multiple from your library.")
               : tf(lang, "Put each shot in its own group so they land in the right place on the client report. You can pick multiple from your library.")}
@@ -3781,7 +3782,7 @@ export default function RecapForm({
                     <label htmlFor={`recap-mileage-${f.id}`} style={label}>
                       {f.name}
                       {f.required ? (
-                        <span style={{ color: "#EF5A2A" }}> *</span>
+                        <span style={{ color: "#ab3a0c" }}> *</span>
                       ) : null}
                     </label>
                     <input
@@ -3838,19 +3839,19 @@ export default function RecapForm({
         : null}
 
       {uploadingCount > 0 ? (
-        <p style={{ color: "#44403c", textAlign: "center", fontSize: 13, opacity: 1 }} aria-live="polite">
+        <p style={{ color: "#434a4e", textAlign: "center", fontSize: 13, opacity: 1 }} aria-live="polite">
           {formatUploadProgress(uploadProgress)}
         </p>
       ) : null}
 
       {stallCopy && stalledCount > 0 ? (
-        <div style={{ ...card, borderColor: "#EF5A2A" }} aria-live="polite">
+        <div style={{ ...card, borderColor: "#ab3a0c" }} aria-live="polite">
           <p style={{ fontSize: 13, margin: 0 }}>{stallCopy}</p>
         </div>
       ) : null}
 
       {failedCount > 0 ? (
-        <div style={{ ...card, borderColor: "#EF5A2A", display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ ...card, borderColor: "#ab3a0c", display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ flex: 1, fontSize: 13 }}>
               {failedCount} photo{failedCount === 1 ? "" : "s"} didn't upload.
@@ -3933,8 +3934,8 @@ export default function RecapForm({
           marginTop: 4,
           paddingTop: 10,
           paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))",
-          background: "#faf7f1",
-          borderTop: "1px solid rgba(28, 25, 23, 0.1)",
+          background: "#ffffff",
+          borderTop: "1px solid rgba(23, 26, 28, 0.1)",
         }}
       >
         {isPhotosOnly ? (
@@ -3943,7 +3944,7 @@ export default function RecapForm({
               width: "100%",
               minHeight: 48,
               padding: "12px 14px",
-              borderRadius: 12,
+              borderRadius: "var(--spark-radius-control)",
               border: "none",
               background: submitAccentBg,
               color: submitAccentInk,
@@ -3998,12 +3999,12 @@ export default function RecapForm({
                 width: "100%",
                 minHeight: 48,
                 padding: "12px 14px",
-                borderRadius: 12,
+                borderRadius: "var(--spark-radius-control)",
                 border: draftSavedFlash
                   ? "1px solid rgba(22, 101, 52, 0.36)"
-                  : "1px solid rgba(28, 25, 23, 0.18)",
-                background: draftSavedFlash ? "#f0fdf4" : "#efeae0",
-                color: draftSavedFlash ? "#166534" : "#1c1917",
+                  : "1px solid rgba(23, 26, 28, 0.18)",
+                background: draftSavedFlash ? "#f0fdf4" : "#e9eced",
+                color: draftSavedFlash ? "#166534" : "#171a1c",
                 fontSize: 15,
                 fontWeight: 700,
                 cursor: busy ? "not-allowed" : "pointer",
@@ -4017,7 +4018,7 @@ export default function RecapForm({
                 width: "100%",
                 minHeight: 48,
                 padding: "12px 14px",
-                borderRadius: 12,
+                borderRadius: "var(--spark-radius-control)",
                 border: "none",
                 background: submitAccentBg,
                 color: submitAccentInk,
@@ -4135,7 +4136,7 @@ function MultiselectFieldInput({
         {req}
       </label>
       {qtyMode ? (
-        <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "4px 0 0" }}>
+        <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, margin: "4px 0 0" }}>
           {productSampleQtyHelper(qtyContextName ?? field.name, qtyLabel)}
           {searchable ? ` Search filters the list (${arr.length} selected).` : null}
         </p>
@@ -4175,7 +4176,7 @@ function MultiselectFieldInput({
         })}
       </div>
       {searchable && visibleOptions.length === 0 ? (
-        <p style={{ color: "#44403c", fontSize: 13, opacity: 1, marginTop: 8 }}>
+        <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, marginTop: 8 }}>
           No SKUs match “{skuFilter.trim()}”.
         </p>
       ) : null}
@@ -4191,7 +4192,7 @@ function MultiselectFieldInput({
           {qtyLabel ? (
             <div
               style={{
-                color: "#44403c",
+                color: "#434a4e",
                 display: "flex",
                 justifyContent: "flex-end",
                 fontSize: 12,
@@ -4223,7 +4224,7 @@ function MultiselectFieldInput({
                     style={{
                       width: 34,
                       height: 34,
-                      borderRadius: 8,
+                      borderRadius: "var(--spark-radius-control)",
                       objectFit: "cover",
                       flexShrink: 0,
                     }}
@@ -4330,7 +4331,7 @@ function FieldInput({
     });
     return () => registerCameraTrigger(cameraTriggerKey, null);
   }, [registerCameraTrigger, cameraTriggerKey, field.type]);
-  const req = field.required ? <span style={{ color: "#EF5A2A" }}> *</span> : null;
+  const req = field.required ? <span style={{ color: "#ab3a0c" }}> *</span> : null;
   const controlId = `recap-field-${field.id}`;
 
   if (isDropOffLocationsField(field)) {

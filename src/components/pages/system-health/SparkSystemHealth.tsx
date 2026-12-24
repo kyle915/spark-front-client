@@ -505,7 +505,6 @@ const Inner: React.FC = () => {
   return (
     <div className="space-y-5 w-full">
       <SparkPageHeader
-        eyebrow="System"
         title="System health"
         support={
           isLocalOrDevBuild
@@ -793,11 +792,11 @@ const Inner: React.FC = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm" style={{ minWidth: 800 }}>
                         <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                          <tr className="text-left mono" style={{ fontSize: 12, letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}>
-                            <th className="px-4 py-3">SIGNATURE</th>
-                            <th className="px-4 py-3">COUNT</th>
-                            <th className="px-4 py-3">LAST SEEN</th>
-                            <th className="px-4 py-3">MESSAGE</th>
+                          <tr className="text-left mono" style={{ fontSize: 12, color: "var(--spark-text-meta)" }}>
+                            <th className="px-4 py-3">Signature</th>
+                            <th className="px-4 py-3">Count</th>
+                            <th className="px-4 py-3">Last seen</th>
+                            <th className="px-4 py-3">Message</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -851,11 +850,11 @@ const Inner: React.FC = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm" style={{ minWidth: 640 }}>
                         <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                          <tr className="text-left mono" style={{ fontSize: 12, letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}>
-                            <th className="px-4 py-3">AUTOMATION</th>
-                            <th className="px-4 py-3">STATUS</th>
-                            <th className="px-4 py-3">LAST RUN</th>
-                            <th className="px-4 py-3">RUNS</th>
+                          <tr className="text-left mono" style={{ fontSize: 12, color: "var(--spark-text-meta)" }}>
+                            <th className="px-4 py-3">Automation</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3">Last run</th>
+                            <th className="px-4 py-3">Runs</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -916,9 +915,8 @@ const Inner: React.FC = () => {
                       ].map((pill) => (
                         <span
                           key={pill.label}
-                          className="mono text-xs inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full"
+                          className="mono text-xs inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md"
                           style={{
-                            letterSpacing: "0.06em",
                             background: pill.ok ? "var(--spark-ok-bg)" : "var(--spark-warn-bg)",
                             color: pill.ok ? "var(--spark-ok-ink)" : "var(--spark-warn-badge-ink)",
                             border: `1px solid ${pill.ok ? "var(--spark-ok-border)" : "var(--spark-warn-border)"}`,
@@ -932,7 +930,7 @@ const Inner: React.FC = () => {
                               background: pill.ok ? "var(--spark-ok-ink)" : "var(--spark-warn-badge-ink)",
                             }}
                           />
-                          {pill.label}: {pill.ok ? "CONFIGURED" : "MISSING"}
+                          {pill.label}: {pill.ok ? "Configured" : "Missing"}
                         </span>
                       ))}
                     </div>
@@ -970,15 +968,14 @@ const Inner: React.FC = () => {
                             className="text-left mono"
                             style={{
                               fontSize: 12,
-                              letterSpacing: "0.1em",
                               color: "var(--spark-text-meta)",
                             }}
                           >
-                            <th className="px-4 py-3">EMAIL</th>
-                            <th className="px-4 py-3">EVENT</th>
-                            <th className="px-4 py-3">REASON</th>
-                            <th className="px-4 py-3">SUPPRESSED</th>
-                            <th className="px-4 py-3 text-right">ACTION</th>
+                            <th className="px-4 py-3">Email</th>
+                            <th className="px-4 py-3">Event</th>
+                            <th className="px-4 py-3">Reason</th>
+                            <th className="px-4 py-3">Suppressed</th>
+                            <th className="px-4 py-3 text-right">Action</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -990,9 +987,8 @@ const Inner: React.FC = () => {
                               <td className="px-4 py-3 mono text-xs font-medium">{row.email}</td>
                               <td className="px-4 py-3">
                                 <span
-                                  className="mono text-xs uppercase px-2 py-0.5 rounded-full"
+                                  className="mono text-xs px-2 py-0.5 rounded-md"
                                   style={{
-                                    letterSpacing: "0.08em",
                                     background: "var(--spark-danger-bg)",
                                     color: "var(--spark-danger-ink)",
                                     border: "1px solid var(--spark-danger-border)",
@@ -1067,7 +1063,7 @@ const Inner: React.FC = () => {
                         prev === "geofence_prompt" ? "all" : "geofence_prompt",
                       )
                     }
-                    className="pill-btn rounded-lg whitespace-nowrap inline-flex items-center gap-1.5 !px-2.5 !py-1 !text-xs"
+                    className="pill-btn rounded-lg whitespace-nowrap inline-flex items-center gap-1.5 !text-xs"
                     style={
                       issueKindFilter === "geofence_prompt"
                         ? {
@@ -1085,7 +1081,7 @@ const Inner: React.FC = () => {
                     <span>Distance warnings</span>
                     {distanceWarningCount > 0 ? (
                       <span
-                        className="text-xs tab-num px-1.5 py-0.5 rounded-full leading-none"
+                        className="text-xs tab-num px-1.5 py-0.5 rounded-md leading-none"
                         style={{
                           background: "var(--spark-warn-badge-bg)",
                           color: "var(--spark-warn-badge-ink)",
@@ -1117,12 +1113,12 @@ const Inner: React.FC = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm" style={{ minWidth: 820 }}>
                         <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                          <tr className="text-left mono" style={{ fontSize: 12, letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}>
-                            <th className="px-4 py-3">WHEN</th>
-                            <th className="px-4 py-3">ISSUE</th>
-                            <th className="px-4 py-3">BRAND / CODE</th>
-                            <th className="px-4 py-3">EVENT</th>
-                            <th className="px-4 py-3">DETAIL</th>
+                          <tr className="text-left mono" style={{ fontSize: 12, color: "var(--spark-text-meta)" }}>
+                            <th className="px-4 py-3">When</th>
+                            <th className="px-4 py-3">Issue</th>
+                            <th className="px-4 py-3">Brand / code</th>
+                            <th className="px-4 py-3">Event</th>
+                            <th className="px-4 py-3">Detail</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1300,7 +1296,7 @@ const Inner: React.FC = () => {
                             className="rounded-lg border border-spark-border bg-spark-surface-2 px-3 py-2 text-xs space-y-0.5"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono uppercase tracking-[0.06em] text-xs text-spark-meta">
+                              <span className="font-mono text-xs text-spark-meta">
                                 {probe.provider} · {probe.tier}
                               </span>
                               <span
@@ -1380,15 +1376,11 @@ const Inner: React.FC = () => {
                       </span>
                     </div>
                     <div
-                      className="h-2 rounded-full overflow-hidden"
-                      style={{ background: "var(--spark-surface-2)" }}
+                      className="spark-bar"
                     >
                       <div
-                        className="h-full rounded-full transition-[width,background-color]"
-                        style={{
-                          width: `${limits.pct}%`,
-                          background: limits.color,
-                        }}
+                        className="transition-[width,background-color]"
+                        style={{ width: `${limits.pct}%`, background: limits.color }}
                       />
                     </div>
                     <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
@@ -1428,7 +1420,7 @@ const Inner: React.FC = () => {
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs" style={{ minWidth: 680 }}>
                           <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
-                            <tr className="text-left mono" style={{ fontSize: 12, letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}>
+                            <tr className="text-left mono" style={{ fontSize: 12, color: "var(--spark-text-meta)" }}>
                               <th className="px-4 py-2.5">{breakdown.label}</th>
                               <th className="px-4 py-2.5 text-right">Calls</th>
                               <th className="px-4 py-2.5 text-right">Tokens (in / out)</th>
@@ -1464,18 +1456,14 @@ const Inner: React.FC = () => {
                                     <div>{fmtUsd(r.spendUsd)}</div>
                                     <div
                                       aria-hidden="true"
-                                      className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
-                                      style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                                      className="spark-bar mt-1"
                                     >
                                       {spendScale > 0 ? (
                                         <div
-                                          className="h-full w-full rounded-full origin-right transition-transform duration-200"
-                                          style={{
-                                            transform: `scaleX(${spendScale})`,
-                                            background: ai.capExceeded
+                                          className="w-full origin-left transition-transform duration-200"
+                                          style={{ transform: `scaleX(${spendScale})`, background: ai.capExceeded
                                               ? "var(--spark-orange)"
-                                              : "rgba(var(--spark-ink-rgb), 0.42)",
-                                          }}
+                                              : "rgba(var(--spark-ink-rgb), 0.42)" }}
                                         />
                                       ) : null}
                                     </div>

@@ -246,7 +246,7 @@ export default function TimesheetIdentify({
           }}
         />
       )}
-      <p style={{ fontSize: 12, lineHeight: 1.4, margin: "6px 0 0", color: "#57534e" }}>
+      <p style={{ fontSize: 12, lineHeight: 1.4, margin: "6px 0 0", color: "#5b6469" }}>
         Ignite may text this number about your shift. Msg frequency varies; msg &amp; data rates may
         apply. Reply STOP to opt out, HELP for help. By continuing you agree to the{" "}
         <a href="/terms-of-service#sms" target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
@@ -310,7 +310,7 @@ export default function TimesheetIdentify({
                   background: "#ffffff",
                   border: "1px solid rgba(154, 52, 18, 0.38)",
                   color: "#9a3412",
-                  borderRadius: 8,
+                  borderRadius: "var(--spark-radius-control)",
                   padding: "8px 14px",
                   fontSize: 13,
                   fontWeight: 700,

@@ -234,7 +234,7 @@ export const PlanCalendarView: React.FC<PlanCalendarViewProps> = ({
             >
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider">
+                  <span className="text-xs font-semibold">
                     Week of {formatWeekLabel(weekStart)}
                   </span>
                   <span
@@ -293,7 +293,7 @@ export const PlanCalendarView: React.FC<PlanCalendarViewProps> = ({
                             {formatShortDay(rowDateIso(r))}
                           </span>
                           <span
-                            className="text-xs font-semibold px-1.5 py-0.5 rounded-full"
+                            className="text-xs font-semibold px-1.5 py-0.5 rounded-md"
                             style={{
                               background: chMeta.badgeBg,
                               color: chMeta.badgeText,
@@ -341,7 +341,7 @@ export const PlanCalendarView: React.FC<PlanCalendarViewProps> = ({
             style={{ border: "1px solid var(--spark-border)" }}
           >
             <p
-              className="text-xs font-semibold uppercase tracking-wider mb-2"
+              className="text-xs font-semibold mb-2"
               style={{ color: "var(--plan-faint)" }}
             >
               Unscheduled dates ({undated.length})

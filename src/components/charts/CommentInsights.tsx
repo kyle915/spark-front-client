@@ -24,6 +24,9 @@ import {
   topBrands,
 } from "@/lib/commentInsights";
 import { useFoldNumber } from "@/shared/foldOnPhone";
+import { TitleNote } from "@/shared/TitleNote";
+import { SectionFinding } from "@/components/pages/reports/SectionFinding";
+import { mentionFinding, regionFinding } from "@/components/pages/reports/sectionFindings";
 
 const TEXT = { color: "var(--spark-text)" } as const;
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -37,8 +40,11 @@ const ROW_HEIGHT = 34;
 
 type Window = { tenantId: string; startDate: string; endDate: string };
 
-const Heading: React.FC<{ title: string }> = ({ title }) => (
-  <h2 className="spark-section-title" data-fold-title>{title}</h2>
+const Heading: React.FC<{ title: string; note?: string }> = ({ title, note }) => (
+  <div className="flex flex-wrap items-center gap-x-1">
+    <h2 className="spark-section-title" data-fold-title>{title}</h2>
+    {note ? <TitleNote note={note} /> : null}
+  </div>
 );
 
 /** The heading and one short sentence, when there is nothing to draw. While it
@@ -48,8 +54,8 @@ const Quiet: React.FC<{ title: string; loading?: boolean; children: ReactNode }>
   loading = false,
   children,
 }) => (
-  <section aria-label={title}>
-    <Heading title={title} />
+  <section aria-label={title} className="spark-fills">
+    <h2 className="spark-section-title" data-fold-title>{title}</h2>
     <p className="spark-section-line" data-section-empty={loading ? undefined : ""}>
       {children}
     </p>
@@ -121,7 +127,9 @@ export const CompetitorMentionsView: React.FC<{
       ? `${result.mentionCommentCount.toLocaleString("en-US")} ${
           result.mentionCommentCount === 1 ? "comment names" : "comments name"
         } another brand`
-      : null,
+      : result.status === "too_few"
+        ? "Too few comments in these dates"
+        : null,
   );
 
   if (result.status === "too_few") {
@@ -139,15 +147,16 @@ export const CompetitorMentionsView: React.FC<{
   return (
     <section aria-label={BRANDS_TITLE} className="flex flex-col gap-5">
       <div>
-        <Heading title={BRANDS_TITLE} />
-        <p className="spark-section-note">
-          {mentionsBasis(
+        <Heading
+          title={BRANDS_TITLE}
+          note={mentionsBasis(
             result.mentionCommentCount,
             result.commentCount,
             result.recapCount,
             result.truncated,
           )}
-        </p>
+        />
+        <SectionFinding text={mentionFinding(bars, result.recapCount)} />
       </div>
 
       {/* One brand is a sentence in the list below, not a one-bar chart. */}
@@ -182,10 +191,9 @@ export const CompetitorMentionsView: React.FC<{
           <li key={brand.brand} className="min-w-0">
             <p className="text-sm font-medium break-words" style={TEXT}>
               {brand.brand}
-              <span className="font-normal" style={META}>
-                {" · "}
-                {stanceWords(brand)}
-              </span>
+            </p>
+            <p className="text-sm mt-0.5" style={META}>
+              {stanceWords(brand)}
             </p>
             {brand.quote ? (
               <p className="text-sm mt-0.5 break-words" style={SECONDARY}>
@@ -251,7 +259,9 @@ const RegionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
   useFoldNumber(
     result.status === "ready" && columns.length > 0 && result.states.length > 0
       ? `${result.states.length} ${result.states.length === 1 ? "state" : "states"}`
-      : null,
+      : result.status === "unavailable"
+        ? null
+        : "Not enough data yet",
   );
 
   if (result.status === "unavailable") {
@@ -273,13 +283,13 @@ const RegionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
   return (
     <section aria-label={REGIONS_TITLE} className="flex flex-col gap-4">
       <div>
-        <Heading title={REGIONS_TITLE} />
-        <p className="spark-section-note">
-          {regionsBasis(result.minStateRecaps, columns)}
-          {result.commentsStatus === "unavailable"
-            ? " What people said about each product is not available right now."
-            : ""}
-        </p>
+        <Heading title={REGIONS_TITLE} note={regionsBasis(result.minStateRecaps, columns)} />
+        <SectionFinding text={regionFinding(result.states, result.hasSold)} />
+        {result.commentsStatus === "unavailable" ? (
+          <p className="spark-section-note">
+            What people said about each product is not available right now.
+          </p>
+        ) : null}
       </div>
 
       <div role="table" aria-label={REGIONS_TITLE}>

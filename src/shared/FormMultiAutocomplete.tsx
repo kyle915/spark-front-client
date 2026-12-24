@@ -195,7 +195,7 @@ const FormMultiAutocomplete = <T extends FieldValues>({
                 e.stopPropagation();
                 clearAll();
               }}
-              className="p-1 rounded-[6px] transition-colors cursor-pointer hover:bg-spark-surface-2"
+              className="p-1 rounded-md transition-colors cursor-pointer hover:bg-spark-surface-2"
               style={{ color: "var(--spark-text-meta)" }}
             >
               <X size={14} strokeWidth={1.75} aria-hidden="true" />

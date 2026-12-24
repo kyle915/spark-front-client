@@ -13,7 +13,6 @@ import type { ClientRecapDraftQueryListQuery as DraftsQueryType } from "@api/que
 import { UpdateClientRecapDraftMutation } from "@/api/mutations/ClientRecapDraftMutations";
 import type { ClientRecapDraftMutationsUpdateMutation as UpdateType } from "@api/mutations/__generated__/ClientRecapDraftMutationsUpdateMutation.graphql";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { useAuthStore } from "@/store/authStore";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
@@ -42,7 +41,7 @@ const fieldStyle: React.CSSProperties = {
   border: "1px solid var(--spark-border)",
   background: "var(--spark-surface)",
   color: "var(--spark-text)",
-  borderRadius: 8,
+  borderRadius: "var(--spark-radius-control)",
   padding: "5px 10px",
   fontSize: 13,
   minHeight: 34,
@@ -249,7 +248,7 @@ export const LibrarySearchBar: React.FC<{
                       onClick={() =>
                         onFilters({ ...filters, shows: toggleKey(filters.shows, key) })
                       }
-                      className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap ${on ? "on" : ""}`}
+                      className={`pill-btn !text-xs whitespace-nowrap ${on ? "on" : ""}`}
                     >
                       {options.shows.get(key) ?? key}
                     </button>
@@ -259,7 +258,7 @@ export const LibrarySearchBar: React.FC<{
                   type="button"
                   aria-pressed={filters.hideIssues}
                   onClick={() => onFilters({ ...filters, hideIssues: !filters.hideIssues })}
-                  className={`pill-btn !py-1 !px-2.5 !text-xs whitespace-nowrap ${filters.hideIssues ? "on" : ""}`}
+                  className={`pill-btn !text-xs whitespace-nowrap ${filters.hideIssues ? "on" : ""}`}
                 >
                   Hide blurry or dark
                 </button>
@@ -328,7 +327,7 @@ export const LibrarySearchBar: React.FC<{
               <button
                 type="button"
                 onClick={() => onFilters(chip.without)}
-                className="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-md cursor-pointer"
                 style={{
                   border: "1px solid var(--spark-border)",
                   background: "var(--spark-surface-2)",
@@ -430,7 +429,6 @@ export const LibraryGrid: React.FC<{
   if (lib.total === 0) {
     return (
       <div className="spark-empty">
-        <SparkIllustration kind="photos" size="md" className="mx-auto mb-3" />
         <h2 className="spark-title text-2xl font-semibold">No photos match.</h2>
         <p className="spark-support mt-2 mx-auto">
           Try fewer words, remove a filter or widen the date range.
@@ -465,7 +463,7 @@ export const LibraryGrid: React.FC<{
           </span>
           {lib.semanticUsed ? (
             <span
-              className="text-xs px-2 py-0.5 rounded-full"
+              className="text-xs px-2 py-0.5 rounded-md"
               style={{
                 background: "var(--spark-surface-2)",
                 color: "var(--spark-text-secondary)",
@@ -508,7 +506,7 @@ export const LibraryGrid: React.FC<{
               <div
                 className="relative overflow-hidden"
                 style={{
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   border: on
                     ? "2px solid var(--spark-text)"
                     : "1px solid var(--spark-hairline, var(--spark-border))",
@@ -535,7 +533,7 @@ export const LibraryGrid: React.FC<{
                     aria-hidden
                     className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                     style={{
-                      background: "rgba(20, 22, 15, 0.72)",
+                      background: "rgba(23, 26, 28, 0.72)",
                       color: "#ffffff",
                     }}
                   >
@@ -553,7 +551,7 @@ export const LibraryGrid: React.FC<{
                     background: on ? "var(--spark-lime)" : "rgba(255, 255, 255, 0.92)",
                     border: on
                       ? "1px solid var(--spark-lime)"
-                      : "1px solid rgba(20, 22, 15, 0.18)",
+                      : "1px solid rgba(23, 26, 28, 0.18)",
                   }}
                 >
                   <input
@@ -569,13 +567,13 @@ export const LibraryGrid: React.FC<{
                     <span
                       aria-hidden
                       className="w-3.5 h-3.5 rounded-[4px]"
-                      style={{ border: "1.5px solid rgba(20, 22, 15, 0.45)" }}
+                      style={{ border: "1.5px solid rgba(23, 26, 28, 0.45)" }}
                     />
                   )}
                 </label>
                 {showApproval && !p.approved ? (
                   <span
-                    className="absolute top-2 right-2 text-xs font-semibold px-2 py-0.5 rounded-full"
+                    className="absolute top-2 right-2 text-xs font-semibold px-2 py-0.5 rounded-md"
                     style={{
                       background: "var(--spark-surface)",
                       color: "var(--spark-text-secondary)",

@@ -56,7 +56,7 @@ export const TerritoryControl: React.FC = () => {
           onMouseEnter={warmPicker}
           onFocus={warmPicker}
           onClick={() => setOpen((v) => !v)}
-          className="spark-focus-ring inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] text-xs font-medium whitespace-nowrap transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+          className="spark-focus-ring inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
           style={{
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",
@@ -71,7 +71,7 @@ export const TerritoryControl: React.FC = () => {
           <div
             role="group"
             aria-label="Territory view scope"
-            className="inline-flex items-center h-8 rounded-[8px] p-0.5 gap-0.5"
+            className="inline-flex items-center h-8 rounded-md p-0.5 gap-0.5"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -82,7 +82,7 @@ export const TerritoryControl: React.FC = () => {
               data-testid="territory-mode-territory"
               aria-pressed={territory.mode === "territory"}
               onClick={() => setMode("territory")}
-              className="inline-flex items-center gap-1.5 h-full px-2.5 rounded-[6px] text-xs transition-colors cursor-pointer whitespace-nowrap max-w-[98px] lg:max-w-[196px]"
+              className="inline-flex items-center gap-1.5 h-full px-2.5 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap max-w-[98px] lg:max-w-[196px]"
               style={
                 territory.mode === "territory"
                   ? {
@@ -126,7 +126,7 @@ export const TerritoryControl: React.FC = () => {
               aria-pressed={territory.mode === "national"}
               onClick={() => setMode("national")}
               aria-label="All National"
-              className="inline-flex items-center h-full px-2.5 rounded-[6px] text-xs transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center h-full px-2.5 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap"
               style={
                 territory.mode === "national"
                   ? {
@@ -156,7 +156,7 @@ export const TerritoryControl: React.FC = () => {
             onMouseEnter={warmPicker}
             onFocus={warmPicker}
             onClick={() => setOpen((v) => !v)}
-            className="spark-focus-ring inline-flex items-center justify-center w-8 h-8 rounded-[8px] transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+            className="spark-focus-ring inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
             style={{
               border: "1px solid var(--spark-border)",
               background: "var(--spark-surface)",
@@ -211,7 +211,7 @@ export const TerritoryMobileMenuSection: React.FC<{
   const { territory, hasSaved, summaryLabel, setMode } = useTerritory();
   const pinned = hasSaved && territory.mode === "territory";
   const row =
-    "spark-focus-ring flex items-center gap-2.5 min-h-[var(--spark-hit,44px)] px-2.5 rounded-[8px] text-sm text-left cursor-pointer hover:bg-white/[0.07]";
+    "spark-focus-ring flex items-center gap-2.5 min-h-[var(--spark-hit,44px)] px-2.5 rounded-md text-sm text-left cursor-pointer hover:bg-white/[0.07]";
   const rowStyle = { background: "transparent", border: "none", color: "#f2f3ee" };
   return (
     <div className="flex items-center gap-1">

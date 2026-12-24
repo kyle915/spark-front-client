@@ -82,12 +82,12 @@ export default function SparkRecapPreview() {
         <h1 style={{ fontSize: 24, fontWeight: 800, margin: "0 0 4px", lineHeight: 1.15 }}>
           {PREVIEW_TITLE}
         </h1>
-        <p style={{ color: "#44403c", fontSize: 13, margin: "0 0 16px", lineHeight: 1.45 }}>
+        <p style={{ color: "#434a4e", fontSize: 13, margin: "0 0 16px", lineHeight: 1.45 }}>
           {PREVIEW_INTRO}
         </p>
 
         {state.kind === "loading" ? (
-          <p role="status" style={{ fontSize: 15, color: "#57534e" }}>
+          <p role="status" style={{ fontSize: 15, color: "#5b6469" }}>
             Loading the recap…
           </p>
         ) : state.kind === "error" ? (
@@ -106,7 +106,7 @@ export default function SparkRecapPreview() {
         {code && state.kind !== "error" ? (
           <section style={{ marginTop: 24 }}>
             <h2 style={{ ...h2, fontSize: 15 }}>On the day of your shift</h2>
-            <p style={{ fontSize: 13, color: "#44403c", margin: "4px 0 10px", lineHeight: 1.45 }}>
+            <p style={{ fontSize: 13, color: "#434a4e", margin: "4px 0 10px", lineHeight: 1.45 }}>
               Use the same link to check in, check out, and file this recap.
             </p>
             <a
@@ -124,7 +124,7 @@ export default function SparkRecapPreview() {
           </section>
         ) : null}
 
-        <p style={{ fontSize: 12, color: "#78716c", marginTop: 22, textAlign: "center" }}>
+        <p style={{ fontSize: 12, color: "#5b6469", marginTop: 22, textAlign: "center" }}>
           Spark by Ignite
         </p>
       </div>

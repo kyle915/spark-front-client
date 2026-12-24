@@ -12,7 +12,7 @@ const IGNITE_HOME = "https://www.igniteproductions.co/";
  * Spark v2 — public form layout (light studio paper).
  *
  * Wraps the external request form in crisp white header chrome on warm-stone
- * paper (`#f6f6f2`), with the Spark mark on the left and the full-color tenant
+ * paper (`#f2f4f4`), with the Spark mark on the left and the full-color tenant
  * mark on the right.
  */
 export default function SparkFormLayout({
@@ -73,8 +73,8 @@ export default function SparkFormLayout({
       data-spark-mode="light"
       className="min-h-dvh flex flex-col"
       style={{
-        background: "var(--spark-bg, #f6f6f2)",
-        color: "var(--spark-text, #14160f)",
+        background: "var(--spark-bg, #ffffff)",
+        color: "var(--spark-text, #171a1c)",
         colorScheme: "light",
       }}
     >
@@ -83,7 +83,7 @@ export default function SparkFormLayout({
           role="status"
           aria-label="Loading form"
           className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{ background: "rgba(246, 246, 242, 0.72)" }}
+          style={{ background: "rgba(255, 255, 255, 0.72)" }}
         >
           <span className="loading loading-spinner loading-lg" />
         </div>
@@ -94,7 +94,7 @@ export default function SparkFormLayout({
         className="sticky top-0 z-20 px-6 py-3.5 flex items-center justify-between gap-3 flex-wrap"
         style={{
           background: "rgba(255, 255, 255, 0.92)",
-          borderBottom: "1px solid var(--spark-border, #dcddd5)",
+          borderBottom: "1px solid var(--spark-border, #d5d9da)",
           backdropFilter: "blur(12px)",
           WebkitBackdropFilter: "blur(12px)",
         }}
@@ -116,8 +116,7 @@ export default function SparkFormLayout({
             aria-hidden="true"
             className="hidden sm:inline mono text-xs ml-3"
             style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta, rgba(20, 22, 15, 0.70))",
+              color: "var(--spark-text-meta, rgba(23, 26, 28, 0.70))",
             }}
           >
             /
@@ -125,11 +124,10 @@ export default function SparkFormLayout({
           <span
             className="hidden sm:inline mono text-xs font-semibold ml-2"
             style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
+              color: "var(--spark-text-secondary, rgba(23, 26, 28, 0.78))",
             }}
           >
-            REQUEST FORM
+            Request form
           </span>
         </a>
 
@@ -156,7 +154,7 @@ export default function SparkFormLayout({
       <footer
         className="px-6 mt-auto"
         style={{
-          borderTop: "1px solid var(--spark-border, #dcddd5)",
+          borderTop: "1px solid var(--spark-border, #d5d9da)",
           background: "#ffffff",
           paddingTop: "1.25rem",
           paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))",
@@ -166,18 +164,17 @@ export default function SparkFormLayout({
           <span
             className="mono"
             style={{
-              letterSpacing: "0.16em",
-              color: "var(--spark-text-meta, rgba(20, 22, 15, 0.56))",
+              color: "var(--spark-text-meta, rgba(23, 26, 28, 0.56))",
             }}
           >
-            © {new Date().getFullYear()} IGNITE PRODUCTIONS
+            © {new Date().getFullYear()} Ignite Productions
           </span>
           <div className="flex items-center gap-4">
             <a
               href="/privacy-policy"
               target="_blank"
               rel="noreferrer"
-              style={{ color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.75))" }}
+              style={{ color: "var(--spark-text-secondary, rgba(23, 26, 28, 0.75))" }}
             >
               Privacy
             </a>
@@ -185,7 +182,7 @@ export default function SparkFormLayout({
               href="/terms-of-service"
               target="_blank"
               rel="noreferrer"
-              style={{ color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.75))" }}
+              style={{ color: "var(--spark-text-secondary, rgba(23, 26, 28, 0.75))" }}
             >
               Terms
             </a>

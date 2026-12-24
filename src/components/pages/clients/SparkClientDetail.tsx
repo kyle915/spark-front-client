@@ -140,7 +140,6 @@ const ResolvedBrandHeader: React.FC<{
 
   return (
     <SparkPageHeader
-      eyebrow="Client Workspace"
       title={resolvedName}
       support={
         clientEmail
@@ -212,21 +211,20 @@ const ClientStakeholdersBody: React.FC<{
     >
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <p
-            className="mono text-xs"
-            style={{
-              letterSpacing: "0.16em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            CLIENT LOGINS · {clientUsers.length}
-          </p>
           <h2
-            className="display text-xl font-bold mt-1"
+            className="display text-xl font-bold"
             style={{ letterSpacing: "-0.02em" }}
           >
             Brand stakeholders
           </h2>
+          <p
+            className="mono text-xs mt-1"
+            style={{
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            Client logins · {clientUsers.length}
+          </p>
         </div>
         <SparkPrimaryButton onClick={onOpenInvite}>
           + Invite client
@@ -304,7 +302,6 @@ const ClientStakeholdersBody: React.FC<{
                       onClick={() => void handleResend(u)}
                       className="mono text-xs px-2.5 py-1 rounded-lg transition"
                       style={{
-                        letterSpacing: "0.12em",
                         border: "1px solid var(--spark-border)",
                         background: "transparent",
                         color: justSent
@@ -315,10 +312,10 @@ const ClientStakeholdersBody: React.FC<{
                       }}
                     >
                       {busy
-                        ? "SENDING…"
+                        ? "Sending…"
                         : justSent
-                          ? "INVITE SENT"
-                          : "RESEND INVITE"}
+                          ? "Invite sent"
+                          : "Resend invite"}
                     </button>
                   ) : null}
                 </div>
@@ -386,10 +383,10 @@ const RecapSkipEmailsCard: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       aria-label="Recap email suppression list"
     >
       <div>
-        <p className="spark-eyebrow">Notifications</p>
-        <h2 className="display text-lg font-semibold mt-0.5">
+        <h2 className="display text-lg font-semibold">
           Recap skip-email list
         </h2>
+        <p className="spark-eyebrow mt-1">Notifications</p>
         <p
           className="text-xs mt-1"
           style={{ color: "var(--spark-text-meta)" }}
@@ -442,17 +439,15 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         to="/clients"
         className="mono text-xs inline-flex items-center gap-1"
         style={{
-          letterSpacing: "0.16em",
           color: "var(--spark-text-meta)",
         }}
       >
-        ← ALL CLIENTS
+        ← All clients
       </Link>
 
       <Suspense
         fallback={
           <SparkPageHeader
-            eyebrow="Client Workspace"
             title={fallbackName || "Client workspace"}
           />
         }
@@ -589,11 +584,10 @@ export default function SparkClientDetail() {
             to="/clients"
             className="mono text-xs inline-flex items-center gap-1"
             style={{
-              letterSpacing: "0.16em",
               color: "var(--spark-ok-ink)",
             }}
           >
-            ← ALL CLIENTS
+            ← All clients
           </Link>
         </div>
       </Layout>

@@ -7,9 +7,9 @@
  * `border-recap-border`, `bg-recap-surface`, etc.).
  * ====================================================================== */
 @theme inline {
-  --color-recap-text: var(--recap-text, #14160f);
-  --color-recap-muted: var(--recap-muted, #5c6154);
-  --color-recap-border: var(--recap-border, #e2e4d8);
+  --color-recap-text: var(--recap-text, #171a1c);
+  --color-recap-muted: var(--recap-muted, #5b6469);
+  --color-recap-border: var(--recap-border, #d5d9da);
   --color-recap-surface: var(--recap-surface, #ffffff);
   --color-spark-ok-bg: var(--spark-ok-bg);
   --color-spark-ok-ink: var(--spark-ok-ink);
@@ -19,4 +19,21 @@
   --color-spark-danger-bg: var(--spark-danger-bg);
   --color-spark-danger-border: var(--spark-danger-border);
   --color-spark-sky: var(--spark-sky);
+}
+
+/* Sign in, reset and verify have a palette of their own, because they open before
+   a theme is chosen. These are the light values of the tokens above, handed to
+   that palette by name. The pages themselves stay as they are. */
+html .signin-page {
+  --si-bg: #ffffff;
+  --si-ink: #171a1c;
+  --si-ink-2: #434a4e;
+  --si-ink-3: #5b6469;
+  --si-line: #d5d9da;
+  --si-field-line: #aab2b5;
+  --si-dark: #171a1c;
+  --si-paper: #f2f4f4;
+  --si-flag: #ab3a0c;
+  --font-display: "Geist", "Geist Fallback", "Helvetica Neue", Arial, sans-serif;
+  --font-body: var(--font-display);
 }

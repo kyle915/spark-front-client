@@ -51,7 +51,7 @@ function buildInsights(data?: InsightsData): InsightItem[] {
   if (data.topConvertingMarket) {
     insights.push({
       id: 1,
-      label: "TOP CONVERTING MARKET",
+      label: "Top converting market",
       main: data.topConvertingMarket.marketName,
       sub: `${data.topConvertingMarket.conversionRate}% conversion rate`,
       icon: Target,
@@ -61,7 +61,7 @@ function buildInsights(data?: InsightsData): InsightItem[] {
   if (data.highestWillingnessToBuy) {
     insights.push({
       id: 2,
-      label: "HIGHEST WILLINGNESS TO BUY",
+      label: "Highest willingness to buy",
       main: data.highestWillingnessToBuy.marketName,
       sub: `${data.highestWillingnessToBuy.willingCount.toLocaleString()} consumers willing`,
       icon: ShoppingCart,
@@ -71,7 +71,7 @@ function buildInsights(data?: InsightsData): InsightItem[] {
   if (data.strongestBrandAwareness) {
     insights.push({
       id: 3,
-      label: "STRONGEST BRAND AWARENESS",
+      label: "Strongest brand awareness",
       main: data.strongestBrandAwareness.marketName,
       sub: `${data.strongestBrandAwareness.brandAwareCount.toLocaleString()} aware consumers`,
       icon: Eye,
@@ -81,7 +81,7 @@ function buildInsights(data?: InsightsData): InsightItem[] {
   if (data.bestMonth) {
     insights.push({
       id: 4,
-      label: "MOST ACTIVE MONTH",
+      label: "Most active month",
       main: formatMonth(data.bestMonth.month),
       sub: `${data.bestMonth.recapsCount} events · ${data.bestMonth.consumersCount.toLocaleString()} consumers`,
       icon: CalendarDays,

@@ -81,7 +81,7 @@ export default memo(function RecentEventsCarousel({
 
               <span
                 className="
-                  text-xs px-3 py-1 rounded-full bg-warning/20 text-warning font-semibold
+                  text-xs px-3 py-1 rounded-md bg-warning/20 text-warning font-semibold
                 "
               >
                 {ev.status ?? "Upcoming"}

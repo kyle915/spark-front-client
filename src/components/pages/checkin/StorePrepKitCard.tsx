@@ -18,7 +18,7 @@ const title: CSSProperties = {
   fontSize: 16,
   fontWeight: 700,
   margin: 0,
-  color: "#1c1917",
+  color: "#171a1c",
 };
 
 function riskStyles(level: "none" | "watch" | "high"): CSSProperties {
@@ -58,7 +58,7 @@ function RiskBanner({
       role="status"
       style={{
         ...riskStyles(risk.level),
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         padding: "10px 12px",
         fontSize: 13,
         lineHeight: 1.4,
@@ -88,10 +88,10 @@ function StorePlaybookCheatSheet({
       data-testid="store-playbook-cheat-sheet"
       style={{
         marginTop: 10,
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         padding: "11px 12px",
-        border: "1px solid rgba(28, 25, 23, 0.12)",
-        background: "#fafaf8",
+        border: "1px solid rgba(23, 26, 28, 0.12)",
+        background: "#f8f9f9",
         display: "flex",
         flexDirection: "column",
         gap: 8,
@@ -110,7 +110,7 @@ function StorePlaybookCheatSheet({
           style={{
             fontSize: 13,
             fontWeight: 700,
-            color: "#1c1917",
+            color: "#171a1c",
           }}
         >
           Store cheat sheet
@@ -120,10 +120,10 @@ function StorePlaybookCheatSheet({
             style={{
               fontSize: 12,
               fontWeight: 600,
-              color: "#57534e",
-              background: "#f5f5f4",
-              border: "1px solid rgba(28, 25, 23, 0.10)",
-              borderRadius: 999,
+              color: "#5b6469",
+              background: "#f2f4f4",
+              border: "1px solid rgba(23, 26, 28, 0.10)",
+              borderRadius: "var(--spark-radius-control)",
               padding: "2px 8px",
             }}
           >
@@ -139,7 +139,7 @@ function StorePlaybookCheatSheet({
             margin: 0,
             fontSize: 13.5,
             lineHeight: 1.45,
-            color: "#1c1917",
+            color: "#171a1c",
             fontWeight: 600,
             whiteSpace: "pre-wrap",
           }}
@@ -151,16 +151,16 @@ function StorePlaybookCheatSheet({
       {playbook?.topSkuSummary ? (
         <div
           style={{
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             padding: "7px 10px",
-            background: brightAccent ? "#f5f5f4" : `${accent}18`,
+            background: brightAccent ? "#f2f4f4" : `${accent}18`,
             border: brightAccent
-              ? "1px solid rgba(28, 25, 23, 0.14)"
+              ? "1px solid rgba(23, 26, 28, 0.14)"
               : `1px solid ${accent}55`,
             fontSize: 13,
             lineHeight: 1.4,
             fontWeight: 700,
-            color: "#1c1917",
+            color: "#171a1c",
           }}
         >
           {playbook.topSkuSummary}
@@ -176,7 +176,7 @@ function StorePlaybookCheatSheet({
             display: "flex",
             flexDirection: "column",
             gap: 5,
-            color: "#292524",
+            color: "#2c3235",
             fontSize: 13,
             lineHeight: 1.42,
           }}
@@ -194,7 +194,7 @@ function StorePlaybookCheatSheet({
           style={{
             margin: 0,
             fontSize: 12,
-            color: "#57534e",
+            color: "#5b6469",
             fontVariantNumeric: "tabular-nums",
           }}
         >
@@ -361,10 +361,10 @@ export function StorePrepKitCard({
             style={{
               width: "100%",
               minHeight: 44,
-              borderRadius: 8,
-              border: "1px solid rgba(28, 25, 23, 0.16)",
-              background: "#fafaf8",
-              color: "#1c1917",
+              borderRadius: "var(--spark-radius-control)",
+              border: "1px solid rgba(23, 26, 28, 0.16)",
+              background: "#f8f9f9",
+              color: "#171a1c",
               fontSize: 13,
               fontWeight: 700,
               padding: "6px 12px",
@@ -424,7 +424,7 @@ export function StorePrepKitCard({
               {showPinnedPlaybook ? "Store playbook" : "Store prep kit"}
             </p>
             {!open ? (
-              <p style={{ ...helperText, margin: "2px 0 0", color: "#57534e" }}>
+              <p style={{ ...helperText, margin: "2px 0 0", color: "#5b6469" }}>
                 {showPinnedPlaybook
                   ? shopperFaqs.length
                     ? `Shelf checks, SKUs, ${shopperFaqs.length} FAQs & materials inside`
@@ -439,7 +439,7 @@ export function StorePrepKitCard({
             style={{
               fontSize: 13,
               fontWeight: 700,
-              color: "#1c1917",
+              color: "#171a1c",
               flexShrink: 0,
               textDecoration: open ? "none" : "underline",
               textUnderlineOffset: 2,
@@ -478,9 +478,9 @@ export function StorePrepKitCard({
           data-testid="checkin-ideal-setup-card"
           style={{
             marginTop: 10,
-            borderRadius: 12,
-            border: "1px solid rgba(28, 25, 23, 0.14)",
-            background: "#fafaf8",
+            borderRadius: "var(--spark-radius-control)",
+            border: "1px solid rgba(23, 26, 28, 0.14)",
+            background: "#f8f9f9",
             overflow: "hidden",
           }}
         >
@@ -502,7 +502,7 @@ export function StorePrepKitCard({
               background: "transparent",
               cursor: "pointer",
               textAlign: "left",
-              color: "#1c1917",
+              color: "#171a1c",
               font: "inherit",
             }}
           >
@@ -514,10 +514,10 @@ export function StorePrepKitCard({
                 width: 72,
                 height: 54,
                 objectFit: "cover",
-                borderRadius: 8,
-                border: "1px solid rgba(28, 25, 23, 0.12)",
+                borderRadius: "var(--spark-radius-control)",
+                border: "1px solid rgba(23, 26, 28, 0.12)",
                 flexShrink: 0,
-                background: "#e7e5e4",
+                background: "#e1e5e6",
               }}
             />
             <div style={{ minWidth: 0, flex: 1 }}>
@@ -533,7 +533,7 @@ export function StorePrepKitCard({
                   style={{
                     fontSize: 13,
                     fontWeight: 700,
-                    color: "#1c1917",
+                    color: "#171a1c",
                   }}
                 >
                   {lang === "es" ? "Montaje ideal de mesa" : "Ideal table setup"}
@@ -542,7 +542,7 @@ export function StorePrepKitCard({
                   style={{
                     fontSize: 12,
                     fontWeight: 700,
-                    color: "#44403c",
+                    color: "#434a4e",
                     textDecoration: "underline",
                     textUnderlineOffset: 2,
                     flexShrink: 0,
@@ -556,7 +556,7 @@ export function StorePrepKitCard({
                   margin: "3px 0 0",
                   fontSize: 12.5,
                   lineHeight: 1.38,
-                  color: "#44403c",
+                  color: "#434a4e",
                   display: "-webkit-box",
                   WebkitLineClamp: 2,
                   WebkitBoxOrient: "vertical",
@@ -596,9 +596,9 @@ export function StorePrepKitCard({
             style={{
               width: "100%",
               maxWidth: 640,
-              borderRadius: 16,
+              borderRadius: "var(--spark-radius-control)",
               background: "#ffffff",
-              color: "#1c1917",
+              color: "#171a1c",
               overflow: "hidden",
               boxShadow: "0 24px 64px rgba(0, 0, 0, 0.45)",
             }}
@@ -610,7 +610,7 @@ export function StorePrepKitCard({
                 justifyContent: "space-between",
                 gap: 8,
                 padding: "12px 14px",
-                borderBottom: "1px solid rgba(28, 25, 23, 0.12)",
+                borderBottom: "1px solid rgba(23, 26, 28, 0.12)",
               }}
             >
               <strong style={{ fontSize: 14 }}>
@@ -621,10 +621,10 @@ export function StorePrepKitCard({
                 onClick={() => setSetupZoomOpen(false)}
                 style={{
                   padding: "6px 12px",
-                  borderRadius: 999,
-                  border: "1px solid rgba(28, 25, 23, 0.18)",
-                  background: "#f5f5f4",
-                  color: "#1c1917",
+                  borderRadius: "var(--spark-radius-control)",
+                  border: "1px solid rgba(23, 26, 28, 0.18)",
+                  background: "#f2f4f4",
+                  color: "#171a1c",
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: "pointer",
@@ -641,7 +641,7 @@ export function StorePrepKitCard({
                 width: "100%",
                 maxHeight: "68vh",
                 objectFit: "contain",
-                background: "#1c1917",
+                background: "#171a1c",
               }}
             />
             {idealSetupNote ? (
@@ -651,7 +651,7 @@ export function StorePrepKitCard({
                   padding: "12px 14px",
                   fontSize: 13,
                   lineHeight: 1.45,
-                  color: "#292524",
+                  color: "#2c3235",
                 }}
               >
                 {idealSetupNote}
@@ -670,7 +670,7 @@ export function StorePrepKitCard({
             marginTop: 12,
             paddingTop: showPinnedPlaybook ? 10 : 0,
             borderTop: showPinnedPlaybook
-              ? "1px solid rgba(28, 25, 23, 0.08)"
+              ? "1px solid rgba(23, 26, 28, 0.08)"
               : "none",
           }}
         >
@@ -681,7 +681,7 @@ export function StorePrepKitCard({
                   ...helperText,
                   fontWeight: 700,
                   margin: 0,
-                  color: "#1c1917",
+                  color: "#171a1c",
                 }}
               >
                 Last shelf check
@@ -707,7 +707,7 @@ export function StorePrepKitCard({
                   ...helperText,
                   fontWeight: 700,
                   margin: 0,
-                  color: "#1c1917",
+                  color: "#171a1c",
                 }}
               >
                 Pitch &amp; price
@@ -734,7 +734,7 @@ export function StorePrepKitCard({
                   ...helperText,
                   fontWeight: 700,
                   margin: 0,
-                  color: "#1c1917",
+                  color: "#171a1c",
                 }}
               >
                 SKUs for this shift
@@ -753,12 +753,12 @@ export function StorePrepKitCard({
                     ...helperText,
                     fontWeight: 700,
                     margin: 0,
-                    color: "#1c1917",
+                    color: "#171a1c",
                   }}
                 >
                   Shopper FAQs ({shopperFaqs.length})
                 </p>
-                <span style={{ fontSize: 12, color: "#57534e", fontWeight: 600 }}>
+                <span style={{ fontSize: 12, color: "#5b6469", fontWeight: 600 }}>
                   Saved offline
                 </span>
               </div>
@@ -773,16 +773,16 @@ export function StorePrepKitCard({
                     width: "100%",
                     boxSizing: "border-box",
                     padding: "9px 11px",
-                    borderRadius: 10,
-                    border: "1px solid rgba(28, 25, 23, 0.16)",
-                    background: "#fafaf8",
+                    borderRadius: "var(--spark-radius-control)",
+                    border: "1px solid rgba(23, 26, 28, 0.16)",
+                    background: "#f8f9f9",
                     fontSize: 13.5,
-                    color: "#1c1917",
+                    color: "#171a1c",
                   }}
                 />
               ) : null}
               {filteredFaqs.length === 0 ? (
-                <p style={{ ...helperText, margin: 0, color: "#57534e" }}>
+                <p style={{ ...helperText, margin: 0, color: "#5b6469" }}>
                   No FAQs match &ldquo;{faqQuery.trim()}&rdquo;.
                 </p>
               ) : (
@@ -791,10 +791,10 @@ export function StorePrepKitCard({
                     <div
                       key={`${idx}-${faq.question.slice(0, 24)}`}
                       style={{
-                        borderRadius: 10,
+                        borderRadius: "var(--spark-radius-control)",
                         padding: "9px 11px",
-                        border: "1px solid rgba(28, 25, 23, 0.10)",
-                        background: "#fafaf8",
+                        border: "1px solid rgba(23, 26, 28, 0.10)",
+                        background: "#f8f9f9",
                       }}
                     >
                       <p
@@ -802,7 +802,7 @@ export function StorePrepKitCard({
                           margin: 0,
                           fontSize: 13,
                           fontWeight: 700,
-                          color: "#1c1917",
+                          color: "#171a1c",
                           lineHeight: 1.35,
                         }}
                       >
@@ -812,7 +812,7 @@ export function StorePrepKitCard({
                         style={{
                           margin: "4px 0 0",
                           fontSize: 13,
-                          color: "#44403c",
+                          color: "#434a4e",
                           lineHeight: 1.45,
                         }}
                       >
@@ -832,7 +832,7 @@ export function StorePrepKitCard({
                   ...helperText,
                   fontWeight: 700,
                   margin: 0,
-                  color: "#1c1917",
+                  color: "#171a1c",
                 }}
               >
                 BA materials
@@ -849,16 +849,16 @@ export function StorePrepKitCard({
                   style={{
                     display: "block",
                     padding: "10px 12px",
-                    borderRadius: 10,
+                    borderRadius: "var(--spark-radius-control)",
                     border:
                       (hexRelativeLuminance(accent) ?? 1) > 0.84
-                        ? "1px solid rgba(28, 25, 23, 0.18)"
+                        ? "1px solid rgba(23, 26, 28, 0.18)"
                         : `1px solid ${accent}55`,
                     background:
                       (hexRelativeLuminance(accent) ?? 1) > 0.84
-                        ? "#faf7f1"
+                        ? "#f2f4f4"
                         : `${accent}14`,
-                    color: "#1c1917",
+                    color: "#171a1c",
                     fontWeight: 600,
                     fontSize: 14,
                     textDecoration: "none",
@@ -872,7 +872,7 @@ export function StorePrepKitCard({
                         display: "block",
                         fontWeight: 500,
                         fontSize: 12,
-                        color: "#44403c",
+                        color: "#434a4e",
                       }}
                     >
                       {r.note}

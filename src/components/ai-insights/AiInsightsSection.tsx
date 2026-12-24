@@ -218,7 +218,7 @@ function AiInsightsWithAggregates({
               Customer Feedback Synthesis
             </h2>
             <span
-              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold tab-num"
+              className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold tab-num"
               style={{
                 background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.05))",
                 border: "1px solid var(--spark-border)",

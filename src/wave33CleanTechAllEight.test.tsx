@@ -62,7 +62,7 @@ describe("Wave 33 — All 8 Shared Primitives, Mobile Analytics, Workflow & Bund
     expect(ws).toContain("LeafTabs");
     expect(ws).toContain("spark-kpi-band");
     expect(ws).toContain('data-testid="brand-workspace-mobile-cards"');
-    expect(ws).toContain("Workspace & Agencies");
+    expect(ws).toContain("workspace and agencies");
     expect(ws).not.toContain("max-w-6xl");
     expect(ws).not.toContain("const FIELD_STYLE");
   });

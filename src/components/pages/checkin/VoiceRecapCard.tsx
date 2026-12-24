@@ -294,10 +294,10 @@ export function VoiceRecapCard({
   const primary: CSSProperties = {
     width: "100%",
     minHeight: 56,
-    borderRadius: 12,
+    borderRadius: "var(--spark-radius-control)",
     border: `2px solid ${inkAccentOnLight(accent)}`,
-    background: recording ? "#1c1917" : "#fff",
-    color: recording ? "#fff" : "#1c1917",
+    background: recording ? "#171a1c" : "#fff",
+    color: recording ? "#fff" : "#171a1c",
     fontSize: 16,
     fontWeight: 700,
     padding: "0 14px",
@@ -310,10 +310,10 @@ export function VoiceRecapCard({
   };
   const secondary: CSSProperties = {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: "var(--spark-radius-control)",
     border: "1px solid rgba(0,0,0,0.25)",
     background: "#fff",
-    color: "#1c1917",
+    color: "#171a1c",
     fontSize: 15,
     fontWeight: 700,
     padding: "0 14px",
@@ -379,9 +379,9 @@ export function VoiceRecapCard({
             <div
               role="status"
               style={{
-                borderRadius: 12,
+                borderRadius: "var(--spark-radius-control)",
                 border: `1.5px solid ${inkAccentOnLight(accent)}`,
-                background: "#fafaf8",
+                background: "#f8f9f9",
                 padding: "10px 12px",
                 display: "flex",
                 flexDirection: "column",
@@ -389,7 +389,7 @@ export function VoiceRecapCard({
               }}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#1c1917" }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#171a1c" }}>
                   {realtime.status === "connecting"
                     ? "Connecting hands-free voice debrief…"
                     : "Live hands-free debrief active — speak naturally"}
@@ -399,10 +399,10 @@ export function VoiceRecapCard({
                   onClick={() => void handleFinishLiveDebrief()}
                   style={{
                     ...secondary,
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: "0 12px",
                     fontSize: 13,
-                    background: "#1c1917",
+                    background: "#171a1c",
                     color: "#ffffff",
                     border: "none",
                   }}
@@ -413,7 +413,7 @@ export function VoiceRecapCard({
               {realtime.turns.length > 0 ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 140, overflowY: "auto" }}>
                   {realtime.turns.slice(-6).map((t, i) => (
-                    <p key={i} style={{ margin: 0, fontSize: 12.5, lineHeight: 1.4, color: t.role === "user" ? "#1c1917" : "#57534e" }}>
+                    <p key={i} style={{ margin: 0, fontSize: 12.5, lineHeight: 1.4, color: t.role === "user" ? "#171a1c" : "#5b6469" }}>
                       <strong>{t.role === "user" ? "You:" : "Spark:"}</strong> {t.text}
                     </p>
                   ))}
@@ -481,7 +481,7 @@ export function VoiceRecapCard({
             width: "100%",
             minHeight: 96,
             marginTop: 8,
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             border: "1px solid rgba(0,0,0,0.15)",
             padding: 12,
             font: "inherit",
@@ -506,11 +506,11 @@ export function VoiceRecapCard({
           style={{
             margin: "12px 0 0",
             padding: "10px 12px",
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             background: `${accent}14`,
             border: `1px solid ${accent}55`,
             fontSize: 14,
-            color: "#1c1917",
+            color: "#171a1c",
           }}
         >
           {summary}
@@ -532,7 +532,7 @@ export function VoiceFilledMark({ check }: { check: boolean }) {
       style={{
         margin: "6px 0 0",
         fontSize: 12,
-        color: "#44403c",
+        color: "#434a4e",
         display: "flex",
         alignItems: "center",
         gap: 6,
@@ -567,12 +567,12 @@ export function VoiceConflictRow({
 }) {
   const button: CSSProperties = {
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: "var(--spark-radius-control)",
     fontSize: 15,
     fontWeight: 700,
     padding: "0 12px",
     cursor: "pointer",
-    color: "#1c1917",
+    color: "#171a1c",
   };
   return (
     <div
@@ -581,17 +581,17 @@ export function VoiceConflictRow({
       style={{
         marginTop: 8,
         padding: "8px 8px 8px 12px",
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         border: "1px dashed rgba(0,0,0,0.35)",
-        background: "#faf7f1",
+        background: "#f2f4f4",
         display: "flex",
         alignItems: "center",
         gap: 8,
         flexWrap: "wrap",
       }}
     >
-      <p style={{ margin: 0, flex: "1 1 160px", minWidth: 0, fontSize: 14, color: "#1c1917" }}>
-        <span style={{ display: "block", fontSize: 13, color: "#44403c" }}>You said</span>
+      <p style={{ margin: 0, flex: "1 1 160px", minWidth: 0, fontSize: 14, color: "#171a1c" }}>
+        <span style={{ display: "block", fontSize: 13, color: "#434a4e" }}>You said</span>
         <span style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{answerText(proposed)}</span>
       </p>
       <button

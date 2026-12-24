@@ -44,19 +44,18 @@ export default function EventActivationSchedule({
           key={index}
           className="rounded-xl p-3 space-y-3"
           style={{
-            border: "1px solid var(--spark-border, #dcddd5)",
-            background: "var(--spark-surface-2, #f1f1ec)",
+            border: "1px solid var(--spark-border, #d5d9da)",
+            background: "var(--spark-surface-2, #f2f4f4)",
           }}
         >
           <div className="flex items-center justify-between gap-2">
             <span
               className="mono text-xs font-semibold"
               style={{
-                letterSpacing: "0.14em",
-                color: "var(--spark-text-meta, rgba(20, 22, 15, 0.62))",
+                color: "var(--spark-text-meta, rgba(23, 26, 28, 0.62))",
               }}
             >
-              {slots.length > 1 ? `VISIT ${index + 1}` : "VISIT"}
+              {slots.length > 1 ? `Visit ${index + 1}` : "Visit"}
             </span>
             {index > 0 && (
               <button
@@ -64,7 +63,6 @@ export default function EventActivationSchedule({
                 onClick={() => onChange(slots.filter((_, i) => i !== index))}
                 className="mono text-xs font-semibold inline-flex items-center min-h-[44px] px-2 -mr-2 cursor-pointer"
                 style={{
-                  letterSpacing: "0.14em",
                   color: "var(--spark-flag-ink, #a8340f)",
                 }}
               >
@@ -142,7 +140,7 @@ export default function EventActivationSchedule({
           onChange([...slots, blankVisitSlot(slots[slots.length - 1])])
         }
         className="mono text-xs font-semibold inline-flex items-center min-h-[44px] px-2 -ml-2 cursor-pointer"
-        style={{ letterSpacing: "0.14em", color: "var(--spark-text, #14160f)" }}
+        style={{ color: "var(--spark-text, #171a1c)" }}
       >
         + Add another date
       </button>
@@ -151,8 +149,8 @@ export default function EventActivationSchedule({
         <div
           className="inline-flex items-center rounded-lg"
           style={{
-            background: "var(--spark-surface-2, #f1f1ec)",
-            border: "1px solid var(--spark-border, #dcddd5)",
+            background: "var(--spark-surface-2, #f2f4f4)",
+            border: "1px solid var(--spark-border, #d5d9da)",
           }}
         >
           <button
@@ -160,13 +158,13 @@ export default function EventActivationSchedule({
             aria-label="Fewer brand ambassadors"
             onClick={() => onBaCount(clampBaCount(baCount - 1))}
             className="min-h-[44px] min-w-[44px] grid place-items-center cursor-pointer"
-            style={{ color: "var(--spark-text, #14160f)" }}
+            style={{ color: "var(--spark-text, #171a1c)" }}
           >
             −
           </button>
           <span
             className="tab-num px-3 text-base font-semibold"
-            style={{ minWidth: 28, textAlign: "center", color: "var(--spark-text, #14160f)" }}
+            style={{ minWidth: 28, textAlign: "center", color: "var(--spark-text, #171a1c)" }}
           >
             {clampBaCount(baCount)}
           </span>
@@ -176,7 +174,7 @@ export default function EventActivationSchedule({
             onClick={() => onBaCount(clampBaCount(baCount + 1))}
             disabled={baCount >= BA_COUNT_MAX}
             className="min-h-[44px] min-w-[44px] grid place-items-center disabled:opacity-40 cursor-pointer"
-            style={{ color: "var(--spark-text, #14160f)" }}
+            style={{ color: "var(--spark-text, #171a1c)" }}
           >
             +
           </button>
@@ -184,7 +182,7 @@ export default function EventActivationSchedule({
       </div>
       <p
         className="text-xs"
-        style={{ color: "var(--spark-text-meta, rgba(20, 22, 15, 0.6))" }}
+        style={{ color: "var(--spark-text-meta, rgba(23, 26, 28, 0.6))" }}
       >
         Each date is its own request at this venue. {BA_COUNT_MIN}–{BA_COUNT_MAX}{" "}
         brand ambassadors.

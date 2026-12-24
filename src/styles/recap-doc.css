@@ -10,10 +10,21 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  color: var(--recap-text, #14160f);
+  color: var(--recap-text);
 }
 
 .spark-print-keep-together {
   break-inside: avoid;
   page-break-inside: avoid;
+}
+
+/* A shared page is often opened on a phone: every button is big enough for a thumb. */
+@media (max-width: 639px) {
+  .spark-public-paper :is(button, a.inline-flex, label.inline-flex)[class*="py-"] {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+  .spark-public-paper :is(th button, select, input:not([type="checkbox"], [type="radio"])) {
+    min-height: 2.75rem;
+  }
 }

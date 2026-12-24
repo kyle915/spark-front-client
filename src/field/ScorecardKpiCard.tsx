@@ -48,7 +48,7 @@ export default function ScorecardKpiCard({
       <div>
         <div className="flex items-start justify-between gap-2 mb-3">
           <p
-            className="text-xs font-semibold uppercase tracking-[0.11em] leading-snug"
+            className="text-xs font-semibold leading-snug"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {kpi.label}
@@ -99,24 +99,19 @@ export default function ScorecardKpiCard({
         {showTarget ? (
           <div className="mt-3" aria-hidden>
             <div
-              className="h-1.5 w-full rounded-full overflow-hidden"
-              style={{ background: "var(--spark-surface-2)" }}
+              className="spark-bar"
             >
               <div
-                className="h-full rounded-full transition-[width] duration-500"
-                style={{
-                  width: `${Math.min(100, pct)}%`,
-                  background:
-                    pct >= 100 ? "var(--spark-ok-ink)" : "var(--spark-lime)",
-                  minWidth: hasActual && (kpi.logged ?? 0) > 0 ? 4 : 0,
-                }}
+                className="transition-[width] duration-500"
+                style={{ width: `${Math.min(100, pct)}%`, background:
+                    pct >= 100 ? "var(--spark-ok-ink)" : "var(--spark-lime)", minWidth: hasActual && (kpi.logged ?? 0) > 0 ? 4 : 0 }}
               />
             </div>
             <p
               className="mt-1.5 mono text-xs font-medium"
-              style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              {pct}% OF TARGET
+              {pct}% of target
             </p>
           </div>
         ) : null}

@@ -66,7 +66,7 @@ import type { ClockProfile, GpsReading, GpsStatus } from "./clockDevice";
 
 const IGNITE_HOME = "https://igniteproductions.co";
 const FALLBACK_ACCENT = "#C4D82E";
-const ORANGE = "#EF5A2A";
+const ORANGE = "#ab3a0c";
 
 export type Brand = {
   name: string;
@@ -937,7 +937,7 @@ export default function PublicClock() {
       {view.kind === "out" ? (
         <div style={card}>
           <p style={kicker}>
-            {queuedOut ? "CHECK-OUT SAVED ON THIS PHONE" : "CHECKED OUT"}
+            {queuedOut ? "Check-out saved on this phone" : "Checked out"}
           </p>
           <h1 style={h1}>
             Thanks, {view.session.firstName}.{" "}
@@ -1018,7 +1018,7 @@ export function QueuedPunchBanner({
       style={{
         marginBottom: 14,
         padding: "12px 14px",
-        borderRadius: 14,
+        borderRadius: "var(--spark-radius-control)",
         border: "1px solid rgba(180, 83, 9, 0.35)",
         background: "#fffbeb",
         color: "#78350f",
@@ -1049,7 +1049,7 @@ export function QueuedPunchBanner({
             background: "#fff",
             border: "1px solid #92400e",
             color: "#78350f",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             padding: "10px 14px",
             fontSize: 13,
             fontWeight: 600,
@@ -1076,7 +1076,7 @@ export function LostPunchAlert({
       style={{
         marginBottom: 14,
         padding: "12px 14px",
-        borderRadius: 14,
+        borderRadius: "var(--spark-radius-control)",
         border: "1px solid #b91c1c",
         background: "#fef2f2",
         color: "#7f1d1d",
@@ -1099,7 +1099,7 @@ export function LostPunchAlert({
             background: "#fff",
             border: "1px solid #b91c1c",
             color: "#7f1d1d",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             padding: "10px 14px",
             fontSize: 13,
             fontWeight: 600,
@@ -1206,7 +1206,7 @@ function ClockInForm({
               padding: "6px 2px",
               fontSize: 12,
               fontWeight: 600,
-              color: "#57534e",
+              color: "#5b6469",
               textDecoration: "underline",
               cursor: "pointer",
             }}
@@ -1226,7 +1226,7 @@ function ClockInForm({
             background: "rgba(239,90,42,0.08)",
             border: "1px solid rgba(239,90,42,0.3)",
             color: "#9a3412",
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             padding: "10px 12px",
           }}
         >
@@ -1247,7 +1247,7 @@ function ClockInForm({
               background: "#ffffff",
               border: "1px solid rgba(154,52,18,0.38)",
               color: "#9a3412",
-              borderRadius: 10,
+              borderRadius: "var(--spark-radius-control)",
               padding: "10px 14px",
               fontSize: 13,
               fontWeight: 700,
@@ -1335,7 +1335,7 @@ export function ClockedIn({
           textAlign: "center",
           fontSize: 19,
           fontWeight: 700,
-          color: "#1c1917",
+          color: "#171a1c",
         }}
       >
         {session.firstName}, you&apos;re checked in
@@ -1349,22 +1349,22 @@ export function ClockedIn({
           textAlign: "center",
           marginTop: 14,
           padding: "20px 14px 18px",
-          borderRadius: 14,
-          background: "#faf7f1",
-          border: "1px solid rgba(28, 25, 23, 0.08)",
+          borderRadius: "var(--spark-radius-control)",
+          background: "#f2f4f4",
+          border: "1px solid rgba(23, 26, 28, 0.08)",
         }}
       >
         <div
           data-testid="public-clock-elapsed-timer"
           style={{
             fontFamily:
-              "'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif",
+              "var(--font-display, 'Geist', system-ui, -apple-system, sans-serif)",
             fontSize: "clamp(42px, 12vw, 54px)",
             fontWeight: 700,
             lineHeight: 1.04,
             letterSpacing: "-0.03em",
             fontVariantNumeric: "tabular-nums",
-            color: "#14160f",
+            color: "#171a1c",
           }}
         >
           {elapsedDisplay}
@@ -1377,18 +1377,16 @@ export function ClockedIn({
             alignItems: "center",
             gap: 6,
             padding: "5px 12px",
-            borderRadius: 999,
+            borderRadius: "var(--spark-radius-control)",
             fontSize: 12.5,
             fontWeight: 700,
-            letterSpacing: "0.1em",
-            textTransform: "uppercase",
             background: queued
               ? "rgba(180, 83, 9, 0.12)"
-              : "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
-            color: queued ? "#92400e" : "var(--spark-ok-ink, #2b4c08)",
+              : "var(--spark-ok-bg, rgba(23, 104, 62, 0.11))",
+            color: queued ? "#92400e" : "var(--spark-ok-ink, #17683e)",
             border: queued
               ? "1px solid rgba(180, 83, 9, 0.28)"
-              : "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.28))",
+              : "1px solid var(--spark-ok-border, rgba(23, 104, 62, 0.28))",
           }}
         >
           <span
@@ -1397,11 +1395,11 @@ export function ClockedIn({
               width: 7,
               height: 7,
               borderRadius: 999,
-              background: queued ? "#d97706" : "var(--spark-ok-ink, #2b4c08)",
+              background: queued ? "#d97706" : "var(--spark-ok-ink, #17683e)",
               flexShrink: 0,
             }}
           />
-          <span>{queued ? "CHECKED IN · QUEUED OFFLINE" : "CHECKED IN"}</span>
+          <span>{queued ? "Checked in · Queued offline" : "Checked in"}</span>
         </span>
       </div>
 
@@ -1504,7 +1502,7 @@ function InlineLocationRecoverySteps() {
       style={{
         margin: "8px 0 0",
         padding: "8px 10px 8px 24px",
-        borderRadius: 8,
+        borderRadius: "var(--spark-radius-control)",
         background: "rgba(255,255,255,0.72)",
         border: "1px solid rgba(154,52,18,0.18)",
         fontSize: 12.5,
@@ -1549,9 +1547,9 @@ export function GpsNotice({
           gap: 7,
           fontSize: 13,
           lineHeight: 1.4,
-          background: "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
-          border: "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.28))",
-          color: "var(--spark-ok-ink, #2b4c08)",
+          background: "var(--spark-ok-bg, rgba(23, 104, 62, 0.11))",
+          border: "1px solid var(--spark-ok-border, rgba(23, 104, 62, 0.28))",
+          color: "var(--spark-ok-ink, #17683e)",
           borderRadius: attachedMessage ? 12 : 999,
           padding: attachedMessage ? "10px 12px" : "6px 12px",
           fontWeight: 600,
@@ -1564,7 +1562,7 @@ export function GpsNotice({
             width: 8,
             height: 8,
             borderRadius: 999,
-            background: "var(--spark-ok-ink, #2b4c08)",
+            background: "var(--spark-ok-ink, #17683e)",
             flexShrink: 0,
           }}
         />
@@ -1584,7 +1582,7 @@ export function GpsNotice({
         background: "rgba(239,90,42,0.08)",
         border: "1px solid rgba(239,90,42,0.3)",
         color: "#9a3412",
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         padding: "12px 12px",
       }}
     >
@@ -1610,10 +1608,10 @@ export function GpsNotice({
                 alignItems: "center",
                 justifyContent: "center",
                 minHeight: 44,
-                background: "#14160f",
-                border: "1px solid #14160f",
+                background: "#171a1c",
+                border: "1px solid #171a1c",
                 color: "#ffffff",
-                borderRadius: 10,
+                borderRadius: "var(--spark-radius-control)",
                 padding: "10px 14px",
                 fontSize: 13,
                 fontWeight: 700,
@@ -1636,7 +1634,7 @@ export function GpsNotice({
                 background: "#ffffff",
                 border: "1px solid rgba(154,52,18,0.38)",
                 color: "#9a3412",
-                borderRadius: 10,
+                borderRadius: "var(--spark-radius-control)",
                 padding: "10px 14px",
                 fontSize: 13,
                 fontWeight: 700,
@@ -1676,7 +1674,7 @@ function PrimaryButton({
         width: "100%",
         minHeight: 50,
         padding: "14px 16px",
-        borderRadius: 14,
+        borderRadius: "var(--spark-radius-control)",
         border: "none",
         fontSize: 16,
         fontWeight: 700,
@@ -1717,15 +1715,15 @@ function Fact({
         justifyContent: "space-between",
         gap: 12,
         padding: "10px 0",
-        borderTop: first ? "none" : "1px solid rgba(28, 25, 23, 0.08)",
+        borderTop: first ? "none" : "1px solid rgba(23, 26, 28, 0.08)",
         fontSize: 14,
         lineHeight: 1.4,
       }}
     >
-      <dt style={{ minWidth: 58, color: "#78716c", fontWeight: 500, flexShrink: 0 }}>
+      <dt style={{ minWidth: 58, color: "#5b6469", fontWeight: 500, flexShrink: 0 }}>
         {label}
       </dt>
-      <dd style={{ margin: 0, color: "#1c1917", fontWeight: 500, textAlign: "right" }}>
+      <dd style={{ margin: 0, color: "#171a1c", fontWeight: 500, textAlign: "right" }}>
         {children}
       </dd>
     </div>
@@ -1767,7 +1765,7 @@ export function PublicClockShell({
                 style={{
                   fontSize: 12.5,
                   fontWeight: 500,
-                  color: "#78716c",
+                  color: "#5b6469",
                   lineHeight: 1.3,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -1797,42 +1795,41 @@ export function PublicClockShell({
 
 const wrap: CSSProperties = {
   minHeight: "100dvh",
-  background: "#faf7f1",
-  color: "#1c1917",
+  background: "#ffffff",
+  color: "#171a1c",
   display: "flex",
   justifyContent: "center",
   alignItems: "flex-start",
   padding: "36px 18px 56px",
-  fontFamily: "system-ui, -apple-system, sans-serif",
+  fontFamily: "var(--font-body)",
 };
 const card: CSSProperties = {
   background: "#fff",
   border: "1px solid rgba(0,0,0,0.08)",
-  borderRadius: 18,
+  borderRadius: "var(--spark-radius-control)",
   padding: 18,
 };
 const h1: CSSProperties = { fontSize: 20, fontWeight: 700, margin: 0, lineHeight: 1.25 };
-const muted: CSSProperties = { fontSize: 14, color: "#57534e", margin: 0, lineHeight: 1.45 };
-const hint: CSSProperties = { fontSize: 12.5, color: "#78716c", margin: 0, lineHeight: 1.45 };
+const muted: CSSProperties = { fontSize: 14, color: "#5b6469", margin: 0, lineHeight: 1.45 };
+const hint: CSSProperties = { fontSize: 12.5, color: "#5b6469", margin: 0, lineHeight: 1.45 };
 const kicker: CSSProperties = {
   fontSize: 12,
   fontWeight: 700,
-  letterSpacing: "0.14em",
-  color: "#78716c",
+  color: "#5b6469",
   margin: "0 0 6px",
 };
 const labelStyle: CSSProperties = {
   display: "block",
   fontSize: 13,
   fontWeight: 600,
-  color: "#44403c",
+  color: "#434a4e",
 };
 const input: CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
   padding: "11px 12px",
   fontSize: 16,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid rgba(0,0,0,0.15)",
   background: "#fff",
   color: "#14181a",
@@ -1844,8 +1841,8 @@ const facts: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   margin: "16px 0 0",
-  borderTop: "1px solid rgba(28, 25, 23, 0.08)",
-  borderBottom: "1px solid rgba(28, 25, 23, 0.08)",
+  borderTop: "1px solid rgba(23, 26, 28, 0.08)",
+  borderBottom: "1px solid rgba(23, 26, 28, 0.08)",
 };
 const linkBtn: CSSProperties = {
   display: "flex",
@@ -1856,7 +1853,7 @@ const linkBtn: CSSProperties = {
   margin: "10px auto 0",
   background: "transparent",
   border: "none",
-  color: "#57534e",
+  color: "#5b6469",
   fontSize: 13,
   textDecoration: "underline",
   cursor: "pointer",

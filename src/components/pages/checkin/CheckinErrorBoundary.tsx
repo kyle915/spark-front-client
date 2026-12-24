@@ -89,16 +89,16 @@ export default class CheckinErrorBoundary extends Component<Props, State> {
     const saved = readSavedOnPhone(code);
     const copy = crashScreenCopy(saved);
     return (
-      <div style={{ ...wrap, background: "#faf7f1", minHeight: "100dvh" }} role="alert">
+      <div style={{ ...wrap, background: "#ffffff", minHeight: "100dvh" }} role="alert">
         <div style={{ ...card, marginTop: 24 }}>
-          <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: "#1c1917" }}>
+          <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: "#171a1c" }}>
             {copy.title}
           </h1>
-          <p style={{ ...helperText, fontSize: 15, marginTop: 10, color: "#44403c" }}>
+          <p style={{ ...helperText, fontSize: 15, marginTop: 10, color: "#434a4e" }}>
             {copy.body}
           </p>
           {this.state.note ? (
-            <p style={{ fontSize: 14, marginTop: 10, color: "#1c1917" }} aria-live="polite">
+            <p style={{ fontSize: 14, marginTop: 10, color: "#171a1c" }} aria-live="polite">
               {this.state.note}
             </p>
           ) : null}

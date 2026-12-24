@@ -21,8 +21,8 @@ export interface KeyboardShortcutsSheetProps {
 export function KeyboardShortcutsSheet({
   open,
   onClose,
-  kicker = "KEYBOARD SHORTCUTS",
-  title = "Fly through the queue.",
+  kicker,
+  title = "Keyboard shortcuts",
   items,
   footerNote,
   priority = LAYER_PRIORITY.SHEET,
@@ -37,15 +37,13 @@ export function KeyboardShortcutsSheet({
       size="md"
       label="Keyboard shortcuts"
     >
-      <p className="label-mini mb-1" style={{ color: "var(--spark-sky)" }}>
-        {kicker}
-      </p>
       <h2
-        className="display text-2xl font-bold mb-4"
+        className="display text-2xl font-bold mb-1"
         style={{ letterSpacing: "-0.03em", color: "var(--spark-text)" }}
       >
         {title}
       </h2>
+      {kicker ? <p className="label-mini mb-4">{kicker}</p> : null}
       <div className="space-y-2 text-sm">
         {items.map(([key, desc]) => (
           <div
@@ -56,7 +54,6 @@ export function KeyboardShortcutsSheet({
             <kbd
               className="mono-code px-2 py-0.5 rounded-md text-xs shrink-0"
               style={{
-                letterSpacing: "0.04em",
                 background: "rgba(var(--spark-ink-rgb),0.05)",
                 border: "1px solid rgba(var(--spark-ink-rgb),0.15)",
                 color: "var(--spark-text)",

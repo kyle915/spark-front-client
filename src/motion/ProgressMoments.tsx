@@ -31,17 +31,16 @@ export const StrokeCheckBadge: React.FC<{
       borderRadius: 999,
       display: "grid",
       placeItems: "center",
-      fontSize: Math.max(10, Math.round(size * 0.52)),
+      fontSize: Math.max(12, Math.round(size * 0.52)),
       fontWeight: 700,
-      background: done ? accent : current ? "var(--spark-text, #1c1917)" : "transparent",
+      background: done ? accent : current ? "var(--spark-text, #171a1c)" : "transparent",
       color: done
         ? (checkInk ?? "var(--spark-on-accent, #ffffff)")
         : current
           ? "var(--spark-bg, #ffffff)"
-          : "var(--spark-text-meta, #57534e)",
-      border: done || current ? "none" : "1.5px solid var(--spark-border, #a8a29e)",
-      boxShadow: current && !done ? "0 0 0 3px rgba(var(--spark-accent-rgb, 148, 224, 64), 0.24)" : "none",
-      transition: "background-color 200ms ease, box-shadow 200ms ease, transform 200ms ease",
+          : "var(--spark-text-meta, #5b6469)",
+      border: done || current ? "none" : "1.5px solid var(--spark-border, #8a9397)",
+      transition: "background-color 200ms ease, transform 200ms ease",
       transform: done ? "scale(1)" : current ? "scale(1.04)" : "scale(1)",
     }}
   >
@@ -74,7 +73,7 @@ export const StepTrack: React.FC<{
   accent?: string;
   checkInk?: string;
   ariaLabel?: string;
-}> = ({ steps, accent = "#14160f", checkInk, ariaLabel = "Progress steps" }) => {
+}> = ({ steps, accent = "#171a1c", checkInk, ariaLabel = "Progress steps" }) => {
   return (
     <ol
       className="spark-step-track"
@@ -119,7 +118,7 @@ export const StepTrack: React.FC<{
               style={{
                 fontSize: 12,
                 fontWeight: current ? 700 : 500,
-                color: current ? "var(--spark-text, #1c1917)" : "var(--spark-text-meta, #44403c)",
+                color: current ? "var(--spark-text, #171a1c)" : "var(--spark-text-meta, #434a4e)",
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",

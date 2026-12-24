@@ -84,13 +84,13 @@ export default function DeleteJobModal({
           className="pb-4"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
-          <p
-            className="mono text-xs mb-1"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-orange)" }}
-          >
-            DELETE JOB
-          </p>
           <h2 className="display text-xl font-bold">Delete this job?</h2>
+          <p
+            className="mono text-xs mt-1"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Delete job
+          </p>
           {label && (
             <p
               className="text-sm mt-1 truncate"
@@ -110,7 +110,7 @@ export default function DeleteJobModal({
           {error && (
             <p
               className="mono text-xs"
-              style={{ letterSpacing: "0.14em", color: "var(--spark-orange)" }}
+              style={{ color: "var(--spark-orange)" }}
             >
               {error}
             </p>

@@ -22,7 +22,7 @@ export function checkinManifest(pathname: string): Record<string, unknown> {
     start_url: start,
     scope: "/checkin/",
     display: "standalone",
-    background_color: "#faf7f1",
+    background_color: "#ffffff",
     theme_color: "#C4D82E",
     icons: [
       {

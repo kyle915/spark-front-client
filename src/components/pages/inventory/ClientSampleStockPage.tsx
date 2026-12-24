@@ -318,7 +318,7 @@ const SampleStockBody: React.FC<{
               type="button"
               onClick={() => setLowStockOnly((v) => !v)}
               aria-pressed={lowStockOnly}
-              className="rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer transition inline-flex items-center gap-1"
+              className="rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer transition inline-flex items-center gap-1"
               style={
                 lowStockOnly
                   ? {
@@ -571,20 +571,15 @@ const SampleStockBody: React.FC<{
                         {item.quantityOnHand} {item.unitType}
                       </span>
                       <div
-                        className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
-                        style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                        className="spark-bar mt-1"
                         aria-hidden="true"
                       >
                         {onHandBarPct > 0 ? (
                           <div
                             data-magnitude-bar="on-hand"
-                            className="h-full rounded-full ml-auto"
-                            style={{
-                              width: `${onHandBarPct}%`,
-                              background: item.isLowStock
+                            style={{ width: `${onHandBarPct}%`, background: item.isLowStock
                                 ? "var(--spark-flag-ink, #a8340f)"
-                                : "rgba(var(--spark-ink-rgb), 0.42)",
-                            }}
+                                : "rgba(var(--spark-ink-rgb), 0.42)" }}
                           />
                         ) : null}
                       </div>
@@ -594,18 +589,13 @@ const SampleStockBody: React.FC<{
                     <div className="inline-flex flex-col items-end min-w-[76px]">
                       <span>{item.upcomingDemosInMarket} demos</span>
                       <div
-                        className="h-[2px] w-full rounded-full mt-1 overflow-hidden"
-                        style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                        className="spark-bar mt-1"
                         aria-hidden="true"
                       >
                         {upcomingBarPct > 0 ? (
                           <div
                             data-magnitude-bar="upcoming-demos"
-                            className="h-full rounded-full ml-auto"
-                            style={{
-                              width: `${upcomingBarPct}%`,
-                              background: "rgba(var(--spark-ink-rgb), 0.42)",
-                            }}
+                            style={{ width: `${upcomingBarPct}%` }}
                           />
                         ) : null}
                       </div>
@@ -630,19 +620,13 @@ const SampleStockBody: React.FC<{
                           <div
                             data-testid="supply-runway-bar"
                             data-tone={runway.tone}
-                            className="w-20 h-1.5 rounded-full overflow-hidden"
-                            style={{
-                              background:
-                                "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.08))",
-                            }}
+                            className="spark-bar w-20"
+                           
                             aria-hidden="true"
                           >
                             <div
-                              className="h-full rounded-full transition-[width,background-color]"
-                              style={{
-                                width: `${runway.pct}%`,
-                                background: runway.fillCss,
-                              }}
+                              className="transition-[width,background-color]"
+                              style={{ width: `${runway.pct}%`, background: runway.fillCss }}
                             />
                           </div>
                         </div>
@@ -947,7 +931,6 @@ export const ClientSampleStockPage: React.FC = () => {
     <Layout>
       <div className="space-y-5 w-full max-w-[1600px] spark-scale">
         <SparkPageHeader
-          eyebrow="Workspace · Regional sample inventory"
           title="Sample Stock & Supply Runway"
           support="Live cases on hand by market, projected weeks of supply against upcoming scheduled demos, and self-serve replenishment shipment logging."
         />

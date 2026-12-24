@@ -36,8 +36,19 @@ describe("PhoneFold", () => {
     stop();
     openFoldAt(inside);
     expect(open).toHaveBeenCalledTimes(1);
-    expect(openFoldAt({ closest: () => null } as unknown as Element)).toBe(false);
+    const none = { closest: () => null, querySelector: () => null } as unknown as Element;
+    expect(openFoldAt(none)).toBe(false);
     expect(openFoldAt(null)).toBe(false);
+  });
+
+  it("opens the first section of a group", () => {
+    const fold = new EventTarget() as HTMLElement;
+    const group = { closest: () => null, querySelector: () => fold } as unknown as Element;
+    const open = vi.fn();
+    const stop = onOpenFold(fold, open);
+    expect(openFoldAt(group)).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it("shows everything on paper", () => {

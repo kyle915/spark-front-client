@@ -114,27 +114,72 @@ describe("weekly chart", () => {
     const html = line(render(both));
     expect(html.match(/<p/g)).toHaveLength(1);
     expect(html).toContain("Last 2 full weeks");
-    expect(html).not.toContain("Faded bars");
+    expect(html).not.toContain("Striped bars");
     const noted = line(render({ ...both, note: "No units recorded since Aug 10." }));
     expect(noted.match(/<p/g)).toHaveLength(1);
     expect(noted).toContain("No units recorded since Aug 10.");
   });
 
-  it("explains faded bars when there is nothing else to say", () => {
+  it("explains striped bars when there is nothing else to say", () => {
     const steady = {
       hideAskAboutChart: true,
       breakdown: { byWeek: WEEKS.map((w) => week(w.weekStart, 480, 12)) },
     };
     expect(line(render(steady))).toBe("");
     expect(line(render({ ...steady, startDate: "2026-08-05" }))).toContain(
-      "Faded bars cover part of a week.",
+      "Striped bars cover part of a week.",
     );
   });
 
-  it("says on the page what the dots under the weeks mark", () => {
-    const html = render({ startDate: "2026-11-23", endDate: "2026-11-29", breakdown: { byWeek: [week("2026-11-23", 480, 12)] } });
-    expect(html).toContain("Dots mark: Thanksgiving, Nov 26");
+  it("says on the page what the dots under the weeks mark, when there are too many to name", () => {
+    const starts = ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"];
+    const nine = render({
+      startDate: "2026-10-05",
+      endDate: "2026-12-06",
+      breakdown: { byWeek: starts.map((start) => week(start, 480, 12)) },
+    });
+    expect(nine).toContain("Dots mark: Thanksgiving, Nov 26");
     expect(render()).not.toContain("Dots mark");
+  });
+
+  it("names a holiday under its week when there are few, so no dot needs explaining", () => {
+    const one = { startDate: "2026-11-23", endDate: "2026-11-29", breakdown: { byWeek: [week("2026-11-23", 480, 12)] } };
+    const html = render(one);
+    expect(html).not.toContain("Dots mark");
+    // The canvas prints the name (axisLabels); the week's own label still says the day.
+    expect(html).toContain("Thanksgiving, Nov 26");
+    // A note somebody wrote has no room under the bar, so it keeps its dot.
+    hoisted.notes = [{ id: "n1", date: "2026-11-24", kind: "note", text: "New display went up" }];
+    const noted = render(one);
+    expect(noted).toMatch(/Dots mark: [^<]*New display went up/);
+    expect(noted).not.toMatch(/Dots mark: [^<]*Thanksgiving/);
+  });
+
+  it("keeps what a reader hears and what the table holds the same, bars or line", () => {
+    const starts = Array.from({ length: 14 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 4, 4 + i * 7));
+      return d.toISOString().slice(0, 10);
+    });
+    const earlier = starts.map((start) => {
+      const d = new Date(`${start}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - 98);
+      return week(d.toISOString().slice(0, 10), 100, 4);
+    });
+    for (const n of [4, 8, 13, 14]) {
+      const html = render({
+        startDate: starts[0],
+        endDate: "2026-08-09",
+        breakdown: { byWeek: starts.slice(0, n).map((start) => week(start, 480, 12)) },
+        priorBreakdown: { byWeek: earlier.slice(0, n) },
+      });
+      const heard = [...html.matchAll(/aria-label="(Week of [^"]*)"/g)].map((m) => m[1]);
+      expect(heard).toHaveLength(n);
+      for (const text of heard) {
+        expect(text).toContain("480 sampled");
+        expect(text).toMatch(/Prior period, week of \w+ \d+: 100/);
+      }
+      expect(html.includes("border-dashed")).toBe(n > 13);
+    }
   });
 
   it("gives clients a visible way to the notes, and no way to write one", () => {

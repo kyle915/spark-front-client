@@ -1278,7 +1278,7 @@ describe("Wave 15 Item #7a — SparkNewClient dropped data persistence, copy/con
     expect(src).toContain(
       "Launch a new client workspace with defaults, recap template, and",
     );
-    expect(src).toContain('brandColor: "#14160f"');
+    expect(src).toContain('brandColor: "#171a1c"');
     expect(src).not.toContain('brandColor: "#f2f3ee"');
     expect(src).not.toContain("#ef5a2a");
     expect(src).toContain('color: "var(--spark-orange)"');
@@ -1658,7 +1658,7 @@ describe("Wave 15 Item #7c — SparkAnnouncements SparkOverlay, draft safety, au
     expect(dialog).toBeTruthy();
     expect(dialog.textContent).toContain("All Brand Clients");
     expect(dialog.textContent).not.toContain("Ambassadors");
-    expect(dialog.textContent).toContain("SEND TO CLIENTS");
+    expect(dialog.textContent).toContain("Send to clients");
 
     // Type an unsaved draft
     const titleInput = dom.findAll(

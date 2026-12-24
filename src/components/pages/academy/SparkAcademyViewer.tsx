@@ -43,36 +43,34 @@ const ViewerInner: React.FC<{ uuid: string }> = ({ uuid }) => {
         onClick={() => navigate("/academy")}
         className="mono text-xs transition"
         style={{
-          letterSpacing: "0.14em",
           color: "var(--spark-text-meta)",
         }}
       >
-        ← BACK TO ACADEMY
+        ← Back to academy
       </button>
 
       <div>
-        <span
-          className="mono text-xs"
-          style={{
-            letterSpacing: "0.18em",
-            color,
-          }}
-        >
-          {kindLabel(m.kind).toUpperCase()}
-        </span>
         <h1
-          className="display text-4xl font-bold mt-2"
+          className="display text-4xl font-bold"
           style={{ letterSpacing: "-0.04em" }}
         >
           {m.title}
         </h1>
+        <span
+          className="mono text-xs mt-1"
+          style={{
+            color,
+          }}
+        >
+          {kindLabel(m.kind)}
+        </span>
       </div>
 
       {m.body && (
         <div
           className="spark-card p-6"
           style={{
-            fontFamily: "Space Grotesk, sans-serif",
+            fontFamily: "var(--font-display)",
             fontSize: 15,
             lineHeight: 1.7,
             color: "var(--spark-text)",

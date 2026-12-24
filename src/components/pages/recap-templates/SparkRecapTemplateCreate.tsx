@@ -386,7 +386,6 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   return (
     <div className="space-y-5 w-full max-w-[1440px]">
       <SparkPageHeader
-        eyebrow="Admin · Recap template"
         title="Build a recap template"
         support="Brand Ambassadors see this form when they submit a recap for the chosen event type. Fields are grouped by section in the order you list them."
         action={
@@ -476,7 +475,6 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 <p
                   className="mono text-xs mt-1.5"
                   style={{
-                    letterSpacing: "0.14em",
                     color: "var(--spark-orange, #ef5a2a)",
                   }}
                 >
@@ -561,11 +559,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             <p
               className="mono text-xs mb-2"
               style={{
-                letterSpacing: "0.18em",
                 color: "var(--spark-text-meta)",
               }}
             >
-              SECTIONS · {sections.length}
+              Sections · {sections.length}
             </p>
             <p
               className="text-xs mb-3"
@@ -588,15 +585,14 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 sections.map((s) => (
                   <span
                     key={s.id}
-                    className="mono text-xs px-2.5 py-1 rounded-full"
+                    className="mono text-xs px-2.5 py-1 rounded-md"
                     style={{
-                      letterSpacing: "0.12em",
                       color: "var(--spark-ok-ink, var(--spark-lime))",
                       background: "rgba(var(--spark-accent-rgb), 0.08)",
                       border: "1px solid rgba(var(--spark-accent-rgb), 0.25)",
                     }}
                   >
-                    {s.name.toUpperCase()}
+                    {s.name}
                   </span>
                 ))
               )}
@@ -634,11 +630,10 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 <p
                   className="mono text-xs"
                   style={{
-                    letterSpacing: "0.18em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  FIELDS · {fields.length}
+                  Fields · {fields.length}
                 </p>
                 <p
                   className="text-xs mt-1 m-0"

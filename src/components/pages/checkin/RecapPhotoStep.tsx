@@ -81,9 +81,9 @@ export function PhotoFramingGuideCard({
       style={{
         marginTop: 8,
         padding: "10px 12px",
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         background: "#ffffff",
-        border: "1px solid rgba(28, 25, 23, 0.14)",
+        border: "1px solid rgba(23, 26, 28, 0.14)",
         display: "flex",
         alignItems: "center",
         gap: 12,
@@ -97,18 +97,18 @@ export function PhotoFramingGuideCard({
         aria-hidden="true"
         style={{
           flexShrink: 0,
-          borderRadius: 8,
-          border: "1px solid rgba(28, 25, 23, 0.12)",
-          background: "#faf7f1",
+          borderRadius: "var(--spark-radius-control)",
+          border: "1px solid rgba(23, 26, 28, 0.12)",
+          background: "#f2f4f4",
         }}
       >
         {/* Corner framing reticles */}
         <path d="M8 16V8h8M72 8h8v8M80 48v8h-8M16 56H8v-8" stroke="#166534" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         {kind === "setup" ? (
           <>
-            <rect x="26" y="14" width="36" height="14" rx="2" fill="#e7e5e4" stroke="#1c1917" strokeWidth="1.4" />
-            <line x1="32" y1="21" x2="56" y2="21" stroke="#44403c" strokeWidth="1.5" strokeLinecap="round" />
-            <rect x="18" y="34" width="52" height="16" rx="2" fill="#1c1917" fillOpacity="0.12" stroke="#1c1917" strokeWidth="1.4" />
+            <rect x="26" y="14" width="36" height="14" rx="2" fill="#e1e5e6" stroke="#171a1c" strokeWidth="1.4" />
+            <line x1="32" y1="21" x2="56" y2="21" stroke="#434a4e" strokeWidth="1.5" strokeLinecap="round" />
+            <rect x="18" y="34" width="52" height="16" rx="2" fill="#171a1c" fillOpacity="0.12" stroke="#171a1c" strokeWidth="1.4" />
             <rect x="24" y="28" width="6" height="6" rx="1" fill="#166534" fillOpacity="0.25" stroke="#166534" strokeWidth="1.2" />
             <rect x="33" y="28" width="6" height="6" rx="1" fill="#166534" fillOpacity="0.25" stroke="#166534" strokeWidth="1.2" />
             <rect x="49" y="28" width="6" height="6" rx="1" fill="#166534" fillOpacity="0.25" stroke="#166534" strokeWidth="1.2" />
@@ -116,12 +116,12 @@ export function PhotoFramingGuideCard({
           </>
         ) : kind === "shelf" ? (
           <>
-            <line x1="16" y1="24" x2="72" y2="24" stroke="#1c1917" strokeWidth="1.5" />
-            <line x1="16" y1="40" x2="72" y2="40" stroke="#1c1917" strokeWidth="1.5" />
+            <line x1="16" y1="24" x2="72" y2="24" stroke="#171a1c" strokeWidth="1.5" />
+            <line x1="16" y1="40" x2="72" y2="40" stroke="#171a1c" strokeWidth="1.5" />
             <line x1="44" y1="12" x2="44" y2="52" stroke="#166534" strokeWidth="1.3" strokeDasharray="3 3" />
             {/* Left: sparse before */}
-            <rect x="20" y="15" width="7" height="9" rx="1" fill="#d6d3d1" stroke="#57534e" strokeWidth="1.1" />
-            <rect x="29" y="31" width="7" height="9" rx="1" fill="#d6d3d1" stroke="#57534e" strokeWidth="1.1" />
+            <rect x="20" y="15" width="7" height="9" rx="1" fill="#d5d9da" stroke="#5b6469" strokeWidth="1.1" />
+            <rect x="29" y="31" width="7" height="9" rx="1" fill="#d5d9da" stroke="#5b6469" strokeWidth="1.1" />
             {/* Right: faced after */}
             <rect x="48" y="15" width="6" height="9" rx="1" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.1" />
             <rect x="56" y="15" width="6" height="9" rx="1" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.1" />
@@ -132,20 +132,20 @@ export function PhotoFramingGuideCard({
           </>
         ) : kind === "receipt" ? (
           <>
-            <rect x="29" y="12" width="30" height="40" rx="2" fill="#ffffff" stroke="#1c1917" strokeWidth="1.5" />
-            <line x1="34" y1="19" x2="54" y2="19" stroke="#1c1917" strokeWidth="1.5" strokeLinecap="round" />
-            <line x1="34" y1="26" x2="50" y2="26" stroke="#78716c" strokeWidth="1.2" strokeLinecap="round" />
-            <line x1="34" y1="31" x2="52" y2="31" stroke="#78716c" strokeWidth="1.2" strokeLinecap="round" />
-            <line x1="34" y1="36" x2="48" y2="36" stroke="#78716c" strokeWidth="1.2" strokeLinecap="round" />
-            <line x1="34" y1="42" x2="54" y2="42" stroke="#1c1917" strokeWidth="1.2" />
+            <rect x="29" y="12" width="30" height="40" rx="2" fill="#ffffff" stroke="#171a1c" strokeWidth="1.5" />
+            <line x1="34" y1="19" x2="54" y2="19" stroke="#171a1c" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="34" y1="26" x2="50" y2="26" stroke="#5b6469" strokeWidth="1.2" strokeLinecap="round" />
+            <line x1="34" y1="31" x2="52" y2="31" stroke="#5b6469" strokeWidth="1.2" strokeLinecap="round" />
+            <line x1="34" y1="36" x2="48" y2="36" stroke="#5b6469" strokeWidth="1.2" strokeLinecap="round" />
+            <line x1="34" y1="42" x2="54" y2="42" stroke="#171a1c" strokeWidth="1.2" />
             <rect x="43" y="45" width="11" height="4" rx="1" fill="#166534" fillOpacity="0.3" />
           </>
         ) : (
           <>
-            <circle cx="31" cy="24" r="7" fill="#e7e5e4" stroke="#1c1917" strokeWidth="1.4" />
-            <path d="M19 50c1-9 6-14 12-14s11 5 12 14" stroke="#1c1917" strokeWidth="1.4" strokeLinecap="round" />
-            <circle cx="57" cy="25" r="6.5" fill="#e7e5e4" stroke="#1c1917" strokeWidth="1.4" />
-            <path d="M46 50c1-8 5-13 11-13s10 5 11 13" stroke="#1c1917" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="31" cy="24" r="7" fill="#e1e5e6" stroke="#171a1c" strokeWidth="1.4" />
+            <path d="M19 50c1-9 6-14 12-14s11 5 12 14" stroke="#171a1c" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="57" cy="25" r="6.5" fill="#e1e5e6" stroke="#171a1c" strokeWidth="1.4" />
+            <path d="M46 50c1-8 5-13 11-13s10 5 11 13" stroke="#171a1c" strokeWidth="1.4" strokeLinecap="round" />
             <rect x="39" y="31" width="10" height="14" rx="2" fill="#166534" fillOpacity="0.28" stroke="#166534" strokeWidth="1.4" />
           </>
         )}
@@ -166,7 +166,7 @@ export function PhotoFramingGuideCard({
           style={{
             margin: "3px 0 0",
             fontSize: 12,
-            color: "#44403c",
+            color: "#434a4e",
             lineHeight: 1.35,
           }}
         >
@@ -206,10 +206,10 @@ export function CorpoCardYesNo({
     return {
       flex: 1,
       minHeight: 44,
-      borderRadius: 10,
-      border: selected ? `2px solid ${btnBg}` : "1px solid #d6d3c8",
+      borderRadius: "var(--spark-radius-control)",
+      border: selected ? `2px solid ${btnBg}` : "1px solid #d5d9da",
       background: selected ? btnBg : "#fff",
-      color: selected ? btnInk : "#1c1917",
+      color: selected ? btnInk : "#171a1c",
       fontWeight: 600,
       fontSize: 15,
     } as const;
@@ -217,7 +217,7 @@ export function CorpoCardYesNo({
   return (
     <div data-completeness-target="corpo-card" style={{ scrollMarginTop: 108 }}>
       <label style={label}>
-        {tf(lang, "Corporate Card Used")} <span style={{ color: "#EF5A2A" }}>*</span>
+        {tf(lang, "Corporate Card Used")} <span style={{ color: "#ab3a0c" }}>*</span>
       </label>
       <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
         <button type="button" style={choice(true)} onClick={() => onChange(true)}>
@@ -340,13 +340,13 @@ export function PhotoBucketZone({
       style={{
         scrollMarginTop: 108,
         padding: "12px 14px",
-        borderRadius: 14,
-        background: hasBlocked ? "#fef2f2" : slotMet ? "#f0fdf4" : "#faf7f1",
+        borderRadius: "var(--spark-radius-control)",
+        background: hasBlocked ? "#fef2f2" : slotMet ? "#f0fdf4" : "#f2f4f4",
         border: hasBlocked
           ? "1.5px solid #dc2626"
           : slotMet
             ? "1.5px solid #86efac"
-            : "1px solid rgba(28, 25, 23, 0.1)",
+            : "1px solid rgba(23, 26, 28, 0.1)",
         transition: "background 160ms ease, border-color 160ms ease",
       }}
     >
@@ -395,7 +395,7 @@ export function PhotoBucketZone({
                 justifyContent: "center",
                 minHeight: 44,
                 padding: "10px 14px",
-                borderRadius: 10,
+                borderRadius: "var(--spark-radius-control)",
                 border: "1px solid rgba(22, 101, 52, 0.3)",
                 background: "#ffffff",
                 color: "#14532d",
@@ -426,7 +426,7 @@ export function PhotoBucketZone({
                 style={{
                   ...label,
                   marginBottom: 0,
-                  color: hasBlocked ? "#991b1b" : slotMet ? "#14532d" : "#1c1917",
+                  color: hasBlocked ? "#991b1b" : slotMet ? "#14532d" : "#171a1c",
                   lineHeight: 1.3,
                 }}
               >
@@ -439,7 +439,7 @@ export function PhotoBucketZone({
                     fontSize: 12.5,
                     fontWeight: 700,
                     fontVariantNumeric: "tabular-nums",
-                    color: hint.met ? "#166534" : "#57534e",
+                    color: hint.met ? "#166534" : "#5b6469",
                   }}
                 >
                   {hintText}
@@ -475,12 +475,12 @@ export function PhotoBucketZone({
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 5,
-                    minHeight: 36,
+                    minHeight: 44,
                     padding: "4px 8px",
-                    borderRadius: 8,
-                    border: "1px solid rgba(28, 25, 23, 0.14)",
-                    background: showExample ? "#1c1917" : "#ffffff",
-                    color: showExample ? "#ffffff" : "#44403c",
+                    borderRadius: "var(--spark-radius-control)",
+                    border: "1px solid rgba(23, 26, 28, 0.14)",
+                    background: showExample ? "#171a1c" : "#ffffff",
+                    color: showExample ? "#ffffff" : "#434a4e",
                     fontSize: 12,
                     fontWeight: 600,
                     cursor: "pointer",
@@ -534,10 +534,10 @@ export function PhotoBucketZone({
                     width: "100%",
                     minHeight: 46,
                     padding: "9px 12px",
-                    borderRadius: 12,
+                    borderRadius: "var(--spark-radius-control)",
                     background: "#ffffff",
                     border: `1.5px dashed ${strokeOnLight}`,
-                    color: "#1c1917",
+                    color: "#171a1c",
                     fontSize: 13.5,
                     fontWeight: 700,
                     lineHeight: 1.25,
@@ -547,7 +547,7 @@ export function PhotoBucketZone({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    boxShadow: "0 1px 2px rgba(28, 25, 23, 0.04)",
+                    boxShadow: "0 1px 2px rgba(23, 26, 28, 0.04)",
                   }}
                 >
                   {tf(lang, allowVideo ? "+ Upload media" : "+ Upload photo")}
@@ -564,10 +564,10 @@ export function PhotoBucketZone({
                     width: "100%",
                     minHeight: 44,
                     padding: "8px 12px",
-                    borderRadius: 10,
-                    background: "rgba(28, 25, 23, 0.05)",
-                    border: "1px solid rgba(28, 25, 23, 0.16)",
-                    color: "#1c1917",
+                    borderRadius: "var(--spark-radius-control)",
+                    background: "rgba(23, 26, 28, 0.05)",
+                    border: "1px solid rgba(23, 26, 28, 0.16)",
+                    color: "#171a1c",
                     fontSize: 13,
                     fontWeight: 600,
                     lineHeight: 1.2,
@@ -585,7 +585,7 @@ export function PhotoBucketZone({
             ) : (
               <p
                 style={{
-                  color: "#44403c",
+                  color: "#434a4e",
                   fontSize: 12,
                   fontWeight: 600,
                   margin: 0,
@@ -747,10 +747,9 @@ function photoStatusChip(
     minWidth: 22,
     padding: "0 7px",
     maxWidth: "calc(100% - 12px)",
-    borderRadius: 999,
+    borderRadius: "var(--spark-radius-control)",
     fontSize: 12,
     fontWeight: 800,
-    letterSpacing: "0.01em",
     lineHeight: 1,
     color: "#fff",
     boxShadow: "0 1px 3px rgba(0, 0, 0, 0.35)",
@@ -880,7 +879,7 @@ function renderPhotoThumbnails({
                       width: "100%",
                       height: "100%",
                       objectFit: "cover",
-                      borderRadius: 10,
+                      borderRadius: "var(--spark-radius-control)",
                       opacity: p.state === "done" ? 1 : isHeld ? 0.82 : 0.55,
                       ...frame,
                       background: "#111",
@@ -895,7 +894,7 @@ function renderPhotoThumbnails({
                       width: "100%",
                       height: "100%",
                       objectFit: "cover",
-                      borderRadius: 10,
+                      borderRadius: "var(--spark-radius-control)",
                       opacity: p.state === "done" ? 1 : isHeld ? 0.82 : 0.55,
                       ...frame,
                       display: "block",
@@ -906,14 +905,14 @@ function renderPhotoThumbnails({
                     style={{
                       width: "100%",
                       height: "100%",
-                      borderRadius: 10,
+                      borderRadius: "var(--spark-radius-control)",
                       background: isBlocked
                         ? "#fee2e2"
                         : p.state === "done"
-                          ? "#e7f6df"
+                          ? "#e8f2ec"
                           : isHeld
                             ? "#fef3c7"
-                            : "#e7e5e4",
+                            : "#e1e5e6",
                       ...frame,
                     }}
                   />
@@ -944,7 +943,7 @@ function renderPhotoThumbnails({
                       minHeight: 44,
                       minWidth: 44,
                       padding: "0 10px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       border:
                         movingPhotoId === p.id
                           ? "1px solid #86efac"
@@ -952,7 +951,7 @@ function renderPhotoThumbnails({
                       background:
                         movingPhotoId === p.id
                           ? "#14532d"
-                          : "rgba(20, 22, 15, 0.82)",
+                          : "rgba(23, 26, 28, 0.82)",
                       color: "#ffffff",
                       fontSize: 12,
                       fontWeight: 700,
@@ -1012,7 +1011,7 @@ function renderPhotoThumbnails({
                         width: "100%",
                         minHeight: 44,
                         padding: "8px 10px",
-                        borderRadius: 8,
+                        borderRadius: "var(--spark-radius-control)",
                         border: isHeld
                           ? "1px solid rgba(180, 83, 9, 0.4)"
                           : "1px solid rgba(153, 27, 27, 0.4)",
@@ -1042,10 +1041,10 @@ function renderPhotoThumbnails({
           style={{
             marginTop: 10,
             padding: "12px",
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             background: "#ffffff",
-            border: "1.5px solid rgba(28, 25, 23, 0.18)",
-            boxShadow: "0 6px 18px rgba(20, 22, 15, 0.08)",
+            border: "1.5px solid rgba(23, 26, 28, 0.18)",
+            boxShadow: "0 6px 18px rgba(23, 26, 28, 0.08)",
             display: "flex",
             flexDirection: "column",
             gap: 8,
@@ -1060,18 +1059,18 @@ function renderPhotoThumbnails({
                   style={{
                     width: 36,
                     height: 36,
-                    borderRadius: 8,
+                    borderRadius: "var(--spark-radius-control)",
                     objectFit: "cover",
                     flexShrink: 0,
-                    border: "1px solid rgba(28, 25, 23, 0.14)",
+                    border: "1px solid rgba(23, 26, 28, 0.14)",
                   }}
                 />
               ) : null}
               <div style={{ minWidth: 0 }}>
-                <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#1c1917", lineHeight: 1.25 }}>
+                <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#171a1c", lineHeight: 1.25 }}>
                   {tf(lang, "Move photo to another group")}
                 </p>
-                <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "#57534e", lineHeight: 1.25 }}>
+                <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "#5b6469", lineHeight: 1.25 }}>
                   {tf(lang, "Switches right away — no re-upload needed.")}
                 </p>
               </div>
@@ -1082,10 +1081,10 @@ function renderPhotoThumbnails({
               style={{
                 minHeight: 44,
                 padding: "8px 14px",
-                borderRadius: 999,
-                border: "1px solid rgba(28, 25, 23, 0.16)",
-                background: "#fafaf9",
-                color: "#44403c",
+                borderRadius: "var(--spark-radius-control)",
+                border: "1px solid rgba(23, 26, 28, 0.16)",
+                background: "#f8f9f9",
+                color: "#434a4e",
                 fontSize: 12.5,
                 fontWeight: 600,
                 cursor: "pointer",
@@ -1115,12 +1114,12 @@ function renderPhotoThumbnails({
                     width: "100%",
                     minHeight: 44,
                     padding: "9px 12px",
-                    borderRadius: 10,
+                    borderRadius: "var(--spark-radius-control)",
                     border: isCurrent
                       ? "1px solid rgba(22, 101, 52, 0.25)"
-                      : "1px solid rgba(28, 25, 23, 0.14)",
-                    background: isCurrent ? "#f0fdf4" : "#faf7f1",
-                    color: isCurrent ? "#166534" : "#1c1917",
+                      : "1px solid rgba(23, 26, 28, 0.14)",
+                    background: isCurrent ? "#f0fdf4" : "#f2f4f4",
+                    color: isCurrent ? "#166534" : "#171a1c",
                     fontSize: 13.5,
                     fontWeight: 700,
                     display: "flex",
@@ -1139,7 +1138,7 @@ function renderPhotoThumbnails({
                     style={{
                       fontSize: 12.5,
                       fontWeight: 700,
-                      color: isCurrent ? "#166534" : "#57534e",
+                      color: isCurrent ? "#166534" : "#5b6469",
                       whiteSpace: "nowrap",
                     }}
                   >
@@ -1175,7 +1174,7 @@ function renderPhotoThumbnails({
                   <div
                     role="alert"
                     style={{
-                      borderRadius: 12,
+                      borderRadius: "var(--spark-radius-control)",
                       padding: "10px 12px",
                       background: "#fef2f2",
                       border: "1px solid #dc2626",
@@ -1190,7 +1189,7 @@ function renderPhotoThumbnails({
                           style={{
                             width: 36,
                             height: 36,
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             objectFit: "cover",
                             flexShrink: 0,
                             border: "1px solid rgba(220, 38, 38, 0.35)",
@@ -1220,7 +1219,7 @@ function renderPhotoThumbnails({
                             fontSize: 12.5,
                             fontWeight: 700,
                             padding: "8px 14px",
-                            borderRadius: 999,
+                            borderRadius: "var(--spark-radius-control)",
                             border: "1px solid #b91c1c",
                             background: "#dc2626",
                             color: "#ffffff",
@@ -1243,10 +1242,10 @@ function renderPhotoThumbnails({
                             fontSize: 12.5,
                             fontWeight: 700,
                             padding: "8px 12px",
-                            borderRadius: 999,
-                            border: "1px solid #d6d3c8",
+                            borderRadius: "var(--spark-radius-control)",
+                            border: "1px solid #d5d9da",
                             background: "#fff",
-                            color: "#1c1917",
+                            color: "#171a1c",
                             cursor: "pointer",
                           }}
                         >
@@ -1279,19 +1278,19 @@ function renderPhotoThumbnails({
                 {hasCheck && p.check ? (
                   <div
                     style={{
-                      borderRadius: 12,
+                      borderRadius: "var(--spark-radius-control)",
                       padding: p.check.kind === "warn" ? "10px 12px" : "6px 10px",
                       background: p.check.kind === "warn" ? "#fffbeb" : "#ffffff",
                       border:
                         p.check.kind === "warn"
                           ? "1px solid #f59e0b"
-                          : "1px solid rgba(28, 25, 23, 0.1)",
+                          : "1px solid rgba(23, 26, 28, 0.1)",
                       color:
                         p.check.kind === "warn"
                           ? "#78350f"
                           : p.check.kind === "ok"
                             ? "#166534"
-                            : "#44403c",
+                            : "#434a4e",
                     }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -1302,7 +1301,7 @@ function renderPhotoThumbnails({
                           style={{
                             width: 36,
                             height: 36,
-                            borderRadius: 8,
+                            borderRadius: "var(--spark-radius-control)",
                             objectFit: "cover",
                             flexShrink: 0,
                             border: "1px solid rgba(217, 119, 6, 0.35)",
@@ -1328,7 +1327,7 @@ function renderPhotoThumbnails({
                               fontSize: 12.5,
                               fontWeight: 700,
                               padding: "8px 14px",
-                              borderRadius: 999,
+                              borderRadius: "var(--spark-radius-control)",
                               border: "1px solid #d97706",
                               background: "#fff",
                               color: "#92400e",
@@ -1350,10 +1349,10 @@ function renderPhotoThumbnails({
                               fontSize: 12.5,
                               fontWeight: 700,
                               padding: "8px 14px",
-                              borderRadius: 999,
-                              border: "1px solid #d6d3c8",
+                              borderRadius: "var(--spark-radius-control)",
+                              border: "1px solid #d5d9da",
                               background: "#fff",
-                              color: "#44403c",
+                              color: "#434a4e",
                               cursor: "pointer",
                             }}
                           >
@@ -1374,7 +1373,7 @@ function renderPhotoThumbnails({
                               padding: "8px 10px",
                               border: "none",
                               background: "transparent",
-                              color: "#57534e",
+                              color: "#5b6469",
                               textDecoration: "underline",
                               cursor: "pointer",
                             }}
@@ -1397,7 +1396,7 @@ function renderPhotoThumbnails({
                           padding: "0 4px",
                           border: "none",
                           background: "transparent",
-                          color: "#57534e",
+                          color: "#5b6469",
                           textDecoration: "underline",
                           cursor: "pointer",
                         }}
@@ -1455,7 +1454,7 @@ export function PhotoGrid({
     flex: "1 1 132px",
     minWidth: 120,
     minHeight: 52,
-    borderRadius: 12,
+    borderRadius: "var(--spark-radius-control)",
     fontWeight: 700,
     cursor: "pointer",
     padding: "12px 12px",
@@ -1497,10 +1496,10 @@ export function PhotoGrid({
                   gap: 8,
                   minHeight: 52,
                   padding: "8px 10px",
-                  borderRadius: 12,
-                  border: filled ? "1.5px solid #166534" : "1.5px dashed #a8a29e",
-                  background: filled ? "#f0fdf4" : "#faf7f1",
-                  color: filled ? "#14532d" : "#1c1917",
+                  borderRadius: "var(--spark-radius-control)",
+                  border: filled ? "1.5px solid #166534" : "1.5px dashed #8a9397",
+                  background: filled ? "#f0fdf4" : "#f2f4f4",
+                  color: filled ? "#14532d" : "#171a1c",
                   fontSize: 12,
                   fontWeight: 700,
                   textAlign: "left",
@@ -1515,7 +1514,7 @@ export function PhotoGrid({
                     style={{
                       width: 32,
                       height: 32,
-                      borderRadius: 8,
+                      borderRadius: "var(--spark-radius-control)",
                       objectFit: "cover",
                       flexShrink: 0,
                     }}
@@ -1532,10 +1531,9 @@ export function PhotoGrid({
       {!hideCounter ? (
         <p
           style={{
-            color: "#44403c",
+            color: "#434a4e",
             fontSize: 12,
             fontWeight: 700,
-            letterSpacing: "0.08em",
             fontVariantNumeric: "tabular-nums",
             opacity: 1,
             margin: "0 0 6px",
@@ -1564,7 +1562,7 @@ export function PhotoGrid({
               background: "#ffffff",
               border: `1.5px dashed ${strokeOnLight}`,
               fontSize: 14,
-              color: "#1c1917",
+              color: "#171a1c",
               boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
             }}
           >
@@ -1575,10 +1573,10 @@ export function PhotoGrid({
             onClick={onTake}
             style={{
               ...tile,
-              background: "rgba(28, 25, 23, 0.04)",
-              border: "1px solid rgba(28, 25, 23, 0.2)",
+              background: "rgba(23, 26, 28, 0.04)",
+              border: "1px solid rgba(23, 26, 28, 0.2)",
               fontSize: 14,
-              color: "#1c1917",
+              color: "#171a1c",
               opacity: 1,
             }}
           >
@@ -1586,7 +1584,7 @@ export function PhotoGrid({
           </button>
         </div>
       ) : null}
-      <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "6px 0 0" }}>
+      <p style={{ color: "#434a4e", fontSize: 12, opacity: 1, margin: "6px 0 0" }}>
         {atCap
           ? activeLang === "es"
             ? `Límite ${PHOTO_CAP} ${allowVideo ? "fotos/videos" : "fotos"}. Elimina una para agregar otra.`

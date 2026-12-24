@@ -13,10 +13,10 @@ import {
 const libraryButton = (accent: string, busy: boolean): CSSProperties => ({
   flex: "1 1 160px",
   minHeight: 52,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: `2px solid ${inkAccentOnLight(accent)}`,
   background: "#fff",
-  color: "#1c1917",
+  color: "#171a1c",
   fontSize: 15,
   fontWeight: 700,
   padding: "0 14px",
@@ -27,10 +27,10 @@ const libraryButton = (accent: string, busy: boolean): CSSProperties => ({
 const cameraButton = (busy: boolean): CSSProperties => ({
   flex: "1 1 140px",
   minHeight: 52,
-  borderRadius: 12,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid rgba(0,0,0,0.28)",
-  background: "#faf7f1",
-  color: "#1c1917",
+  background: "#f2f4f4",
+  color: "#171a1c",
   fontSize: 15,
   fontWeight: 700,
   padding: "0 14px",
@@ -152,12 +152,12 @@ export function TallyPhotoCard({
         }}
       >
         {busy ? (
-          <p style={{ ...helperText, margin: 0, fontSize: 14, color: "#1c1917" }}>
+          <p style={{ ...helperText, margin: 0, fontSize: 14, color: "#171a1c" }}>
             Reading the photo. Keep going below.
           </p>
         ) : pendingCount > 0 ? (
           <>
-            <p style={{ ...helperText, margin: 0, fontSize: 14, color: "#1c1917" }}>
+            <p style={{ ...helperText, margin: 0, fontSize: 14, color: "#171a1c" }}>
               {tallyFoundLine(pendingCount)}
             </p>
             <button
@@ -166,10 +166,10 @@ export function TallyPhotoCard({
               style={{
                 minHeight: 48,
                 flexShrink: 0,
-                borderRadius: 12,
+                borderRadius: "var(--spark-radius-control)",
                 border: "1px solid rgba(0,0,0,0.25)",
-                background: "#faf7f1",
-                color: "#1c1917",
+                background: "#f2f4f4",
+                color: "#171a1c",
                 fontSize: 15,
                 fontWeight: 700,
                 padding: "0 16px",
@@ -180,7 +180,7 @@ export function TallyPhotoCard({
             </button>
           </>
         ) : note ? (
-          <p style={{ ...helperText, margin: 0, fontSize: 14, color: "#1c1917" }}>{note}</p>
+          <p style={{ ...helperText, margin: 0, fontSize: 14, color: "#171a1c" }}>{note}</p>
         ) : null}
       </div>
     </div>
@@ -211,12 +211,12 @@ export function TallyProposal({
   const button: CSSProperties = {
     minHeight: 48,
     minWidth: 64,
-    borderRadius: 10,
+    borderRadius: "var(--spark-radius-control)",
     fontSize: 15,
     fontWeight: 700,
     padding: "0 14px",
     cursor: "pointer",
-    color: "#1c1917",
+    color: "#171a1c",
   };
   return (
     <div
@@ -225,21 +225,21 @@ export function TallyProposal({
       style={{
         marginTop: 8,
         padding: "8px 8px 8px 12px",
-        borderRadius: 12,
+        borderRadius: "var(--spark-radius-control)",
         border: "1px dashed rgba(0,0,0,0.35)",
-        background: "#faf7f1",
+        background: "#f2f4f4",
         display: "flex",
         alignItems: "center",
         gap: 8,
       }}
     >
-      <p style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 14, color: "#1c1917" }}>
-        <span style={{ display: "block", fontSize: 13, color: "#44403c" }}>{heading}</span>
+      <p style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 14, color: "#171a1c" }}>
+        <span style={{ display: "block", fontSize: 13, color: "#434a4e" }}>{heading}</span>
         <span style={{ fontSize: 18, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
           {value}
         </span>
         {detail ? (
-          <span style={{ display: "block", fontSize: 12, color: "#44403c", marginTop: 2 }}>
+          <span style={{ display: "block", fontSize: 12, color: "#434a4e", marginTop: 2 }}>
             {detail}
           </span>
         ) : null}

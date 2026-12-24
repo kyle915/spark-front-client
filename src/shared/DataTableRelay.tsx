@@ -290,7 +290,7 @@ export default function DataTableRelay<T>({
         style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
       >
         <span
-          className="text-xs font-semibold uppercase tracking-wider tab-num"
+          className="text-xs font-semibold tab-num"
           style={{ color: "var(--spark-text-meta)" }}
         >
           Total:{" "}

@@ -290,7 +290,7 @@ const Body: React.FC<{
           {isPreviewRecord(summary.text) ? <PreviewDataBadge /> : null}
           {isArchiveView ? (
             <span
-              className="px-2 py-0.5 rounded-full text-xs font-semibold"
+              className="px-2 py-0.5 rounded-md text-xs font-semibold"
               style={{
                 background: "var(--spark-surface-2)",
                 border: "1px solid var(--spark-border)",
@@ -317,7 +317,7 @@ const Body: React.FC<{
               onClick={handleStepOlder}
               aria-label="Previous week summary"
               title="Previous reviewed week"
-              className="p-1 rounded-md cursor-pointer disabled:opacity-35 transition"
+              className="dash-btn is-icon p-1 rounded-md cursor-pointer disabled:opacity-35 transition"
               style={{
                 border: "1px solid var(--spark-border)",
                 background: "transparent",
@@ -340,7 +340,7 @@ const Body: React.FC<{
               }}
               aria-label="Next week summary"
               title="Newer reviewed week"
-              className="p-1 rounded-md cursor-pointer disabled:opacity-35 transition"
+              className="dash-btn is-icon p-1 rounded-md cursor-pointer disabled:opacity-35 transition"
               style={{
                 border: "1px solid var(--spark-border)",
                 background: "transparent",
@@ -379,7 +379,7 @@ const Body: React.FC<{
             data-testid="weekly-summary-expand-toggle"
             aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
-            className="self-start inline-flex items-center gap-1 text-xs font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4"
+            className="dash-btn-text self-start inline-flex items-center gap-1 text-xs font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4"
             style={{ color: "var(--spark-text)" }}
           >
             {expanded ? "Show less" : "Read full weekly summary"}
@@ -399,7 +399,7 @@ const Body: React.FC<{
             label="Copy update"
             copiedLabel="Copied for Slack"
             title="Copy formatted update for Slack or leadership email"
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+            className="dash-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold"
             style={{
               border: "1px solid var(--spark-border)",
               background: "var(--spark-surface-2)",
@@ -423,7 +423,7 @@ const Body: React.FC<{
                 question: askPrompt,
               })
             }
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90"
+            className="dash-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90"
             style={{
               border: "1px solid var(--spark-border)",
               background: "transparent",

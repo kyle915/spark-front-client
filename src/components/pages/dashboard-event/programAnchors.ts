@@ -1,6 +1,12 @@
 import { isReportHash } from "@/components/pages/client-dashboard/clientDashboardNav";
 
-const OWN_SECTIONS = ["performance", "recommended-actions", "staff-only"];
+const OWN_SECTIONS = [
+  "ops-triage",
+  "what-next",
+  "performance",
+  "recommended-actions",
+  "staff-only",
+];
 
 /** The section a dashboard link opens on, or null when the link names none. Older report links share a section. */
 export function sectionIdForHash(hash: string): string | null {

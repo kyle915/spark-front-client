@@ -190,8 +190,11 @@ const UnauthenticatedSignupStep: React.FC<{
         }}
       >
         <div>
+          <h2 className="display text-2xl font-bold">
+            Use Spark with your team
+          </h2>
           <span
-            className="px-2.5 py-1 rounded-full text-xs font-bold mono"
+            className="px-2.5 py-1 rounded-md text-xs font-bold mono mt-1"
             style={{
               background: "var(--pilot-ok-bg)",
               color: "var(--pilot-ok-fg)",
@@ -200,9 +203,6 @@ const UnauthenticatedSignupStep: React.FC<{
           >
             Free Tier · 5 Visits / Month · No Credit Card Required
           </span>
-          <h2 className="display text-2xl font-bold mt-3">
-            Use Spark with your team
-          </h2>
           <p className="text-sm mt-1" style={{ color: "var(--spark-text-meta)" }}>
             Launch a standalone brand workspace in 60 seconds, or enter an existing account to resume setup without creating duplicate workspaces.
           </p>
@@ -608,7 +608,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="px-2.5 py-0.5 rounded-full text-xs font-semibold mono"
+              className="px-2.5 py-0.5 rounded-md text-xs font-semibold mono"
               style={{ background: planBadge.bg, color: planBadge.fg }}
             >
               {planBadge.label} · {st.completedVisitsUsed}/{st.includedVisits ?? "∞"} visits used
@@ -694,7 +694,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
                         color: step.done ? "var(--pilot-ok-fg)" : "var(--spark-text-meta)",
                       }}
                     >
-                      STEP {i + 1} · {step.done ? "DONE" : "NEXT"}
+                      Step {i + 1} · {step.done ? "Done" : "Next"}
                     </p>
                     <StrokeCheckBadge
                       done={step.done}
@@ -1096,7 +1096,7 @@ const AuthenticatedOnboardingWizard: React.FC<{
                   </button>
                 ) : (
                   <span
-                    className="px-2.5 py-1 rounded-full text-xs font-semibold mono"
+                    className="px-2.5 py-1 rounded-md text-xs font-semibold mono"
                     style={{
                       background: "var(--pilot-ok-bg)",
                       color: "var(--pilot-ok-fg)",
@@ -1180,7 +1180,7 @@ export const SelfServeOnboardingPage: React.FC = () => {
               style={{ background: "var(--pilot-brand-dot)" }}
             />
             <span className="display font-bold tracking-tight text-lg">
-              SPARK BY IGNITE
+              Spark by Ignite
             </span>
             <span className="text-xs mono" style={{ color: "var(--spark-text-meta)" }}>
               Standalone Brand Workspace Onboarding

@@ -541,7 +541,7 @@ export function buildSandboxPitchPayload(
     includeCosts: true,
     brand: {
       name: payload.brand.name,
-      primary: "#2B4C08",
+      primary: "#17683e",
       pitchCoverImageUrl: studio.pitchCover.imageUrl,
       pitchCoverNote: studio.pitchCover.note,
       shelfConceptImageUrl: studio.shelfConcept.imageUrl,

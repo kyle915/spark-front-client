@@ -44,13 +44,13 @@ export interface SharedPhotoGallerySheetProps {
 }
 
 const STUDIO = {
-  backdrop: "#f6f6f2",
+  backdrop: "#ffffff",
   sheet: "#ffffff",
-  surfaceSubtle: "#fafaf6",
-  border: "#e2e4d8",
-  ink: "#14160f",
-  muted: "#5c6154",
-  faint: "#5f6457",
+  surfaceSubtle: "#f8f9f9",
+  border: "#e1e5e6",
+  ink: "#171a1c",
+  muted: "#5b6469",
+  faint: "#5b6469",
 } as const;
 
 const DEFAULT_GROUP = "Field photos";
@@ -78,7 +78,7 @@ function buildPhotoGalleryGroups(
 
 /**
  * Full-width light-paper photo gallery sheet inspired by KAYAK's category-first
- * media explorer, calibrated to Spark studio tokens (#f6f6f2 / #ffffff / #e2e4d8 / #14160f).
+ * media explorer, calibrated to Spark studio tokens (#f2f4f4 / #ffffff / #e1e5e6 / #171a1c).
  *
  * Clicking any photo opens `PhotoLightbox` directly at the chosen photo's index
  * in the source `photos` array.
@@ -251,7 +251,7 @@ export function SharedPhotoGallerySheet({
         style={{
           background: STUDIO.sheet,
           border: `1px solid ${STUDIO.border}`,
-          boxShadow: "0 18px 48px rgba(20, 22, 15, 0.1)",
+          boxShadow: "0 18px 48px rgba(23, 26, 28, 0.1)",
         }}
         onClick={(e) => e.stopPropagation()}
       >

@@ -76,7 +76,7 @@ export function ThemeLivePreview({
       : DEFAULT_LIGHT_THEME_CSS_VARIABLES;
 
   const primaryRaw =
-    draft?.["--color-primary"]?.trim() || defaults["--color-primary"] || "#14160F";
+    draft?.["--color-primary"]?.trim() || defaults["--color-primary"] || "#171a1c";
   const primaryContentRaw =
     draft?.["--color-primary-content"]?.trim() ||
     defaults["--color-primary-content"] ||
@@ -94,7 +94,7 @@ export function ThemeLivePreview({
     const ctaEval = evaluateElementContrast({
       foreground: primaryContentRgba,
       backgroundLayers: [primaryRgba],
-      fallbackBackground: colorScheme === "dark" ? "#0A0B0D" : "#FFFFFF",
+      fallbackBackground: colorScheme === "dark" ? "#111415" : "#FFFFFF",
       fontSizePx: 13,
       fontWeight: 600,
     });
@@ -152,13 +152,13 @@ export function ThemeLivePreview({
       <div className="space-y-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="spark-section-kicker m-0">Live brand specimen</p>
             <h2
-              className="text-sm font-semibold m-0 mt-0.5 truncate"
+              className="text-sm font-semibold m-0 truncate"
               style={{ color: "var(--spark-text)" }}
             >
               {displayBrand}
             </h2>
+            <p className="spark-section-kicker m-0 mt-1">Live brand specimen</p>
           </div>
           <span
             className="text-xs font-medium px-2 py-0.5 rounded-md shrink-0"
@@ -174,7 +174,7 @@ export function ThemeLivePreview({
 
         <div className="flex flex-wrap items-center gap-1.5">
           <span
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
             style={contrast.ctaEval.passes ? okPillStyle : warnPillStyle}
             title="WCAG 2.1 contrast of --color-primary-content on --color-primary"
           >
@@ -194,7 +194,7 @@ export function ThemeLivePreview({
           </span>
 
           <span
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
             style={contrast.paperEval.passes ? okPillStyle : warnPillStyle}
             title="WCAG 2.1 contrast of --color-primary on white paper (#FFFFFF)"
           >
@@ -295,7 +295,7 @@ export function ThemeLivePreview({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className="spark-press inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold cursor-pointer border-0"
+          className="spark-press inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold cursor-pointer border-0"
           style={{
             background: primaryRaw,
             color: primaryContentRaw,
@@ -323,9 +323,9 @@ export function ThemeLivePreview({
           className="rounded-xl overflow-hidden"
           style={{
             background: "#FFFFFF",
-            color: "#14160F",
-            border: "1px solid #E2E4D8",
-            boxShadow: "0 1px 2px rgba(20, 22, 15, 0.04)",
+            color: "#171a1c",
+            border: "1px solid #e1e5e6",
+            boxShadow: "0 1px 2px rgba(23, 26, 28, 0.04)",
           }}
         >
           <div style={{ height: 3, background: primaryRaw }} aria-hidden="true" />
@@ -344,7 +344,7 @@ export function ThemeLivePreview({
                     className="display font-bold text-sm truncate"
                     style={{
                       letterSpacing: "-0.02em",
-                      color: contrast.paperEval.passes ? primaryRaw : "#14160F",
+                      color: contrast.paperEval.passes ? primaryRaw : "#171a1c",
                     }}
                   >
                     {displayBrand}
@@ -355,7 +355,7 @@ export function ThemeLivePreview({
                   style={{
                     width: 1,
                     height: 18,
-                    background: "#E2E4D8",
+                    background: "#e1e5e6",
                     flexShrink: 0,
                   }}
                 />
@@ -363,11 +363,11 @@ export function ThemeLivePreview({
               </div>
 
               <span
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold shrink-0"
                 style={{
-                  background: "rgba(63, 92, 18, 0.11)",
-                  color: "#2B4C08",
-                  border: "1px solid rgba(63, 92, 18, 0.28)",
+                  background: "rgba(23, 104, 62, 0.11)",
+                  color: "#17683e",
+                  border: "1px solid rgba(23, 104, 62, 0.28)",
                 }}
               >
                 Approved
@@ -376,24 +376,24 @@ export function ThemeLivePreview({
 
             <div
               className="pt-2.5 flex items-end justify-between gap-3"
-              style={{ borderTop: "1px solid #ECEEE4" }}
+              style={{ borderTop: "1px solid #eef1f1" }}
             >
               <div className="min-w-0">
                 <p
                   className="text-xs font-semibold m-0 truncate"
-                  style={{ color: "#14160F" }}
+                  style={{ color: "#171a1c" }}
                 >
                   Whole Foods · Austin Lamar
                 </p>
                 <p
                   className="text-xs m-0 mt-0.5"
-                  style={{ color: "#52554A" }}
+                  style={{ color: "#5b6469" }}
                 >
                   Retail sampling recap · 142 sampled
                 </p>
               </div>
               <span
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-semibold shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold shrink-0"
                 style={{
                   background: primaryRaw,
                   color: contrast.leaveBehindCtaInk,

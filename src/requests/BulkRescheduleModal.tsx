@@ -161,15 +161,6 @@ export const BulkRescheduleModal: React.FC<BulkRescheduleModalProps> = ({
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <div>
-            <p
-              className="mono text-xs mb-1 uppercase"
-              style={{
-                letterSpacing: "0.16em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              Bulk reschedule
-            </p>
             <h2
               className="display text-lg font-bold m-0"
               style={{ color: "var(--spark-text)" }}
@@ -179,6 +170,14 @@ export const BulkRescheduleModal: React.FC<BulkRescheduleModalProps> = ({
                 {count} {count === 1 ? "event" : "events"}
               </span>
             </h2>
+            <p
+              className="mono text-xs mt-1"
+              style={{
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              Bulk reschedule
+            </p>
             <p
               className="text-xs mt-1 m-0"
               style={{ color: "var(--spark-text-secondary)" }}
@@ -359,9 +358,8 @@ export const BulkRescheduleModal: React.FC<BulkRescheduleModalProps> = ({
                 <div>
                   <label
                     htmlFor="bulk-reschedule-delta"
-                    className="mono text-xs uppercase block mb-1.5"
+                    className="mono text-xs block mb-1.5"
                     style={{
-                      letterSpacing: "0.14em",
                       color: "var(--spark-text-meta)",
                     }}
                   >
@@ -399,9 +397,8 @@ export const BulkRescheduleModal: React.FC<BulkRescheduleModalProps> = ({
               <div>
                 <label
                   htmlFor="bulk-reschedule-target-date"
-                  className="mono text-xs uppercase block mb-1.5"
+                  className="mono text-xs block mb-1.5"
                   style={{
-                    letterSpacing: "0.14em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
@@ -442,9 +439,8 @@ export const BulkRescheduleModal: React.FC<BulkRescheduleModalProps> = ({
             <div>
               <label
                 htmlFor="bulk-reschedule-reason"
-                className="mono text-xs uppercase block mb-1.5"
+                className="mono text-xs block mb-1.5"
                 style={{
-                  letterSpacing: "0.14em",
                   color: "var(--spark-text-meta)",
                 }}
               >

@@ -127,7 +127,7 @@ export default function AskSparkPopoverFrame({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px]"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",

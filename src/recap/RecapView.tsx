@@ -801,7 +801,7 @@ const RecapView = () => {
                     storeManagers.map((m) => (
                       <div key={m.id} className="flex items-center gap-3">
                         <div
-                          className="w-10 h-10 rounded-full flex items-center justify-center font-medium text-sm shrink-0"
+                          className="w-10 h-10 rounded-md flex items-center justify-center font-medium text-sm shrink-0"
                           style={{
                             background: "var(--spark-bg)",
                             border: "1px solid var(--spark-border)",

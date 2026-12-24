@@ -48,7 +48,7 @@ export const QuickPeekQueueStepper: React.FC<QuickPeekQueueStepperProps> = ({
         onClick={onPrev}
         aria-label={prevAriaLabel}
         title={`${prevAriaLabel} · ↑ / K`}
-        className="w-7 h-7 rounded-[7px] grid place-items-center transition hover:opacity-90 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+        className="w-7 h-7 rounded-md grid place-items-center transition hover:opacity-90 disabled:opacity-35 cursor-pointer disabled:cursor-default"
         style={{
           border: "1px solid var(--spark-border)",
           color: "var(--spark-text)",
@@ -63,7 +63,7 @@ export const QuickPeekQueueStepper: React.FC<QuickPeekQueueStepperProps> = ({
         onClick={onNext}
         aria-label={nextAriaLabel}
         title={`${nextAriaLabel} · ↓ / J`}
-        className="w-7 h-7 rounded-[7px] grid place-items-center transition hover:opacity-90 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+        className="w-7 h-7 rounded-md grid place-items-center transition hover:opacity-90 disabled:opacity-35 cursor-pointer disabled:cursor-default"
         style={{
           border: "1px solid var(--spark-border)",
           color: "var(--spark-text)",

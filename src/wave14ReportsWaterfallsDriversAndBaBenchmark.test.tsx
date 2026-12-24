@@ -822,31 +822,33 @@ describe("Wave 14 Track F4 — Reports Waterfalls, Complete Slide Card, Drivers,
         (n) => n.getAttribute("data-testid") === "what-changed-driver-chip",
       );
       expect(chips).toHaveLength(4);
+      // People first, then points: each kind in the order the server sent it
       expect(chips.map((c) => c.textContent)).toEqual([
-        "Retailer Kroger +2.6 pts",
-        "State TX +184 sampled",
-        "Product Peach 12oz +1.4 pts",
-        "Retailer Target -1.8 pts",
+        "TX +184 sampled State · 910 to 1,094 · 48% of change",
+        "Kroger +2.6 pts Retailer · 22.1% to 24.7% · 62% of change",
+        "Peach 12oz +1.4 pts Product · 20.0% to 21.4% · 34% of change",
+        "Target \u22121.8 pts Retailer · 26.5% to 24.7% · 22% of change",
       ]);
+      const [stateChip, chainChip, skuChip] = chips;
 
       // Up and down read the same: a change is not an alert
       expect(stripSrc).not.toContain("--spark-orange");
 
       // Chain chip cross-filters retailer
       await act(async () => {
-        dom.click(chips[0]);
+        dom.click(chainChip);
       });
       expect(onChain).toHaveBeenCalledWith("Kroger");
 
       // State chip cross-filters state
       await act(async () => {
-        dom.click(chips[1]);
+        dom.click(stateChip);
       });
       expect(onState).toHaveBeenCalledWith("TX");
 
       // SKU chip navigates to SKU scorecard
       await act(async () => {
-        dom.click(chips[2]);
+        dom.click(skuChip);
       });
       expect(hoisted.navigateMock).toHaveBeenCalledWith(
         "/reports/sku-scorecard?sku=Peach%2012oz",

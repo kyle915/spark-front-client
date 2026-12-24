@@ -27,11 +27,12 @@ export function SparkPageHeader({
       className={`spark-page-header flex flex-wrap items-start justify-between gap-3 ${className}`.trim()}
     >
       <div className="min-w-0">
-        {eyebrow ? <p className="label-mini">{eyebrow}</p> : null}
         <div className="flex items-center gap-2">
           <h1 className={`spark-title ${titleClassName}`.trim()}>{title}</h1>
           {infoTip ? <SparkInfoTip note={infoTip} /> : null}
         </div>
+        {/* Where you are and how much is here, under the title and never above it. */}
+        {eyebrow ? <p className="label-mini">{eyebrow}</p> : null}
         {/* The one-line explanation is helpful on a desk, noise on a phone. */}
         {support ? (
           <p className="spark-support hidden sm:block">{support}</p>

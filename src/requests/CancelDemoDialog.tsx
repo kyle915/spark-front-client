@@ -238,7 +238,7 @@ export default function CancelDemoDialog({
                 background: "var(--spark-bg)",
                 color: "var(--spark-text)",
                 border: "1px solid var(--spark-border)",
-                borderRadius: 12,
+                borderRadius: "var(--spark-radius-control)",
                 padding: "0.6rem 0.75rem",
               }}
               autoFocus
@@ -329,7 +329,7 @@ export default function CancelDemoDialog({
             background: "var(--spark-bg)",
             color: "var(--spark-text)",
             border: "1px solid var(--spark-border)",
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
             padding: "0.6rem 0.75rem",
             resize: "vertical",
           }}

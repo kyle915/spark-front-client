@@ -190,7 +190,6 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
       </div>
 
       <SparkPageHeader
-        eyebrow="Performance"
         title="Create Goals"
         support="Set annual event, sampling, awareness, and conversion targets for an RMM."
       />

@@ -1,88 +1,148 @@
-# Spark design contract
+# Spark design
 
-This file restates tokens already in `src/index.css` (spark-v2) so coding agents stay on-brand. **Do not restyle the product from this file.** Recaps, Jump, and Today are an ops console, not a marketing site.
+One look for the whole product: the Admin and Client dashboards, every page behind them, sign-in, the ambassador check-in page, shared pages and print. The values live in `src/index.css`. This file says what they are for. If the two disagree, fix one of them in the same change.
 
-## Appearance
+Spark is a tool people work in all day. It should read like a well-set report: white page, one ink, thin lines, large plain figures. The numbers and the store photos are the interesting part; the interface stays out of their way.
 
-**Light is the default** (`src/theme/appearance.ts`); dark is a per-browser choice in the account menu. Every token below has a light and a dark value in `src/index.css`. Where this file says "near-black" or "dark ops", read it as the dark appearance, not the default. Design and check new work in light first, then dark.
+## The rules in short
 
-## Type and shape scale (stage 1: Dashboard and Recaps)
+1. Light is the default. Dark is a choice each person makes. Design in light, then check dark.
+2. One typeface, Geist. Size and weight make the ranks.
+3. Hairlines divide things. A box is only for something you act on or that floats.
+4. One corner, 4px, everywhere.
+5. Ink is the accent. Orange means someone has to act. Green means a change for the better, or done.
+6. Nothing on screen or in print is under 12px. Labels are in sentence case.
+7. A figure is what was recorded. Never estimate, blend or round it into something it is not, and say when something is missing.
 
-Pages that opt in with `.spark-scale` follow a small fixed scale:
+## Tokens
 
-- **Type:** nothing smaller than 12px. 12px for labels and meta, 14px for body, the existing figure classes for numbers, the page title for titles.
-- **Labels:** sentence case, no letter-spacing. No all-caps micro-labels, and no eyebrow line above a page title.
-- **Text colour:** `--spark-text`, `--spark-text-secondary`, `--spark-text-meta` only. Orange (`--spark-flag-ink` for text) only for things that need someone.
-- **Corners:** `--spark-radius-control` (8px), `--spark-radius-card` (14px), or a full pill.
+Use the token, never the hex. Tailwind names exist for most of them (`text-spark-text`, `text-spark-secondary`, `text-spark-meta`, `bg-spark-surface-2`, `border-spark-border`).
 
-New work on any page should follow this scale. When it has rolled out everywhere, the rules move onto the base classes and `.spark-scale` is removed.
+| Token | Light | Dark | For |
+| --- | --- | --- | --- |
+| `--spark-bg`, `--spark-surface` | `#ffffff` | `#111415`, `#181c1e` | the page, and a card on it |
+| `--spark-surface-2` | `#f2f4f4` | `#202527` | hover, a chosen filter, a field you cannot edit |
+| `--spark-text` | `#171a1c` | `#f2f3ee` | words, figures, bars, the main button |
+| `--spark-text-secondary` | `#434a4e` | white 76% | supporting words |
+| `--spark-text-meta` | `#5b6469` | off-white 68% | labels, dates, notes |
+| `--spark-border`, `--spark-hairline` | `#d5d9da`, `#e3e6e7` | `#343b3e`, white 10% | lines and controls, lines inside a list |
+| `--spark-rail-bg`, `--spark-rail-active` | `#1c2022`, `#343b3e` | the same | the sidebar, dark in both modes |
+| `--spark-flag-ink`, `--spark-orange` | `#ab3a0c` | `#ffb59d`, `#ef5a2a` | needs a person: words, marks |
+| `--spark-badge-alert-bg` | `#c2410c` | the same | a count of things waiting |
+| `--spark-better` | `#17683e` | `#6ee7b7` | a change for the better, in words |
+| `--spark-ok-*`, `--spark-warn-*`, `--spark-danger-*` | | | status labels: approved, late, failed |
+| `--spark-signal` | ink | ink | the line under what you have chosen |
+| `--spark-bar-h`, `--spark-bar-track` | 3px, ink 12% | 3px, ink 12% | the one bar |
+| `--spark-radius-control`, `-card`, `-panel`, `-sheet` | 4px | 4px | corners |
+| `--spark-elev-2`, `--spark-elev-3` | soft | soft | menus, dialogs and drawers only |
 
-## Tokens (already shipped)
+`--spark-lime` is an old name that many callers still use. Its value is the ink in light and off-white in dark. The highlighter lime is retired. Do not bring it back.
 
-| Token | Value | CSS |
-| --- | --- | --- |
-| Near-black | `#0A0B0D` | `--spark-bg`, Daisy `--color-base-200` |
-| Quiet figure / `--spark-lime` | `#f2f3ee` | Off-white accent token name kept for callers; **not** highlighter lime |
-| Orange | `#ef5a2a` | `--spark-orange` — sole chromatic brand mark (warnings, active nav tick, Needs-you) |
-| Sky | `#5fb8ef` | `--spark-sky` |
-| Surface | `#141416` / `#1a1a1d` | `--spark-surface` / `--spark-surface-2` |
-| Border | `#2a2a2e` | `--spark-border` |
-| Spring | `cubic-bezier(0.22, 1, 0.36, 1)` · `0.35s` | `--spark-spring` / `--spark-spring-duration` |
+Pages that open before a theme is chosen (check-in, shared pages, the forms) write the light values out. Keep them equal to the table.
 
-Daisy `--color-primary` on spark-v2 is the quiet off-white (`#f2f3ee`), not neon lime. Use DaisyUI plus `.spark-card`, `.chip`, `.chip-lime` (quiet fill), `.chip-orange`, `.label-mini`. Keep Space Grotesk + JetBrains Mono (already self-hosted). **Do not add San Francisco** (licensing).
+## Type
 
-Field public URLs live on `client.igniteproductions.co`.
+Geist, served from `/public/fonts` with its licence (`Geist-OFL.txt`) and loaded ahead in `index.html`. `Geist Fallback` has the same width and height, so the page does not move when the file arrives.
 
-## Quieter dark ops (shipped)
+| Use | Size and weight |
+| --- | --- |
+| Lead figure | 44 to 88px, by the room it has, 600 |
+| Other figures | 24 to 28px, 600 |
+| Chapter heading | 26px on a phone, 32px above, 600 |
+| Page title | 24 to 28px, 600 |
+| Section title | 22px on the dashboard, 18px elsewhere, 600 |
+| Panel title, sentence under a title | 15px |
+| Body, buttons | 14px |
+| Labels, dates, table heads, notes | 12 to 13px |
 
-Dashboards and chrome lead with one off-white figure, sentence-case labels, and **orange only** for warnings / Needs-you / the active nav tick. Highlighter lime `#c5f546` is retired from ops chrome. Apple-ops means tighter surfaces, springy sheets (`SparkSheet` / overlays), and ticking KPI numbers (`CountReel`) — not SF Pro, Liquid Glass, lime neon, or a light iOS skin.
+- `--font-display` is the same family. It only marks a heading or a large figure.
+- Figures use `tab-num` so columns line up.
+- A small line that belongs to a title goes under it, never above it.
+- Newsreader is for documents a client is sent: a shared recap, a report, a pitch. JetBrains Mono is for codes. Neither is for the app's own headings.
+- Space Grotesk remains in three places outside this system: `/showcase`, `src/auth/signIn.css` (Geist is set over it in `src/styles/tokens.css`) and exported slide decks. Do not use it for anything new.
 
-Light **RecapDocument** paper stays high-contrast readable. Do not paint dark-ops muted text onto recap paper.
+## Layout
 
-**Less chrome (Linear restraint):** prefer `SparkPageHeader` (`.spark-page-header`) over handmade hero h1 stacks — quieter eyebrow, smaller title, shorter support.
+- **Page.** Title, then tabs on a line (`.spark-hub-tabs`, `LeafTabs`), then content. The mark under the chosen tab sits on the line.
+- **Chapter** (`.spark-chapter`). One dark line above a large heading. It is the only dark line on the page, so a reader can find the big parts while scrolling.
+- **Section.** Title, one sentence that says what was found, then the table or chart. Sections are divided by a hairline, not boxed.
+- **Box** (`.spark-card`). For something you act on as a whole: a form, an invoice, one recap in a grid. Never a box inside a box. A page whose cards are only sections takes `.spark-plain`, which turns them into sections under a hairline (the client Inbox, the Brand kit).
+- **Nothing to show.** The section keeps its name and says once, on the same line, what is missing (`EmptySection`, `emptyLine.ts`). The parent takes `.spark-fills`, so its buttons and notes (`data-when-filled`) come back with the results. A dashboard without results starts with what is booked.
+- **How it is counted** stands behind the i beside the title (`TitleNote`), and is printed in full.
+- **Between a phone and a laptop** (768 to 1099px) the sidebar starts narrow, and keeps each person's own choice (`sidebarStartsCollapsed`). Two columns become one before a word is cut.
+- **Reports** has the dashboard's four chapters, sections and controls. They are one product, not two.
+- **On Admin** "Needs you" and what to do next stay above the results.
+- **On a phone** sections fold to one line with their main fact showing. Rows keep the full name. Nothing scrolls sideways except a table that has to.
 
-## Pattern steals (into existing components — no stack swap)
+## Controls
 
-1. **Tremor KPI lockups** — `.spark-kpi-lockup`: JetBrains figure, muted Space Grotesk label, optional `.spark-kpi-delta.is-attention`. Insights / AttentionEngine / Needs-you / Account Map. Chart.js stays; empty charts use `.spark-chart-empty`.
-2. **DashWind card/stat spacing** — `.spark-stat-band` + `.spark-stat-band-grid` on Client Home / Today / Needs-you. Near-black + orange tokens only (ignore colorful Daisy themes).
-3. **Origin / coss Jump** — refine `CommandPalette` (recents, recaps, events, requests, stores → Account Map `?q=`, clients, people). Spring from trigger. **No cmdk.**
+- Main button: solid ink, one per group. Second: white with a border. Third: underlined words (`.spark-btn-text`).
+- Buttons that do the same kind of thing in a list have the same width and style.
+- Switches and filters in a row (`.pill-group`, `.pill-btn`) are words with an ink line under the chosen one. They are not capsules. This is the only way to draw one choice out of a few, on every page; a box is a button that does something. Only two of them may carry a dot: orange for what waits, green for what is done.
+- On a phone a row of tabs opens with the current tab in view.
+- 44px is the smallest target on a phone.
+- Icons are lucide, 1.75px stroke. Ask Spark is the speech bubble. No sparkles, no emoji.
+- Every control has a visible focus ring. Never remove it.
 
-## Apple-ish (steal 4 treatments, not a new religion)
+## Rows and tables
 
-Kyle liked a bit of Apple-ish scanability. Steal only these, on the dark ops chrome:
+- A ranked row is: name in full, figure, share, and one bar under them. A long name wraps to a second line. It is never cut with dots.
+- `.spark-bar` is the only bar: 3px, ink on a pale track, square ends. Use it for rank, progress and share. No tinted cells, no thick capsules, no second colour.
+- Numbers are right-aligned under a right-aligned head.
+- A total row must either match the figure above it or say in one line why it does not. If a row's sales are unknown, say the total leaves them out.
+- Pinned table columns are marked with a hairline, not a shadow.
 
-1. **Grouped inset lists** — Recaps compact + Jump groups: small section label, hairline dividers, 12–16px radius container (iOS Settings, not a white sheet).
-2. **Slightly larger card radius** — sheets/cards ~22px. Not squircle soup.
-3. **Frosted topbar** — translucent + blur over the near-black slab. Quiet chips, orange for attention.
-4. **Soft shadow** — `0 8px 24px rgba(0,0,0,0.28)` on cards. Not neon glow, not glassmorphism.
+## Words about numbers
 
-System-like padding in sheets (enough to scan). Not empty marketing whitespace. Sheet / overlay motion uses `--spark-spring`.
+- A best day, time, store or product needs at least two demos, and the sentence says so. A tie is not a winner.
+- If a list is cut, name the cut: "the top 24 products", not "24 products".
+- Do not repeat the headline total in the sentence next to it.
+- A minus is − and never a hyphen. Figures, changes and notes stand on one line across a row of tiles.
+- A finding that rests on one event is not a finding. Leave it out.
+- "No sales recorded" and "0 sold" are different. Print the right one.
 
-## Popover density (Aakib + Collect UI — steal 3, refuse the rest)
+## Charts
 
-X `1Aakib` 2089078856636588493 was 403 / credits-depleted, so Aakib is inferred from his usual dark SaaS cards (tight hierarchy, compact overlays). Collect UI popup/modal gallery is client-rendered; we stole patterns, not shots.
+- Chart.js, through `src/lib/sparkChart.ts`. No second chart library.
+- Ink is this period, light grey is the one before, striped is a week that is not over.
+- Label the values you want read, at 12px or more. Faint grid lines, no axis line, at most five steps. A count never shows half steps.
+- Areas are one flat tint.
+- The map and its list share one grey scale, and the list says the same thing in words.
+- Up and down never look alike: a fall has an outlined bar, an arrow down and a minus, a rise a solid bar and a plus.
+- Every state with a figure has its label on the map, with a thin line to it where the state is small. Labels never cover each other.
+- Every holiday in the dates has its name on the weekly chart, also when two fall in one week.
+- No sparklines inside figure tiles.
 
-1. **Stole — compact confirm** — scale+fade from the trigger, dim scrim, 16–20px radius, hairline. Title + one sentence + stacked primary / muted-cancel actions. Not a full-screen takeover.
-2. **Stole — action-sheet grouping** — Jump groups, Ask AI follow-ups, tenant picker rows stay inset lists. Primary quiet off-white or orange when it is attention; cancel muted.
-3. **Stole — share/copy toast** — corner chip, 16px radius, scale+fade. Same chrome as Coming Soon.
+## Photos
 
-Refused: glassmorphism soup, 3D, white iOS sheets, Geist/new fonts, copying Collect UI Dribbble chrome, restyling every page, PhotoLightbox redo (already shipped).
+- Real store photos only, and only from approved recaps on anything a client can see.
+- On the dashboard they are a row of recent photos you can swipe or page, all the same size. From about 1200px they stand beside the main figure; below that they are a row under the figures. No single picture fills the page.
+- Store, state and date stand under the picture, never on top of it. A long store name takes up to three lines.
+- A grid shows full rows: two photos across on a phone, more on a wide screen, never one large column.
+- On the dashboard and in reports a photo that fails is left out and the next one takes its place; if none loads, one line says so. A recap is a record: it says how many did not load, with Retry.
+- A receipt is not a store photo and is never shown as one. A blurry or dark photo comes last.
+- If there is no photo, keep the space out of the layout. Do not draw a stand-in.
+- A client never sees an ambassador's full name, a GPS position or a photo from a recap that is not approved, in the caption or in the file name.
 
-## Tanjim + Best Designs on X (steal 3, refuse the rest)
+## Check-in and shared pages
 
-Fetched via FxTwitter after X MCP 402 / x.com 403. Posts, not the Best Designs library.
+- Check-in is used on a phone, in a shop, often in bad light. White page, near-black words, 16px fields, buttons 48px or taller, and one clear next step.
+- A chosen answer is solid ink with white words, so it shows at arm's length.
+- A shared recap or report is a document: white paper in either mode, readable when printed.
 
-1. **Stole — bento KPI tiles** — Recaps list + Today / Needs-you: compact tiles, large tabular number (`CountReel` when the count is live), muted micro-label. Orange on real attention counts only.
-2. **Stole — numbered / stat lockups** — Recaps scan rows: stacked ENG / SOLD instead of a mono run-on. Jump: `01` index matching arrow-key order.
-3. **Stole — type hierarchy** — Big number, small label, quieter metadata. Same Space Grotesk + JetBrains Mono. Not a new typeface.
+## Motion, print, Present
 
-Refused from these posts: light-mode SaaS chrome, “Welcome back Jane”, 3D/isometric template cards, hexagonal heatmaps, honeycomb, dot-matrix charts, neon cyan power-grid viz, sidebar restyle, homepage / liquid metal / orbs / glass soup.
+- Movement is short and only shows what changed. All of it stops with `prefers-reduced-motion`.
+- Print is black on white. A heading stays with what follows it, a row or picture is not split over two pages, and buttons, inputs and filters are left out. A table of up to twelve rows stays whole under its title, short sections share two columns, and a long list of words may run on (`.spark-print-flow`).
+- Present shows the results only, without staff sections.
 
-## Do not
+## What not to do
 
-- Restyle to white iOS light mode
-- Liquid metal, orbs, 3D, big marketing heroes
-- Homepage / `igniteproductions.co` / `ignite-webflow-assets` restyle
-- Install open-design, React Bits, Uiverse, Aura, mapcn, or migrate Jump to cmdk
-- Invent trademarks or AI-fake tenant logos — prefer API `image` / `logoUrl`
-- Bring back highlighter lime as primary, or change the Spark wordmark
+- No gradients, glows, glass, blur behind panels, grain, confetti or 3D.
+- No illustrations or mascots, and no picture in an empty state. Say what is missing and offer the next step.
+- No line of small capitals above a heading, and no text in all capitals.
+- No capsule-shaped labels or buttons, and no coloured stripe down the side of a box.
+- No tinted icon tiles, no rainbow of status colours. If it is not a status, it is ink.
+- No shadow on anything that lies flat on the page.
+- No new typeface, corner or grey. If a value is missing here, add a token.
+- Do not change the Spark wordmark, or make up a client's logo. Use the one on file or the brand's initials.

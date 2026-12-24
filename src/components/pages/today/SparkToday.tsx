@@ -780,13 +780,13 @@ const Inner: React.FC<{
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search store, market, or BA… (/)"
             aria-label="Search today's events by store, market, or BA"
-            className="px-3 py-1.5 rounded-[8px] text-xs bg-spark-bg border border-spark-border text-spark-text min-w-[215px] placeholder:text-spark-meta"
+            className="px-3 py-1.5 rounded-md text-xs bg-spark-bg border border-spark-border text-spark-text min-w-[215px] placeholder:text-spark-meta"
           />
           <button
             type="button"
             onClick={handleCopyTodayBrief}
             disabled={filteredEvents.length === 0}
-            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-[8px] cursor-pointer disabled:opacity-50"
+            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md cursor-pointer disabled:opacity-50"
           >
             {briefCopied ? (
               <Check size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -799,7 +799,7 @@ const Inner: React.FC<{
             type="button"
             onClick={handleExportTodayCsv}
             disabled={filteredEvents.length === 0}
-            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-[8px] cursor-pointer disabled:opacity-50"
+            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md cursor-pointer disabled:opacity-50"
           >
             <Download size={13} strokeWidth={1.75} aria-hidden="true" />
             Export CSV

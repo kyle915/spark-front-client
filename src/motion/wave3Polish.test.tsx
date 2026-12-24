@@ -180,7 +180,7 @@ describe("Wave 3 UI/UX & Craft Upgrades", () => {
       />,
     );
     expect(emptyHtml).toContain("OOS + Missing Tag Watch");
-    expect(emptyHtml).toContain("+ Start");
+    expect(emptyHtml).toContain(">Start<");
 
     const themeHtml = renderToStaticMarkup(
       <ThemeToggle value="dark" onChange={() => {}} />,

@@ -17,9 +17,9 @@ const TONE_PALETTE: Record<
   },
   draft: {
     bg: "rgba(255, 255, 255, 0.96)",
-    fg: "#292524",
-    border: "#d6d3d1",
-    dot: "#78716c",
+    fg: "#2c3235",
+    border: "#d5d9da",
+    dot: "#5b6469",
   },
   offline: {
     bg: "rgba(255, 251, 235, 0.97)",
@@ -66,34 +66,41 @@ export const CheckinSyncPill: React.FC<{
         aria-label={onInspectQueue ? `${state.label} — inspect offline queue` : state.label}
         style={{
           pointerEvents: "auto",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 7,
-          padding: "5px 12px",
-          borderRadius: 999,
-          fontSize: 12,
-          fontWeight: 600,
-          letterSpacing: "0.01em",
-          background: pal.bg,
-          color: pal.fg,
-          border: `1px solid ${pal.border}`,
-          boxShadow: "0 4px 14px rgba(28, 25, 23, 0.08)",
-          backdropFilter: "blur(8px)",
-          WebkitBackdropFilter: "blur(8px)",
+          // 44px to tap, 30px to see: it stays over the form while scrolling.
+          margin: onInspectQueue ? "-7px 0" : 0,
+          padding: onInspectQueue ? "7px 0" : 0,
+          border: 0,
+          background: "transparent",
           cursor: onInspectQueue ? "pointer" : "default",
         }}
       >
         <span
-          aria-hidden="true"
           style={{
-            width: 7,
-            height: 7,
-            borderRadius: 999,
-            background: pal.dot,
-            flexShrink: 0,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 7,
+            minHeight: 30,
+            padding: "5px 12px",
+            borderRadius: "var(--spark-radius-control)",
+            fontSize: 12,
+            fontWeight: 600,
+            background: pal.bg,
+            color: pal.fg,
+            border: `1px solid ${pal.border}`,
           }}
-        />
-        <span>{state.label}</span>
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: 999,
+              background: pal.dot,
+              flexShrink: 0,
+            }}
+          />
+          <span>{state.label}</span>
+        </span>
       </button>
     </div>
   );
@@ -110,10 +117,10 @@ export const CheckinDoneCheck: React.FC = () => (
     style={{
       margin: "0 auto 8px",
       display: "block",
-      color: "#1c1917",
+      color: "#171a1c",
     }}
   >
-    <circle cx="18" cy="18" r="15" style={{ stroke: "#1c1917" }} />
-    <path d="M11.5 18.5 16 23l8.5-9.5" style={{ stroke: "#1c1917" }} />
+    <circle cx="18" cy="18" r="15" style={{ stroke: "#171a1c" }} />
+    <path d="M11.5 18.5 16 23l8.5-9.5" style={{ stroke: "#171a1c" }} />
   </svg>
 );

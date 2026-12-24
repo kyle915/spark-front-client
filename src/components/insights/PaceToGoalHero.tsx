@@ -411,7 +411,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
     <button
       type="button"
       onClick={onEditTarget}
-      className="px-3 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer bg-transparent"
+      className="px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer bg-transparent"
       style={{
         color: "var(--spark-text-secondary)",
         border: "1px solid var(--spark-border)",
@@ -425,7 +425,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
   useFoldNumber(
     metrics.target > 0
       ? `${shownPct}% of target · ${label}, ${year}`
-      : null,
+      : `No goal is set for ${year}`,
   );
 
   if (metrics.target <= 0) {
@@ -481,7 +481,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             <h2 className="spark-section-title" data-fold-title>Pace to goal</h2>
             <span
               data-testid="goal-pace-status-badge"
-              className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
+              className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold tab-num"
               style={statusMeta.badgeStyle}
             >
               {statusMeta.label}
@@ -507,7 +507,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             <button
               type="button"
               onClick={onOpenReports}
-              className="px-3 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer bg-transparent"
+              className="px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer bg-transparent"
               style={{
                 color: "var(--spark-text-secondary)",
                 border: "1px solid var(--spark-border)",
@@ -537,8 +537,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
 
         <div className="relative py-1">
           <div
-            className="relative h-3.5 sm:h-4 w-full rounded-full overflow-hidden"
-            style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+            className="spark-bar relative"
             role="progressbar"
             aria-label={`${label} progress toward ${year} target`}
             aria-valuenow={shownPct}
@@ -556,11 +555,8 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             />
             {/* Ink, whatever the pace: the status pill alone says when someone must act. */}
             <div
-              className="relative z-[1] h-full rounded-full transition-[width] duration-300"
-              style={{
-                width: `${metrics.fillWidthPct}%`,
-                background: "var(--spark-text)",
-              }}
+              className="relative z-[1] transition-[width] duration-300"
+              style={{ width: `${metrics.fillWidthPct}%` }}
             />
           </div>
 
@@ -606,7 +602,7 @@ export const PaceToGoalHeroView: React.FC<PaceToGoalHeroViewProps> = ({
             </p>
           ) : null}
           {hasProjectedPill || hasMonthlyNeedPill ? (
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
               {hasProjectedPill ? (
                 <span
                   data-testid="goal-projected-pill"

@@ -1880,7 +1880,7 @@ const BuyerReportBody: React.FC<{
                       },
                     });
                   }}
-                  className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+                  className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-md transition-colors cursor-pointer"
                   style={{
                     background: digestEnabled
                       ? "var(--spark-ok-ink)"
@@ -1888,7 +1888,7 @@ const BuyerReportBody: React.FC<{
                   }}
                 >
                   <span
-                    className="inline-block h-5 w-5 rounded-full bg-white transition-transform"
+                    className="inline-block h-5 w-5 rounded-md bg-white transition-transform"
                     style={{
                       transform: digestEnabled
                         ? "translateX(1.4rem)"
@@ -2881,7 +2881,7 @@ export const BuyerReportPage: React.FC = () => {
           <span
             data-testid="buyer-report-channel-scope"
             title="Field events & festivals are excluded so per-door retail velocity stays accurate"
-            className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap"
+            className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-border)",
@@ -2966,7 +2966,7 @@ export const BuyerReportPage: React.FC = () => {
               {activeMoreFiltersCount > 0 ? (
                 <span
                   data-testid="buyer-more-filters-badge"
-                  className="px-1.5 py-0.5 rounded-full text-xs font-bold leading-none tab-num"
+                  className="px-1.5 py-0.5 rounded-md text-xs font-bold leading-none tab-num"
                   style={{
                     background: "var(--spark-lime)",
                     color: "var(--spark-on-accent)",

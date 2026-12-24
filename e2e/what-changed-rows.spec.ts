@@ -49,7 +49,7 @@ for (const width of [390, 768, 1024, 1440]) {
     const rows = page.getByTestId("what-changed-driver-chip");
     await expect(rows).toHaveCount(3, { timeout: 20_000 });
     const title = page.getByRole("button", { name: /What changed/ });
-    if (width < 640) await title.click();
+    if (width <= 768) await title.click();
     for (const name of ["Whole Foods Market", "Sprouts Farmers Market", "TX"]) {
       const label = rows.getByText(name, { exact: true });
       await expect(label).toBeVisible();

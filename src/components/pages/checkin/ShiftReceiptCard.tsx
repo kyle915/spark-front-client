@@ -26,9 +26,9 @@ export const ShiftReceiptCard: React.FC<{
       style={{
         marginTop: 14,
         padding: "14px 16px",
-        borderRadius: 16,
-        background: "#fafaf9",
-        border: "1px solid #e7e5e4",
+        borderRadius: "var(--spark-radius-control)",
+        background: "#f8f9f9",
+        border: "1px solid #e1e5e6",
         textAlign: "left",
       }}
     >
@@ -39,7 +39,7 @@ export const ShiftReceiptCard: React.FC<{
           justifyContent: "space-between",
           gap: 8,
           paddingBottom: 10,
-          borderBottom: "1px dashed #d6d3d1",
+          borderBottom: "1px dashed #d5d9da",
         }}
       >
         <span
@@ -47,9 +47,7 @@ export const ShiftReceiptCard: React.FC<{
           style={{
             fontSize: 12.5,
             fontWeight: 700,
-            letterSpacing: "0.14em",
-            textTransform: "uppercase",
-            color: "#57534e",
+            color: "#5b6469",
           }}
         >
           Shift Receipt
@@ -59,7 +57,7 @@ export const ShiftReceiptCard: React.FC<{
             fontSize: 12,
             fontWeight: 600,
             padding: "2px 8px",
-            borderRadius: 999,
+            borderRadius: "var(--spark-radius-control)",
             background: metrics.statusBadge.includes("Offline")
               ? "#fef3c7"
               : "#ecfdf5",
@@ -85,7 +83,7 @@ export const ShiftReceiptCard: React.FC<{
             <div
               style={{
                 fontSize: 12.5,
-                color: "#78716c",
+                color: "#5b6469",
                 fontWeight: 500,
               }}
             >
@@ -96,7 +94,7 @@ export const ShiftReceiptCard: React.FC<{
               style={{
                 fontSize: 19,
                 fontWeight: 800,
-                color: c.value === "No punch" ? "#b45309" : "#1c1917",
+                color: c.value === "No punch" ? "#b45309" : "#171a1c",
                 letterSpacing: "-0.02em",
                 marginTop: 2,
               }}
@@ -111,15 +109,15 @@ export const ShiftReceiptCard: React.FC<{
         <div
           style={{
             paddingTop: 10,
-            borderTop: "1px dashed #d6d3d1",
+            borderTop: "1px dashed #d5d9da",
             fontSize: 12.5,
-            color: "#57534e",
+            color: "#5b6469",
             lineHeight: 1.45,
           }}
         >
           {dateAndPlace ? <div>{dateAndPlace}</div> : null}
           {punchLine ? (
-            <div className="tab-num" style={{ color: "#78716c", marginTop: 2 }}>
+            <div className="tab-num" style={{ color: "#5b6469", marginTop: 2 }}>
               {punchLine}
             </div>
           ) : null}

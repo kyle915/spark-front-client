@@ -52,7 +52,7 @@ export const WeekSheet: React.FC<{ week: WeekSheetData; onClose: () => void }> =
           {week.facts.map((fact) => (
             <div
               key={fact.label}
-              className="rounded-[14px] p-3.5"
+              className="rounded-md p-3.5"
               style={{ border: "1px solid var(--spark-border)" }}
             >
               <div className="text-xs font-medium" style={META}>

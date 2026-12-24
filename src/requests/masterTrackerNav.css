@@ -96,8 +96,8 @@ tr.spark-row-focused > td:first-child {
   background: var(--spark-surface);
   color: var(--spark-text);
   box-shadow:
-    0 20px 44px -12px rgba(20, 22, 15, 0.24),
-    0 4px 12px -2px rgba(20, 22, 15, 0.1);
+    0 20px 44px -12px rgba(23, 26, 28, 0.24),
+    0 4px 12px -2px rgba(23, 26, 28, 0.1);
   padding: 0.9rem;
 }
 
@@ -126,7 +126,7 @@ tr.spark-row-focused > td:first-child {
   justify-content: space-between;
   gap: 0.5rem 0.9rem;
   padding: 0.5rem 0.85rem;
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
   border: 1px solid var(--spark-hairline, var(--spark-border));
   background: var(--spark-surface);
   color: var(--spark-text-secondary);
@@ -156,7 +156,7 @@ tr.spark-row-focused > td:first-child {
   gap: 0.35rem;
   padding: 0.22rem 0.55rem;
   min-height: 26px;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-border);
   background: transparent;
   color: var(--spark-text-secondary);
@@ -205,7 +205,7 @@ tr.spark-row-focused > td:first-child {
   gap: 0.38rem;
   padding: 0.28rem 0.68rem;
   min-height: 28px;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-border);
   background: var(--spark-surface-2, transparent);
   color: var(--spark-text);

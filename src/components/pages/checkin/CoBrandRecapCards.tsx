@@ -7,7 +7,7 @@ const pill = (on: boolean, accent: string): CSSProperties => {
   const bg = safeButtonAccent(accent);
   return {
     padding: "10px 16px",
-    borderRadius: 999,
+    borderRadius: "var(--spark-radius-control)",
     border: `1.5px solid ${on ? bg : "rgba(0,0,0,0.15)"}`,
     background: on ? bg : "transparent",
     color: on ? inkOnAccent(bg) : "inherit",
@@ -34,7 +34,7 @@ export function CoBrandToggleCard({
   return (
     <div style={cardStyle}>
       <h2 style={headingStyle}>Multi-brand activation?</h2>
-      <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "4px 0 10px" }}>
+      <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, margin: "4px 0 10px" }}>
         {`Did you also sample another brand alongside ${hostName}? Each brand gets its own results so their numbers stay separate.`}
       </p>
       <div style={{ display: "flex", gap: 8 }}>
@@ -98,7 +98,7 @@ export function CoBrandSections({
               {brand.name} · {section.name}
             </h2>
             {section.fields.some((f) => isSignatureType(f.type)) ? (
-              <p style={{ margin: "6px 0 0", fontSize: 13, lineHeight: 1.45, color: "#44403c" }}>
+              <p style={{ margin: "6px 0 0", fontSize: 13, lineHeight: 1.45, color: "#434a4e" }}>
                 The store clerk types a first name and last initial, then signs.
               </p>
             ) : null}

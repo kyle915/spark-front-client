@@ -53,7 +53,7 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.28rem 0.68rem;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -68,7 +68,7 @@
   justify-content: center;
   gap: 0.4rem;
   padding: 0.55rem 1.05rem;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   border: none;
   background: var(--spark-lime);
   color: var(--spark-on-accent);
@@ -96,7 +96,7 @@
   justify-content: center;
   gap: 0.4rem;
   padding: 0.5rem 0.9rem;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-border);
   background: var(--spark-surface);
   color: var(--spark-text-secondary);
@@ -127,7 +127,7 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.38rem 0.8rem;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-border);
   background: var(--spark-surface);
   color: var(--spark-text-secondary);

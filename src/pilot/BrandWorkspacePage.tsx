@@ -14,7 +14,7 @@ import {
   providerSubmitUrl,
   workspaceSharePublicUrl,
 } from "@/utils/publicHosts";
-import { workspaceRoleLabel } from "./pilotHelpers";
+import { planBadgeMeta, workspaceRoleLabel } from "./pilotHelpers";
 
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 import { PilotQueriesWorkspaceOverviewQuery } from "@/api/queries/PilotQueriesWorkspaceOverviewQuery";
@@ -84,19 +84,19 @@ const ActivityComplianceFeed: React.FC = () => {
   return (
     <section
       className="spark-card p-5 space-y-3"
-      aria-label="Audit and compliance activity feed"
+      aria-label="Activity"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="display text-base font-bold m-0">
-            Audit &amp; Compliance Feed
+            Activity
           </h2>
           <p className="text-xs m-0 mt-0.5" style={META}>
-            Filterable request &amp; program event log (up to 200 recent entries).
+            The latest 200 changes to requests and programs.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter activity kind">
+          <div className="pill-group flex-wrap" role="group" aria-label="Filter activity kind">
             {ACTIVITY_LOG_KIND_OPTIONS.map((opt) => {
               const active = kindFilter === opt.key;
               return (
@@ -104,7 +104,8 @@ const ActivityComplianceFeed: React.FC = () => {
                   key={opt.key || "all"}
                   type="button"
                   onClick={() => setKindFilter(opt.key)}
-                  className={`chip chip-sm cursor-pointer ${active ? "chip-lime" : "chip-muted"}`}
+                  aria-pressed={active}
+                  className={`pill-btn ${active ? "on" : ""}`}
                 >
                   {opt.label}
                 </button>
@@ -213,10 +214,10 @@ function normalizeServerSharedLinks(payload: unknown): MintedWorkspaceSharedLink
       label:
         labelRaw ||
         (resourceType === "buyer_report"
-          ? "Weekly Buyer Store Report"
+          ? "Weekly buyer store report"
           : visitUuid
             ? `Visit Recap · ${visitUuid.slice(0, 8)}`
-            : "Canonical Visit Recap"),
+            : "Visit recap"),
       createdAt: String(item.createdAt ?? item.created_at ?? new Date().toISOString()),
       revoked,
     });
@@ -611,8 +612,8 @@ const WorkspaceBody: React.FC<{
   return (
     <div className="space-y-6 w-full">
       <SparkPageHeader
-        eyebrow={`Brand-Owned Workspace · ${ws.mode} (${ws.planTier})`}
-        title={`${ws.tenantName} Workspace & Agencies`}
+        eyebrow={`Plan: ${planBadgeMeta(ws.planTier).label}`}
+        title={`${ws.tenantName} workspace and agencies`}
         support={
           <>
             Signed in as{" "}
@@ -711,7 +712,7 @@ const WorkspaceBody: React.FC<{
                 ? sharedLinksSource === "server"
                   ? `${sharedLinks.length} synced from server`
                   : `${sharedLinks.length} minted in browser`
-                : "Revocable read-only"}
+                : "Read-only"}
             </p>
           </div>
         </div>
@@ -774,11 +775,11 @@ const WorkspaceBody: React.FC<{
                   if (r.registerProviderOrganization.ok) {
                     setProvName("");
                     setProvEmail("");
-                    setFeedback("Registered field provider organization.");
+                    setFeedback("Agency added.");
                     bump();
                   } else {
                     setFeedback(
-                      r.registerProviderOrganization.error ?? "Failed to register agency.",
+                      r.registerProviderOrganization.error ?? "Could not add the agency.",
                     );
                   }
                 },
@@ -786,10 +787,10 @@ const WorkspaceBody: React.FC<{
             }}
           >
             <h2 className="display text-base font-bold">
-              Register Field Agency / Provider
+              Add an agency
             </h2>
             <p className="text-xs" style={META}>
-              Outside providers only ever see programs and visits explicitly assigned to them.
+              An agency sees only the programs and visits you assign to it.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
@@ -812,7 +813,7 @@ const WorkspaceBody: React.FC<{
               disabled={registering}
               className="spark-btn-primary !px-4 !py-2 !text-xs"
             >
-              + Add Provider
+              + Add agency
             </button>
           </form>
           )}
@@ -835,11 +836,11 @@ const WorkspaceBody: React.FC<{
                 onCompleted: (r) => {
                   if (r.inviteWorkspaceMember.ok) {
                     setInvEmail("");
-                    setFeedback("Workspace member invited / updated.");
+                    setFeedback("Invite sent.");
                     bump();
                   } else {
                     setFeedback(
-                      r.inviteWorkspaceMember.error ?? "Failed to invite member.",
+                      r.inviteWorkspaceMember.error ?? "Could not send the invite.",
                     );
                   }
                 },
@@ -847,7 +848,7 @@ const WorkspaceBody: React.FC<{
             }}
           >
             <h2 className="display text-base font-bold">
-              Invite Teammate or Agency User
+              Invite a teammate or agency user
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
@@ -918,7 +919,7 @@ const WorkspaceBody: React.FC<{
               disabled={inviting}
               className="spark-btn-primary !px-4 !py-2 !text-xs"
             >
-              Send Workspace Invite
+              Send invite
             </button>
           </form>
           )}
@@ -930,7 +931,7 @@ const WorkspaceBody: React.FC<{
       <section className="spark-card p-5 space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="display text-lg font-bold">
-            Field Providers & Combined-Reporting Inclusion
+            Agencies, and whether their results count in reports
           </h2>
           <span className="text-xs mono" style={META}>
             {ws.providers.length} provider{ws.providers.length === 1 ? "" : "s"}
@@ -938,7 +939,7 @@ const WorkspaceBody: React.FC<{
         </div>
         {ws.providers.length === 0 ? (
           <p className="text-xs" style={META}>
-            No outside field providers registered yet.
+            No agencies yet.
           </p>
         ) : (
           <>
@@ -1004,15 +1005,15 @@ const WorkspaceBody: React.FC<{
                       />
                       <span>
                         {p.includeInCombinedReporting
-                          ? "Included in rollups & insights"
-                          : "Excluded from combined rollups"}
+                          ? "Counted in reports"
+                          : "Not counted in reports"}
                       </span>
                     </label>
                   ) : (
                     <span>
                       {p.includeInCombinedReporting
-                        ? "Included in combined reporting"
-                        : "Excluded from combined rollups"}
+                        ? "Counted in reports"
+                        : "Not counted in reports"}
                     </span>
                   )}
                 </div>
@@ -1026,7 +1027,7 @@ const WorkspaceBody: React.FC<{
                 <tr style={META}>
                   <th className="py-2 pr-3">Provider</th>
                   <th className="py-2 pr-3">Contact</th>
-                  <th className="py-2 pr-3">Combined Reporting</th>
+                  <th className="py-2 pr-3">Counted in reports</th>
                   {ws.isBrandAdmin && <th className="py-2 text-right">Actions</th>}
                 </tr>
               </thead>
@@ -1059,8 +1060,8 @@ const WorkspaceBody: React.FC<{
                           />
                           <span>
                             {p.includeInCombinedReporting
-                              ? "Included in rollups & insights"
-                              : "Excluded from combined rollups"}
+                              ? "Counted in reports"
+                              : "Not counted in reports"}
                           </span>
                         </label>
                       ) : (
@@ -1103,10 +1104,10 @@ const WorkspaceBody: React.FC<{
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="display text-lg font-bold">
-              Assigned Programs, Visits & Mobile Field Links
+              Assigned programs and visits
             </h2>
             <p className="text-xs" style={META}>
-              Each assignment mints a scoped mobile submission link on client.igniteproductions.co.
+              Each assignment gets its own link, for that work only, to fill in on a phone.
             </p>
           </div>
         </div>
@@ -1135,7 +1136,7 @@ const WorkspaceBody: React.FC<{
                     bump();
                   } else {
                     setFeedback(
-                      r.assignProviderWork.error ?? "Failed to create assignment.",
+                      r.assignProviderWork.error ?? "Could not create the assignment.",
                     );
                   }
                 },
@@ -1184,7 +1185,7 @@ const WorkspaceBody: React.FC<{
               disabled={assigning}
               className="spark-btn-primary !px-3 !py-2 !text-xs"
             >
-              + Assign Program
+              + Assign program
             </button>
           </form>
         )}
@@ -1319,7 +1320,7 @@ const WorkspaceBody: React.FC<{
                 <th className="py-2 pr-3">Agency</th>
                 <th className="py-2 pr-3">Scope</th>
                 <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3">Mobile Field Link</th>
+                <th className="py-2 pr-3">Link for a phone</th>
                 <th className="py-2 text-right">Response</th>
               </tr>
             </thead>
@@ -1416,7 +1417,7 @@ const WorkspaceBody: React.FC<{
       {showTeamSection && ws.canViewConsolidated && (
         <section className="spark-card p-5 space-y-3">
           <h2 className="display text-lg font-bold">
-            Workspace Members & Designated Approvers
+            Members and who can approve
           </h2>
           <div
             data-testid="brand-workspace-members-mobile-cards"
@@ -1505,7 +1506,7 @@ const WorkspaceBody: React.FC<{
                 <tr style={META}>
                   <th className="py-2 pr-3">Person</th>
                   <th className="py-2 pr-3">Role</th>
-                  <th className="py-2 pr-3">Approver Rights</th>
+                  <th className="py-2 pr-3">Can approve</th>
                   <th className="py-2 pr-3">Status</th>
                   {ws.isBrandAdmin && <th className="py-2 text-right">Revoke</th>}
                 </tr>
@@ -1565,12 +1566,12 @@ const WorkspaceBody: React.FC<{
         </section>
       )}
 
-      {/* Pending Workspace Invitations */}
+      {/* Open invites */}
       {showTeamSection && ws.isBrandAdmin && ws.invitations.length > 0 && (
         <section className="spark-card p-5 space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="display text-lg font-bold">
-              Pending Workspace Invitations
+              Open invites
             </h2>
             <span className="text-xs mono tab-num" style={META}>
               {ws.invitations.length} pending
@@ -1696,10 +1697,10 @@ const WorkspaceBody: React.FC<{
             <div>
               <h2 className="display text-lg font-bold flex items-center gap-2">
                 <Link2 size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>Shared Workspace Links</span>
+                <span>Shared links</span>
               </h2>
               <p className="text-xs mt-0.5" style={META}>
-                Mint revocable read-only links on client.igniteproductions.co (/workspace-share/:token) for buyers or leadership.
+                Read-only links for buyers or leadership. You can take each one back at any time.
               </p>
             </div>
             <span className="text-xs mono tab-num" style={META}>
@@ -1726,7 +1727,7 @@ const WorkspaceBody: React.FC<{
                     setFeedback(
                       out?.error ||
                         errors?.[0]?.message ||
-                        "Could not mint shared workspace link.",
+                        "Could not create the shared link.",
                     );
                     return;
                   }
@@ -1739,12 +1740,12 @@ const WorkspaceBody: React.FC<{
                     visitUuid: visitArg,
                     label:
                       shareResourceType === "buyer_report"
-                        ? "Weekly Buyer Store Report"
+                        ? "Weekly buyer store report"
                         : visitMatch
                           ? `Visit Recap · ${visitMatch.label}`
                           : visitArg
                             ? `Visit Recap · ${visitArg.slice(0, 8)}`
-                            : "Canonical Visit Recap",
+                            : "Visit recap",
                     createdAt: new Date().toISOString(),
                     revoked: false,
                   };
@@ -1759,13 +1760,13 @@ const WorkspaceBody: React.FC<{
                   setShareVisitUuid("");
                   void copyLink(shareUrl, `share:${newToken}`);
                   setFeedback(
-                    `Minted shared link (${shareUrl}) and copied to clipboard.`,
+                    `Shared link created and copied: ${shareUrl}`,
                   );
                   bump();
                 },
                 onError: (err) => {
                   setFeedback(
-                    err.message || "Could not mint shared workspace link.",
+                    err.message || "Could not create the shared link.",
                   );
                 },
               });
@@ -1826,7 +1827,7 @@ const WorkspaceBody: React.FC<{
               disabled={creatingSharedLink}
               className="spark-btn-primary !px-3.5 !py-2 !text-xs cursor-pointer disabled:opacity-50"
             >
-              {creatingSharedLink ? "Minting…" : "+ Mint Shared Link"}
+              {creatingSharedLink ? "Creating…" : "+ Create shared link"}
             </button>
           </form>
 
@@ -2061,7 +2062,7 @@ const WorkspaceBody: React.FC<{
             </>
           ) : (
             <p className="text-xs m-0" style={META}>
-              No shared workspace links minted from this browser yet. Mint one above to share a read-only link.
+              No shared links from this browser yet. Create one above.
             </p>
           )}
 
@@ -2093,7 +2094,7 @@ const WorkspaceBody: React.FC<{
                 className="spark-btn-ghost !px-3 !py-1.5 !text-xs font-semibold cursor-pointer disabled:opacity-50"
                 style={DANGER_GHOST_STYLE}
               >
-                Revoke token
+                Take back link
               </button>
             </form>
           )}
@@ -2104,7 +2105,7 @@ const WorkspaceBody: React.FC<{
       {sectionFilter === "all" && ws.auditLogs.length > 0 && (
         <section className="spark-card p-5 space-y-3">
           <h2 className="display text-base font-bold">
-            Workspace Security & Permission Audit Trail
+            Changes to access
           </h2>
           <ul className="space-y-2 text-xs m-0 p-0 list-none">
             {ws.auditLogs.slice(0, 15).map((log) => (

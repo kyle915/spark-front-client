@@ -96,7 +96,7 @@ export const ExportMenu: React.FC<{
           if (!open) onOpen();
           setOpen(!open);
         }}
-        className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[8px] cursor-pointer transition hover:bg-spark-surface-2 bg-spark-surface text-spark-text border border-spark-border whitespace-nowrap max-sm:min-h-[44px]"
+        className="spark-btn-ghost whitespace-nowrap max-sm:min-h-[44px]"
       >
         <Download {...ICON} />
         <span>Export</span>
@@ -106,7 +106,7 @@ export const ExportMenu: React.FC<{
         <div
           role="menu"
           aria-label="Export options"
-          className="absolute right-0 mt-1.5 w-56 rounded-[8px] py-1 shadow-lg z-30 bg-spark-surface border border-spark-border"
+          className="absolute right-0 mt-1.5 w-56 rounded-md py-1 shadow-lg z-30 bg-spark-surface border border-spark-border"
         >
           {ready ? null : (
             <p className="m-0 px-3 py-2 text-xs text-spark-meta">

@@ -12,7 +12,7 @@ const ThemeToggle = ({ value, onChange }: Props) => {
 
   return (
     <div
-      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full"
+      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md"
       style={{
         background: "var(--spark-surface-2)",
         border: "1px solid var(--spark-border)",

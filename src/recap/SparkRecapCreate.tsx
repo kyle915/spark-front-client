@@ -1333,7 +1333,7 @@ export default function SparkRecapCreate() {
       data-testid="recap-create-draft-indicator"
       role="status"
       aria-live="polite"
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-spark-meta border border-spark-border bg-spark-surface-2"
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-spark-meta border border-spark-border bg-spark-surface-2"
     >
       <Check size={12} strokeWidth={2} aria-hidden />
       {draftRestored ? "Draft restored" : "Draft saved"}
@@ -1347,7 +1347,6 @@ export default function SparkRecapCreate() {
       noValidate
     >
       <SparkPageHeader
-        eyebrow="New recap"
         title="Tell us how it went"
         support={
           isAdmin
@@ -1381,7 +1380,7 @@ export default function SparkRecapCreate() {
             <button
               type="button"
               onClick={() => setSelectedEvent(null)}
-              className="text-xs font-medium px-3 py-1.5 rounded-full text-spark-secondary"
+              className="text-xs font-medium px-3 py-1.5 rounded-md text-spark-secondary"
               style={{
                 background: "rgba(var(--spark-ink-rgb),0.05)",
                 border: "1px solid var(--spark-border)",
@@ -1845,7 +1844,7 @@ export default function SparkRecapCreate() {
 
       {/* Photos + receipts. We show a per-file chip list with a Remove
           button so the admin can see exactly which photos are queued
-          before submit — earlier UI only showed an "N PHOTOS READY"
+          before submit — earlier UI only showed an "N photos ready"
           counter which made it impossible to tell whether a multi-file
           pick actually landed or only the last one stuck. */}
       <div ref={filesCardRef}>
@@ -1855,7 +1854,7 @@ export default function SparkRecapCreate() {
             value={uploadCategory}
             onChange={(e) => setUploadCategory(e.target.value)}
             title="Section for new uploads"
-            className="spark-input text-sm rounded-full px-3 py-2"
+            className="spark-input text-sm rounded-md px-3 py-2"
           >
             {fileCategoryOptions.map((opt) => (
               <option key={opt.id} value={opt.name}>
@@ -1950,7 +1949,7 @@ export default function SparkRecapCreate() {
                   </span>
                   {isMultiReceipt && (
                     <span
-                      className="text-xs px-2 py-0.5 rounded-full shrink-0 font-semibold"
+                      className="text-xs px-2 py-0.5 rounded-md shrink-0 font-semibold"
                       style={{
                         background: "var(--spark-danger)",
                         color: "#ffffff",
@@ -1963,7 +1962,7 @@ export default function SparkRecapCreate() {
                 <button
                   type="button"
                   onClick={() => removePendingFile(item.id)}
-                  className="text-xs font-medium px-2.5 py-1 rounded-full shrink-0"
+                  className="text-xs font-medium px-2.5 py-1 rounded-md shrink-0"
                   style={{
                     background: isMultiReceipt
                       ? "var(--spark-danger)"
@@ -2335,7 +2334,6 @@ const CustomTemplateFields: React.FC<{
                       className={inputCls}
                       style={{
                         maxWidth: 88,
-                        textTransform: "uppercase",
                         ...(error ? { borderColor: "var(--spark-danger-border)" } : {}),
                       }}
                     />

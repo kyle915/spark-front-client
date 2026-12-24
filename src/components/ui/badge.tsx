@@ -13,7 +13,7 @@ export default function Badge({
   className = "",
 }: BadgeProps) {
   const baseStyles =
-    "px-3 py-1 text-xs font-semibold rounded-full border inline-flex items-center justify-center";
+    "px-3 py-1 text-xs font-semibold rounded-md border inline-flex items-center justify-center";
 
   const variants = {
     success:

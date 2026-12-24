@@ -204,7 +204,7 @@ const SlaHours: React.FC<{ since: string }> = ({ since }) => {
   const label = hours < 24 ? `${Math.max(1, Math.round(hours))}h since event` : `${Math.round(days)}d since event`;
   const color = days > 9 ? "var(--spark-orange)" : hours > 3 ? "var(--spark-warn-ink, #f5c042)" : "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))";
   return (
-    <p className="mono text-xs mt-1" style={{ letterSpacing: "0.06em", color }} title="Time since the activation — 3h is the sell, not 9 days.">
+    <p className="mono text-xs mt-1" style={{ color }} title="Time since the activation — 3h is the sell, not 9 days.">
       {label}
     </p>
   );
@@ -513,7 +513,7 @@ export const RecapCard: React.FC<{
         border: selected
           ? "1px solid var(--spark-text)"
           : "1px solid rgba(255,255,255,0.28)",
-        borderRadius: 6,
+        borderRadius: "var(--spark-radius-control)",
         padding: "4px 5px",
       }}
       title={selected ? "Deselect recap" : "Select recap"}
@@ -571,20 +571,18 @@ export const RecapCard: React.FC<{
             recap.heroImage
               ? {
                   fontSize: 12,
-                  letterSpacing: "0.03em",
                   color: "rgba(255,255,255,0.95)",
                   background: "rgba(0,0,0,0.62)",
                   padding: "2px 6px",
-                  borderRadius: 6,
+                  borderRadius: "var(--spark-radius-control)",
                 }
               : {
                   fontSize: 12,
-                  letterSpacing: "0.03em",
                   color: "var(--spark-text-meta)",
                   background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
                   padding: "2px 6px",
-                  borderRadius: 6,
+                  borderRadius: "var(--spark-radius-control)",
                 }
           }
         >
@@ -635,7 +633,6 @@ export const RecapCard: React.FC<{
         <span
           className="mono text-xs tab-num shrink-0 pt-0.5"
           style={{
-            letterSpacing: "0.04em",
             color: "var(--spark-text-meta)",
           }}
         >
@@ -655,7 +652,7 @@ export const RecapCard: React.FC<{
               className="shrink-0 opacity-75"
               aria-hidden
             />
-            <span className="mono text-xs uppercase tracking-[0.06em] opacity-75">
+            <span className="mono text-xs opacity-75">
               {dateKindLabel}
             </span>
             <span aria-hidden className="opacity-50">
@@ -666,7 +663,7 @@ export const RecapCard: React.FC<{
         ) : null}
         <span
           data-testid="recap-channel-badge"
-          className="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-xs font-medium leading-tight shrink-0 whitespace-nowrap"
+          className="inline-flex items-center px-1.5 py-[1px] rounded-md text-xs font-medium leading-tight shrink-0 whitespace-nowrap"
           style={recapChannelBadgeStyle(channelBadge.tone)}
         >
           {channelBadge.label}
@@ -764,7 +761,7 @@ export const RecapCard: React.FC<{
             <div className="mt-1 flex items-center gap-1 flex-wrap">
               <span
                 data-testid="recap-merch-signal-pill"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium"
                 title={merchandisingSignals.map((s) => humanizeSnakeKeys(s.label)).join(" · ")}
                 style={{
                   background: "var(--spark-warn-bg, rgba(217, 119, 6, 0.12))",
@@ -2650,7 +2647,7 @@ export default function SparkRecapsList() {
           support={
             isClient
               ? "Every approved recap from your program — photos, numbers and notes."
-              : "Scan, flag-check, approve. Advisory badges never auto-approve."
+              : "Read each recap, then approve it. A flag is only a hint."
           }
           action={
             !isClient ? (
@@ -2703,7 +2700,7 @@ export default function SparkRecapsList() {
                 }
               }}
               placeholder="Search venue, retailer, R-ID…"
-              className="rounded-[8px] text-sm w-full pr-7"
+              className="rounded-md text-sm w-full pr-7"
               style={filterStyle}
             />
             {!searchInput ? (
@@ -2777,13 +2774,13 @@ export default function SparkRecapsList() {
               aria-pressed={unlistedSkusOnly}
               onClick={() => setUnlistedSkusOnly((prev) => !prev)}
               title="Surface recaps carrying out-of-template SKU selections across the active tab"
-              className="hidden sm:inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
+              className="hidden sm:inline-flex items-center rounded-md px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
               style={
                 unlistedSkusOnly
                   ? {
                       ...ghostBtn,
                       borderColor: "var(--spark-orange)",
-                      color: "var(--spark-orange)",
+                      color: "var(--spark-flag-ink)",
                       background: "rgba(239, 90, 42, 0.1)",
                     }
                   : unlistedSkuCount > 0
@@ -2823,7 +2820,7 @@ export default function SparkRecapsList() {
                     )
                   }
                   title="Filter to zero-flag Clean recaps ready for fast approval"
-                  className="hidden sm:inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
+                  className="hidden sm:inline-flex items-center rounded-md px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
                   style={
                     triageFilter === "clean"
                       ? {
@@ -2847,7 +2844,7 @@ export default function SparkRecapsList() {
                       )
                     }
                     title="Filter to recaps with review flags requiring ops inspection"
-                    className="hidden sm:inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
+                    className="hidden sm:inline-flex items-center rounded-md px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
                     style={
                       triageFilter === "needs_eyes"
                         ? {
@@ -2873,7 +2870,7 @@ export default function SparkRecapsList() {
                     }
                     onClick={approveCleanShown}
                     title="Approve the Clean recaps in this list. Needs Eyes recaps stay in review."
-                    className="inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 whitespace-nowrap cursor-pointer transition hover:bg-[var(--spark-surface-2)] disabled:opacity-50 tab-num"
+                    className="inline-flex items-center rounded-md px-2.5 py-1.5 text-xs font-semibold shrink-0 whitespace-nowrap cursor-pointer transition hover:bg-[var(--spark-surface-2)] disabled:opacity-50 tab-num"
                     style={{
                       ...ghostBtn,
                       borderColor: "var(--spark-ok-border)",
@@ -2895,7 +2892,7 @@ export default function SparkRecapsList() {
               <button
                 type="button"
                 onClick={() => triage.retry()}
-                className="hidden sm:inline-flex rounded-[8px] px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer"
+                className="hidden sm:inline-flex rounded-md px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer"
                 style={ghostBtn}
               >
                 Scoring unavailable · Retry
@@ -2914,7 +2911,7 @@ export default function SparkRecapsList() {
                 setMobileMoreOpen(false);
                 setTypeMenuOpen((v) => !v);
               }}
-              className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+              className="rounded-md px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
               style={
                 activationFilter !== "all"
                   ? {
@@ -2992,7 +2989,7 @@ export default function SparkRecapsList() {
                 setMobileMoreOpen(false);
                 setWindowMenuOpen((v) => !v);
               }}
-              className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+              className="rounded-md px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
               style={{
                 color: "var(--spark-text)",
                 border: windowMenuOpen
@@ -3066,9 +3063,8 @@ export default function SparkRecapsList() {
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className="mono text-xs uppercase"
+                      className="mono text-xs"
                       style={{
-                        letterSpacing: "0.1em",
                         color: "var(--spark-text-meta)",
                       }}
                     >
@@ -3131,7 +3127,7 @@ export default function SparkRecapsList() {
           <div ref={moreFiltersRef} className="relative shrink-0">
             <button
               type="button"
-              className="rounded-[8px] text-xs px-2.5 py-1.5 font-semibold cursor-pointer tab-num"
+              className="rounded-md text-xs px-2.5 py-1.5 font-semibold cursor-pointer tab-num"
               style={
                 moreFiltersOpen || activeFilterCount > 0
                   ? {
@@ -3219,7 +3215,7 @@ export default function SparkRecapsList() {
                 aria-haspopup="menu"
                 aria-expanded={sortMenuOpen}
                 aria-label="Sort recaps"
-                className="rounded-[8px] px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="rounded-md px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 style={
                   sortMenuOpen
                     ? { ...ghostBtn, borderColor: "var(--spark-text)" }
@@ -3300,7 +3296,7 @@ export default function SparkRecapsList() {
                 aria-pressed={density === "cards"}
                 aria-label="Cards view"
                 title="Cards view"
-                className={`pill-btn !py-1 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer ${
+                className={`pill-btn !text-xs inline-flex items-center gap-1 cursor-pointer ${
                   density === "cards" ? "on" : ""
                 }`}
               >
@@ -3313,7 +3309,7 @@ export default function SparkRecapsList() {
                 aria-pressed={density === "compact"}
                 aria-label="Scan view"
                 title="Scan view"
-                className={`pill-btn !py-1 !px-2 !text-xs inline-flex items-center gap-1 cursor-pointer ${
+                className={`pill-btn !text-xs inline-flex items-center gap-1 cursor-pointer ${
                   density === "compact" ? "on" : ""
                 }`}
               >
@@ -3336,7 +3332,7 @@ export default function SparkRecapsList() {
                   aria-pressed={splitInspect}
                   aria-label="Split inspect pane"
                   title="Dock Quick Inspect side-by-side while triaging"
-                  className={`pill-btn !py-1 !px-2 !text-xs hidden md:inline-flex items-center gap-1 cursor-pointer ${
+                  className={`pill-btn !text-xs hidden md:inline-flex items-center gap-1 cursor-pointer ${
                     splitInspect ? "on" : ""
                   }`}
                 >
@@ -3395,7 +3391,7 @@ export default function SparkRecapsList() {
                 onClick={() => {
                   void openNextReview();
                 }}
-                className="rounded-[8px] px-3 py-1.5 text-xs font-bold shrink-0 cursor-pointer tab-num"
+                className="rounded-md px-3 py-1.5 text-xs font-bold shrink-0 cursor-pointer tab-num"
                 style={{
                   color: "var(--spark-on-accent)",
                   background: "var(--spark-lime)",
@@ -3451,13 +3447,13 @@ export default function SparkRecapsList() {
                     aria-pressed={active}
                     disabled={empty && !active}
                     onClick={() => setTriageReasonBucket(bucket.key)}
-                    className="rounded-full px-2.5 py-1 text-xs font-semibold cursor-pointer transition tab-num disabled:opacity-40 disabled:cursor-default"
+                    className="rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition tab-num disabled:opacity-40 disabled:cursor-default"
                     style={
                       active
                         ? {
                             background: "rgba(239, 90, 42, 0.14)",
                             border: "1px solid var(--spark-orange)",
-                            color: "var(--spark-orange)",
+                            color: "var(--spark-flag-ink)",
                           }
                         : {
                             background: "var(--spark-surface)",
@@ -4061,7 +4057,6 @@ export default function SparkRecapsList() {
             <p
               className="mono text-xs"
               style={{
-                letterSpacing: "0.12em",
                 color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
               }}
             >

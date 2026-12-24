@@ -8,13 +8,19 @@ type SummaryFigures = Pick<
 const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
-/** One plain sentence built only from approved numbers. */
-export function summarySentence(s: SummaryFigures): string {
+/**
+ * One plain sentence built only from approved numbers. Right above the large
+ * "Consumers sampled" figure it leaves that one figure to the tile.
+ */
+export function summarySentence(
+  s: SummaryFigures,
+  { aboveTheTiles = false }: { aboveTheTiles?: boolean } = {},
+): string {
   if (s.totalEvents === 0) return "No approved events in these dates yet.";
   const where = s.stateCount > 0 ? ` in ${count(s.stateCount, "state", "states")}` : "";
   const parts = [
     `${count(s.totalEvents, "event", "events")}${where}`,
-    `${count(s.totalSampled, "consumer", "consumers")} sampled`,
+    ...(aboveTheTiles ? [] : [`${count(s.totalSampled, "consumer", "consumers")} sampled`]),
   ];
   if (s.sellingApplies && s.sold > 0) {
     parts.push(`${count(s.sold, "unit", "units")} sold`);

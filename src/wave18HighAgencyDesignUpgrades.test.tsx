@@ -245,7 +245,7 @@ describe("Wave 18 — High-Agency Studio Polish & Visual Audit Fixes", () => {
       expect(html).toContain('data-testid="what-changed-driver-chip"');
       expect(html).toContain("State");
       expect(html).toContain("Texas");
-      expect(html).toContain("-8,545 sampled");
+      expect(html).toContain("\u22128,545 sampled");
       expect(html).toContain("Retailer");
       expect(html).toContain("Tom Thumb");
       expect(html).toContain("+420 sampled");

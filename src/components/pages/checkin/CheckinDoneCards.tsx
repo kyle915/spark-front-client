@@ -73,7 +73,7 @@ export function TimesheetDoneCard({
     <div style={{ ...card, textAlign: "center" }}>
       <CheckinDoneCheck />
       <h2 style={{ ...h2, marginBottom: 6 }}>{TIMESHEET_DONE_TITLE}</h2>
-      <p style={{ color: "#44403c", fontSize: 14, opacity: 1 }}>
+      <p style={{ color: "#434a4e", fontSize: 14, opacity: 1 }}>
         {queuedClockOut
           ? offlineClockOutBanner(queuedClockOut.clockedOutAt)
           : TIMESHEET_DONE_BODY}
@@ -259,7 +259,7 @@ export function ShiftCompleteCard({
     <div style={{ ...card, textAlign: "center" }}>
       <CheckinDoneCheck />
       <h2 style={{ ...h2, marginBottom: 6 }}>You&apos;re all set</h2>
-      <p style={{ color: "#44403c", fontSize: 14, opacity: 1 }}>
+      <p style={{ color: "#434a4e", fontSize: 14, opacity: 1 }}>
         {photosOnly
           ? PHOTOS_ONLY_DONE_BODY
           : `Your recap is in${pending ? " and is pending your lead's confirmation" : ""}. Thanks for the great work!`}
@@ -276,7 +276,7 @@ export function ShiftCompleteCard({
           style={{
             marginTop: 14,
             padding: 14,
-            borderRadius: 14,
+            borderRadius: "var(--spark-radius-control)",
             background: "#fffbeb",
             border: "1px solid rgba(180, 83, 9, 0.35)",
             textAlign: "left",
@@ -407,7 +407,7 @@ export function ShiftCompleteCard({
                   width: "100%",
                   minHeight: 46,
                   padding: "11px 14px",
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   border: "none",
                   background: "#92400e",
                   color: "#ffffff",
@@ -453,10 +453,10 @@ export function ShiftCompleteCard({
                     background: "none",
                     border: "none",
                     padding: "6px 4px",
-                    minHeight: 40,
+                    minHeight: 44,
                     fontSize: 13,
                     fontWeight: 600,
-                    color: "#57534e",
+                    color: "#5b6469",
                     textDecoration: "underline",
                     textUnderlineOffset: 3,
                     cursor: "pointer",
@@ -470,9 +470,9 @@ export function ShiftCompleteCard({
                   style={{
                     marginTop: 6,
                     padding: 12,
-                    borderRadius: 12,
-                    background: "#fafaf9",
-                    border: "1px solid #e7e5e4",
+                    borderRadius: "var(--spark-radius-control)",
+                    background: "#f8f9f9",
+                    border: "1px solid #e1e5e6",
                   }}
                 >
                   <label
@@ -481,7 +481,7 @@ export function ShiftCompleteCard({
                       display: "block",
                       fontSize: 12.5,
                       fontWeight: 700,
-                      color: "#1c1917",
+                      color: "#171a1c",
                     }}
                   >
                     Actual store or address
@@ -585,7 +585,7 @@ export function ShiftCompleteCard({
                   marginTop: 18,
                   textAlign: "left",
                   padding: "14px 14px 4px",
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   border: "1px solid rgba(0,0,0,0.12)",
                   background: "rgba(0,0,0,0.02)",
                 }}
@@ -593,7 +593,7 @@ export function ShiftCompleteCard({
                 <p style={{ fontSize: 15, fontWeight: 700, margin: "0 0 4px" }}>
                   {SECOND_SHIFT_PROMPT}
                 </p>
-                <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 12px" }}>
+                <p style={{ color: "#434a4e", fontSize: 13, opacity: 1, margin: "0 0 12px" }}>
                   {SECOND_SHIFT_HINT}
                 </p>
                 {!ctx.recapOnly ? (
@@ -644,7 +644,7 @@ export function ShiftCompleteCard({
                     style={{
                       fontSize: 12,
                       lineHeight: 1.4,
-                      color: "#57534e",
+                      color: "#5b6469",
                       margin: "6px 2px 0",
                       textAlign: "left",
                     }}
@@ -680,9 +680,9 @@ export function ShiftCompleteCard({
                 fontSize: 14,
                 fontWeight: 600,
                 lineHeight: 1.35,
-                background: "#fafaf9",
-                border: "1px solid rgba(28, 25, 23, 0.14)",
-                color: "#44403c",
+                background: "#f8f9f9",
+                border: "1px solid rgba(23, 26, 28, 0.14)",
+                color: "#434a4e",
                 whiteSpace: "normal",
               }}
             >

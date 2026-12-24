@@ -107,7 +107,7 @@ const MessageAttachments: React.FC<{
                 style={{
                   maxWidth: 220,
                   maxHeight: 220,
-                  borderRadius: 10,
+                  borderRadius: "var(--spark-radius-control)",
                   objectFit: "cover",
                   display: "block",
                 }}
@@ -427,9 +427,9 @@ const ChatConversation: React.FC<{
         >
           <p
             className="mono text-xs"
-            style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            {thread.kind === "job" ? "JOB THREAD" : "DIRECT MESSAGE"}
+            {thread.kind === "job" ? "Job thread" : "Direct message"}
           </p>
           <h3 className="font-semibold text-base mt-0.5">
             {thread.ambassadorName}
@@ -491,7 +491,6 @@ const ChatConversation: React.FC<{
                     <p
                       className="mono text-xs"
                       style={{
-                        letterSpacing: "0.12em",
                         color: mine ? "rgba(var(--spark-bg-rgb),0.55)" : "rgba(var(--spark-ink-rgb),0.45)",
                       }}
                     >

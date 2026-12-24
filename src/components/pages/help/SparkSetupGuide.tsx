@@ -129,7 +129,7 @@ const CopyCodeBlock: React.FC<{
       </div>
       <pre
         className="p-3 text-xs leading-relaxed overflow-x-auto m-0 mono"
-        style={{ background: "#14160f", color: "#f2f3ee" }}
+        style={{ background: "#171a1c", color: "#f2f3ee" }}
       >
         <code>{code}</code>
       </pre>
@@ -196,7 +196,7 @@ const TrackCard: React.FC<{
                 ? `Mark ${track.title} as not done`
                 : `Mark ${track.title} complete`
             }
-            className="mt-1 w-6 h-6 rounded-full shrink-0 flex items-center justify-center cursor-pointer transition-colors"
+            className="mt-1 w-6 h-6 rounded-md shrink-0 flex items-center justify-center cursor-pointer transition-colors"
             style={
               isDone
                 ? {
@@ -216,7 +216,7 @@ const TrackCard: React.FC<{
 
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="mono text-xs uppercase tracking-wider" style={META}>
+              <span className="mono text-xs" style={META}>
                 {track.eyebrow}
               </span>
               <span
@@ -227,7 +227,7 @@ const TrackCard: React.FC<{
               </span>
               {liveBadge ? (
                 <span
-                  className="px-2 py-0.5 rounded-full text-xs font-semibold inline-flex items-center gap-1"
+                  className="px-2 py-0.5 rounded-md text-xs font-semibold inline-flex items-center gap-1"
                   style={OK_PILL}
                   title="Verified automatically from server workspace configuration"
                 >
@@ -356,7 +356,7 @@ const TrackCard: React.FC<{
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             <span
-              className="text-xs font-medium px-2 py-0.5 rounded-full"
+              className="text-xs font-medium px-2 py-0.5 rounded-md"
               style={{
                 background: "var(--spark-surface-2)",
                 color: "var(--spark-text-meta)",
@@ -465,7 +465,6 @@ export const SparkSetupGuide: React.FC = () => {
         ) : null}
 
         <SparkPageHeader
-          eyebrow="Workspace Playbook · Interactive Setup Guide"
           title="Set up your Spark stack"
           support="Onboarding steps and workspace setup walkthroughs."
           action={
@@ -533,19 +532,15 @@ export const SparkSetupGuide: React.FC = () => {
           </div>
 
           <div
-            className="h-2 w-full rounded-full overflow-hidden"
-            style={{ background: "var(--spark-surface-2)" }}
+            className="spark-bar"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={progress.total}
             aria-valuenow={progress.done}
           >
             <div
-              className="h-full rounded-full transition-[width]"
-              style={{
-                width: `${progress.pct}%`,
-                background: "var(--spark-ok-ink)",
-              }}
+              className="transition-[width]"
+              style={{ width: `${progress.pct}%` }}
             />
           </div>
 
@@ -555,7 +550,7 @@ export const SparkSetupGuide: React.FC = () => {
               <a
                 key={t.id}
                 href={`#${t.id}`}
-                className="px-2.5 py-1 rounded-full text-xs font-medium no-underline inline-flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-md text-xs font-medium no-underline inline-flex items-center gap-1.5"
                 style={
                   effectiveCompleted.has(t.id)
                     ? OK_PILL

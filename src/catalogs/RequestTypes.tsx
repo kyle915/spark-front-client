@@ -66,7 +66,6 @@ const RequestTypeForm = ({
       </div>
 
       <SparkPageHeader
-        eyebrow="Catalogs"
         title={isEdit ? "Edit Request Type" : "Create Request Type"}
         support={
           isEdit
@@ -187,7 +186,7 @@ export function RequestTypesPage() {
             aria-hidden="true"
           />
           <input
-            className="spark-input text-xs rounded-[8px] pl-8 pr-3 py-2 w-full"
+            className="spark-input text-xs rounded-md pl-8 pr-3 py-2 w-full"
             placeholder="Search request types…"
             value={rawQ}
             onChange={(e) => {
@@ -231,7 +230,6 @@ export const RequestTypesList = () => {
   return (
     <Layout>
       <SparkPageHeader
-        eyebrow="Catalogs"
         title="Request Types"
         support="Manage and organize activation request types for this workspace."
         className="mb-4"

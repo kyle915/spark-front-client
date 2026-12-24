@@ -171,19 +171,19 @@ const BillingEntitiesInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     >
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <p
-            className="mono text-xs"
-            style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
-          >
-            BILLING ENTITIES · {entities.length}
-          </p>
           <h2
-            className="display text-lg font-bold mt-1 flex items-center gap-2"
+            className="display text-lg font-bold flex items-center gap-2"
             style={{ letterSpacing: "-0.02em" }}
           >
             <Building size={16} aria-hidden="true" />
             <span>Client billing entities</span>
           </h2>
+          <p
+            className="mono text-xs mt-1"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Billing entities · {entities.length}
+          </p>
           <p
             className="text-xs mt-1 m-0"
             style={{ color: "var(--spark-text-meta)" }}

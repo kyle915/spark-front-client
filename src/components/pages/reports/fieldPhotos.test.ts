@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bestPhotoCaption, onePhotoPerStop } from "./fieldPhotos";
+import { recentPhotoLimit } from "@/components/pages/client-dashboard/clientProofHelpers";
+import { bestPhotoCaption, onePhotoPerStop, photoCount, reportPhoto } from "./fieldPhotos";
 
 describe("program report field photos", () => {
   it("leads with what the photo shows, then where and when", () => {
@@ -41,5 +42,41 @@ describe("program report field photos", () => {
     ]);
     expect(split.best.map((p) => p.url)).toEqual(["a", "c"]);
     expect(split.rest.map((p) => p.url)).toEqual(["b"]);
+  });
+});
+
+describe("photo cards on the dashboard", () => {
+  it("keeps the last of the twelve cards for See all when there are more photos", () => {
+    expect(recentPhotoLimit(12, 12)).toBe(12);
+    expect(recentPhotoLimit(12, 13)).toBe(11);
+    expect(recentPhotoLimit(40, 120)).toBe(11);
+    // Three demos with three photos each: three cards, then See all.
+    expect(Math.min(3, recentPhotoLimit(3, 9))).toBe(3);
+  });
+
+  it("puts the store first, then the state and the date, and what it shows apart", () => {
+    const photo = reportPhoto({
+      id: "p1",
+      url: "https://example.test/p1.jpg",
+      caption: " Sampling table ",
+      store: "Corner Market 1",
+      state: "TX",
+      eventDate: "2026-12-21",
+    });
+    expect(photo.store).toBe("Corner Market 1");
+    expect(photo.place.join(" · ")).toMatch(/^TX · .*21/);
+    expect(photo.about).toBe("Sampling table");
+    expect(photo.url).toBe("https://example.test/p1.jpg");
+  });
+
+  it("never leaves a card without words", () => {
+    const photo = reportPhoto({ id: "p", url: "u", caption: "", store: "", state: "", eventDate: "" });
+    expect(photo.store).toBe("Field activation");
+    expect(photo.about).toBe("");
+  });
+
+  it("counts one photo as one", () => {
+    expect(photoCount(1)).toBe("1 photo");
+    expect(photoCount(1200)).toBe("1,200 photos");
   });
 });

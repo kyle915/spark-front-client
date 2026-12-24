@@ -118,11 +118,10 @@ export default function ShareRecapModal({
         <p
           className="mono text-xs mb-2"
           style={{
-            letterSpacing: "0.1em",
             color: "var(--spark-text)",
           }}
         >
-          PUBLIC LINK
+          Public link
         </p>
         <div className="flex items-center gap-2">
           <input
@@ -168,11 +167,10 @@ export default function ShareRecapModal({
         <p
           className="mono text-xs mb-2"
           style={{
-            letterSpacing: "0.1em",
             color: "var(--spark-text)",
           }}
         >
-          EMAIL IT
+          Email it
         </p>
         {sentTo === null ? (
           <div className="space-y-2">
@@ -264,7 +262,7 @@ export default function ShareRecapModal({
         onOpenChange={(next) => {
           if (!next && !isSending) onClose();
         }}
-        eyebrow="SHARE RECAP"
+        eyebrow="Share recap"
         title={recapName || "Activation recap"}
       >
         {body}
@@ -286,7 +284,7 @@ export default function ShareRecapModal({
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md spark-card overflow-hidden"
-        style={{ borderRadius: 20 }}
+        style={{ borderRadius: "var(--spark-radius-control)" }}
         role="dialog"
         aria-modal="true"
         aria-label="Share recap"
@@ -296,18 +294,17 @@ export default function ShareRecapModal({
           style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.08)" }}
         >
           <div className="min-w-0">
-            <p
-              className="mono text-xs mb-1"
-              style={{
-                letterSpacing: "0.1em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              SHARE RECAP
-            </p>
             <h2 className="display text-xl font-bold truncate">
               {recapName || "Activation recap"}
             </h2>
+            <p
+              className="mono text-xs mt-1"
+              style={{
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              Share recap
+            </p>
           </div>
           <button
             type="button"

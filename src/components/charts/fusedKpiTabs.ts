@@ -7,6 +7,8 @@ export interface FusedKpiDelta {
   sublabel?: string;
   /** The change as a sentence ("Up 22% from 4,632 in the prior 30 days"), for the tooltip and screen readers. */
   explanation?: string;
+  /** The earlier value ("1,204"), printed after the badge as "from 1,204". */
+  previousText?: string;
 }
 
 export interface FusedKpiTabItem {
@@ -106,6 +108,33 @@ export function fusedKpiGridClass(count: number): string {
   if (count === 3) return "grid-cols-1 sm:grid-cols-3";
   if (count === 4) return "grid-cols-2 lg:grid-cols-4";
   return "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5";
+}
+
+/** Column count of the row under a big first tile, from the tablet width up. */
+const LEAD_GRID: Record<number, string> = {
+  2: "grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]",
+  3: "grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_repeat(2,minmax(0,1fr))]",
+  4: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))]",
+  5: "grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_repeat(4,minmax(0,1fr))]",
+};
+
+/** Whether a band this size has a layout with one big first figure. */
+export const fusedKpiHasLead = (count: number): boolean => count in LEAD_GRID;
+
+/** The grid when the first tile is the lead: its own row, then beside the others on a wide screen. */
+export const fusedKpiLeadGridClass = (count: number): string => LEAD_GRID[count] ?? "";
+
+/** Span and hairlines of each cell in `fusedKpiLeadGridClass(count)`. */
+export function fusedKpiLeadCellClass(idx: number, count: number): string {
+  if (idx === 0) {
+    return `col-span-2${count === 4 ? " sm:col-span-3" : ""} lg:col-span-1`;
+  }
+  const last = idx === count - 1;
+  // An odd one out takes the whole last row on a phone.
+  const alone = last && idx % 2 === 1;
+  const span = !alone ? "" : count === 2 ? "col-span-2 lg:col-span-1 " : "col-span-2 sm:col-span-1 ";
+  const firstInRow = idx % 2 === 0 ? " border-l" : count === 4 && idx > 1 ? " sm:border-l" : "";
+  return `${span}border-t lg:border-t-0${firstInRow} lg:border-l`;
 }
 
 /**

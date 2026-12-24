@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  arrangeQueueStages,
   buildAdminWorkQueue,
   discardableVisibleItems,
   extractBrandOptions,
@@ -12,6 +13,8 @@ import {
   queueScopeLabel,
   splitNotice,
   summarizeQueueStages,
+  type AdminWorkQueueItem,
+  type QueueStageKey,
 } from "./adminWorkQueueModel";
 import type { BoardAssignee, BoardShift } from "./todayAttention";
 import type {
@@ -508,6 +511,47 @@ describe("queue stages", () => {
     ]);
     expect(stages.find((s) => s.key === "on_shift")?.line).toBe("Did not load");
     expect(stages.find((s) => s.key === "rebooks")?.line).toBe("Clear");
+  });
+});
+
+describe("arrangeQueueStages", () => {
+  const item = (type: AdminWorkQueueItem["type"]) => ({ type }) as AdminWorkQueueItem;
+  const stage = (key: QueueStageKey, count: number | null, overdue = false) => ({
+    key,
+    label: key,
+    count,
+    overdue,
+    line: "",
+  });
+
+  it("puts work past its limit first, then follows the most urgent item of each", () => {
+    const { waiting, clear, notLoaded } = arrangeQueueStages(
+      [
+        stage("requests", 4),
+        stage("staffing", 2),
+        stage("on_shift", null),
+        stage("missing_recaps", 1),
+        stage("recap_review", 9, true),
+        stage("receipts", 0),
+        stage("rebooks", 0),
+      ],
+      [item("missing_recap"), item("approval"), item("unbooked"), item("recap_review")],
+    );
+    expect(waiting.map((s) => s.key)).toEqual([
+      "recap_review",
+      "missing_recaps",
+      "requests",
+      "staffing",
+    ]);
+    expect(clear.map((s) => s.key)).toEqual(["receipts", "rebooks"]);
+    // Nothing is known about it, so it is never on the clear line.
+    expect(notLoaded.map((s) => s.key)).toEqual(["on_shift"]);
+  });
+
+  it("keeps every stage in exactly one place", () => {
+    const stages = summarizeQueueStages([], new Set<QueueStageKey>(["staffing"]));
+    const { waiting, clear, notLoaded } = arrangeQueueStages(stages, []);
+    expect([...waiting, ...clear, ...notLoaded]).toHaveLength(stages.length);
   });
 });
 

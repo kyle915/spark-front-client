@@ -28,9 +28,9 @@ import {
   type ProgramSharePayload,
 } from "./programShare";
 
-const muted = "var(--recap-muted, #5c6154)";
-const text = "var(--recap-text, #14160f)";
-const border = "var(--recap-border, #e2e4d8)";
+const muted = "var(--recap-muted, #5b6469)";
+const text = "var(--recap-text, #171a1c)";
+const border = "var(--recap-border, #e1e5e6)";
 const PHOTO_PREVIEW_CAP = 8;
 
 type ProgramBrandMeta = {
@@ -96,7 +96,7 @@ export function ProgramProofTriptych({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
         <span
-          className="mono text-xs font-semibold uppercase tracking-[0.12em]"
+          className="mono text-xs font-semibold"
           style={{ color: muted }}
         >
           Verified field proof
@@ -438,9 +438,9 @@ const PublicProgram: React.FC = () => {
               triggerLabel={<span>Export / Share</span>}
               triggerIcon={<Download size={13} strokeWidth={1.9} aria-hidden="true" />}
               triggerStyle={{
-                background: "#14160f",
+                background: "#171a1c",
                 color: "#ffffff",
-                border: "1px solid #14160f",
+                border: "1px solid #171a1c",
               }}
               items={[
                 {
@@ -486,9 +486,6 @@ const PublicProgram: React.FC = () => {
       >
         <main className="recap-doc-body space-y-8">
           <header className="px-1 pt-1 space-y-1.5">
-            <p className="text-xs font-medium m-0" style={{ color: muted }}>
-              Live field program summary
-            </p>
             <h1
               className="editorial-serif font-medium mt-1"
               style={{
@@ -501,6 +498,9 @@ const PublicProgram: React.FC = () => {
             >
               {brandDisplayName}
             </h1>
+            <p className="text-xs font-medium m-0" style={{ color: muted }}>
+              Live field program summary
+            </p>
             {dateWindowMeta ? (
               <p
                 className="text-xs tab-num m-0"
@@ -561,7 +561,7 @@ const PublicProgram: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setLightboxIdx(0)}
-                    className="no-print print:hidden rounded-full px-3 py-1 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                    className="no-print print:hidden rounded-md px-3 py-1 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
                     style={{
                       background: "#ffffff",
                       color: text,
@@ -588,7 +588,7 @@ const PublicProgram: React.FC = () => {
                       }
                       className="group relative overflow-hidden editorial-photo-frame text-left p-0 bg-transparent cursor-pointer"
                       style={{
-                        borderRadius: 10,
+                        borderRadius: "var(--spark-radius-control)",
                         border: `1px solid ${border}`,
                       }}
                       title={p.caption || "Inspect field photo"}
@@ -608,7 +608,7 @@ const PublicProgram: React.FC = () => {
                           <span
                             className="no-print print:hidden absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
                             style={{
-                              background: "rgba(20, 22, 15, 0.62)",
+                              background: "rgba(23, 26, 28, 0.62)",
                               color: "#ffffff",
                             }}
                           >
@@ -642,7 +642,7 @@ const PublicProgram: React.FC = () => {
               style={{
                 background: "#ffffff",
                 border: `1px solid ${border}`,
-                boxShadow: "0 1px 3px rgba(20, 22, 15, 0.04)",
+                boxShadow: "0 1px 3px rgba(23, 26, 28, 0.04)",
               }}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
@@ -669,11 +669,11 @@ const PublicProgram: React.FC = () => {
                     type="button"
                     onClick={() => setSelectedMarket("")}
                     aria-pressed={!selectedMarket}
-                    className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                    className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition"
                     style={{
-                      background: !selectedMarket ? "#14160f" : "#ffffff",
-                      color: !selectedMarket ? "#f6f6f2" : text,
-                      border: `1px solid ${!selectedMarket ? "#14160f" : border}`,
+                      background: !selectedMarket ? "#171a1c" : "#ffffff",
+                      color: !selectedMarket ? "#ffffff" : text,
+                      border: `1px solid ${!selectedMarket ? "#171a1c" : border}`,
                     }}
                   >
                     All markets
@@ -690,11 +690,11 @@ const PublicProgram: React.FC = () => {
                           )
                         }
                         aria-pressed={active}
-                        className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition tab-num"
+                        className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition tab-num"
                         style={{
-                          background: active ? "#14160f" : "#ffffff",
-                          color: active ? "#f6f6f2" : text,
-                          border: `1px solid ${active ? "#14160f" : border}`,
+                          background: active ? "#171a1c" : "#ffffff",
+                          color: active ? "#ffffff" : text,
+                          border: `1px solid ${active ? "#171a1c" : border}`,
                         }}
                       >
                         {m.state} ({m.count})
@@ -742,18 +742,13 @@ const PublicProgram: React.FC = () => {
                           </span>
                         </div>
                         <div
-                          className="h-1.5 rounded-sm overflow-hidden"
-                          style={{ background: "rgba(20, 22, 15, 0.06)" }}
+                          className="spark-bar"
                           aria-hidden
                         >
                           <div
-                            className="h-full rounded-sm"
-                            style={{
-                              width: `${barPct}%`,
-                              background: isSelected
-                                ? "#3f5c12"
-                                : "rgba(20, 22, 15, 0.72)",
-                            }}
+                            style={{ width: `${barPct}%`, background: isSelected
+                                ? "#17683e"
+                                : "rgba(23, 26, 28, 0.72)" }}
                           />
                         </div>
                       </button>
@@ -769,7 +764,7 @@ const PublicProgram: React.FC = () => {
               kind="program"
               token={token}
               brandName={brandDisplayName}
-              accentHex={brandPrimary || "#14160f"}
+              accentHex={brandPrimary || "#171a1c"}
             />
           ) : null}
 

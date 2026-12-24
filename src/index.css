@@ -8,11 +8,17 @@
 @import "./styles/print.css";
 @custom-variant dark (&:where([color-scheme="dark"], [color-scheme="dark"] *, .dark, .dark *));
 
-/* One corner scale. Tailwind's larger radii line up with the Spark tokens
-   (card 12px, control 8px) so hand-rolled containers match .spark-card. */
+/* One corner for the whole product. Every Tailwind rounded-* class lands on it,
+   so a hand-made box matches .spark-card. Faces, dots and switches stay round. */
 @theme {
-  --radius-2xl: 12px;
-  --radius-3xl: 12px;
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-4xl: 4px;
 }
 
 @theme inline {
@@ -28,45 +34,46 @@
   --color-spark-accent-lime: var(--spark-accent-lime);
   --color-spark-ivory: var(--spark-ivory);
   --color-spark-orange: var(--spark-orange);
+  --color-spark-better: var(--spark-better);
 }
 
 /* Spark v2 fonts are self-hosted via index.html → /fonts/fonts.css */
 
 /* ========================================================================
- * Spark v2 theme (new build default)
+ * Spark v2 theme
  * ----------------------------------------------------------------------
- * Off-white accent (#f2f3ee) on neutral near-black (#0A0B0D). Orange
- * (#ef5a2a) is the only chromatic brand mark and the warning color.
- * Quiet ops console — no highlighter lime.
+ * A white page (or slate, in dark mode), one ink, hairlines instead of cards,
+ * one corner and one typeface. Orange means someone has to act. DESIGN.md has
+ * the whole system; the values live in the token blocks below.
  * ====================================================================== */
 @plugin "daisyui/theme" {
   name: "spark-v2";
   default: true;
   prefersdark: true;
   color-scheme: "dark";
-  --color-base-100: #141416;
-  --color-base-200: #0A0B0D;
-  --color-base-300: #1c1c1f;
+  --color-base-100: #181c1e;
+  --color-base-200: #111415;
+  --color-base-300: #202527;
   --color-base-content: rgba(255, 255, 255, 0.92);
   --color-primary: #f2f3ee;
-  --color-primary-content: #0A0B0D;
+  --color-primary-content: #111415;
   --color-secondary: rgba(255, 255, 255, 0.08);
   --color-secondary-content: rgba(255, 255, 255, 0.92);
   --color-accent: #f2f3ee;
-  --color-accent-content: #0A0B0D;
-  --color-neutral: #1c1c1f;
+  --color-accent-content: #111415;
+  --color-neutral: #202527;
   --color-neutral-content: rgba(255, 255, 255, 0.92);
   --color-info: #6dd5fa;
-  --color-info-content: #0A0B0D;
+  --color-info-content: #111415;
   --color-success: #f2f3ee;
-  --color-success-content: #0A0B0D;
+  --color-success-content: #111415;
   --color-warning: #ff8a4c;
-  --color-warning-content: #0A0B0D;
+  --color-warning-content: #111415;
   --color-error: #ff5470;
   --color-error-content: #ffffff;
-  --radius-selector: 0.5rem;
-  --radius-field: 0.75rem;
-  --radius-box: 1rem;
+  --radius-selector: 4px;
+  --radius-field: 4px;
+  --radius-box: 4px;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -115,9 +122,9 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Display headings keep Space Grotesk; UI prose/tables use Geist. */
+/* One typeface. Size and weight make the ranks, not a second face. */
 h1, h2, h3, h4, h5, h6, .display {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-display, 'Geist', 'Geist Fallback', system-ui, sans-serif);
   letter-spacing: -0.02em;
 }
 
@@ -128,7 +135,7 @@ h1, h2, h3, h4, h5, h6, .display {
 }
 
 .editorial-photo-frame {
-  box-shadow: inset 0 0 0 1px rgba(20, 22, 15, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(23, 26, 28, 0.09);
 }
 
 /* Mono for labels, mono numbers, and small tracking-widest meta text */
@@ -146,12 +153,12 @@ code, kbd, samp, pre, .mono-code {
 /* Tabular numbers for any column showing $/counts — keeps things aligned */
 .tab-num { font-variant-numeric: tabular-nums; }
 
-/* Quiet masthead eyebrow — refined tracking instead of wide-spaced mono caps. */
+/* The small line over or beside something. Sentence case, never spaced out. */
 .label-mini {
   font-family: var(--font-body, inherit);
   font-size: 12px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--spark-text-meta);
   font-weight: 500;
 }
@@ -168,7 +175,7 @@ code, kbd, samp, pre, .mono-code {
 .spark-kpi-band {
   background: var(--spark-surface);
   border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
   box-shadow: var(--spark-card-shadow);
   overflow: hidden;
 }
@@ -183,19 +190,19 @@ code, kbd, samp, pre, .mono-code {
   box-shadow: var(--spark-elev-1);
 }
 
-/* Compact 6px rounded-square status badge.
+/* A status in words, in a small rectangle.
    Pair with chip-lime / chip-orange / chip-sky / chip-muted. */
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.18rem 0.5rem;
-  border-radius: 6px;
-  font-family: inherit; /* captions use the UI typeface; mono is for numbers and code */
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-weight: 600;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--spark-radius-control);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
   border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
   background: rgba(var(--spark-ink-rgb), 0.04);
 }
@@ -206,15 +213,10 @@ code, kbd, samp, pre, .mono-code {
 .chip-gold    { color: #ffc960; background: rgba(255, 201, 96, 0.10); }
 .chip-purple  { color: #c9a4ff; background: rgba(201, 164, 255, 0.10); }
 
-/* Compact chip — smaller padding/type for dense table rows (e.g. the Master
-   Tracker status / recap cells) so status labels read as quiet tags rather
-   than loud pills. Use alongside .chip + a color variant; must follow .chip
-   so its padding/font-size win the cascade. */
+/* The same chip with less padding, for dense table rows. Use alongside .chip
+   and a color variant; must follow .chip so its padding wins. */
 .chip-sm {
-  padding: 0.08rem 0.42rem;
-  border-radius: 5px;
-  font-size: 0.6875rem;
-  letter-spacing: 0.04em;
+  padding: 0.05rem 0.42rem;
   gap: 0.28rem;
 }
 
@@ -233,25 +235,36 @@ code, kbd, samp, pre, .mono-code {
      lime token lives at --spark-accent-lime, neutral ivory at --spark-ivory. */
   --spark-ivory: #f2f3ee;
   --spark-lime: #f2f3ee;
+  /* The mark on what you have chosen: a tile, a tab, a page link. */
+  --spark-signal: var(--spark-text);
+  /* A change for the better, in words. Nothing else on a results page is green. */
+  --spark-better: #6ee7b7;
   --spark-lime-dim: #c8c9c4;
   --spark-accent-lime: #c5f546;
   --spark-accent-lime-ink: #c5f546;
   --spark-accent-lime-bg: rgba(197, 245, 70, 0.14);
   --spark-accent-lime-border: rgba(197, 245, 70, 0.34);
   --spark-orange: #ef5a2a;
+  --spark-orange-ink: #ff8157; /* orange words, also on an orange tint */
   /* White digits on alert/unread badges — keep brand --spark-orange untouched. */
   --spark-badge-alert-bg: #c2410c;
   --spark-badge-alert-ink: #ffffff;
   --spark-sky: #5fb8ef;
   --spark-purple: #a08bd9;
   --spark-gold: #ffc400;
+  /* The bar that shows how much: one height, one ink, on a pale track. */
+  --spark-bar-h: 3px;
+  --spark-bar-track: rgba(var(--spark-ink-rgb), 0.12);
+  /* The rail is the same dark slate in both modes. */
+  --spark-rail-bg: #1c2022;
+  --spark-rail-active: #343b3e;
   /* Channel tokens: every translucent "ink" (text, hairlines, washes) and
      accent tint is built from these, so a second theme only swaps them. */
   --spark-ink-rgb: 255, 255, 255;
   --spark-accent-rgb: 242, 243, 238;
   --spark-selected-bg: rgba(var(--spark-ink-rgb), 0.14);
   --spark-selected-ink: var(--spark-text);
-  --spark-bg-rgb: 10, 11, 13;
+  --spark-bg-rgb: 17, 20, 21;
   --spark-ok-rgb: 110, 231, 183;
   --spark-ok-ink: #6ee7b7;
   --spark-ok-bg: rgba(110, 231, 183, 0.14);
@@ -272,50 +285,53 @@ code, kbd, samp, pre, .mono-code {
   --spark-link: #7dd3fc;
   --spark-accent: var(--spark-lime);
   --spark-on-accent: #0a0d09;
-  --spark-bg: #0A0B0D;
-  --spark-surface: #141416;
+  --spark-bg: #111415;
+  --spark-surface: #181c1e;
   --spark-card: var(--spark-surface);
-  --spark-surface-2: #1a1a1d;
-  --spark-border: #2a2a2e;
+  --spark-surface-2: #202527;
+  --spark-border: #343b3e;
   --spark-text: #f2f3ee;
   --spark-text-secondary: rgba(255, 255, 255, 0.76);
   --spark-text-meta: rgba(242, 243, 238, 0.68);
   --spark-faint: rgba(255, 255, 255, 0.52);
-  --spark-hairline: rgba(255, 255, 255, 0.08);
-  --spark-radius-control: 8px;
-  --spark-radius-card: 12px;
-  --spark-radius-panel: 12px;
-  --spark-radius-sheet: 14px;
+  --spark-hairline: rgba(255, 255, 255, 0.1);
+  /* One corner. The four names stay because callers say what they are drawing. */
+  --spark-radius-control: 4px;
+  --spark-radius-card: 4px;
+  --spark-radius-panel: 4px;
+  --spark-radius-sheet: 4px;
+  /* Nothing on the page is raised. Only what floats over it has a shadow. */
   --spark-elev-0: none;
-  --spark-elev-1: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --spark-elev-1: none;
   --spark-elev-2: 0 18px 36px rgba(0, 0, 0, 0.35);
   --spark-elev-3: 0 24px 48px rgba(0, 0, 0, 0.4);
   --spark-selection-bg: rgba(239, 90, 42, 0.55);
   --spark-selection-fg: #f2f3ee;
   --spark-selected-row: rgba(242, 243, 238, 0.08);
   --spark-selected-row-hover: rgba(242, 243, 238, 0.12);
-  --spark-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.28);
-  --spark-toast-bg: rgba(20, 20, 22, 0.94);
+  --spark-card-shadow: none;
+  --spark-toast-bg: #202527;
   --spark-toast-ink: #f2f3ee;
   --spark-toast-ink-soft: rgba(242, 243, 238, 0.72);
   --spark-toast-warn: #ff8a5c;
-  --spark-sticky-bg: #141416;
-  --spark-sticky-hover: #1a1a1d;
-  --spark-sticky-shadow: 4px 0 12px rgba(0, 0, 0, 0.24);
+  --spark-sticky-bg: #181c1e;
+  --spark-sticky-hover: #202527;
+  --spark-sticky-shadow: 1px 0 0 var(--spark-border);
   --spark-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --spark-spring-duration: 0.35s;
   --spark-hit: 44px;
   --spark-topbar-h: 48px;
-  /* Type tokens: Space Grotesk display/KPIs + Geist UI body + Newsreader editorial serif. */
-  --font-display: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Geist for everything on screen. --font-display is the same face; it marks a
+     heading or a large figure. Newsreader is for documents a client is sent. */
   --font-body: 'Geist', 'Geist Fallback', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-body);
   --spark-font-sans: var(--font-body);
-  --spark-obsidian-elev: #131519;
+  --spark-obsidian-elev: #24292b;
   --font-editorial: 'Newsreader', 'Newsreader Fallback', Georgia, "Times New Roman", serif;
   --font-mono: 'JetBrains Mono', 'JetBrains Mono Fallback', 'SF Mono', Menlo, Consolas, monospace;
   --font-stencil: 'Bungee', 'Impact', sans-serif;
   /* Milestone 2 standalone onboarding & subscription tokens (WCAG AA+ >= 4.5:1; zero neon lime) */
-  --spark-field-bg: #0f1115;
+  --spark-field-bg: #14181a;
   --spark-accent-strong: var(--spark-lime);
   --pilot-cta-bg: var(--spark-lime);
   --pilot-cta-fg: var(--spark-on-accent);
@@ -350,18 +366,19 @@ code, kbd, samp, pre, .mono-code {
 [data-spark-mode="light"],
 [data-theme="spark-v2"][data-spark-mode="light"] {
   color-scheme: light;
-  --spark-ink-rgb: 20, 22, 15;
-  --spark-accent-rgb: 20, 22, 15;
-  --spark-bg-rgb: 246, 246, 242;
-  --spark-ok-rgb: 63, 92, 18;
-  --spark-ok-ink: #2b4c08;
-  --spark-ok-bg: rgba(63, 92, 18, 0.11);
-  --spark-ok-border: rgba(63, 92, 18, 0.28);
+  --spark-ink-rgb: 23, 26, 28;
+  --spark-accent-rgb: 23, 26, 28;
+  --spark-bg-rgb: 255, 255, 255;
+  --spark-ok-rgb: 23, 104, 62;
+  --spark-ok-ink: #17683e;
+  --spark-better: #17683e;
+  --spark-ok-bg: rgba(23, 104, 62, 0.09);
+  --spark-ok-border: rgba(23, 104, 62, 0.28);
   --spark-info-ink: #0c5888;
   --spark-info-bg: rgba(12, 88, 136, 0.1);
   --spark-warn-badge-ink: #7a5200;
   --spark-warn-badge-bg: rgba(154, 114, 0, 0.12);
-  --spark-flag-ink: #a8340f;
+  --spark-flag-ink: #ab3a0c;
   /* Amber is unreadable on white: ageing/attention text goes red. */
   --spark-warn-ink: #b3261e;
   --spark-warn-bg: rgba(180, 83, 9, 0.10);
@@ -375,39 +392,40 @@ code, kbd, samp, pre, .mono-code {
   --spark-gold: #b3261e;
   --spark-on-accent: #ffffff;
   --spark-ivory: #f2f3ee;
-  --spark-lime: #14160f;
+  --spark-lime: #171a1c;
   --spark-accent: var(--spark-lime);
-  --spark-lime-dim: #3a3d33;
+  --spark-lime-dim: #434a4e;
   --spark-accent-lime: #4d7c0f;
   --spark-accent-lime-ink: #365314;
   --spark-accent-lime-bg: rgba(77, 124, 15, 0.12);
   --spark-accent-lime-border: rgba(77, 124, 15, 0.32);
-  --spark-orange: #b3350d;
+  --spark-orange: #ab3a0c;
+  --spark-orange-ink: #a03409;
   --spark-badge-alert-bg: #c2410c;
   --spark-badge-alert-ink: #ffffff;
   --spark-sky: #0e5c94;
   --spark-purple: #6b55b5;
-  --spark-bg: #f6f6f2;
+  --spark-bg: #ffffff;
   --spark-surface: #ffffff;
   --spark-card: var(--spark-surface);
-  --spark-surface-2: #f1f1ec;
-  --spark-border: #dcddd5;
-  --spark-text: #14160f;
-  --spark-text-secondary: rgba(20, 22, 15, 0.78);
-  --spark-text-meta: rgba(20, 22, 15, 0.70);
-  --spark-faint: rgba(20, 22, 15, 0.52);
-  --spark-muted: rgba(20, 22, 15, 0.66);
-  --spark-hairline: rgba(20, 22, 15, 0.1);
+  --spark-surface-2: #f2f4f4;
+  --spark-border: #d5d9da;
+  --spark-text: #171a1c;
+  --spark-text-secondary: #434a4e;
+  --spark-text-meta: #5b6469;
+  --spark-faint: #6b7479;
+  --spark-muted: #5b6469;
+  --spark-hairline: #e3e6e7;
   --spark-elev-0: none;
-  --spark-elev-1: 0 8px 24px rgba(20, 22, 15, 0.08);
-  --spark-elev-2: 0 18px 36px rgba(20, 22, 15, 0.1);
-  --spark-elev-3: 0 24px 48px rgba(20, 22, 15, 0.12);
-  --spark-selection-bg: rgba(179, 53, 13, 0.22);
-  --spark-selection-fg: #14160f;
-  --spark-selected-row: rgba(20, 22, 15, 0.06);
-  --spark-selected-row-hover: rgba(20, 22, 15, 0.10);
-  --spark-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 1px 2px rgba(20, 22, 15, 0.04), 0 6px 20px -4px rgba(20, 22, 15, 0.05);
-  --spark-toast-bg: #14160f;
+  --spark-elev-1: none;
+  --spark-elev-2: 0 8px 24px rgba(23, 26, 28, 0.14);
+  --spark-elev-3: 0 16px 40px rgba(23, 26, 28, 0.18);
+  --spark-selection-bg: rgba(23, 26, 28, 0.18);
+  --spark-selection-fg: #171a1c;
+  --spark-selected-row: #eef1f1;
+  --spark-selected-row-hover: #e6eaea;
+  --spark-card-shadow: none;
+  --spark-toast-bg: #171a1c;
   /* The toast stays a dark slab in light mode, so its text cannot use the
      page's ink (near-black here): it was dark on dark and read as blank. */
   --spark-toast-ink: #f2f3ee;
@@ -415,25 +433,25 @@ code, kbd, samp, pre, .mono-code {
   --spark-toast-warn: #ff8a5c;
   /* Sticky table column: an opaque hover tone that matches the row, a
      lighter edge shadow, and white filter fields instead of a dark wash. */
-  --spark-sticky-bg: #f3f3ef;
-  --spark-sticky-hover: #ebebe7;
-  --spark-sticky-shadow: 4px 0 10px rgba(20, 22, 15, 0.06);
+  --spark-sticky-bg: #ffffff;
+  --spark-sticky-hover: #f2f4f4;
+  --spark-sticky-shadow: 1px 0 0 var(--spark-border);
   --spark-field-bg: #ffffff;
   --color-base-100: #ffffff;
-  --color-base-200: #f6f6f2;
-  --color-base-300: #ecece6;
-  --color-base-content: rgba(20, 22, 15, 0.92);
-  --color-primary: #14160f;
+  --color-base-200: #ffffff;
+  --color-base-300: #eef1f1;
+  --color-base-content: #171a1c;
+  --color-primary: #171a1c;
   --color-primary-content: #ffffff;
-  --color-secondary: rgba(20, 22, 15, 0.06);
-  --color-secondary-content: rgba(20, 22, 15, 0.92);
-  --color-accent: #14160f;
+  --color-secondary: #eef1f1;
+  --color-secondary-content: #171a1c;
+  --color-accent: #171a1c;
   --color-accent-content: #ffffff;
-  --color-neutral: #ecece6;
-  --color-neutral-content: rgba(20, 22, 15, 0.92);
+  --color-neutral: #eef1f1;
+  --color-neutral-content: #171a1c;
   --color-info: #1f7fc0;
   --color-info-content: #ffffff;
-  --color-success: #14160f;
+  --color-success: #171a1c;
   --color-success-content: #ffffff;
   --color-warning: #c2571a;
   --color-warning-content: #ffffff;
@@ -470,35 +488,41 @@ code, kbd, samp, pre, .mono-code {
 /* Tinted chips: the pastel dark-mode inks are unreadable on white. */
 [data-spark-mode="light"] .chip-lime,
 [data-theme="spark-v2"][data-spark-mode="light"] .chip-lime {
-  color: #1f4708;
-  background: rgba(63, 92, 18, 0.11);
-  border-color: rgba(63, 92, 18, 0.34);
+  color: var(--spark-ok-ink);
+  background: var(--spark-ok-bg);
+  border-color: var(--spark-ok-border);
 }
 [data-spark-mode="light"] .chip-gold,
 [data-theme="spark-v2"][data-spark-mode="light"] .chip-gold { color: #8a6400; background: rgba(154, 114, 0, 0.1); }
 [data-spark-mode="light"] .chip-purple,
 [data-theme="spark-v2"][data-spark-mode="light"] .chip-purple { color: #5b46a3; background: rgba(107, 85, 181, 0.1); }
 [data-spark-mode="light"] .chip-orange,
-[data-theme="spark-v2"][data-spark-mode="light"] .chip-orange { color: #b3350d; background: rgba(179, 53, 13, 0.1); }
+[data-theme="spark-v2"][data-spark-mode="light"] .chip-orange { color: var(--spark-flag-ink); background: rgba(171, 58, 12, 0.09); }
 [data-spark-mode="light"] .chip-sky,
 [data-theme="spark-v2"][data-spark-mode="light"] .chip-sky { color: #0e5c94; background: rgba(14, 92, 148, 0.11); }
-/* Muted chips: 0.55 ink on cream is ~3.9:1 — bump for WCAG AA on interactive chips. */
+/* Muted chips: 0.55 ink on white is under 4.5:1. */
 [data-spark-mode="light"] .chip-muted,
 [data-theme="spark-v2"][data-spark-mode="light"] .chip-muted {
-  color: rgba(20, 22, 15, 0.78);
-  background: rgba(20, 22, 15, 0.06);
+  color: var(--spark-text-secondary);
+  background: var(--spark-surface-2);
 }
 
 /* The navigation rail stays dark in light mode — it frames the page and
    keeps the Spark mark on its own ground. Re-declare the dark values on the
    rail so everything inside it resolves as before. */
+.spark-sidebar {
+  --spark-bg: var(--spark-rail-bg);
+  --spark-surface: #24292b;
+  --spark-surface-2: #2c3235;
+  --spark-border: #3a4144;
+}
 [data-spark-mode="light"] .spark-sidebar,
 [data-theme="spark-v2"][data-spark-mode="light"] .spark-sidebar {
   color-scheme: dark;
   color: rgba(255, 255, 255, 0.92);
   --spark-ink-rgb: 255, 255, 255;
   --spark-accent-rgb: 242, 243, 238;
-  --spark-bg-rgb: 10, 11, 13;
+  --spark-bg-rgb: 28, 32, 34;
   --spark-focus-ring: rgba(242, 243, 238, 0.78);
   --spark-ok-rgb: 110, 231, 183;
   --spark-ok-ink: #6ee7b7;
@@ -523,32 +547,30 @@ code, kbd, samp, pre, .mono-code {
   --spark-accent: var(--spark-lime);
   --spark-lime-dim: #c8c9c4;
   --spark-orange: #ef5a2a;
+  --spark-orange-ink: #ff8157; /* orange words, also on an orange tint */
   --spark-sky: #5fb8ef;
   --spark-purple: #a08bd9;
   --spark-gold: #ffc400;
-  --spark-bg: #0A0B0D;
-  --spark-surface: #141416;
+  --spark-signal: var(--spark-text);
+  --spark-better: #6ee7b7;
   --spark-card: var(--spark-surface);
-  --spark-surface-2: #1a1a1d;
-  --spark-border: #2a2a2e;
   --spark-text: #f2f3ee;
   --spark-text-secondary: rgba(255, 255, 255, 0.76);
   --spark-text-meta: rgba(242, 243, 238, 0.68);
   --spark-faint: rgba(255, 255, 255, 0.52);
   --spark-muted: rgba(255, 255, 255, 0.66);
-  --spark-hairline: rgba(255, 255, 255, 0.08);
+  --spark-hairline: rgba(255, 255, 255, 0.1);
   --spark-selection-bg: rgba(239, 90, 42, 0.45);
   --spark-selection-fg: #f2f3ee;
-  --spark-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.28);
-  --color-base-100: #141416;
-  --color-base-200: #0A0B0D;
-  --color-base-300: #1c1c1f;
+  --color-base-100: #24292b;
+  --color-base-200: #1c2022;
+  --color-base-300: #2c3235;
   --color-base-content: rgba(255, 255, 255, 0.92);
   --color-primary: #f2f3ee;
-  --color-primary-content: #0A0B0D;
+  --color-primary-content: #111415;
   --color-secondary: rgba(255, 255, 255, 0.08);
   --color-secondary-content: rgba(255, 255, 255, 0.92);
-  --color-neutral: #1c1c1f;
+  --color-neutral: #2c3235;
   --color-neutral-content: rgba(255, 255, 255, 0.92);
 }
 [data-spark-mode="light"] .spark-sidebar .chip-lime,
@@ -561,7 +583,7 @@ code, kbd, samp, pre, .mono-code {
 /* === Spark mesh — flat dark page shell (no radials, no dot grid) === */
 .spark-mesh {
   position: relative;
-  background-color: var(--spark-bg, #0A0B0D);
+  background-color: var(--spark-bg);
   isolation: isolate;
 }
 .spark-mesh::before,
@@ -570,69 +592,11 @@ code, kbd, samp, pre, .mono-code {
   display: none;
 }
 
-/* === Spark Login — scoped overrides ===
-   The login page uses DaisyUI's shared LoadingButton + FormInputText,
-   both of which default to btn-primary blue and a light input. This
-   block scopes a Spark v2 dark theme to the login form ONLY so we
-   don't touch buttons/inputs across the rest of the app. */
-html:has(.spark-login-page),
-body:has(.spark-login-page) {
-  overflow: hidden;
-  height: 100%;
-}
-.spark-login-form input.input,
-.spark-login-form input.input-bordered {
-  background: rgba(245,242,236,0.10) !important;
-  border: 1px solid rgba(245,242,236,0.48) !important;
-  color: #F5F2EC !important;
-  -webkit-text-fill-color: #F5F2EC !important;
-  caret-color: #F5F2EC !important;
-  border-radius: 12px !important;
-}
-.spark-login-form input.input::placeholder {
-  color: rgba(245,242,236,0.55) !important;
-  -webkit-text-fill-color: rgba(245,242,236,0.55) !important;
-}
-.spark-login-form input.input:focus {
-  border-color: #f2f3ee !important;
-  box-shadow: 0 0 0 3px rgba(var(--spark-accent-rgb), 0.18) !important;
-  background: rgba(245,242,236,0.16) !important;
-}
-.spark-login-form input.input:-webkit-autofill,
-.spark-login-form input.input:-webkit-autofill:hover,
-.spark-login-form input.input:-webkit-autofill:focus {
-  -webkit-text-fill-color: #F5F2EC !important;
-  caret-color: #F5F2EC;
-  box-shadow: 0 0 0 1000px #1c1e18 inset !important;
-  transition: background-color 9999s ease-out;
-}
-.spark-login-form .label-text {
-  color: rgba(245,242,236,0.65) !important;
-  font-family: var(--font-mono, 'JetBrains Mono', monospace) !important;
-  font-size: 10px !important;
-  letter-spacing: 0.18em !important;
-  text-transform: uppercase !important;
-}
-.spark-login-form .btn.btn-primary {
-  background: #f2f3ee !important;
-  border-color: #f2f3ee !important;
-  color: var(--spark-on-accent) !important;
-  font-family: var(--font-display, 'Space Grotesk', sans-serif) !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.01em !important;
-  box-shadow: 0 0 24px rgba(var(--spark-accent-rgb), 0.25) !important;
-}
-.spark-login-form .btn.btn-primary:hover {
-  background: #34d399 !important;
-  border-color: #34d399 !important;
-  filter: brightness(1.05);
-}
-
 /* === Form input (Spark v2) — used across public + internal forms === */
 .spark-input {
-  background: var(--spark-field-bg, var(--spark-bg, #0A0B0D));
-  border: 1px solid var(--spark-border, #1f2418);
-  color: var(--spark-text, #f2f3ee);
+  background: var(--spark-field-bg, var(--spark-bg));
+  border: 1px solid var(--spark-border);
+  color: var(--spark-text);
   transition: border-color 0.12s, box-shadow 0.12s, background 0.12s;
 }
 .spark-input::placeholder { color: rgba(var(--spark-ink-rgb), 0.64); }
@@ -643,14 +607,13 @@ input::placeholder,
 textarea::placeholder {
   color: rgba(var(--spark-ink-rgb), 0.64);
 }
-/* Walk-up check-in is a cream page that still sits on the dark spark-v2
+/* Walk-up check-in is a white page that still sits on the dark spark-v2
    theme, so the rule above paints placeholders white (rgba 255,255,255,0.64)
-   on white boxes and the field looks empty. Stone on white clears WCAG AA.
-   Never lime or neon here. */
+   on white boxes and the field looks empty. */
 .spark-checkin input::placeholder,
 .spark-checkin textarea::placeholder {
-  color: #44403c;
-  -webkit-text-fill-color: #44403c;
+  color: #434a4e;
+  -webkit-text-fill-color: #434a4e;
   opacity: 1;
 }
 .spark-input:hover { border-color: rgba(var(--spark-accent-rgb), 0.35); }
@@ -668,21 +631,21 @@ textarea::placeholder {
   color: var(--spark-selection-fg, #f2f3ee);
 }
 .recap-doc .spark-input::selection {
-  background: #d9efb8;
-  color: #1f3d0a;
+  background: rgba(23, 26, 28, 0.18);
+  color: #171a1c;
 }
 .recap-doc .spark-input::-moz-selection {
-  background: #d9efb8;
-  color: #1f3d0a;
+  background: rgba(23, 26, 28, 0.18);
+  color: #171a1c;
 }
 
 /* === Card === */
-/* Subtle surface depth: top inner specular highlight in dark mode, warm-tinted
-   ambient elevation in light mode (overridden to flat inside .recap-doc and print). */
+/* A flat box with one line round it. On a dashboard the box goes too: see
+   .spark-dash .spark-card, where a section is a line across the top. */
 .spark-card {
   background: var(--spark-surface);
   border: 1px solid var(--spark-hairline, var(--spark-border));
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
   box-shadow: var(--spark-card-shadow);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
   position: relative;
@@ -691,12 +654,11 @@ textarea::placeholder {
   border-color: rgba(var(--spark-accent-rgb), 0.22);
 }
 
-/* Unified data-card rhythm: inherits .spark-card surface, hairline border, and
-   12px radius with standardized 20px mobile -> 24px (>= 640px) padding. */
+/* .spark-card with its padding: 20px on a phone, 24px from 640px. */
 .spark-data-card {
   background: var(--spark-surface);
   border: 1px solid var(--spark-hairline, var(--spark-border));
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
   box-shadow: var(--spark-card-shadow);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
   position: relative;
@@ -734,8 +696,8 @@ textarea::placeholder {
   letter-spacing: -0.035em;
 }
 .spark-page-header .label-mini {
+  margin-top: 0.3rem;
   color: var(--spark-text-meta);
-  margin-bottom: 0.35rem;
 }
 .spark-page-header .spark-support {
   margin-top: 0.45rem;
@@ -755,7 +717,7 @@ textarea::placeholder {
   justify-content: center;
   gap: 0.4rem;
   padding: 0.5rem 1rem;
-  border-radius: var(--spark-radius-control, 8px);
+  border-radius: var(--spark-radius-control);
   border: none;
   background: var(--spark-lime);
   color: var(--spark-on-accent);
@@ -781,18 +743,44 @@ textarea::placeholder {
   justify-content: center;
   gap: 0.35rem;
   padding: 0.5rem 0.9rem;
-  border-radius: var(--spark-radius-control, 8px);
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-border);
-  background: transparent;
-  color: var(--spark-text-secondary);
+  background: var(--spark-surface);
+  color: var(--spark-text);
   font-size: 0.875rem;
   cursor: pointer;
   text-decoration: none;
-  transition: border-color 0.15s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .spark-btn-ghost:hover {
-  color: var(--spark-text);
+  background: var(--spark-surface-2);
   border-color: rgba(var(--spark-ink-rgb), 0.24);
+}
+/* The quiet third button: words and an underline, no frame. */
+.spark-btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--spark-radius-control);
+  background: transparent;
+  color: var(--spark-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--spark-ink-rgb), 0.3);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.spark-btn-text:hover {
+  text-decoration-color: currentColor;
+}
+.spark-btn-text:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 .spark-btn-ghost:not(:disabled):active,
 .pill-btn:not(:disabled):active,
@@ -830,8 +818,8 @@ textarea::placeholder {
 .spark-filter-bar input.spark-filter-search,
 .spark-filter-bar select {
   padding: 0.28rem 0.6rem;
-  border-radius: 8px;
-  border: 1px solid var(--spark-hairline, var(--spark-border));
+  border-radius: var(--spark-radius-control);
+  border: 1px solid var(--spark-border);
   background: var(--spark-field-bg, rgba(0, 0, 0, 0.22));
   color: var(--spark-text);
   outline: none;
@@ -845,11 +833,13 @@ textarea::placeholder {
   border-color: rgba(var(--spark-accent-rgb), 0.7);
   box-shadow: 0 0 0 2px rgba(var(--spark-accent-rgb), 0.28);
 }
-.spark-filter-bar .chip,
-.spark-filter-bar .pill-btn {
+.spark-filter-bar .chip {
   padding: 0.22rem 0.48rem;
   font-size: 0.75rem;
-  border-radius: 6px;
+  min-height: 28px;
+}
+.spark-filter-bar .pill-btn {
+  font-size: 0.75rem;
   min-height: 28px;
 }
 .spark-filter-bar .chip:focus-visible,
@@ -866,9 +856,7 @@ textarea::placeholder {
   border-radius: 0 !important;
   border: none !important;
   border-bottom: 1px solid var(--spark-hairline, var(--spark-border)) !important;
-  background: color-mix(in srgb, var(--spark-bg) 92%, transparent) !important;
-  backdrop-filter: saturate(180%) blur(14px);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  background: var(--spark-bg) !important;
 }
 
 /* === Master Tracker — Tabler density + shadcn-admin page chrome ===
@@ -888,21 +876,16 @@ textarea::placeholder {
   margin-bottom: 0.35rem;
 }
 .spark-tracker-shell {
-  border-radius: 12px !important;
-  border-color: var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08)) !important;
-  background: rgba(var(--spark-ink-rgb), 0.015);
+  border-color: var(--spark-hairline) !important;
 }
 .spark-tracker-kpis .spark-card {
-  border-radius: 10px;
-  border-color: var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08));
-  background: rgba(var(--spark-ink-rgb), 0.02);
+  border-color: var(--spark-hairline);
 }
 .spark-tracker-filters {
   padding: 0.3rem 0.4rem !important;
   gap: 0 !important;
-  border-radius: 10px !important;
-  border: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08)) !important;
-  background: rgba(var(--spark-bg-rgb), 0.92) !important;
+  border: 1px solid var(--spark-hairline) !important;
+  background: var(--spark-bg) !important;
 }
 .spark-tracker-filters .spark-filter-bar {
   padding: 0.28rem 0.35rem;
@@ -922,17 +905,15 @@ textarea::placeholder {
   min-height: 26px;
   padding: 0.2rem 0.5rem;
   font-size: 0.75rem;
-  border-radius: 6px;
 }
-.spark-tracker-filters .spark-filter-bar .chip,
-.spark-tracker-filters .spark-filter-bar .pill-btn {
+.spark-tracker-filters .spark-filter-bar .chip {
   min-height: 24px;
   padding: 0.16rem 0.42rem;
   font-size: 0.75rem;
 }
-.spark-tracker-filters .pill-group {
-  padding: 0.12rem;
-  gap: 0.1rem;
+.spark-tracker-filters .spark-filter-bar .pill-btn {
+  min-height: 24px;
+  font-size: 0.75rem;
 }
 .spark-tracker-table {
   --tw-border-spacing-x: 0;
@@ -948,21 +929,21 @@ textarea::placeholder {
   vertical-align: top;
 }
 .spark-tracker-table thead th {
-  font-size: 0.6875rem !important;
-  letter-spacing: 0.12em;
-  font-weight: 600;
-  text-transform: uppercase;
+  font-size: 12px !important;
+  letter-spacing: 0;
+  font-weight: 500;
+  text-transform: none;
   color: var(--spark-text-meta) !important;
-  background: var(--spark-surface-2, #0A0B0D) !important;
+  background: var(--spark-surface-2) !important;
   border-bottom: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.1)) !important;
 }
 .spark-tracker-table .spark-table-sticky-bg {
-  background: var(--spark-surface-2, #0A0B0D);
+  background: var(--spark-surface-2);
 }
 .spark-tracker-table tbody tr:hover td.spark-table-sticky-date,
 .spark-tracker-table tbody tr:hover td.spark-table-sticky-select,
 .spark-tracker-table tbody tr:hover td.spark-table-sticky-actions {
-  background: var(--spark-sticky-hover, #1a1a1d);
+  background: var(--spark-sticky-hover);
 }
 .spark-tracker-table tbody tr.spark-row-selected td.spark-table-sticky-date,
 .spark-tracker-table tbody tr.spark-row-selected td.spark-table-sticky-select,
@@ -976,10 +957,10 @@ textarea::placeholder {
   color: var(--spark-text, rgba(var(--spark-ink-rgb), 0.92));
 }
 .spark-tracker-group {
-  letter-spacing: 0.12em;
+  letter-spacing: 0;
   font-size: 0.75rem;
-  color: var(--spark-lime, #f2f3ee);
-  background: rgba(var(--spark-accent-rgb), 0.035);
+  color: var(--spark-text);
+  background: var(--spark-surface-2);
   border-top: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08));
   border-bottom: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08));
 }
@@ -991,7 +972,7 @@ textarea::placeholder {
   padding: 2.5rem 1.5rem;
   background: var(--spark-surface);
   border: 1px solid var(--spark-hairline, var(--spark-border));
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
 }
 .spark-fade-in {
   /* Short and subtle: a long fade made every page look greyed-out on load.
@@ -1022,26 +1003,26 @@ textarea::placeholder {
   z-index: 3;
   width: 2.5rem;
   min-width: 2.5rem;
-  background: var(--spark-sticky-bg, var(--spark-surface, #0A0B0D));
+  background: var(--spark-sticky-bg, var(--spark-surface));
 }
 thead .spark-table-sticky-select {
   top: 0;
-  background: var(--spark-surface-2, #0A0B0D);
+  background: var(--spark-surface-2);
   z-index: 21;
 }
 .spark-table-sticky-date {
   position: sticky;
   left: 0;
   z-index: 2;
-  background: var(--spark-sticky-bg, var(--spark-surface, #0A0B0D));
-  box-shadow: var(--spark-sticky-shadow, 4px 0 12px rgba(0, 0, 0, 0.18));
+  background: var(--spark-sticky-bg, var(--spark-surface));
+  box-shadow: var(--spark-sticky-shadow);
 }
 .spark-table-sticky-date--with-select {
   left: 2.5rem;
 }
 thead .spark-table-sticky-date {
   top: 0;
-  background: var(--spark-surface-2, #0A0B0D);
+  background: var(--spark-surface-2);
   z-index: 20;
 }
 .spark-table-sticky-actions {
@@ -1053,11 +1034,6 @@ thead .spark-table-sticky-date {
   text-align: right;
   background: var(--spark-surface);
   border-left: 1px solid var(--spark-border);
-  box-shadow: var(--spark-sticky-shadow, -4px 0 12px rgba(0, 0, 0, 0.18)), -6px 0 14px rgba(0, 0, 0, 0.12);
-}
-[data-spark-mode="light"] .spark-table-sticky-actions,
-[data-theme="spark-v2"][data-spark-mode="light"] .spark-table-sticky-actions {
-  box-shadow: var(--spark-sticky-shadow), -6px 0 12px rgba(20, 22, 15, 0.05);
 }
 thead .spark-table-sticky-actions {
   top: 0;
@@ -1084,17 +1060,17 @@ thead .spark-table-sticky-actions {
 
 /* iOS Settings-style grouped inset — Recaps compact + Jump groups */
 .spark-inset-label {
-  font-family: inherit; /* captions use the UI typeface; mono is for numbers and code */
+  font-family: inherit;
   font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--spark-text-meta);
   padding: 0 4px 8px;
 }
 .spark-inset-group {
-  background: rgba(var(--spark-ink-rgb), 0.03);
+  background: var(--spark-surface);
   border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
   overflow: hidden;
 }
 .spark-inset-row {
@@ -1124,9 +1100,10 @@ thead .spark-table-sticky-actions {
   color: var(--spark-text-meta);
 }
 .spark-upcoming-list {
+  container: schedule / inline-size;
   background: var(--spark-surface);
   border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius-card, 14px);
+  border-radius: var(--spark-radius-card);
   overflow: hidden;
 }
 .spark-upcoming-list > li + li,
@@ -1189,13 +1166,31 @@ a.spark-upcoming-row:focus-visible {
   display: flex;
   justify-content: flex-end;
 }
+/* Beside a sidebar on a small screen the store stands over its address, so its name is never cut to a few letters. */
+@container schedule (max-width: 60rem) {
+  .spark-upcoming-what {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.125rem;
+  }
+  .spark-upcoming-name {
+    white-space: normal;
+  }
+}
 /* Phone: time stacks start over end, store stacks over address. */
-@media (max-width: 639px) {
+@container schedule (max-width: 38rem) {
   .spark-upcoming-row {
-    grid-template-columns: 4.75rem minmax(0, 1fr) auto;
+    grid-template-columns: 4.75rem minmax(0, 1fr);
     align-items: start;
     column-gap: 0.75rem;
     padding: 0.65rem 0.875rem;
+  }
+  .spark-upcoming-status {
+    grid-column: 2;
+    justify-content: flex-start;
+    margin-top: 0.375rem;
+  }
+  .spark-upcoming-status:empty {
+    display: none;
   }
   .spark-upcoming-dash,
   .spark-upcoming-start-short {
@@ -1208,10 +1203,6 @@ a.spark-upcoming-row:focus-visible {
     display: block;
     color: var(--spark-text-meta);
   }
-  .spark-upcoming-what {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 0.125rem;
-  }
 }
 
 /* === KPI tile === */
@@ -1219,12 +1210,12 @@ a.spark-upcoming-row:focus-visible {
   padding: 1.5rem;
   background: var(--spark-surface);
   border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
   cursor: default;
   transition: border-color 0.2s ease;
 }
 
-/* Editorial KPI lockups — Space Grotesk tabular-nums figure + muted label.
+/* A figure over its label, in even-width digits.
    Orange delta only when attention-worthy. */
 .spark-bento {
   display: grid;
@@ -1232,15 +1223,15 @@ a.spark-upcoming-row:focus-visible {
   gap: 12px;
 }
 .spark-bento-tile {
-  background: rgba(var(--spark-ink-rgb), 0.03);
+  background: var(--spark-surface);
   border: 1px solid var(--spark-border);
-  border-radius: 10px;
+  border-radius: var(--spark-radius-control);
   padding: 12px 14px;
   min-width: 0;
 }
 .spark-stat-band {
   padding: 1rem 1.25rem;
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
 }
 /* Fixed column counts per breakpoint: auto-fit left a lone tile on its own
    row on phones and split the band mid-section. Tiles stretch to the row
@@ -1267,7 +1258,7 @@ a.spark-upcoming-row:focus-visible {
   min-width: 0;
 }
 .spark-stat-value {
-  font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 1.25rem;
@@ -1286,7 +1277,7 @@ a.spark-upcoming-row:focus-visible {
   font-size: 0.75rem;
   letter-spacing: -0.005em;
   font-weight: 500;
-  color: rgba(var(--spark-ink-rgb), 0.5);
+  color: var(--spark-text-meta);
 }
 .spark-stat-hint {
   font-family: var(--font-body);
@@ -1308,19 +1299,47 @@ a.spark-upcoming-row:focus-visible {
   gap: 1rem;
   padding: 1rem 1.25rem 0.75rem;
 }
+@media (min-width: 640px) {
+  /* A switch in the head is taller than the title. It must not push the title
+     below the one in the card beside it. */
+  .spark-panel-head > [role="tablist"] {
+    margin-block: -0.375rem;
+  }
+}
 /* One heading rule for the dashboard, client Home and the full report: a
    section's title and the line under it, then a heading inside a section. */
 .spark-section-title {
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.015em;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
   color: var(--spark-text);
 }
+/* A chapter: one large heading over a run of sections, under the only dark line
+   on the page. The section right under it draws no line of its own. */
+.spark-section-title--chapter {
+  font-size: 1.625rem;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.spark-chapter {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--spark-text);
+}
 @media (min-width: 640px) {
-  .spark-section-title {
-    font-size: 1.125rem;
+  .spark-section-title--chapter {
+    font-size: 2rem;
   }
+}
+/* What the section found, in one sentence: read before its table or chart. */
+.spark-section-finding {
+  max-width: 44rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--spark-text);
+  text-wrap: pretty;
 }
 .spark-section-note {
   margin-top: 0.25rem;
@@ -1329,7 +1348,7 @@ a.spark-upcoming-row:focus-visible {
   color: var(--spark-text-meta);
 }
 .spark-section-subtitle {
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -1342,13 +1361,61 @@ a.spark-upcoming-row:focus-visible {
   line-height: 1.5;
   color: var(--spark-text-meta);
 }
-.spark-card:has([data-section-empty]) {
+.spark-card:has([data-section-empty]):not(:has(.spark-fills ~ *)) {
   background: transparent;
   border: 0;
   box-shadow: none;
   padding: 0;
   /* The card is gone at once; it does not fade out while the page opens. */
   transition: none;
+}
+/* A page drawn like the dashboard: each card is a section under a hairline. */
+.spark-plain .spark-card:not([role="dialog"], [aria-modal]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--spark-hairline, var(--spark-border));
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 0;
+}
+/* Such a section is one row: its name, and beside it what it waits for. The
+   buttons and notes that need results come back with the results. */
+.spark-fills:has(> [data-section-empty]) [data-when-filled] {
+  display: none;
+}
+.spark-fills:has(> [data-section-empty]):not(:has(> .spark-card)) {
+  & > * {
+    margin-block: 0;
+  }
+  & .spark-section-title:not(.spark-section-title--chapter) {
+    font-size: 1rem;
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+  }
+  & > .spark-fills-controls {
+    margin-top: 0.5rem;
+  }
+}
+@media (min-width: 640px) {
+  .spark-fills:has(> [data-section-empty]):not(:has(> .spark-card), .is-row *) {
+    display: grid;
+    grid-template-columns: 17.5rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 1.5rem;
+    & > * {
+      grid-column: 1 / -1;
+    }
+    & > :first-child {
+      grid-area: 1 / 1;
+    }
+    & > [data-section-empty] {
+      grid-area: 1 / 2;
+    }
+    & > .spark-fills-controls {
+      grid-area: 1 / 3;
+      margin-top: 0;
+    }
+  }
 }
 .spark-panel-title {
   margin: 0;
@@ -1359,7 +1426,7 @@ a.spark-upcoming-row:focus-visible {
 }
 .spark-panel-count {
   margin-left: 0.5rem;
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-size: 0.8125rem;
   font-weight: 500;
@@ -1465,69 +1532,19 @@ a.spark-upcoming-row:focus-visible {
   color: var(--spark-flag-ink);
 }
 
-/* === Type and shape scale — stage 1: Dashboard and Recaps ==============
-   Fewer decisions on a screen: nothing set smaller than 12px, labels in
-   sentence case with no letter-spacing, and two corner radii plus the pill.
-   Scoped to pages that opt in with .spark-scale so the change can be judged
-   on two screens first. When it rolls out everywhere these rules move onto
-   the base classes (.label-mini, .chip, …) and the scope class goes away.
-   The !important beats inline letter-spacing on legacy mono labels. */
-.spark-scale .label-mini {
-  font-size: 12px;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--spark-text-meta);
-}
-.spark-scale .spark-inset-label {
-  font-size: 12px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.spark-scale .chip {
-  font-size: 12px;
-  letter-spacing: 0;
-  text-transform: none;
-  font-weight: 500;
-  padding: 0.125rem 0.55rem;
-}
-.spark-scale .chip-sm {
-  font-size: 12px;
-  letter-spacing: 0;
-  padding: 0.05rem 0.45rem;
-}
+/* === Type scale =========================================================
+   Nothing on screen is set smaller than 12px, and labels are in sentence case
+   with no letter-spacing. The base classes above say so for themselves; these
+   lines hold older class names and inline styles to the same rule. */
 .spark-scale .mono {
   letter-spacing: 0 !important;
 }
-.spark-scale .uppercase {
+.spark-scale .uppercase:not(input) {
   text-transform: none;
-}
-.spark-scale .text-\[8px\],
-.spark-scale .text-\[9px\],
-.spark-scale .text-\[10px\],
-.spark-scale .text-\[11px\] {
-  font-size: 12px;
-  line-height: 1.35;
 }
 .spark-scale .text-\[13px\],
 .spark-scale .text-\[15px\] {
   font-size: 14px;
-}
-/* Tracker column headers: the table's own rule sets 10px capitals. */
-.spark-scale .spark-tracker-table thead th {
-  font-size: 12px !important;
-  letter-spacing: 0;
-  text-transform: none;
-  font-weight: 500;
-  color: var(--spark-text-meta) !important;
-}
-.spark-scale .rounded-md,
-.spark-scale .rounded-lg {
-  border-radius: var(--spark-radius-control);
-}
-.spark-scale .rounded-xl,
-.spark-scale .rounded-2xl,
-.spark-scale .rounded-3xl {
-  border-radius: var(--spark-radius-card);
 }
 
 /* Staffing Board by person: a row per ambassador, a card per shift. */
@@ -1640,37 +1657,6 @@ a.spark-upcoming-row:focus-visible {
   font-variant-numeric: tabular-nums;
   color: var(--spark-text-secondary);
 }
-/* Two-way switch between the board's views — recessed 8px track. */
-.spark-viewswitch {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--spark-hairline, var(--spark-border));
-  border-radius: 8px;
-  background: var(--spark-surface-2);
-}
-.spark-viewswitch button {
-  padding: 0.3rem 0.75rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--spark-text-meta);
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-}
-.spark-viewswitch button[aria-pressed="true"] {
-  color: var(--spark-text);
-  background: rgba(255, 255, 255, 0.13);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
-}
-[data-spark-mode="light"] .spark-viewswitch button[aria-pressed="true"],
-[data-theme="spark-v2"][data-spark-mode="light"] .spark-viewswitch button[aria-pressed="true"] {
-  color: #14160f;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(20, 22, 15, 0.08), 0 0 0 1px rgba(20, 22, 15, 0.06);
-}
-
 /* Dashboard and client Home share one page frame: a single column at full
    width. The control row stays on screen; so do the links into the report. */
 .spark-dash {
@@ -1680,11 +1666,146 @@ a.spark-upcoming-row:focus-visible {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 2rem;
   width: 100%;
+  /* A page for reading results: small and body text one step up. */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  /* Amounts are ink here. Green is left to mean "better than before". */
+  --spark-ok-rgb: var(--spark-ink-rgb);
+  --spark-ok-ink: var(--spark-text);
+  --spark-ok-bg: rgba(var(--spark-ink-rgb), 0.07);
+  --spark-ok-border: var(--spark-border);
 }
 .spark-dash > * {
   min-width: 0;
+}
+.spark-dash .spark-section-title:not(.spark-section-title--chapter) {
+  font-size: 1.375rem;
+}
+.spark-dash .spark-page-header .spark-title {
+  font-size: 1.75rem;
+  letter-spacing: -0.03em;
+}
+/* The results in one sentence, set large over the figures they come from. */
+.spark-dash [data-testid="client-home-plain-summary"] {
+  text-wrap: balance;
+  max-width: 60rem;
+  font-size: 1.625rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+/* A change is words, not a badge. */
+.spark-dash .spark-delta {
+  --spark-ok-ink: var(--spark-better);
+  padding: 0;
+  border: 0 !important;
+  background: none !important;
+}
+/* Sections, not cards: a line across the top and room under it. */
+.spark-dash .spark-card {
+  padding-inline: 0;
+  border: solid var(--spark-border);
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: none;
+}
+.spark-dash .spark-card > :is(div, header, summary, section, p, ul, ol, dl, footer):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="p-3"], [class*="p-4"], [class*="p-5"]):not(.border) {
+  padding-inline: 0;
+}
+/* The chapter's dark line is enough for the section right under it. */
+.spark-dash .spark-chapter + * {
+  &.spark-card,
+  & > .spark-card:first-child,
+  & > .phone-fold-body > .spark-card:first-child,
+  & > .phone-fold > .phone-fold-body > .spark-card:first-child {
+    border-top-width: 0;
+    padding-top: 0;
+  }
+}
+/* The same room before every chapter. A card brings half of it as its own padding. */
+.spark-dash :is(.space-y-5, .space-y-6) > :has([data-section-empty]):not(.is-row, .phone-fold-group) + .spark-chapter {
+  margin-top: 2.25rem;
+}
+/* Sections with nothing to show read as one list of rows, a line between them. */
+.spark-dash .spark-fills:has(> [data-section-empty]):not(:has(> .spark-card), .is-row *) {
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--spark-border);
+}
+.spark-dash .spark-chapter + * .spark-fills:has(> [data-section-empty]):not(:has(> .spark-card)) {
+  border-top-width: 0;
+}
+.spark-dash .phone-fold-group:has(> :first-child [data-section-empty]):has(> :last-child [data-section-empty]):not(:has(> .is-row)) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  & .spark-fills {
+    border-top-width: 1px;
+  }
+}
+/* So does the first one left when the section over it has nothing at all. */
+.spark-dash .spark-chapter + .phone-fold:has(> .phone-fold-body > :empty:only-child) + * .spark-fills:has(> [data-section-empty]):not(:has(> .spark-card)) {
+  border-top-width: 0;
+}
+/* Beside a section that has results, an empty one keeps the size of its neighbour. */
+.spark-dash .phone-fold-group:has([data-section-empty]):not(:has(> :first-child [data-section-empty]):has(> :last-child [data-section-empty]), :has(> .is-row)) {
+  & .spark-card:has([data-section-empty]) {
+    padding-block: 1.5rem;
+    border-top: 1px solid var(--spark-border);
+  }
+  & .spark-fills:has(> [data-section-empty]) {
+    display: block;
+    padding-block: 0;
+    border-top-width: 0;
+    & .spark-section-title {
+      font-size: 1.375rem;
+      line-height: 1.3;
+    }
+    & > [data-section-empty] {
+      margin-top: 0.25rem;
+    }
+  }
+}
+.spark-dash :is(.space-y-5, .space-y-6) > :has([data-section-empty]):not(:has(.spark-fills ~ *)) + .phone-fold:has(> .phone-fold-body:empty) + :has([data-section-empty]):not(.is-row, :has(.is-row)),
+.spark-dash :is(.space-y-5, .space-y-6) > :has([data-section-empty]):not(:has(.spark-fills ~ *)) + :has([data-section-empty]):not(.is-row, :has(.is-row)) {
+  margin-block-start: -1.5rem;
+}
+.spark-dash :is(.space-y-5, .space-y-6) > .spark-chapter + :has([data-section-empty]):not(.is-row, :has(.is-row)) {
+  margin-block-start: -0.75rem;
+}
+/* A block inside a section already stands under a line of the section. */
+.spark-dash .spark-card .spark-card:first-child {
+  border-top-width: 0;
+  padding-top: 0;
+}
+@media print, (min-width: 1024px) {
+  .spark-dash .spark-card[class*="lg:divide-x"] > :not(:last-child) {
+    padding-right: 1.75rem;
+  }
+  .spark-dash .spark-card[class*="lg:divide-x"] > :not(:first-child) {
+    padding-left: 1.75rem;
+  }
+}
+/* The best figure in a column is a small solid label, not a tint on a tint. */
+@media screen {
+  .spark-dash td span[style*="--spark-ok-bg"]:not(.spark-delta) {
+    color: var(--spark-bg) !important;
+    background: var(--spark-text) !important;
+  }
+}
+@media (max-width: 639.98px) {
+  .spark-dash {
+    gap: 1.5rem;
+  }
+  .spark-dash [data-testid="client-home-plain-summary"] {
+    font-size: 1.5rem;
+  }
+}
+@media print {
+  .spark-dash .spark-card.spark-card {
+    border: solid var(--spark-border) !important;
+    border-width: 1px 0 0 !important;
+    border-radius: 0 !important;
+  }
 }
 .spark-dash-anchor,
 .spark-dash [id^="report-"] {
@@ -1701,7 +1822,70 @@ a.spark-upcoming-row:focus-visible {
   gap: 0.375rem 1rem;
   margin: -1rem -1.5rem 0;
   padding: 0.5rem 1.5rem;
-  border-bottom: 1px solid var(--spark-hairline, var(--spark-border));
+  border-bottom: 1px solid var(--spark-border);
+}
+/* The page links stand on the bar's own line, so the mark under one sits on it. */
+.spark-dash-bar:has(> .spark-dash-links) {
+  padding-bottom: 0;
+}
+/* The page's name, with the headline figures beside it while the result tiles
+   are out of sight. They fit the bar's own height, so nothing moves. */
+.spark-dash-title {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  container: dash-title / inline-size;
+}
+.spark-dash-title > .spark-page-header {
+  flex: none;
+}
+.spark-dash-figures {
+  display: none;
+  margin: 0;
+  white-space: nowrap;
+}
+.spark-dash-figures dt {
+  font-size: 0.75rem;
+  line-height: 0.875rem;
+  color: var(--spark-text-secondary);
+}
+.spark-dash-figures dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--spark-text);
+}
+.spark-dash-figures-scope dd {
+  font-family: inherit;
+  font-size: 0.75rem;
+  letter-spacing: 0;
+}
+@media screen and (min-width: 1024px) {
+  /* One row high. A figure with no room starts a second row and is left out
+     whole, never cut. The first ones matter most. */
+  .spark-dash-figures {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    align-content: flex-start;
+    gap: 1rem 1.75rem;
+    height: 2rem;
+    min-width: 0;
+    margin-left: 1.5rem;
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--spark-border);
+    overflow: hidden;
+  }
+}
+@container dash-title (max-width: 18.5rem) {
+  .spark-dash-figures {
+    display: none;
+  }
 }
 .spark-dash-controls {
   display: flex;
@@ -1720,23 +1904,68 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   min-width: 0;
   flex-basis: 100%;
 }
+.spark-section-links a {
+  padding: 0.375rem 0 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--spark-text-secondary);
+}
+.spark-section-links a:hover {
+  color: var(--spark-text);
+}
+.spark-section-links a[aria-current] {
+  color: var(--spark-text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--spark-signal);
+}
+/* Under two rows of page tabs, links into the page itself are only words. */
+.spark-section-links.is-quiet a {
+  color: var(--spark-text-meta);
+}
+.spark-section-links.is-quiet a:is(:hover, [aria-current]) {
+  color: var(--spark-text);
+}
+.spark-section-links.is-quiet a[aria-current] {
+  font-weight: 500;
+  box-shadow: none;
+}
+/* Turns the shading of a table on: words, underlined while it is on. */
+.spark-shade-switch {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  font-size: 0.75rem;
+  color: var(--spark-text-secondary);
+  cursor: pointer;
+}
+.spark-shade-switch:hover {
+  color: var(--spark-text);
+}
+.spark-shade-switch[aria-pressed="true"] {
+  color: var(--spark-text);
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
 @media (min-width: 1024px) {
   .spark-dash-bar {
     margin: -1.5rem -2.25rem 0;
     padding-inline: 2.25rem;
   }
 }
-/* Wide enough for everything on one line. */
-@media (min-width: 1800px) {
+/* Wide enough for the title, the figures and every link on one line. */
+@media (min-width: 2160px) {
   .spark-dash {
     --spark-dash-bar-h: 72px;
   }
   .spark-dash-links {
     order: 1;
-    flex: 1 1 0;
+    flex: 0 1 auto;
+    align-self: flex-end;
   }
   .spark-dash-controls {
     order: 2;
+  }
+  .spark-dash-bar > :not(.spark-dash-links) {
+    margin-bottom: 0.5rem;
   }
 }
 /* On a phone the page itself scrolls and the top bar stays, so this row does not. */
@@ -1758,6 +1987,620 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   }
 }
 
+/* What a client has to decide. Rows where the card is narrow; side by side,
+   split by hairlines, where it is wide enough, so the results stay in view.
+   Widest, the title leads the same line, level with the stores below it. */
+.spark-decisions {
+  container: decisions / inline-size;
+}
+.spark-decision,
+.spark-decisions-rebook {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--spark-hairline, var(--spark-border));
+}
+.spark-decisions-line > .spark-section-title {
+  padding-block: 0.625rem 0.5rem;
+}
+@media (max-width: 639px) {
+  /* The title is the folded row above, so the first line has nothing to divide. */
+  .spark-decisions-items > :first-child,
+  .spark-decisions-line:not(:has(.spark-decision)) + .spark-decisions-rebook {
+    border-top: 0;
+  }
+}
+@container decisions (min-width: 600px) {
+  .spark-decisions-items {
+    display: flex;
+  }
+  .spark-decisions-items > * {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 20rem;
+    border-top: 0;
+    padding-inline: 1.25rem;
+  }
+  .spark-decisions-items > :first-child {
+    padding-left: 0;
+  }
+  .spark-decisions-items > :last-child {
+    padding-right: 0;
+  }
+  .spark-decisions-items > * + * {
+    border-left: 1px solid var(--spark-hairline, var(--spark-border));
+  }
+}
+@container decisions (min-width: 980px) {
+  .spark-decisions-line {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+  }
+  .spark-decisions-line > .spark-section-title {
+    width: 13.5rem;
+    margin-right: 1.5rem;
+    padding-block: 0;
+    flex: none;
+  }
+  .spark-decisions-items {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* The chart with what moved it at its side, once the card is wide enough for
+   both. Narrower, the reasons come right under the chart. With nothing to say,
+   or when they did not load, the chart keeps the whole width. */
+.spark-stage-split-frame {
+  container: stage-split / inline-size;
+}
+.spark-stage-aside:has([data-beside], [role="status"]) {
+  margin-top: 1.25rem;
+}
+@container stage-split (min-width: 860px) {
+  .spark-stage-split:has(> .spark-stage-aside [data-beside]) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+    column-gap: 1.5rem;
+  }
+  .spark-stage-split > .spark-stage-aside:has([data-beside]) {
+    margin-top: 0;
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--spark-hairline, var(--spark-border));
+  }
+}
+/* Side by side, the plot takes whatever height the reasons beside it need. Paper
+   stacks the two, so it goes back to its own height before the print window opens. */
+@container stage-split (min-width: 860px) {
+  .spark-dash:not([data-printing]) .spark-stage-split:has(> .spark-stage-aside [data-beside]) {
+    & > :first-child,
+    & > :first-child > :last-child,
+    & figure:has(> .spark-stage-plot) {
+      display: flex;
+      flex-direction: column;
+    }
+    & > :first-child > :last-child,
+    & figure:has(> .spark-stage-plot),
+    & figure > .spark-stage-plot {
+      flex: 1 0 auto;
+    }
+    & figure > .spark-stage-plot {
+      flex-basis: 280px;
+      height: auto;
+      max-height: 420px;
+    }
+  }
+}
+
+/* The headline figures: no boxes, one large number and the rest beside it. The
+   mark over a tile says which one the chart below is drawing. */
+[data-program-performance-stage] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-program-performance-stage] > :first-child {
+  padding-block: 1.25rem 0.875rem;
+}
+[data-fused-kpi-band] > * {
+  background: none !important;
+}
+[data-fused-kpi-band] button:hover {
+  background: none;
+}
+[data-fused-kpi-band] > :hover {
+  box-shadow: inset 0 2px 0 var(--spark-border);
+}
+[data-fused-kpi-band] [aria-selected="true"] > span[aria-hidden]:first-child {
+  height: 2px;
+  border-bottom: 0 !important;
+}
+[data-fused-kpi-band] [data-kpi-figure="lead"] {
+  font-size: 4rem;
+  line-height: 1;
+  letter-spacing: -0.04em !important;
+}
+[data-fused-kpi-band] [data-kpi-figure="rest"] {
+  letter-spacing: -0.035em !important;
+}
+/* The tiles share a narrow row here, so each figure takes the size that fits. */
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+  [data-fused-kpi-band] [data-kpi-figure="lead"] {
+    font-size: 2.75rem;
+  }
+  [data-fused-kpi-band]:has(> :nth-child(5)) [data-kpi-figure="rest"] {
+    font-size: 1.5rem;
+  }
+}
+@media (min-width: 1200px) and (max-width: 1365.98px) {
+  [data-fused-kpi-band]:has(> :nth-child(5)) [data-kpi-figure="lead"] {
+    font-size: 3.25rem;
+  }
+}
+/* On the dashboard, where there is no box, the first figure in a row stands level
+   with the page's own edge. */
+.spark-dash [data-fused-kpi-band] > :first-child > button {
+  padding-left: 0;
+}
+@media (max-width: 639.98px) {
+  .spark-dash [data-fused-kpi-band] > :not(.border-l) > button {
+    padding-left: 0;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .spark-dash [data-fused-kpi-band] > :not(.border-l, .sm\:border-l) > button {
+    padding-left: 0;
+  }
+}
+/* What a figure was before stands beside its change in every tile, or under it in
+   every tile, by the width the tiles have. */
+.spark-stage-tiles {
+  container: stage-tiles / inline-size;
+}
+@container stage-tiles (max-width: 20rem) {
+  [data-kpi-change] {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+}
+@container stage-tiles (min-width: 40rem) and (max-width: 66rem) {
+  [data-fused-kpi-band]:has(> :nth-child(5)) [data-kpi-change] {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+}
+@media (min-width: 1024px) {
+  @container stage-tiles (min-width: 40rem) and (max-width: 50rem) {
+    [data-kpi-change] {
+      flex-direction: column;
+      align-items: flex-start !important;
+    }
+  }
+}
+
+/* The results page has one size of button in three looks (primary, ghost, text)
+   and one corner for controls. The old per-button sizes are set in class names,
+   so this has to win over them. */
+@layer components {
+  .spark-dash :is(.spark-btn-primary, .spark-btn-ghost, .dash-btn),
+  .spark-dash select.spark-input {
+    padding: 0 0.75rem !important;
+    border-radius: var(--spark-radius-control) !important;
+    font-size: 0.8125rem !important;
+    font-weight: 500 !important;
+  }
+  .spark-dash .spark-btn-primary {
+    font-weight: 600 !important;
+  }
+  .spark-dash :is(.dash-btn.is-icon, .spark-btn-ghost.\!p-0) {
+    padding: 0 !important;
+  }
+  .spark-dash .pill-btn {
+    font-size: 0.8125rem !important;
+  }
+}
+.spark-dash :is(.spark-btn-primary, .spark-btn-ghost, .dash-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 32px;
+  line-height: 1.25;
+}
+/* Safari keeps a menu as low as its words whatever its min-height says. */
+.spark-dash select.spark-input {
+  height: 32px;
+  min-height: 32px;
+  @media (max-width: 767px) {
+    height: var(--spark-hit, 44px);
+  }
+}
+.spark-dash :is(.spark-btn-ghost, .dash-btn) {
+  border: 1px solid var(--spark-border) !important;
+  background: var(--spark-surface) !important;
+  color: var(--spark-text) !important;
+}
+.spark-dash :is(.spark-btn-ghost, .dash-btn):not(:disabled):hover {
+  background: var(--spark-surface-2) !important;
+}
+.spark-dash :is(.spark-btn-ghost, .dash-btn)[aria-pressed="true"] {
+  border-color: var(--spark-text) !important;
+  background: var(--spark-surface-2) !important;
+}
+.spark-dash .dash-btn.is-icon,
+.spark-dash .spark-btn-ghost.\!p-0 {
+  width: 32px;
+  height: 32px;
+}
+@media (max-width: 767px) {
+  .spark-dash .dash-btn.is-icon {
+    width: var(--spark-hit, 44px);
+  }
+}
+/* Parts other pages use too: on this page they take the text button's look. */
+.spark-dash .dash-btn-text {
+  color: var(--spark-text) !important;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--spark-ink-rgb), 0.3);
+  text-underline-offset: 0.25em;
+}
+.spark-dash .dash-btn-text:hover {
+  text-decoration-color: currentColor;
+}
+/* A switch that is not made of .pill-group takes its look here. */
+.spark-dash .pill-btn {
+  min-height: 30px;
+}
+/* Two switches side by side stand apart like two groups of words. */
+.pill-group + .pill-group {
+  margin-left: 1rem;
+}
+.spark-dash .pill-group.flex-wrap {
+  row-gap: 0;
+}
+
+/* The answer to "when and where works best", over the tables behind it. */
+.spark-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem 1.5rem;
+  margin: 1.25rem 0 0.75rem;
+}
+@media print, (min-width: 1024px) {
+  .spark-answers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.spark-answers dt {
+  font-size: 0.8125rem;
+  color: var(--spark-text-secondary);
+}
+.spark-answers dd {
+  margin: 0.125rem 0 0;
+}
+.spark-answer {
+  display: block;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--spark-text);
+  overflow-wrap: anywhere;
+}
+.spark-answer-figure {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--spark-text-secondary);
+}
+
+/* Products, ranked. A table where there is room for its columns; narrower, each
+   product is its name over the same figures, under the same sort headings. */
+.spark-sku-table-frame {
+  container: sku-table / inline-size;
+}
+.spark-sku-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  color: var(--spark-text);
+}
+.spark-sku-table :is(th, td) {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 400;
+  border-bottom: 1px solid var(--spark-hairline, var(--spark-border));
+}
+.spark-sku-table :is(th, td):first-child {
+  padding-left: 0;
+}
+.spark-sku-table :is(th, td):last-child {
+  padding-right: 0;
+}
+.spark-sku-table .is-number {
+  text-align: right;
+}
+@container sku-table (min-width: 48rem) {
+  .spark-sku-table .is-number {
+    width: 7.25rem;
+  }
+  .spark-sku-table :is(.is-group, .is-actions) {
+    width: 1%;
+    white-space: nowrap;
+  }
+}
+.spark-sku-table thead th {
+  padding-block: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--spark-text-secondary);
+  border-bottom-color: var(--spark-border);
+}
+.spark-sku-table thead button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.spark-sku-table thead button svg {
+  opacity: 0.55;
+}
+.spark-sku-table thead button:hover,
+.spark-sku-table thead button.is-active {
+  color: var(--spark-text);
+}
+.spark-sku-table thead button.is-active {
+  font-weight: 600;
+}
+.spark-sku-table thead button.is-active svg {
+  opacity: 1;
+}
+.spark-sku-table tbody .is-name a {
+  color: var(--spark-text);
+  font-weight: 500;
+}
+.spark-sku-figure {
+  display: block;
+  line-height: 1.35;
+}
+/* How much, beside a figure. The one bar in the product: a thin ink line on a
+   pale track, square at both ends. The fill is the span inside it. */
+.spark-bar {
+  display: block;
+  height: var(--spark-bar-h);
+  overflow: hidden;
+  background: var(--spark-bar-track);
+}
+.spark-bar > * {
+  display: block;
+  height: 100%;
+  background: var(--spark-text);
+}
+/* A fall: a hollow bar, so its length still reads and it is not taken for a rise. */
+.spark-bar[data-fell] > * {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--spark-text-meta);
+}
+.spark-sku-table .spark-bar {
+  margin-top: 0.375rem;
+}
+/* Groups are names, not scores, so none of them is the loud one. */
+.spark-dash .spark-sku-table tbody .is-group > span {
+  color: var(--spark-text) !important;
+  background: var(--spark-surface-2) !important;
+}
+.spark-sku-small {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--spark-text-meta);
+}
+.spark-sku-picture {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: var(--spark-radius-control);
+  background: var(--spark-surface-2);
+}
+.spark-sku-table tfoot :is(th, td) {
+  padding-block: 0.625rem;
+  font-weight: 600;
+  border-bottom: 0;
+  border-top: 1px solid var(--spark-border);
+}
+.spark-sku-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+/* Paper is narrower still, but nobody taps it: there the table stays a table,
+   with its headings again at the top of every page. */
+@media screen {
+  @container sku-table (max-width: 47.99rem) {
+    .spark-sku-table,
+    .spark-sku-table :is(thead, tbody, tfoot) {
+      display: block;
+    }
+    .spark-sku-table tr {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.375rem 0.75rem;
+      padding-block: 0.75rem;
+      border-bottom: 1px solid var(--spark-hairline, var(--spark-border));
+    }
+    .spark-sku-table[data-with-new] tr {
+      grid-template-columns: 3.4fr 3.8fr 4.2fr 3.6fr;
+      column-gap: 0.5rem;
+    }
+    .spark-sku-table :is(thead, tbody, tfoot) :is(th, td) {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      text-align: left;
+    }
+    .spark-sku-table .is-name {
+      grid-column: 1 / -1;
+    }
+    /* Same columns as the rows, so every figure stands under its own title. */
+    .spark-sku-table thead tr {
+      padding-block: 0 0.25rem;
+      row-gap: 0;
+    }
+    .spark-sku-table thead button {
+      min-height: var(--spark-hit, 44px);
+      white-space: normal;
+      text-align: inherit;
+    }
+    /* The titles need the room. The one in use keeps its arrow. */
+    .spark-sku-table thead button:not(.is-active) svg {
+      display: none;
+    }
+    .spark-sku-table :is(thead :is(.is-group, .is-actions), tfoot .is-rest) {
+      display: none;
+    }
+    .spark-sku-table tbody .is-group {
+      align-self: center;
+    }
+    .spark-sku-table tbody .is-actions {
+      grid-column: 2 / -1;
+    }
+    .spark-sku-table tbody tr:last-child,
+    .spark-sku-table tfoot tr {
+      border-bottom: 0;
+    }
+    .spark-sku-table tfoot tr {
+      border-top: 1px solid var(--spark-border);
+    }
+  }
+}
+
+/* Ranked lists: a name, its figure, and one bar under both. A name is never
+   cut: a long one goes onto a second line and the row grows with it. */
+[data-ranked-bar-list] > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.spark-rank-row {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.375rem 0 0;
+  border: 0;
+  background: none;
+  color: var(--spark-text);
+  text-align: left;
+  text-decoration: none;
+}
+.spark-rank-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 1rem;
+}
+.spark-rank-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+:is(a, button).spark-rank-row:hover .spark-rank-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.spark-rank-sub {
+  color: var(--spark-text-meta);
+  font-size: 0.8125rem;
+}
+.spark-rank-figures {
+  display: grid;
+  flex: none;
+  grid-auto-flow: column;
+  column-gap: 0.75rem;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.spark-rank-figures > :first-child {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.spark-rank-figures > :nth-child(2) {
+  color: var(--spark-text-meta);
+  font-size: 0.8125rem;
+}
+.spark-rank-row[data-quiet] {
+  color: var(--spark-text-secondary);
+}
+.spark-rank-row[data-quiet] .spark-bar > span {
+  background: rgba(var(--spark-ink-rgb), 0.35);
+}
+@container (max-width: 26rem) {
+  /* Products: two of one brand never look the same, so each name has its line. */
+  .spark-rank-row[data-name-on-own-line] .spark-rank-line {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .spark-rank-row[data-name-on-own-line] .spark-rank-figures {
+    justify-content: space-between;
+  }
+}
+
+/* The room a row's More button takes, in rows that have none, so every figure
+   stays in one column. Gone where the buttons lie over the row instead. */
+.spark-row-gap {
+  display: none;
+}
+[data-ranked-bar-list]:has([data-row-more]) .spark-row-gap {
+  display: block;
+  flex: none;
+  width: 44px;
+}
+/* Lists that stand together end at one edge, also one whose rows have no menu. */
+[data-stage-lists]:has([data-row-more]) [data-ranked-bar-list]:not(:has([data-row-more])) > li::after {
+  content: "";
+  flex: none;
+  width: 44px;
+}
+@media (hover: hover) {
+  @container (min-width: 26rem) {
+    [data-stage-lists]:has([data-row-more]) [data-ranked-bar-list]:not(:has([data-row-more])) > li::after {
+      display: none;
+    }
+    [data-ranked-bar-list]:has([data-row-more="one"]) .spark-row-gap {
+      display: none;
+    }
+  }
+  @container (min-width: 33rem) {
+    [data-ranked-bar-list]:has([data-row-more="two"]) .spark-row-gap {
+      display: none;
+    }
+  }
+}
+@media print {
+  [data-stage-lists] [data-ranked-bar-list] > li::after {
+    display: none !important;
+  }
+  [data-ranked-bar-list] .spark-row-gap {
+    display: none !important;
+  }
+}
+
 /* On a phone each section of the results page is one row: its title, one figure
    and an arrow. Wider screens and paper get the section itself. */
 .phone-fold:not(:has(> .phone-fold-body > :is(:not(:empty), [aria-hidden="true"]))) {
@@ -1773,10 +2616,10 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   gap: 0.75rem;
   width: 100%;
   min-height: 64px; /* room for the figure, so the row does not grow when it arrives */
-  padding: 0.625rem 1rem;
-  border: 1px solid var(--spark-border);
-  border-radius: 14px;
-  background: var(--spark-surface);
+  padding: 0.625rem 0;
+  border: solid var(--spark-border);
+  border-width: 1px 0 0;
+  background: none;
   color: var(--spark-text);
   text-align: left;
   cursor: pointer;
@@ -1821,56 +2664,81 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   }
 }
 
-/* Today, staff only: cards of one height, side by side from a laptop up. A card
-   that has nothing to say leaves no gap, because the others share its width. */
+/* Today, staff only. From a laptop up: who starts today with the hours under it,
+   beside how demos finished, split by hairlines. Without the demo figures the
+   other two share the row. */
 .spark-dash-today {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
-@media (min-width: 1200px) {
+.spark-dash-today :is(div, header, section, p, ul, ol, li, dl, footer, a, details):is([class*="px-4"], [class*="px-5"], [class*="p-4"], [class*="p-5"]),
+.spark-dash :is(.spark-panel-head, .spark-panel-row, .spark-panel-empty) {
+  padding-inline: 0;
+}
+@media (min-width: 1024px) {
   .spark-dash-today {
-    flex-direction: row;
-    align-items: stretch;
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 0;
+    border-top: 1px solid var(--spark-border);
   }
-  .spark-dash-today > * {
-    flex: 1 1 0;
-    min-width: 0;
+  .spark-dash-today > :is(:first-child, :last-child) {
+    grid-column: 1;
+    padding-right: 1.75rem;
   }
-  .spark-dash-today > .phone-fold,
-  .spark-dash-today .phone-fold-body {
-    display: flex;
-    flex-direction: column;
+  .spark-dash-today > :nth-child(2) {
+    grid-area: 1 / 2 / span 2;
+    padding-left: 1.75rem;
+    border-left: 1px solid var(--spark-border);
   }
-  .spark-dash-today .phone-fold-body,
-  .spark-dash-today .phone-fold-body > * {
-    flex: 1;
+  .spark-dash-today > :not(:last-child) .spark-card {
+    border-top-width: 0;
   }
-  /* A card with one line in it stays that short beside a taller one. */
-  .spark-dash-today .phone-fold-body > .is-quiet {
-    flex: none;
+  .spark-dash-today:has(> :nth-child(2) > .phone-fold-body:empty) {
+    grid-template: auto / repeat(2, minmax(0, 1fr));
+    & > :nth-child(2) {
+      display: none;
+    }
+    & > :last-child {
+      grid-column: 2;
+      padding: 0 0 0 1.75rem;
+      border-left: 1px solid var(--spark-border);
+    }
+    & .spark-card {
+      border-top-width: 0;
+    }
   }
 }
 
-/* Folded rows read as one list, 10px apart, and an open section keeps a card's
-   distance from the row after it. */
-@media screen and (max-width: 639.98px) {
-  .phone-fold-group {
-    gap: 0.625rem;
+/* Folded rows read as one list. An open section keeps its distance from the row
+   after it. */
+@media screen {
+  .phone-fold-group:has(> .is-row) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
   }
-  .phone-fold-group > [data-phone-fold="open"]:not(:last-child) {
+  .phone-fold-group > .is-row[data-phone-fold="open"]:not(:last-child) {
     margin-block-end: 0.625rem;
   }
-  .spark-dash > .phone-fold-group {
-    margin-block-end: -0.625rem;
+  .spark-dash .is-row > .phone-fold-body > .spark-card {
+    border-top-width: 0;
   }
-  :is(.space-y-5, .space-y-6) > :is(.phone-fold, .phone-fold-group):not(:last-child) {
+  /* The first row under a chapter needs no second line. */
+  .spark-chapter + .is-row > .phone-fold-bar > button,
+  .spark-chapter + .is-row:has(> .phone-fold-body > :empty:only-child) + .is-row > .phone-fold-bar > button,
+  .spark-chapter + .phone-fold-group > .is-row:first-child > .phone-fold-bar > button {
+    border-top-width: 0;
+  }
+  :is(.space-y-5, .space-y-6) > :is(.is-row, .phone-fold-group:has(> .is-row)):not(:last-child) {
     margin-block-end: 1.25rem;
   }
-  :is(.space-y-5, .space-y-6) > :is(.phone-fold, .phone-fold-group) + :is(.phone-fold, .phone-fold-group) {
-    margin-block-start: -0.625rem;
+  :is(.space-y-5, .space-y-6) > :is(.is-row, .phone-fold-group:has(> .is-row)) + :is(.is-row, .phone-fold-group:has(> .is-row)) {
+    margin-block-start: -1.25rem;
   }
-  :is(.space-y-5, .space-y-6) > :is([data-phone-fold="open"], :has(> [data-phone-fold="open"]:last-child)) + :is(.phone-fold, .phone-fold-group) {
+  :is(.space-y-5, .space-y-6) > :is([data-phone-fold="open"], :has(> [data-phone-fold="open"]:last-child)) + :is(.is-row, .phone-fold-group:has(> .is-row)) {
     margin-block-start: 0;
   }
 }
@@ -1896,7 +2764,7 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   outline-offset: var(--spark-focus-offset);
 }
 
-/* Editorial KPI lockup: Space Grotesk label & tabular-nums figure, orange delta on attention only. */
+/* A figure with its label over it. Its change is orange only when someone has to act. */
 .spark-kpi-lockup {
   display: flex;
   flex-direction: column;
@@ -1905,7 +2773,7 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
 }
 .spark-kpi-label {
   font-family: var(--font-body);
-  font-size: max(11px, 0.8125rem);
+  font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: -0.005em;
   color: var(--spark-text-meta);
@@ -1913,7 +2781,7 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   line-height: 1.25;
 }
 .spark-kpi-value {
-  font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: clamp(1.65rem, 3.5vw, 2.15rem);
@@ -1937,7 +2805,7 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
 }
 .spark-kpi-delta {
   margin: 0.15rem 0 0;
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-size: 0.75rem;
   font-weight: 500;
@@ -1950,7 +2818,6 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
 .spark-idx {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 12px;
-  letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
   color: var(--spark-text-meta);
   width: 1.6em;
@@ -1972,7 +2839,7 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   padding: 0.5rem 0.1rem 0.65rem;
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-display);
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--spark-text-secondary);
@@ -1989,40 +2856,32 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   border-bottom-color: var(--spark-text);
 }
 
-/* === Recessed 8px segmented control with raised 6px active keycap === */
+/* === One switch: words in a row, an ink line under the one chosen === */
 .pill-group {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
-  border: 1px solid var(--spark-hairline, var(--spark-border));
-  background: var(--spark-surface-2);
+  gap: 1.125rem;
 }
 .pill-btn {
-  padding: 0.34rem 0.78rem;
-  border-radius: 6px;
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--spark-text-meta);
+  padding: 0.375rem 0.625rem;
   border: none;
+  border-radius: 0;
   background: transparent;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  color: var(--spark-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
   font-family: var(--spark-font-sans, var(--font-body));
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.pill-group .pill-btn {
+  padding-inline: 0;
 }
 .pill-btn:hover { color: var(--spark-text); }
 .pill-btn.on {
   color: var(--spark-text);
-  background: rgba(255, 255, 255, 0.13);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
-}
-[data-spark-mode="light"] .pill-btn.on,
-[data-theme="spark-v2"][data-spark-mode="light"] .pill-btn.on {
-  color: #14160f;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(20, 22, 15, 0.08), 0 0 0 1px rgba(20, 22, 15, 0.06);
+  box-shadow: inset 0 -2px 0 var(--spark-signal);
 }
 
 /* === Sidebar nav === */
@@ -2031,7 +2890,7 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   align-items: center;
   gap: 0.85rem;
   padding: 0.55rem 0.85rem;
-  border-radius: 8px;
+  border-radius: var(--spark-radius-control);
   color: var(--spark-text-secondary, rgba(var(--spark-ink-rgb), 0.62));
   font-size: 0.875rem;
   font-weight: 500;
@@ -2048,31 +2907,20 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   background: rgba(var(--spark-ink-rgb), 0.04);
   color: var(--spark-text);
 }
+/* The page you are on is a lighter row in white type. No stripe beside it. */
 .nav-item.active {
-  background: rgba(var(--spark-ink-rgb), 0.08);
+  background: var(--spark-rail-active);
   color: var(--spark-text);
   font-weight: 600;
 }
-.nav-item.active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 22%;
-  bottom: 22%;
-  width: 3px;
-  background: var(--spark-lime);
-  border-radius: 0 3px 3px 0;
-  opacity: 1;
-  box-shadow: none;
-}
-/* Sidebar counts: solid pills, like an app-icon badge. No outline, no blink. */
+/* Sidebar counts: a small solid label. No outline, no blink. */
 .nav-badge {
   margin-left: auto;
   flex: none;
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2090,7 +2938,7 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   color: var(--spark-badge-alert-ink, #ffffff);
 }
 /* Something new to read. */
-.nav-badge--new { background: #f2f3ee; color: #14160f; }
+.nav-badge--new { background: #f2f3ee; color: #171a1c; }
 /* A plain count. */
 .nav-badge--count { background: rgba(242, 243, 238, 0.14); color: rgba(242, 243, 238, 0.86); font-weight: 600; }
 /* Catalog size, not a queue. No pill, so it does not compete with alert badges. */
@@ -2101,7 +2949,7 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
-  color: rgba(242, 243, 238, 0.42);
+  color: rgba(242, 243, 238, 0.68);
 }
 .nav-section {
   font-family: var(--spark-font-sans, var(--font-body));
@@ -2126,18 +2974,6 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   0%, 100% { opacity: 1; transform: scale(1); }
   50%      { opacity: 0.55; transform: scale(0.85); }
 }
-/* Login-right-panel keyframes — verbatim port of the Spark Login
-   Creative design file (Option C / word morph hero). Names prefixed
-   spk- so they don't collide with anything else. */
-@keyframes spk-pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.7); } }
-@keyframes spk-grid-drift { from { background-position: 0 0, 0 0; } to { background-position: 56px 56px, 56px 56px; } }
-@keyframes spk-glow-a { 0%,100% { transform: translate(-8%,-4%) scale(1); opacity: 0.55; } 50% { transform: translate(6%,4%) scale(1.12); opacity: 0.85; } }
-@keyframes spk-glow-b { 0%,100% { transform: translate(4%,6%) scale(1.05); opacity: 0.35; } 50% { transform: translate(-6%,-4%) scale(0.95); opacity: 0.6; } }
-@keyframes spk-stencil-pan { 0% { transform: translateX(0); } 100% { transform: translateX(-3%); } }
-/* Cycle-progress bar under the morphing headline. Restarts on every
-   word change (keyed remount), so the duration must match the word
-   interval in SparkLoginCreative.tsx (2400ms). */
-@keyframes spk-prog { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes spark-shimmer {
   0%   { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -2148,11 +2984,11 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
   }
 }
 
-/* === Squared 8px monogram tile (replaces CSS gradient circle) === */
+/* === Monogram tile === */
 .spark-avatar {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: var(--spark-radius-control);
   background: rgba(var(--spark-accent-rgb), 0.12);
   color: var(--spark-text);
   box-shadow: inset 0 0 0 1px rgba(var(--spark-ink-rgb), 0.16);
@@ -2166,40 +3002,45 @@ body:not(:has(#report-shelf section)) nav a[href="#report-shelf"] {
 /* Reduce default app body color noise so the dark surface is clean */
 body { background: var(--spark-bg); }
 
-/* Shareable recap / campaign report — white field document.
-   Admin sidebar, Jump, and Today stay on dark spark chrome. */
+/* A document a client is sent: a recap, a campaign report, a buyer page. White
+   paper and the same ink in both modes. A brand may set its own --recap-heading
+   and --recap-brand; without one, headings and buttons are ink. */
 .recap-doc {
-  --spark-bg: #f8f7f2;
+  --spark-bg: #ffffff;
   --spark-surface: #ffffff;
-  --spark-surface-2: #ffffff;
-  --spark-border: #e0e1d7;
-  --spark-text: #14160f;
-  --spark-lime: #3f5c12;
-  --spark-on-accent: #f8f7f2;
-  --spark-ink-rgb: 20, 22, 15;
-  --spark-accent-rgb: 20, 22, 15;
+  --spark-surface-2: #f2f4f4;
+  --spark-border: #d5d9da;
+  --spark-text: #171a1c;
+  --spark-lime: #171a1c;
+  --spark-signal: var(--recap-heading);
+  --spark-on-accent: #ffffff;
+  --spark-ink-rgb: 23, 26, 28;
+  --spark-accent-rgb: 23, 26, 28;
   --spark-field-bg: #ffffff;
-  --spark-ok-ink: #2b4c08;
-  --spark-ok-bg: #ebf3e1;
-  --spark-ok-border: rgba(43, 76, 8, 0.24);
-  --spark-text-secondary: #454a3e;
-  --spark-text-muted: #5c6154;
-  --spark-text-meta: #63685a;
-  --spark-hairline: rgba(20, 22, 15, 0.09);
-  --spark-border-strong: rgba(20, 22, 15, 0.18);
-  --spark-bg-rgb: 248, 247, 242;
-  --recap-bg: #f8f7f2;
+  --spark-ok-rgb: 23, 104, 62;
+  --spark-ok-ink: #17683e;
+  --spark-ok-bg: #e8f2ec;
+  --spark-ok-border: rgba(23, 104, 62, 0.28);
+  --spark-better: #17683e;
+  --spark-flag-ink: #ab3a0c;
+  --spark-text-secondary: #434a4e;
+  --spark-text-muted: #5b6469;
+  --spark-text-meta: #5b6469;
+  --spark-hairline: #e3e6e7;
+  --spark-border-strong: rgba(23, 26, 28, 0.24);
+  --spark-bg-rgb: 255, 255, 255;
+  --recap-bg: #ffffff;
   --recap-surface: #ffffff;
-  --recap-text: #14160f;
-  --recap-muted: #5c6154;
-  --recap-faint: #7a7f70;
-  --recap-heading: #3f5c12;
-  --recap-brand: #3f5c12;
-  --recap-brand-ink: #f8f7f2;
-  --recap-border: #e0e1d7;
+  --recap-text: #171a1c;
+  --recap-muted: #5b6469;
+  --recap-faint: #6b7479;
+  --recap-heading: #171a1c;
+  --recap-brand: #171a1c;
+  --recap-brand-ink: #ffffff;
+  --recap-border: #d5d9da;
   background: var(--recap-bg);
   color: var(--recap-text);
-  border-radius: 12px;
+  border-radius: var(--spark-radius-card);
   border: 1px solid var(--recap-border);
   padding: 1.35rem 1.5rem 1.75rem;
 }
@@ -2215,8 +3056,11 @@ body { background: var(--spark-bg); }
   z-index: 20;
   margin-bottom: 0;
   padding: 1rem 1.5rem;
-  background: color-mix(in srgb, var(--recap-bg) 92%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--recap-bg);
+  /* On a phone its buttons take three rows, too much to keep over the recap. */
+  @media (max-width: 639px) {
+    position: static;
+  }
 }
 .recap-doc-page > main,
 .recap-doc-page > .recap-doc-body {
@@ -2233,8 +3077,7 @@ body { background: var(--spark-bg); }
   flex-wrap: wrap;
   margin-bottom: 1.25rem;
   padding-bottom: 1rem;
-  border-bottom: 1.5px solid #14160f;
-  box-shadow: 0 3px 0 0 var(--recap-bg, #f8f7f2), 0 4px 0 0 var(--recap-border, #e0e1d7);
+  border-bottom: 1px solid var(--recap-text);
 }
 .recap-doc h1.editorial-serif {
   line-height: 1.08;
@@ -2245,10 +3088,8 @@ body { background: var(--spark-bg); }
   align-items: center;
   gap: 0.35rem;
   padding: 0.22rem 0.55rem;
-  border-radius: 6px;
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  border-radius: var(--spark-radius-control);
   font-size: 0.75rem;
-  letter-spacing: 0.02em;
   font-weight: 600;
   border: 1px solid currentColor;
   background: transparent;
@@ -2265,62 +3106,50 @@ body { background: var(--spark-bg); }
   border-color: rgba(155, 44, 20, 0.28);
 }
 .recap-doc-badge.is-approved {
-  color: #2f4a0c;
-  background: rgba(63, 92, 18, 0.08);
-  border-color: rgba(63, 92, 18, 0.26);
+  color: var(--spark-ok-ink);
+  background: var(--spark-ok-bg);
+  border-color: var(--spark-ok-border);
 }
 .recap-doc-kicker {
   margin: 0.35rem 0 0;
-  color: var(--recap-muted, #5c6154);
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
+  color: var(--recap-muted);
+  font-size: 0.8125rem;
 }
-/* Sample format / SKU / choice chips on light paper (RecapDocument +
-   walk-up check-in). Same green selected language as program chip (#793).
-   Off-white --spark-lime (#f2f3ee) washes out on cream — never use it here. */
+/* Sample format, product and choice buttons on white paper (a shared recap and
+   the walk-up check-in). What you picked is solid ink with white words, so it
+   shows at arm's length on a phone. */
+.recap-choice-chip,
 .recap-option-chip {
   display: inline-flex;
   align-items: center;
   padding: 0.35rem 0.75rem;
-  border-radius: 999px;
+  border: 1px solid #c5cbcd;
+  border-radius: var(--spark-radius-control);
+  background: #ffffff;
+  color: #171a1c;
   font-size: 0.8125rem;
   font-weight: 550;
   letter-spacing: 0;
   line-height: 1.25;
   text-transform: none;
   cursor: pointer;
-  color: #14160f;
-  background: transparent;
-  border: 1px solid #e2e4d8;
-  box-shadow: none;
 }
 .recap-choice-chip,
 .recap-option-chip.is-selected {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.35rem 0.75rem;
-  border-radius: 999px;
-  font-size: 0.8125rem;
-  letter-spacing: 0;
-  line-height: 1.25;
-  text-transform: none;
-  color: #1f3d0a;
-  background: #d9efb8;
-  border: 1px solid #3f5c12;
-  box-shadow: inset 0 0 0 1px #3f5c12;
-  font-weight: 700;
+  color: #ffffff;
+  background: #171a1c;
+  border-color: #171a1c;
+  font-weight: 600;
 }
 .recap-doc .chip {
-  font-family: inherit;
-  letter-spacing: 0.06em;
-  color: #14160f;
+  color: var(--recap-text);
   background: #ffffff;
-  border-color: #e2e4d8;
+  border-color: var(--recap-border);
 }
 .recap-doc .chip-lime {
-  color: #3f5c12;
-  background: rgba(63, 92, 18, 0.08);
-  border-color: rgba(63, 92, 18, 0.28);
+  color: var(--spark-ok-ink);
+  background: var(--spark-ok-bg);
+  border-color: var(--spark-ok-border);
 }
 .recap-doc .chip-orange {
   color: #9b2c14;
@@ -2328,18 +3157,16 @@ body { background: var(--spark-bg); }
   border-color: rgba(155, 44, 20, 0.35);
 }
 .recap-doc .chip-muted {
-  color: #5c6154;
-  background: rgba(20, 22, 15, 0.04);
-  border-color: #e2e4d8;
+  color: var(--recap-muted);
+  background: rgba(23, 26, 28, 0.04);
+  border-color: var(--recap-border);
 }
-/* Selected program title on light RecapDocument paper only.
-   Dark ops chrome stays orange; this green is the paper selection affordance. */
+/* The program picked on white paper: the same solid ink as any other choice. */
 .recap-doc .recap-program-chip.is-selected {
-  color: #1f3d0a;
-  background: #d9efb8;
-  border-color: #3f5c12;
-  box-shadow: inset 0 0 0 1px #3f5c12;
-  font-weight: 700;
+  color: #ffffff;
+  background: #171a1c;
+  border-color: #171a1c;
+  font-weight: 600;
 }
 .recap-doc .chip-purple {
   color: #5b3d8a;
@@ -2352,7 +3179,7 @@ body { background: var(--spark-bg); }
   border-color: rgba(15, 76, 99, 0.35);
 }
 .recap-doc .recap-edited-chip {
-  color: #14160f;
+  color: #171a1c;
   background: #fff4d6;
   border-color: #c9a227;
   cursor: pointer;
@@ -2382,13 +3209,11 @@ body { background: var(--spark-bg); }
 .recap-doc .spark-input::placeholder,
 .recap-doc input::placeholder,
 .recap-doc textarea::placeholder {
-  color: var(--recap-muted, #5c6154);
+  color: var(--recap-muted);
   opacity: 1;
 }
 
-/* Photo upload status. Dark ops: orange is the only chromatic mark.
-   Light recap paper overrides below with a green "Uploaded" chip —
-   off-white --spark-lime (#f2f3ee) disappeared on the white card. */
+/* Photo upload status. White paper has its own, darker, "Uploaded" green below. */
 .recap-upload-library,
 .recap-upload-camera {
   background: transparent;
@@ -2410,8 +3235,7 @@ body { background: var(--spark-bg); }
   border: 1px solid var(--spark-border);
 }
 .recap-upload-meta {
-  letter-spacing: 0.16em;
-  color: rgba(var(--spark-ink-rgb), 0.55);
+  color: var(--spark-text-meta);
 }
 .recap-upload-meta.is-complete {
   color: #ff8a4c;
@@ -2419,7 +3243,7 @@ body { background: var(--spark-bg); }
 }
 .recap-upload-row {
   color: rgba(var(--spark-ink-rgb), 0.86);
-  border-radius: 8px;
+  border-radius: var(--spark-radius-control);
   padding: 6px 8px;
   border: 1px solid transparent;
 }
@@ -2434,7 +3258,7 @@ body { background: var(--spark-bg); }
 .recap-upload-thumb {
   width: 40px;
   height: 40px;
-  border-radius: 8px;
+  border-radius: var(--spark-radius-control);
   object-fit: cover;
   flex-shrink: 0;
   background: rgba(var(--spark-ink-rgb), 0.08);
@@ -2445,16 +3269,15 @@ body { background: var(--spark-bg); }
 }
 .recap-doc .recap-upload-thumb {
   background: #fff;
-  box-shadow: 0 0 0 1px #d6d3c8;
+  box-shadow: 0 0 0 1px #d5d9da;
 }
 .recap-doc .recap-upload-row[data-state="done"] .recap-upload-thumb {
   box-shadow: 0 0 0 2px #166534;
 }
 .recap-upload-status {
   font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  border-radius: 999px;
+  font-weight: 700;
+  border-radius: var(--spark-radius-control);
   padding: 2px 8px;
 }
 .recap-upload-row[data-state="done"] .recap-upload-status {
@@ -2472,24 +3295,24 @@ body { background: var(--spark-bg); }
 .recap-doc .recap-upload-library.is-drag,
 .recap-doc .recap-upload-library.is-filled {
   border-color: #166534;
-  background: #e7f6df;
+  background: #e8f2ec;
 }
 .recap-doc .recap-upload-meta {
-  color: var(--recap-muted, #5c6154);
+  color: var(--recap-muted);
 }
 .recap-doc .recap-upload-meta.is-complete {
   color: #14532d;
 }
 .recap-doc .recap-upload-row {
-  color: #14160f;
+  color: #171a1c;
 }
 .recap-doc .recap-upload-row[data-state="done"] {
-  background: #e7f6df;
+  background: #e8f2ec;
   border-color: #166534;
 }
 .recap-doc .recap-upload-row[data-state="done"] .recap-upload-status {
   color: #14532d;
-  background: #d9efb8;
+  background: #ffffff;
   border: 1px solid #166534;
 }
 .recap-doc .recap-upload-row[data-state="failed"] {
@@ -2502,15 +3325,14 @@ body { background: var(--spark-bg); }
   border: 1px solid #9b2c14;
 }
 .recap-doc .recap-upload-row[data-state="uploading"] .recap-upload-status {
-  color: #3f3a34;
-  background: rgba(20, 22, 15, 0.06);
-  border: 1px solid #d6d3c8;
+  color: #434a4e;
+  background: rgba(23, 26, 28, 0.06);
+  border: 1px solid #d5d9da;
 }
 
 /* === Recap detail (Origin-style shell) === */
 .recap-detail-back {
-  letter-spacing: 0.14em;
-  color: rgba(var(--spark-ink-rgb), 0.45);
+  color: var(--spark-text-secondary);
   /* A long recap or store name wraps inside the page instead of pushing
      it sideways on a phone. */
   min-width: 0;
@@ -2528,11 +3350,7 @@ body { background: var(--spark-bg); }
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.15rem;
-  padding: 0.2rem;
-  border-radius: var(--spark-radius-control, 8px);
-  border: 1px solid var(--spark-hairline, var(--spark-border));
-  background: rgba(var(--spark-ink-rgb), 0.03);
+  gap: 0 1.125rem;
   width: fit-content;
   max-width: 100%;
 }
@@ -2540,30 +3358,24 @@ body { background: var(--spark-bg); }
   appearance: none;
   border: none;
   background: transparent;
-  color: rgba(var(--spark-ink-rgb), 0.55);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  padding: 0.35rem 0.7rem;
-  border-radius: calc(var(--spark-radius-control, 8px) - 2px);
+  color: var(--spark-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 0.375rem 0;
   cursor: pointer;
   min-height: 30px;
-  transition:
-    background var(--spark-spring-duration, 0.35s) var(--spark-spring, cubic-bezier(0.22, 1, 0.36, 1)),
-    color var(--spark-spring-duration, 0.35s) var(--spark-spring, cubic-bezier(0.22, 1, 0.36, 1)),
-    box-shadow var(--spark-spring-duration, 0.35s) var(--spark-spring, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: color 0.15s ease;
 }
 .recap-detail-tab:hover {
   color: var(--spark-text);
-  background: rgba(var(--spark-ink-rgb), 0.05);
 }
 .recap-detail-tab.is-active {
-  color: var(--spark-on-accent);
-  background: var(--spark-lime);
-  box-shadow: 0 1px 0 rgba(var(--spark-ink-rgb), 0.12);
+  color: var(--spark-text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--spark-signal);
 }
 .recap-detail-tab:focus-visible {
-  outline: 2px solid rgba(var(--spark-accent-rgb), 0.75);
+  outline: 2px solid var(--spark-focus-ring);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2575,7 +3387,7 @@ body { background: var(--spark-bg); }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   border: 1px solid var(--spark-border);
-  border-radius: 12px;
+  border-radius: var(--spark-radius-control);
   overflow: hidden;
   background: var(--spark-surface);
 }
@@ -2607,13 +3419,11 @@ body { background: var(--spark-bg); }
 .recap-kpi-label {
   font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--spark-text-meta, rgba(var(--spark-ink-rgb), 0.56));
-  font-family: var(--font-body);
+  color: var(--spark-text-meta);
 }
 .recap-kpi-value {
   margin-top: 0.25rem;
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-display);
   font-size: 1.55rem;
   font-weight: 600;
   letter-spacing: -0.035em;
@@ -2622,39 +3432,12 @@ body { background: var(--spark-bg); }
   color: var(--spark-text);
 }
 
-/*
- * RecapDocument is a light paper surface. Origin detail chrome (tabs, KPI
- * strip) defaults to dark-ops white/rgba text — re-token under .recap-doc
- * so inactive tabs, labels, and kickers stay readable without breaking
- * dark admin usage outside the document.
- * Active segmented pill on paper uses brand green — off-white --spark-lime
- * washes out on the cream field (same lesson as photo Uploaded chips).
- */
 .recap-doc .recap-doc-kicker {
   color: var(--recap-muted);
   font-weight: 500;
 }
 .recap-doc .recap-detail-chrome {
   gap: 0.5rem;
-}
-.recap-doc .recap-detail-tabs {
-  background: rgba(20, 22, 15, 0.05);
-  border-color: var(--recap-border);
-}
-.recap-doc .recap-detail-tab {
-  color: var(--recap-muted);
-}
-.recap-doc .recap-detail-tab:hover {
-  color: var(--recap-text);
-  background: rgba(20, 22, 15, 0.07);
-}
-.recap-doc .recap-detail-tab.is-active {
-  color: #f6f6f2;
-  background: var(--recap-heading, #3f5c12);
-  box-shadow: none;
-}
-.recap-doc .recap-detail-tab:focus-visible {
-  outline-color: var(--recap-heading, #3f5c12);
 }
 .recap-doc .recap-kpi-strip {
   border-color: var(--recap-border);
@@ -2670,35 +3453,19 @@ body { background: var(--spark-bg); }
   color: var(--recap-text);
 }
 .recap-doc .recap-kpi-cell.is-glow .recap-kpi-value {
-  /* Darker brand green — lime glow washes out on light paper */
-  color: var(--recap-heading);
-}
-.recap-doc .recap-kpi-icon {
-  background: rgba(63, 92, 18, 0.1);
-  border-color: rgba(63, 92, 18, 0.28);
   color: var(--recap-heading);
 }
 
-/* Tremor-style empty chart shell — denser hatch + quieter copy */
+/* A chart with nothing to draw: the space it would take, and why it is empty. */
 .spark-chart-empty {
   width: 100%;
   height: 100%;
   min-height: 160px;
   display: grid;
   place-items: center;
-  border-radius: var(--spark-radius-card, 12px);
-  border: 1px dashed rgba(var(--spark-ink-rgb), 0.12);
-  background:
-    linear-gradient(180deg, rgba(var(--spark-ink-rgb), 0.025), transparent 55%),
-    repeating-linear-gradient(
-      -12deg,
-      transparent,
-      transparent 10px,
-      rgba(var(--spark-ink-rgb), 0.018) 10px,
-      rgba(var(--spark-ink-rgb), 0.018) 11px
-    );
-  font-family: "Space Grotesk", system-ui, sans-serif;
-  color: rgba(var(--spark-ink-rgb), 0.45);
+  border-radius: var(--spark-radius-card);
+  background: var(--spark-surface-2);
+  color: var(--spark-text-meta);
   font-size: 0.8125rem;
   text-align: center;
   padding: 1.25rem;
@@ -2711,18 +3478,13 @@ body { background: var(--spark-bg); }
   margin: 0 -0.25rem;
   padding: 0.65rem 0.25rem 0.85rem;
   overflow: visible;
-  background: color-mix(in srgb, var(--spark-bg, #0a0b0d) 92%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--spark-bg);
   border-bottom: 1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb), 0.08));
 }
 
-/* Sticky Overview horizon bar — full-bleed frosted sub-header with a quiet hairline divider. */
+/* Sticky Overview horizon bar, as wide as the page, over a hairline. */
 .spark-sticky-horizon {
   background: var(--spark-bg);
-  background: color-mix(in srgb, var(--spark-bg) 92%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--spark-hairline, var(--spark-border));
   border-radius: 0;
   margin-inline: -1.25rem;
@@ -2756,10 +3518,9 @@ body { background: var(--spark-bg); }
   }
 }
 
-/* Desktop Studio Frame — #0A0B0D obsidian outer shell framing an inset 12px
-   rounded workspace canvas (Linear / Attio posture). Mobile stays full-bleed. */
+/* The frame: the dark rail and the page meet at one straight edge. */
 .spark-app-shell {
-  background-color: var(--spark-bg, #0A0B0D);
+  background-color: var(--spark-bg);
 }
 .spark-studio-frame {
   background-color: var(--spark-bg);
@@ -2769,24 +3530,13 @@ body { background: var(--spark-bg); }
   :root {
     --spark-topbar-h: 58px;
   }
-  .spark-app-shell {
-    background-color: #0A0B0D;
-  }
   .spark-app-shell .spark-sidebar {
-    background: #0A0B0D !important;
+    background: var(--spark-rail-bg) !important;
     border-right-color: transparent !important;
   }
   .spark-studio-frame {
     min-height: 0;
-    margin: 6px 6px 6px 0;
-    border-radius: 12px;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  [data-spark-mode="light"] .spark-studio-frame,
-  [data-theme="spark-v2"][data-spark-mode="light"] .spark-studio-frame {
-    border-color: rgba(20, 22, 15, 0.14);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
   }
   .spark-insights-range {
     top: 0;
@@ -2805,7 +3555,7 @@ body { background: var(--spark-bg); }
   position: relative;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
+  border-radius: var(--spark-radius-control);
   overflow: hidden;
   transition: opacity 160ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -2820,7 +3570,7 @@ body { background: var(--spark-bg); }
   display: none;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--spark-radius-control);
   color: rgba(255, 255, 255, 0.94);
   background: rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
@@ -2939,7 +3689,7 @@ body { background: var(--spark-bg); }
     padding: 0;
     justify-content: center;
     gap: 0;
-    border-radius: 10px;
+    border-radius: var(--spark-radius-control);
     background: rgba(255, 255, 255, 0.05) !important;
     border-color: rgba(255, 255, 255, 0.1) !important;
   }
@@ -3015,7 +3765,7 @@ body { background: var(--spark-bg); }
     margin: 0;
     padding: 0;
     gap: 0;
-    border-radius: 10px;
+    border-radius: var(--spark-radius-control);
     color: rgba(255, 255, 255, 0.62);
     transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -3030,20 +3780,8 @@ body { background: var(--spark-bg); }
   }
   .spark-sidebar.is-collapsed .nav-item.active,
   .spark-sidebar.is-collapsed .spark-rail-more-btn[aria-expanded="true"] {
-    background: rgba(255, 255, 255, 0.11);
+    background: var(--spark-rail-active);
     color: #f2f3ee;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
-  }
-  .spark-sidebar.is-collapsed .nav-item.active::before {
-    display: block;
-    content: "";
-    position: absolute;
-    left: -16px;
-    top: 9px;
-    bottom: 9px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--spark-lime);
   }
   .spark-sidebar.is-collapsed .spark-rail-dot {
     position: absolute;
@@ -3053,7 +3791,7 @@ body { background: var(--spark-bg); }
     height: 7px;
     border-radius: 999px;
     background: var(--spark-orange);
-    box-shadow: 0 0 0 2px #0a0b0d;
+    box-shadow: 0 0 0 2px var(--spark-rail-bg);
     pointer-events: none;
   }
   .spark-sidebar.is-collapsed .spark-rail-dot--gold {
@@ -3079,7 +3817,7 @@ body { background: var(--spark-bg); }
     height: 38px;
     min-height: 38px;
     padding: 0;
-    border-radius: 10px;
+    border-radius: var(--spark-radius-control);
     gap: 0;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   }
@@ -3112,10 +3850,10 @@ body { background: var(--spark-bg); }
   align-items: center;
   gap: 0.5rem;
   pointer-events: none;
-  background: var(--spark-obsidian-elev, #131519);
+  background: var(--spark-obsidian-elev);
   color: rgba(242, 243, 238, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
+  border-radius: var(--spark-radius-control);
   padding: 0.36rem 0.62rem;
   font-family: var(--spark-font-sans, var(--font-body));
   font-size: 12px;
@@ -3155,14 +3893,13 @@ body { background: var(--spark-bg); }
   width: 100%;
   min-height: 38px;
   padding: 0.5rem 0.9rem;
-  border-radius: 9999px;
-  background: var(--spark-lime);
-  color: var(--spark-on-accent);
+  border-radius: var(--spark-radius-control);
+  background: #ffffff;
+  color: #171a1c;
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
   transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 120ms ease,
     opacity 150ms ease;
 }
@@ -3191,7 +3928,7 @@ body { background: var(--spark-bg); }
   flex-shrink: 0;
 }
 .spark-crumb-sep {
-  color: rgba(var(--spark-ink-rgb), 0.24);
+  color: var(--spark-text-meta);
   flex-shrink: 0;
 }
 .spark-crumb-current {
@@ -3204,54 +3941,25 @@ body { background: var(--spark-bg); }
 
 /* Skeleton loading blocks — the route-level Suspense fallback
    (AppRouter.RouteFallback) and any per-page placeholders. Theme-aware:
-   rides on the same surface tokens as cards, with a slow shimmer. */
+   the block fades slowly down and back. */
 .skeleton-block, .spark-skeleton {
-  border-radius: 12px;
-  background: linear-gradient(
-    100deg,
-    rgba(var(--spark-ink-rgb), 0.05) 40%,
-    rgba(var(--spark-ink-rgb), 0.11) 50%,
-    rgba(var(--spark-ink-rgb), 0.05) 60%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  border-radius: var(--spark-radius-card);
+  background: rgba(var(--spark-ink-rgb), 0.08);
+  animation: spark-skeleton-breathe 1.6s ease-in-out infinite;
 }
-@keyframes skeleton-shimmer {
-  from { background-position: 120% 0; }
-  to { background-position: -80% 0; }
+@keyframes spark-skeleton-breathe {
+  50% { opacity: 0.5; }
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton-block, .spark-skeleton { animation: none; }
 }
 
-/* Directional horizontal shimmer bar (GPU-composited transform, calm surface tone). */
 .spark-skeleton-bar {
-  position: relative;
-  overflow: hidden;
   background: var(--spark-surface-2);
-}
-.spark-skeleton-bar::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(var(--spark-ink-rgb), 0.07) 50%,
-    transparent 100%
-  );
-  animation: spark-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  pointer-events: none;
-}
-@keyframes spark-shimmer {
-  100% {
-    transform: translateX(100%);
-  }
+  animation: spark-skeleton-breathe 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .spark-skeleton-bar::after {
-    content: none;
+  .spark-skeleton-bar {
     animation: none;
   }
 }
@@ -3287,8 +3995,7 @@ body { background: var(--spark-bg); }
   }
 }
 
-/* Keyboard focus stays lime on dark ops. Paper recolors the ring below
-   so a lime stroke does not disappear on RecapDocument. */
+/* Keyboard focus is the ink of the page. Paper recolors the ring below. */
 :focus-visible {
   outline: 2px solid var(--spark-focus-ring);
   outline-offset: var(--spark-focus-offset);
@@ -3306,12 +4013,10 @@ a.outline-none:not(.spark-no-inner-focus-ring):focus-visible,
   outline: none !important;
 }
 .recap-doc :focus-visible {
-  outline-color: var(--recap-heading, #3f5c12);
+  outline-color: var(--recap-heading);
 }
 
-/* Copy/paste highlight — quieter chrome left off-white-on-black nearly
-   invisible. Orange on dark ops; green on RecapDocument paper (same
-   affordance family as APPROVED / selected program chip). */
+/* Selected text, on the page and on white paper. */
 ::selection {
   background: var(--spark-selection-bg, rgba(239, 90, 42, 0.55));
   color: var(--spark-selection-fg, #f2f3ee);
@@ -3321,12 +4026,12 @@ a.outline-none:not(.spark-no-inner-focus-ring):focus-visible,
   color: var(--spark-selection-fg, #f2f3ee);
 }
 .recap-doc ::selection {
-  background: #d9efb8;
-  color: #1f3d0a;
+  background: rgba(23, 26, 28, 0.18);
+  color: #171a1c;
 }
 .recap-doc ::-moz-selection {
-  background: #d9efb8;
-  color: #1f3d0a;
+  background: rgba(23, 26, 28, 0.18);
+  color: #171a1c;
 }
 
 /* Selected list/table rows (Tracker, bulk select) — calm neutral tint + ink bar. */
@@ -3342,7 +4047,7 @@ tr[data-spark-row-selected="true"] > td:first-child {
 }
 tr.spark-row-selected > td.spark-table-sticky-date:first-child,
 tr[data-spark-row-selected="true"] > td.spark-table-sticky-date:first-child {
-  box-shadow: inset 2px 0 0 var(--spark-text), var(--spark-sticky-shadow, 4px 0 12px rgba(0, 0, 0, 0.18));
+  box-shadow: inset 2px 0 0 var(--spark-text), var(--spark-sticky-shadow);
 }
 .spark-row-selected:hover,
 tr.spark-row-selected:hover,
@@ -3355,7 +4060,7 @@ tr.spark-row-selected:hover,
 .recap-doc .spark-stat-hint,
 .recap-doc .nav-section,
 .recap-doc .spark-crumb-root {
-  color: var(--recap-muted, #5c6154);
+  color: var(--recap-muted);
 }
 
 .spark-focus-ring:focus-visible,
@@ -3413,7 +4118,7 @@ tr:hover > td .spark-row-actions > a,
 .spark-row-actions > a:focus-visible {
   outline: 2px solid var(--spark-focus-ring);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--spark-radius-control);
 }
 
 /* Recap cards + Tracker rows: secondary actions stay out of the scan
@@ -3447,20 +4152,18 @@ tr:hover > td .spark-row-actions > a,
   }
 }
 
-/* Vaul sheet — studio drawer aligned with .spark-studio-frame */
+/* Side and bottom sheets */
 .spark-sheet-scrim {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(10, 11, 13, 0.48);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(17, 20, 21, 0.6);
   animation: spark-sheet-scrim-in var(--spark-spring-duration, 0.35s)
     var(--spark-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 [data-spark-mode="light"] .spark-sheet-scrim,
 [data-theme="spark-v2"][data-spark-mode="light"] .spark-sheet-scrim {
-  background: rgba(20, 22, 15, 0.24);
+  background: rgba(23, 26, 28, 0.32);
 }
 .spark-sheet-content {
   position: fixed;
@@ -3469,8 +4172,8 @@ tr:hover > td .spark-row-actions > a,
   right: 0;
   z-index: 61;
   max-height: 92dvh;
-  border-top-left-radius: 14px;
-  border-top-right-radius: 14px;
+  border-top-left-radius: var(--spark-radius-sheet);
+  border-top-right-radius: var(--spark-radius-sheet);
   background: var(--spark-surface);
   border: 1px solid var(--spark-border);
   border-bottom: none;
@@ -3487,8 +4190,8 @@ tr:hover > td .spark-row-actions > a,
   height: 100dvh;
   max-height: 100dvh;
   border-top-right-radius: 0;
-  border-top-left-radius: 14px;
-  border-bottom-left-radius: 14px;
+  border-top-left-radius: var(--spark-radius-sheet);
+  border-bottom-left-radius: var(--spark-radius-sheet);
   border-bottom: 1px solid var(--spark-border);
   border-right: none;
   box-shadow: -16px 0 44px rgba(0, 0, 0, 0.38);
@@ -3498,18 +4201,13 @@ tr:hover > td .spark-row-actions > a,
 }
 @media (min-width: 768px) {
   .spark-sheet-content--right {
-    top: 6px;
-    right: 6px;
-    bottom: 6px;
-    height: calc(100dvh - 12px);
-    max-height: calc(100dvh - 12px);
-    border-radius: 12px;
-    border: 1px solid var(--spark-border);
+    border-radius: 0;
+    border-width: 0 0 0 1px;
   }
 }
 [data-spark-mode="light"] .spark-sheet-content--right,
 [data-theme="spark-v2"][data-spark-mode="light"] .spark-sheet-content--right {
-  box-shadow: -12px 0 36px rgba(20, 22, 15, 0.14);
+  box-shadow: -12px 0 36px rgba(23, 26, 28, 0.14);
 }
 .spark-sheet-handle {
   width: 2.25rem;
@@ -3555,17 +4253,15 @@ tr:hover > td .spark-row-actions > a,
   user-select: text;
 }
 
-/* Sticky ops bar — denser dark chrome around the light paper.
+/* The bar of actions that stays under a recap.
    One row at every width: secondary actions sit inline from 1280px and
    fold into the More menu below that. */
 .recap-sticky-ops {
   bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-  border-radius: var(--spark-radius-card, 14px);
-  background: rgba(var(--spark-bg-rgb), 0.94);
-  border: 1px solid var(--spark-hairline, var(--spark-border));
+  border-radius: var(--spark-radius-card);
+  background: var(--spark-surface);
+  border: 1px solid var(--spark-border);
   box-shadow: var(--spark-elev-2);
-  backdrop-filter: saturate(180%) blur(12px);
-  -webkit-backdrop-filter: saturate(180%) blur(12px);
 }
 .recap-sticky-ops-row {
   padding: 0.45rem 0.65rem;
@@ -3650,7 +4346,7 @@ tr:hover > td .spark-row-actions > a,
   min-width: 12rem;
   max-width: calc(100vw - 1.5rem);
   padding: 0.3rem;
-  border-radius: var(--spark-radius-card, 14px);
+  border-radius: var(--spark-radius-card);
   background: var(--spark-surface);
   border: 1px solid var(--spark-hairline, var(--spark-border));
   box-shadow: var(--spark-elev-2);
@@ -3660,7 +4356,7 @@ tr:hover > td .spark-row-actions > a,
   width: 100%;
   min-height: var(--spark-hit, 44px);
   padding: 0.5rem 0.75rem;
-  border-radius: 10px;
+  border-radius: var(--spark-radius-control);
   text-align: left;
   white-space: nowrap;
   background: transparent;
@@ -3770,7 +4466,6 @@ main:not(.recap-doc-body)::-webkit-scrollbar-thumb,
   }
   .pill-btn.on {
     animation: none;
-    box-shadow: none;
   }
 }
 
@@ -3779,8 +4474,13 @@ main:not(.recap-doc-body)::-webkit-scrollbar-thumb,
 .spark-scroll-fade {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  padding-right: 20px;
+  padding-right: 28px; /* as wide as the fade, so it ends before the last word */
   scrollbar-width: none;
+}
+/* Tabs on a line: the words fade at the edge, the line under them does not. */
+.spark-hub-tabs.spark-scroll-fade {
+  -webkit-mask: linear-gradient(to right, #000 calc(100% - 28px), transparent) top / 100% calc(100% - 2px) no-repeat, linear-gradient(#000, #000) bottom / 100% 2px no-repeat;
+  mask: linear-gradient(to right, #000 calc(100% - 28px), transparent) top / 100% calc(100% - 2px) no-repeat, linear-gradient(#000, #000) bottom / 100% 2px no-repeat;
 }
 .spark-scroll-fade::-webkit-scrollbar {
   display: none;
@@ -3940,14 +4640,12 @@ main table th {
   contain-intrinsic-size: auto 240px;
 }
 
-/* Sticky frosted table headers + quiet horizontal edge scroll-fade shadows */
+/* Table headers that stay in view, and edges that show there is more to the side */
 .spark-sticky-thead th {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: color-mix(in srgb, var(--spark-surface) 92%, transparent);
-  backdrop-filter: saturate(160%) blur(8px);
-  -webkit-backdrop-filter: saturate(160%) blur(8px);
+  background: var(--spark-surface);
   box-shadow: inset 0 -1px 0 var(--spark-hairline, var(--spark-border));
 }
 .spark-table-scroll {
@@ -3955,8 +4653,8 @@ main table th {
   background:
     linear-gradient(to right, var(--spark-surface) 24%, transparent),
     linear-gradient(to left, var(--spark-surface) 24%, transparent),
-    radial-gradient(farthest-side at 0 50%, rgba(12, 14, 10, 0.14), transparent),
-    radial-gradient(farthest-side at 100% 50%, rgba(12, 14, 10, 0.14), transparent);
+    radial-gradient(farthest-side at 0 50%, rgba(23, 26, 28, 0.14), transparent),
+    radial-gradient(farthest-side at 100% 50%, rgba(23, 26, 28, 0.14), transparent);
   background-position: left center, right center, left center, right center;
   background-repeat: no-repeat;
   background-size: 28px 100%, 28px 100%, 10px 100%, 10px 100%;
@@ -4024,7 +4722,7 @@ main table th {
   flex-wrap: wrap;
   gap: 0.75rem;
   padding: 0.85rem 1rem;
-  border-radius: var(--spark-radius-card, 12px);
+  border-radius: var(--spark-radius-card);
   border: 1px solid var(--spark-border);
   background: var(--spark-surface);
   color: var(--spark-text);
@@ -4041,11 +4739,30 @@ main table th {
 
 /* === Ops Queues & Live Dispatch upgrades (Linear + Deputy + HubSpot patterns) === */
 
-/* Unified bottom-centered floating selection pill — zero layout shift, stays in reach.
+/* The bar for the rows you picked: it floats at the foot of the page, in reach.
    Centred on the page beside the sidebar (18rem on its left, 1.5rem on its
    right), so none of it slides under the sidebar. `translate`, not
    `transform`: the -translate-x-1/2 in the markup sets the same property, and
    with a transform here the two added up. */
+/* A bar at the foot of the window that belongs to the page: it starts where the
+   sidebar ends. */
+.spark-foot-bar {
+  left: 0;
+}
+@media (min-width: 768px) {
+  .spark-foot-bar {
+    left: 16rem;
+    transition: left 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  body:has(.spark-sidebar.is-collapsed) .spark-foot-bar {
+    left: 4.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark-foot-bar {
+    transition: none;
+  }
+}
 .spark-floating-bulk-bar {
   position: fixed;
   left: calc(50% + 8.25rem);
@@ -4078,7 +4795,7 @@ main table th {
   justify-content: center;
   gap: 0.45rem;
   padding: 0.45rem 0.65rem 0.45rem 0.85rem;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   background: var(--spark-surface);
   border: 1px solid var(--spark-border);
   box-shadow: var(--spark-elev-2);
@@ -4086,7 +4803,6 @@ main table th {
 }
 @media (max-width: 639px) {
   .spark-floating-bulk-pill {
-    border-radius: 16px;
     padding: 0.5rem 0.65rem;
   }
 }
@@ -4105,7 +4821,7 @@ main table th {
   justify-content: center;
   width: 26px;
   height: 26px;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-border);
   background: transparent;
   color: var(--spark-text-meta);
@@ -4128,7 +4844,7 @@ main table th {
   align-items: center;
   gap: 0.35rem;
   padding: 0.38rem 0.85rem;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   border: none;
   background: var(--spark-lime);
   color: var(--spark-on-accent);
@@ -4153,7 +4869,7 @@ main table th {
   align-items: center;
   gap: 0.35rem;
   padding: 0.36rem 0.75rem;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-border);
   background: transparent;
   color: var(--spark-text);
@@ -4176,7 +4892,7 @@ main table th {
   align-items: center;
   gap: 0.35rem;
   padding: 0.36rem 0.78rem;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid color-mix(in srgb, var(--spark-orange) 42%, transparent);
   background: transparent;
   color: var(--spark-orange);
@@ -4202,7 +4918,7 @@ main table th {
   min-width: 15.5rem;
   max-width: min(20rem, calc(100vw - 2rem));
   padding: 0.65rem;
-  border-radius: 12px;
+  border-radius: var(--spark-radius-control);
   background: var(--spark-surface);
   border: 1px solid var(--spark-border);
   box-shadow: var(--spark-elev-2);
@@ -4246,7 +4962,7 @@ main table th {
   gap: 0.3rem;
   min-height: 28px;
   padding: 0.2rem 0.55rem;
-  border-radius: 7px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-border);
   background: var(--spark-surface);
   color: var(--spark-text-secondary);
@@ -4273,7 +4989,7 @@ main table th {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--spark-radius-control);
   background: var(--spark-lime);
   color: var(--spark-on-accent);
   font-size: 12px;
@@ -4288,7 +5004,7 @@ main table th {
   min-width: 13.5rem;
   max-width: min(18rem, calc(100vw - 2rem));
   padding: 0.35rem;
-  border-radius: 12px;
+  border-radius: var(--spark-radius-control);
   background: var(--spark-surface);
   border: 1px solid var(--spark-border);
   box-shadow: var(--spark-elev-2);
@@ -4301,7 +5017,7 @@ main table th {
   gap: 0.5rem;
   width: 100%;
   padding: 0.4rem 0.55rem;
-  border-radius: 7px;
+  border-radius: var(--spark-radius-control);
   border: none;
   background: transparent;
   color: var(--spark-text-secondary);
@@ -4321,6 +5037,370 @@ main table th {
   background: rgba(var(--spark-accent-rgb), 0.08);
 }
 
+/* Upright photo cards: the row of recent photos and the Photos section. The
+   words stand under the picture, never on it. */
+.spark-photo-card {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--spark-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.spark-photo-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--spark-radius-control);
+  background: var(--spark-surface-2);
+}
+.spark-photo-frame img {
+  object-position: center 35%;
+}
+/* Drawn inside the picture, where a row that scrolls cannot cut it off, in two
+   tones so it shows on a dark photo and a pale one. */
+.spark-photo-card:focus-visible {
+  outline: none;
+}
+.spark-photo-card:focus-visible .spark-photo-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 3px var(--spark-text), inset 0 0 0 5px var(--spark-bg);
+}
+.spark-photo-caption {
+  display: block;
+  padding-top: 0.5rem;
+  line-height: 1.125rem;
+}
+/* The place and the date share a line when both fit. When they do not, the date
+   goes under the place, and the dot between them is out of sight. */
+.spark-photo-place {
+  display: block;
+  overflow: hidden;
+}
+.spark-photo-place > span {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -0.625rem;
+}
+.spark-photo-place > span > span {
+  position: relative;
+  max-width: 100%;
+  padding-left: 0.625rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spark-photo-place > span > span::before {
+  content: "\00b7";
+  position: absolute;
+  left: 0.1875rem;
+}
+/* A long store name takes up to three lines: its number stands at the end. */
+.spark-photo-store {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.spark-photo-store svg {
+  display: inline;
+  margin-right: 0.25rem;
+  vertical-align: -0.0625rem;
+}
+.spark-photo-place,
+.spark-photo-about {
+  font-size: 0.75rem;
+  color: var(--spark-text-secondary);
+}
+.spark-photo-about {
+  display: -webkit-box;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.spark-photo-card:is(:hover, :focus-visible) .spark-photo-store {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.spark-photo-all .spark-photo-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.875rem;
+  border: 1px solid var(--spark-border);
+  background: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.spark-photo-all:hover .spark-photo-frame {
+  background: var(--spark-surface-2);
+}
+
+.spark-photo-row {
+  container-type: inline-size;
+}
+/* A part of a card always shows at the right edge, which says there is more. */
+.spark-photo-row > ul {
+  --shown: 2.2;
+  --card-gap: 12px;
+  --card-max: 180px;
+  display: flex;
+  gap: var(--card-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.spark-photo-row > ul::-webkit-scrollbar {
+  display: none;
+}
+.spark-photo-row > ul.is-loading {
+  overflow: hidden;
+}
+.spark-photo-row > ul > li {
+  position: relative;
+  flex: none;
+  width: min(var(--card-max), 100cqi / var(--shown) - var(--card-gap));
+  scroll-snap-align: start;
+}
+/* Room for a name on three lines, a city and a date, so nothing below moves when they arrive. */
+.spark-photo-row .spark-photo-caption {
+  min-height: 6.125rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spark-photo-row > ul {
+    scroll-behavior: smooth;
+  }
+}
+@container (min-width: 430px) {
+  .spark-photo-row > ul {
+    --shown: 2.7;
+  }
+}
+/* Three that can all be seen at once are, instead of the last one being cut. */
+@container (min-width: 470px) and (max-width: 699.98px) {
+  .spark-photo-row > ul[data-cards="3"] > li {
+    width: min(var(--card-max), (100cqi - 2 * var(--card-gap)) / 3);
+  }
+}
+@container (min-width: 560px) {
+  .spark-photo-row > ul {
+    --shown: 3.2;
+  }
+}
+@container (min-width: 620px) {
+  .spark-photo-row > ul {
+    --shown: 3.7;
+  }
+}
+@container (min-width: 700px) {
+  .spark-photo-row > ul {
+    --shown: 4.3;
+  }
+  /* With this few, the words stand beside each picture and the row is still full. */
+  .spark-photo-row > ul:is([data-cards="1"], [data-cards="2"], [data-cards="3"]) {
+    --picture: 168px;
+    & > li {
+      flex: 1 1 0;
+      width: auto;
+      max-width: 24rem;
+    }
+    & .spark-photo-card:not(.spark-photo-all) {
+      display: grid;
+      grid-template-columns: var(--picture) minmax(0, 1fr);
+      gap: 0.875rem;
+    }
+    & .spark-photo-all {
+      width: var(--picture);
+    }
+    & .spark-photo-caption {
+      padding-top: 0;
+    }
+    & .spark-photo-store,
+    & .spark-photo-place {
+      white-space: normal;
+    }
+    & .spark-photo-menu-btn {
+      right: auto;
+      left: calc(var(--picture) - 44px);
+    }
+  }
+}
+@container (min-width: 830px) {
+  .spark-photo-row > ul {
+    --shown: 5.3;
+  }
+}
+@container (min-width: 1000px) {
+  .spark-photo-row > ul {
+    --shown: 6.3;
+  }
+}
+@container (min-width: 1200px) {
+  .spark-photo-row > ul {
+    --shown: 7.3;
+  }
+}
+@container (min-width: 1400px) {
+  .spark-photo-row > ul {
+    --shown: 8.3;
+  }
+}
+@container (min-width: 1600px) {
+  .spark-photo-row > ul {
+    --shown: 9.4;
+  }
+}
+.spark-photo-menu-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.spark-photo-menu-btn > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--spark-border);
+  border-radius: var(--spark-radius-control);
+  background: var(--spark-surface);
+  color: var(--spark-text);
+}
+.spark-photo-menu-btn:focus-visible {
+  outline: none;
+}
+.spark-photo-menu-btn:focus-visible > span {
+  box-shadow: 0 0 0 2px var(--spark-bg), 0 0 0 4px var(--spark-text);
+}
+/* On paper nothing scrolls: the newest six make one row, and there is no card to press. */
+@media print {
+  .spark-photo-row > ul:is([data-cards], .is-loading) {
+    flex-wrap: wrap;
+    overflow: visible;
+    & > li {
+      flex: none;
+      width: calc((100% - 5 * var(--card-gap)) / 6);
+    }
+    & > li:is(:nth-child(n + 7), :has(.spark-photo-all)) {
+      display: none;
+    }
+    & .spark-photo-card {
+      display: block;
+    }
+    & .spark-photo-caption {
+      padding-top: 0.5rem;
+    }
+    & .spark-photo-store {
+      white-space: normal;
+    }
+  }
+}
+
+/* Six photos up to 1024px, in twos or threes; twelve above it, in fours or
+   sixes. No row is left with a hole in it, and no photo leads. */
+.spark-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .spark-photo-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .spark-photo-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media print, (min-width: 1200px) {
+  .spark-photo-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Where one photo of a record did not load. */
+.spark-photo-missing {
+  container-type: inline-size;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--spark-surface-2);
+  color: var(--spark-text-meta);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  text-align: center;
+}
+.spark-photo-missing-sign {
+  display: grid;
+  place-items: center;
+}
+.spark-photo-missing-sign.is-button {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.spark-photo-missing-words {
+  display: none;
+}
+@container (min-width: 120px) {
+  .spark-photo-missing-sign {
+    display: none;
+  }
+  .spark-photo-missing-words {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0 0.5rem;
+    padding: 0.5rem;
+  }
+}
+/* The quick look's photo. When it does not load it takes one line, not its whole height. */
+.spark-peek-photo {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--spark-border);
+  border-radius: var(--spark-radius-control);
+  background: var(--spark-surface-2);
+}
+.spark-peek-photo:has(> .spark-photo-missing) {
+  aspect-ratio: auto;
+  & > :not(.spark-photo-missing) {
+    display: none;
+  }
+}
+
 /* Always-visible right-edge row overflow trigger + menu (Deputy + Linear pattern) */
 .spark-row-overflow-btn {
   display: inline-flex;
@@ -4328,7 +5408,7 @@ main table th {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
+  border-radius: var(--spark-radius-control);
   border: 1px solid var(--spark-border);
   background: var(--spark-surface);
   color: var(--spark-text-secondary);
@@ -4344,7 +5424,7 @@ main table th {
 .spark-row-overflow-menu {
   min-width: 11.75rem;
   padding: 0.3rem;
-  border-radius: 12px;
+  border-radius: var(--spark-radius-control);
   background: var(--spark-surface);
   border: 1px solid var(--spark-border);
   box-shadow: var(--spark-elev-2);
@@ -4356,7 +5436,7 @@ main table th {
   gap: 0.55rem;
   width: 100%;
   padding: 0.42rem 0.6rem;
-  border-radius: 8px;
+  border-radius: var(--spark-radius-control);
   border: none;
   background: transparent;
   color: var(--spark-text);
@@ -4484,7 +5564,6 @@ main table th {
   bottom: -1px;
   left: 0;
   height: 2px;
-  border-radius: 999px;
   background: var(--spark-text);
   pointer-events: none;
   transition:
@@ -4552,7 +5631,7 @@ main table th {
     display: inline-block;
     max-width: 100%;
     padding: 0 0.75rem;
-    border-radius: var(--spark-radius-control, 8px);
+    border-radius: var(--spark-radius-control);
     border: 1px solid var(--spark-border);
     background: var(--spark-surface);
     color: var(--spark-text);

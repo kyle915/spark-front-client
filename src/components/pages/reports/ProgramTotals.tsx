@@ -12,7 +12,10 @@ import { useFoldNumber } from "@/shared/foldOnPhone";
 import { computePriorDateWindow } from "./programReportHelpers";
 import { audienceGap, monthTable, totalRows, type MonthTable } from "./programTotalRows";
 import { DidNotLoad } from "@/shared/RetryOnFailure";
+import { SectionFinding } from "./SectionFinding";
+import { perEventFinding } from "./sectionFindings";
 import { ScrollTable } from "@/shared/ScrollTable";
+import { NO_RECAPS_LINE } from "@/shared/emptyLine";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const ROW_LINE = { borderBottom: "1px solid var(--spark-hairline)" } as const;
@@ -85,8 +88,7 @@ const ByMonth: React.FC<{ table: MonthTable }> = ({ table }) => {
       {hidden > 0 ? (
         <button
           type="button"
-          className="mt-3 text-sm underline print:hidden"
-          style={{ color: "var(--spark-text-secondary)" }}
+          className="spark-btn-text mt-3 print:hidden"
           onClick={() => setAll((v) => !v)}
         >
           {all ? "Show the last 12 months" : `Show all ${table.rows.length} months`}
@@ -145,17 +147,30 @@ const ProgramTotals: React.FC<{
   useFoldNumber(
     recaps?.value
       ? `${recaps.value.toLocaleString("en-US")} ${recaps.label.toLowerCase()}`
-      : null,
+      : recaps
+        ? NO_RECAPS_LINE
+        : null,
   );
   // The server answers with nothing when it could not add them up; no recaps comes back as zeros.
   if (!comparison) return <TotalsNotLoaded onRetry={onRetry} />;
   if (rows.every((row) => !row.value && !row.previous)) return null;
   const gap = audienceGap(comparison);
   const hidden = hiddenChangeNote(rows.map((row) => row.change));
+  // Said only where the row below prints a change against the dates before.
+  const perEvent = rows.find((row) => row.key === "perEvent");
+  const finding =
+    perEvent?.change && changeBadge(perEvent.change) && perEvent.previous
+      ? perEventFinding(
+          figure(perEvent.value),
+          figure(perEvent.previous),
+          perEvent.value > perEvent.previous,
+        )
+      : null;
 
   return (
     <section className="spark-card p-5 mb-4" aria-label="Program totals">
       <h3 className="spark-section-subtitle">Program totals</h3>
+      <SectionFinding text={finding} />
       <p className="text-xs m-0 mt-0.5 tab-num" style={META}>
         {comparison.currentLabel}, compared with {comparison.previousLabel}
         {hidden ? `. ${hidden}` : ""}
@@ -190,7 +205,7 @@ const ProgramTotals: React.FC<{
                     label={row.label}
                     className="!w-auto block print:hidden"
                   >
-                    <span className="text-xs underline underline-offset-2" style={META}>
+                    <span className="spark-btn-text">
                       How it is counted
                     </span>
                   </KpiExplainTrigger>

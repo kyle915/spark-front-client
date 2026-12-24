@@ -300,14 +300,14 @@ const highlightTimers = new WeakMap<
   { timer: ReturnType<typeof setTimeout>; prevShadow: string; prevRadius: string; prevTransition: string }
 >();
 
-export const COMPLETENESS_HIGHLIGHT_RING = "0 0 0 3px #ef5a2a";
+export const COMPLETENESS_HIGHLIGHT_RING = "0 0 0 3px #ab3a0c";
 
 const PRIMARY_FOCUS_SELECTOR =
   'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])';
 const FALLBACK_FOCUS_SELECTOR = "button:not([disabled])";
 
 /** Scroll to the field/bucket a checklist item points at, optionally apply a
- *  temporary #ef5a2a focus highlight ring, and optionally focus its first
+ *  temporary #ab3a0c focus highlight ring, and optionally focus its first
  *  editable control (prioritizing form inputs over stepper buttons). */
 export function scrollToCompletenessTarget(
   target: string,

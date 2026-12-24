@@ -92,7 +92,7 @@ describe("Wave 28 — All 22 P0 + P1 + P2 Clean-Tech Design, UX, Visual Integrit
     const shellHtml = renderToStaticMarkup(<AppShellSkeleton />);
     expect(shellHtml).toContain("spark-app-shell");
     expect(shellHtml).toContain("spark-studio-frame");
-    expect(shellHtml).toContain("#0A0B0D");
+    expect(shellHtml).toContain("#111415");
 
     const dashHtml = renderToStaticMarkup(<DashboardSkeleton />);
     expect(dashHtml).toContain("lg:grid-cols-5");

@@ -13,14 +13,14 @@ describe("RecapClientSignoff", () => {
     expect(html).toContain("Leave feedback");
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain("Need more photos");
-    expect(html).not.toContain("AWAITING IGNITE APPROVAL");
+    expect(html).not.toContain("Awaiting Ignite approval");
   });
 
   it("opens the feedback composer directly when initialMode is feedback", () => {
     const html = renderToStaticMarkup(
       <RecapClientSignoff approved initialMode="feedback" onSubmit={noop} />,
     );
-    expect(html).toContain("YOUR FEEDBACK");
+    expect(html).toContain("Your feedback");
     expect(html).toContain("<textarea");
     expect(html).toContain("Send feedback");
     expect(html).toContain("Cancel");
@@ -67,7 +67,6 @@ describe("RecapClientSignoff", () => {
         onSubmit={noop}
       />,
     );
-    expect(populatedHtml).toContain("CLIENT FEEDBACK");
     expect(populatedHtml).toContain("Client feedback");
     expect(populatedHtml).toContain("Wrong store number");
     expect(populatedHtml).not.toContain("<textarea");
@@ -83,7 +82,7 @@ describe("RecapClientSignoff", () => {
         onApprove={noop}
       />,
     );
-    expect(html).toContain("AWAITING IGNITE APPROVAL");
+    expect(html).toContain("Awaiting Ignite approval");
     expect(html).toContain("Approve recap");
     expect(html).not.toContain("This is great");
     expect(html).not.toContain("Leave feedback");
@@ -93,7 +92,7 @@ describe("RecapClientSignoff", () => {
     const html = renderToStaticMarkup(
       <RecapClientSignoff approved={false} onSubmit={noop} />,
     );
-    expect(html).toContain("AWAITING IGNITE APPROVAL");
+    expect(html).toContain("Awaiting Ignite approval");
     expect(html).not.toContain("Approve recap");
   });
 });

@@ -47,10 +47,10 @@ const actionPillStyle: CSSProperties = {
   gap: 6,
   minHeight: 44,
   padding: "0 12px",
-  borderRadius: 12,
-  border: "1px solid rgba(28, 25, 23, 0.16)",
+  borderRadius: "var(--spark-radius-control)",
+  border: "1px solid rgba(23, 26, 28, 0.16)",
   background: "#ffffff",
-  color: "#1c1917",
+  color: "#171a1c",
   fontSize: 13,
   fontWeight: 600,
   textDecoration: "none",
@@ -66,10 +66,10 @@ const feedBtnStyle: CSSProperties = {
   gap: 6,
   minHeight: 44,
   padding: "0 12px",
-  borderRadius: 12,
-  border: "1px solid rgba(28, 25, 23, 0.16)",
+  borderRadius: "var(--spark-radius-control)",
+  border: "1px solid rgba(23, 26, 28, 0.16)",
   background: "#ffffff",
-  color: "#1c1917",
+  color: "#171a1c",
   fontSize: 13,
   fontWeight: 600,
   textDecoration: "none",
@@ -206,7 +206,7 @@ export const MyShiftsCard: React.FC<{
           padding: 0,
           cursor: "pointer",
           textAlign: "left",
-          color: "#1c1917",
+          color: "#171a1c",
           minHeight: 44,
         }}
       >
@@ -214,7 +214,7 @@ export const MyShiftsCard: React.FC<{
           <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>
             My hours &amp; shifts
           </span>
-          <span style={{ display: "block", fontSize: 13, color: "#44403c", marginTop: 2 }}>
+          <span style={{ display: "block", fontSize: 13, color: "#434a4e", marginTop: 2 }}>
             See upcoming shifts, calendar links, and worked hours.
           </span>
         </span>
@@ -224,7 +224,7 @@ export const MyShiftsCard: React.FC<{
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
-            color: "#44403c",
+            color: "#434a4e",
             flexShrink: 0,
           }}
         >
@@ -235,7 +235,7 @@ export const MyShiftsCard: React.FC<{
       {open ? (
         <div style={{ marginTop: 14 }}>
           {loading ? (
-            <p style={{ fontSize: 14, color: "#44403c", margin: 0 }}>Loading your shifts…</p>
+            <p style={{ fontSize: 14, color: "#434a4e", margin: 0 }}>Loading your shifts…</p>
           ) : error ? (
             <div>
               <p role="alert" style={{ fontSize: 14, color: "#7f1d1d", margin: 0 }}>
@@ -248,12 +248,12 @@ export const MyShiftsCard: React.FC<{
                   marginTop: 10,
                   minHeight: 44,
                   padding: "0 16px",
-                  borderRadius: 12,
-                  border: "1px solid rgba(28, 25, 23, 0.2)",
+                  borderRadius: "var(--spark-radius-control)",
+                  border: "1px solid rgba(23, 26, 28, 0.2)",
                   background: "#ffffff",
                   fontSize: 14,
                   fontWeight: 700,
-                  color: "#1c1917",
+                  color: "#171a1c",
                   cursor: "pointer",
                 }}
               >
@@ -271,9 +271,9 @@ export const MyShiftsCard: React.FC<{
                   gridTemplateColumns: "1fr 1fr",
                   gap: 6,
                   padding: 4,
-                  borderRadius: 12,
-                  background: "#f5f5f4",
-                  border: "1px solid rgba(28, 25, 23, 0.08)",
+                  borderRadius: "var(--spark-radius-control)",
+                  background: "#f2f4f4",
+                  border: "1px solid rgba(23, 26, 28, 0.08)",
                   marginBottom: 14,
                 }}
               >
@@ -286,7 +286,7 @@ export const MyShiftsCard: React.FC<{
                   style={{
                     minHeight: 44,
                     padding: "8px 10px",
-                    borderRadius: 10,
+                    borderRadius: "var(--spark-radius-control)",
                     border: "none",
                     cursor: "pointer",
                     fontSize: 13,
@@ -295,8 +295,8 @@ export const MyShiftsCard: React.FC<{
                     alignItems: "center",
                     justifyContent: "center",
                     gap: 6,
-                    background: activeTab === "upcoming" ? "#1c1917" : "transparent",
-                    color: activeTab === "upcoming" ? "#ffffff" : "#44403c",
+                    background: activeTab === "upcoming" ? "#171a1c" : "transparent",
+                    color: activeTab === "upcoming" ? "#ffffff" : "#434a4e",
                   }}
                 >
                   <span>Upcoming</span>
@@ -306,12 +306,12 @@ export const MyShiftsCard: React.FC<{
                       fontSize: 12,
                       fontWeight: 700,
                       padding: "1px 7px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       background:
                         activeTab === "upcoming"
                           ? "rgba(255, 255, 255, 0.18)"
-                          : "rgba(28, 25, 23, 0.08)",
-                      color: activeTab === "upcoming" ? "#ffffff" : "#1c1917",
+                          : "rgba(23, 26, 28, 0.08)",
+                      color: activeTab === "upcoming" ? "#ffffff" : "#171a1c",
                     }}
                   >
                     {upcomingShifts.length}
@@ -326,7 +326,7 @@ export const MyShiftsCard: React.FC<{
                   style={{
                     minHeight: 44,
                     padding: "8px 10px",
-                    borderRadius: 10,
+                    borderRadius: "var(--spark-radius-control)",
                     border: "none",
                     cursor: "pointer",
                     fontSize: 13,
@@ -335,8 +335,8 @@ export const MyShiftsCard: React.FC<{
                     alignItems: "center",
                     justifyContent: "center",
                     gap: 6,
-                    background: activeTab === "past" ? "#1c1917" : "transparent",
-                    color: activeTab === "past" ? "#ffffff" : "#44403c",
+                    background: activeTab === "past" ? "#171a1c" : "transparent",
+                    color: activeTab === "past" ? "#ffffff" : "#434a4e",
                   }}
                 >
                   <span>Past &amp; hours</span>
@@ -346,12 +346,12 @@ export const MyShiftsCard: React.FC<{
                       fontSize: 12,
                       fontWeight: 700,
                       padding: "1px 7px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                       background:
                         activeTab === "past"
                           ? "rgba(255, 255, 255, 0.18)"
-                          : "rgba(28, 25, 23, 0.08)",
-                      color: activeTab === "past" ? "#ffffff" : "#1c1917",
+                          : "rgba(23, 26, 28, 0.08)",
+                      color: activeTab === "past" ? "#ffffff" : "#171a1c",
                     }}
                   >
                     {pastShifts.length}
@@ -362,7 +362,7 @@ export const MyShiftsCard: React.FC<{
               {activeTab === "upcoming" ? (
                 <div style={{ display: "grid", gap: 12 }}>
                   {upcomingShifts.length === 0 ? (
-                    <p style={{ fontSize: 14, color: "#44403c", margin: 0 }}>
+                    <p style={{ fontSize: 14, color: "#434a4e", margin: 0 }}>
                       No upcoming shifts scheduled in the next 60 days.
                     </p>
                   ) : (
@@ -384,8 +384,8 @@ export const MyShiftsCard: React.FC<{
                             key={`${shift.eventUuid || shift.date}-${idx}`}
                             data-testid="upcoming-shift-card"
                             style={{
-                              border: "1px solid rgba(28, 25, 23, 0.1)",
-                              borderRadius: 16,
+                              border: "1px solid rgba(23, 26, 28, 0.1)",
+                              borderRadius: "var(--spark-radius-control)",
                               padding: 14,
                               background: "#ffffff",
                             }}
@@ -399,7 +399,7 @@ export const MyShiftsCard: React.FC<{
                               }}
                             >
                               <div style={{ minWidth: 0 }}>
-                                <div style={{ fontSize: 15, fontWeight: 700, color: "#1c1917" }}>
+                                <div style={{ fontSize: 15, fontWeight: 700, color: "#171a1c" }}>
                                   {fmtDay(shift.date) || shift.date || "Upcoming shift"}
                                 </div>
                                 {timeRange ? (
@@ -411,7 +411,7 @@ export const MyShiftsCard: React.FC<{
                                       gap: 5,
                                       fontSize: 13,
                                       fontWeight: 600,
-                                      color: "#44403c",
+                                      color: "#434a4e",
                                       marginTop: 2,
                                     }}
                                   >
@@ -426,7 +426,7 @@ export const MyShiftsCard: React.FC<{
                                   fontSize: 12,
                                   fontWeight: 700,
                                   padding: "4px 10px",
-                                  borderRadius: 999,
+                                  borderRadius: "var(--spark-radius-control)",
                                   background: statusStyle.bg,
                                   color: statusStyle.fg,
                                 }}
@@ -440,7 +440,7 @@ export const MyShiftsCard: React.FC<{
                                 style={{
                                   fontSize: 14,
                                   fontWeight: 700,
-                                  color: "#1c1917",
+                                  color: "#171a1c",
                                   lineHeight: 1.35,
                                 }}
                               >
@@ -450,7 +450,7 @@ export const MyShiftsCard: React.FC<{
                                 <div
                                   style={{
                                     fontSize: 13,
-                                    color: "#44403c",
+                                    color: "#434a4e",
                                     marginTop: 2,
                                     lineHeight: 1.4,
                                   }}
@@ -512,9 +512,9 @@ export const MyShiftsCard: React.FC<{
                                   data-testid="upcoming-shift-open-btn"
                                   style={{
                                     ...actionPillStyle,
-                                    background: "#1c1917",
+                                    background: "#171a1c",
                                     color: "#ffffff",
-                                    border: "1px solid #1c1917",
+                                    border: "1px solid #171a1c",
                                   }}
                                 >
                                   <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
@@ -532,9 +532,9 @@ export const MyShiftsCard: React.FC<{
                     <div
                       data-testid="ba-calendar-feed-card"
                       style={{
-                        borderRadius: 12,
-                        border: "1px solid rgba(28, 25, 23, 0.12)",
-                        background: "#faf7f1",
+                        borderRadius: "var(--spark-radius-control)",
+                        border: "1px solid rgba(23, 26, 28, 0.12)",
+                        background: "#f2f4f4",
                         padding: 14,
                       }}
                     >
@@ -543,7 +543,7 @@ export const MyShiftsCard: React.FC<{
                           display: "flex",
                           alignItems: "center",
                           gap: 8,
-                          color: "#1c1917",
+                          color: "#171a1c",
                           fontSize: 14,
                           fontWeight: 700,
                         }}
@@ -551,7 +551,7 @@ export const MyShiftsCard: React.FC<{
                         <Calendar size={16} strokeWidth={2} aria-hidden="true" />
                         <span>Subscribe to my shifts calendar</span>
                       </div>
-                      <p style={{ fontSize: 12.5, color: "#44403c", margin: "4px 0 10px", lineHeight: 1.4 }}>
+                      <p style={{ fontSize: 12.5, color: "#434a4e", margin: "4px 0 10px", lineHeight: 1.4 }}>
                         Auto-updates on your phone whenever new shifts are confirmed.
                       </p>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -591,12 +591,12 @@ export const MyShiftsCard: React.FC<{
                   ) : null}
                 </div>
               ) : pastShifts.length === 0 ? (
-                <p style={{ fontSize: 14, color: "#44403c", margin: 0 }}>
+                <p style={{ fontSize: 14, color: "#434a4e", margin: 0 }}>
                   No clocked shifts in the last {history.windowDays} days yet.
                 </p>
               ) : (
                 <>
-                  <p style={{ fontSize: 14, color: "#1c1917", margin: "0 0 10px" }}>
+                  <p style={{ fontSize: 14, color: "#171a1c", margin: "0 0 10px" }}>
                     <strong className="tab-num">{formatHours(history.totalHours) || "0 min"}</strong>{" "}
                     worked in the last <span className="tab-num">{history.windowDays}</span> days
                   </p>
@@ -608,8 +608,8 @@ export const MyShiftsCard: React.FC<{
                         <li
                           key={`${s.eventDate}-${s.clockInAt}-${i}`}
                           style={{
-                            border: "1px solid rgba(28, 25, 23, 0.08)",
-                            borderRadius: 16,
+                            border: "1px solid rgba(23, 26, 28, 0.08)",
+                            borderRadius: "var(--spark-radius-control)",
                             padding: 12,
                           }}
                         >
@@ -622,13 +622,13 @@ export const MyShiftsCard: React.FC<{
                             }}
                           >
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 15, fontWeight: 700, color: "#1c1917" }}>
+                              <div style={{ fontSize: 15, fontWeight: 700, color: "#171a1c" }}>
                                 {fmtDay(s.eventDate) || "Shift"}
                               </div>
                               <div
                                 style={{
                                   fontSize: 13,
-                                  color: "#44403c",
+                                  color: "#434a4e",
                                   overflow: "hidden",
                                   textOverflow: "ellipsis",
                                   whiteSpace: "nowrap",
@@ -643,7 +643,7 @@ export const MyShiftsCard: React.FC<{
                                 fontSize: 12,
                                 fontWeight: 700,
                                 padding: "4px 10px",
-                                borderRadius: 999,
+                                borderRadius: "var(--spark-radius-control)",
                                 background: tone.bg,
                                 color: tone.fg,
                               }}
@@ -653,7 +653,7 @@ export const MyShiftsCard: React.FC<{
                           </div>
                           <div
                             className="tab-num"
-                            style={{ fontSize: 13, color: "#1c1917", marginTop: 6 }}
+                            style={{ fontSize: 13, color: "#171a1c", marginTop: 6 }}
                           >
                             {!s.clockInAt && s.recapFiled ? (
                               <span style={{ color: "#78350f", fontWeight: 600 }}>
@@ -672,14 +672,14 @@ export const MyShiftsCard: React.FC<{
                               </strong>
                             ) : null}
                           </div>
-                          <div style={{ fontSize: 13, color: "#44403c", marginTop: 4 }}>
+                          <div style={{ fontSize: 13, color: "#434a4e", marginTop: 4 }}>
                             {view.detail}
                           </div>
                         </li>
                       );
                     })}
                   </ul>
-                  <p style={{ fontSize: 12, color: "#44403c", margin: "10px 0 0" }}>
+                  <p style={{ fontSize: 12, color: "#434a4e", margin: "10px 0 0" }}>
                     Questions about pay? Reply to your Ignite staffing contact.
                   </p>
                 </>

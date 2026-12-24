@@ -122,8 +122,8 @@ const ThreadList: React.FC<{
   if (threads.length === 0) {
     return (
       <div className="p-6 text-center" style={{ color: "var(--spark-text-meta)" }}>
-        <p className="mono text-xs mb-2" style={{ letterSpacing: "0.18em" }}>
-          CHAT · EMPTY
+        <p className="mono text-xs mb-2">
+          Chat · Empty
         </p>
         <p className="text-sm">No threads yet. BAs will appear here as they message in.</p>
       </div>
@@ -152,7 +152,7 @@ const ThreadList: React.FC<{
           <button
             type="button"
             onClick={() => setUnreadOnly(false)}
-            className="px-2.5 py-1 rounded-full font-semibold cursor-pointer"
+            className="px-2.5 py-1 rounded-md font-semibold cursor-pointer"
             style={{
               background: !unreadOnly ? "var(--spark-surface-2)" : "transparent",
               color: "var(--spark-text)",
@@ -164,7 +164,7 @@ const ThreadList: React.FC<{
           <button
             type="button"
             onClick={() => setUnreadOnly(true)}
-            className="spark-press px-2.5 py-1 rounded-full font-semibold cursor-pointer"
+            className="spark-press px-2.5 py-1 rounded-md font-semibold cursor-pointer"
             style={{
               background: unreadOnly ? "var(--spark-lime)" : "transparent",
               color: unreadOnly ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
@@ -218,7 +218,7 @@ const ThreadList: React.FC<{
                   </p>
                   <span
                     className="mono text-xs"
-                    style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+                    style={{ color: "var(--spark-text-meta)" }}
                   >
                     {fmtRelative(t.lastMessageAt)}
                   </span>
@@ -228,7 +228,7 @@ const ThreadList: React.FC<{
                   style={{ color: "var(--spark-text-meta)" }}
                 >
                   {t.kind === "job" && t.jobName ? (
-                    <span style={{ color: "var(--spark-sky, #5fb8ef)" }}>
+                    <span style={{ color: "var(--spark-text-secondary)" }}>
                       {t.jobName} ·{" "}
                     </span>
                   ) : null}
@@ -239,11 +239,10 @@ const ThreadList: React.FC<{
             </button>
             {t.unreadForAdmin > 0 ? (
               <span
-                className="mono text-xs rounded-full px-2 py-0.5 shrink-0"
+                className="mono text-xs rounded-md px-2 py-0.5 shrink-0"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
-                  letterSpacing: "0.06em",
                   fontWeight: 700,
                 }}
               >
@@ -351,7 +350,6 @@ const SparkChatPage: React.FC = () => {
         </div>
         <SparkPageHeader
           className="mb-4"
-          eyebrow="Communications"
           title="Chat"
           support="Two-way messaging with your BAs. General DMs and per-job threads in one place; mobile push notifies them on every reply."
           action={
@@ -461,9 +459,9 @@ const SparkChatPage: React.FC = () => {
               <div className="p-10 text-center" style={{ color: "var(--spark-text-meta)" }}>
                 <p
                   className="mono text-xs mb-2"
-                  style={{ letterSpacing: "0.18em" }}
+                 
                 >
-                  SELECT A THREAD
+                  Select a thread
                 </p>
                 <p className="text-sm">
                   Pick a conversation on the left to read + reply.

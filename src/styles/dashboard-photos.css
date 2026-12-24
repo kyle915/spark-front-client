@@ -1,0 +1,86 @@
+/* Where the recent photos stand among the results. How a card looks is in
+   src/index.css, under "Upright photo cards". */
+.spark-stage-photos {
+  padding-block: 0.5rem 0;
+  border-bottom: 1px solid var(--spark-hairline);
+}
+.spark-stage-photos:has([data-recent-photos="none"]) {
+  padding-block: 0.625rem 0.75rem;
+}
+/* On a wide screen they stand beside the headline figure, and the other figures
+   keep the left column. With no photo to show, the figures have the full width. */
+@media screen and (min-width: 1200px) {
+  [data-program-performance-stage]:has(> .is-beside .spark-photo-row) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+    column-gap: 2.5rem;
+    & > * {
+      grid-column: 1 / -1;
+    }
+    & > :first-child {
+      grid-area: 1 / 1;
+    }
+    & > .spark-stage-tiles {
+      grid-area: 2 / 1;
+    }
+    /* The pictures start at the dark line over the headline figure, however tall
+       the line of dates above it is, and reach nearly to the foot of the figures.
+       Their heading stands in the space beside those dates. */
+    & > .spark-stage-photos {
+      grid-area: 2 / 2;
+      margin-top: -3.05rem;
+      padding-top: 0;
+      border-bottom: 0;
+    }
+    & .spark-photo-row .spark-photo-caption {
+      min-height: 0;
+    }
+    & .spark-photo-row > ul {
+      --card-max: 206px;
+      --shown: 2.3;
+      margin-top: 0.3rem;
+      @container (min-width: 620px) {
+        --shown: 3.3;
+      }
+      @container (min-width: 830px) {
+        --shown: 4.3;
+      }
+      @container (min-width: 1040px) {
+        --shown: 5.3;
+      }
+    }
+    & [data-fused-kpi-band] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border-bottom: 0 !important;
+    }
+    & [data-fused-kpi-band]:has(> :nth-child(4):last-child) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    & [data-fused-kpi-band] > :first-child {
+      grid-column: 1 / -1;
+    }
+    & [data-fused-kpi-band] > :not(:first-child) {
+      border-top-width: 1px;
+    }
+    & [data-fused-kpi-band] > :nth-child(even) {
+      border-left-width: 0;
+    }
+    & [data-fused-kpi-band] > :nth-child(even) > button {
+      padding-left: 0;
+    }
+    & [data-fused-kpi-band] > :nth-child(4):last-child {
+      border-left-width: 1px;
+    }
+    & [data-fused-kpi-band] > :nth-child(4):last-child > button {
+      padding-left: 1rem;
+    }
+    & [data-kpi-figure="lead"] {
+      font-size: 5.5rem;
+    }
+    @container stage-tiles (max-width: 34rem) {
+      & [data-fused-kpi-band]:has(> :nth-child(4):last-child) [data-kpi-change] {
+        flex-direction: column;
+        align-items: flex-start !important;
+      }
+    }
+  }
+}

@@ -761,7 +761,7 @@ function SparkSettingsBody() {
       {/* Admin & workspace pages directory */}
       {isAdmin ? (
         <div
-          className="spark-card rounded-[14px] p-6 space-y-5"
+          className="spark-card rounded-md p-6 space-y-5"
           aria-label="Admin and workspace pages"
         >
           <div>
@@ -795,7 +795,7 @@ function SparkSettingsBody() {
                       <Link
                         key={link.to}
                         to={link.to}
-                        className="group flex items-start gap-2.5 rounded-[8px] px-3 py-2.5 no-underline transition-colors hover:bg-[var(--spark-surface-2)]"
+                        className="group flex items-start gap-2.5 rounded-md px-3 py-2.5 no-underline transition-colors hover:bg-[var(--spark-surface-2)]"
                         style={{
                           border: "1px solid var(--spark-border)",
                           color: "var(--spark-text)",
@@ -844,35 +844,35 @@ export default function SparkSettings() {
       <div className="space-y-6 max-w-5xl">
         <SparkPageHeader
           title="Workspace settings"
-          support="Manage workspace identity, time zone, currency, and automated sheet/digest behavior."
+          support="Name, time zone, currency, and what Spark sends on its own."
         />
 
         <nav
           aria-label="Settings sections"
-          className="flex flex-wrap items-center gap-1.5"
+          className="spark-hub-tabs max-w-full overflow-x-auto spark-scroll-fade"
         >
           <Link
             to="/settings"
             aria-current="page"
-            className="chip chip-sm chip-lime no-underline"
+            className="spark-hub-tab whitespace-nowrap is-active"
           >
             Workspace
           </Link>
           <Link
             to="/settings/calendar"
-            className="chip chip-sm chip-muted no-underline hover:opacity-85"
+            className="spark-hub-tab whitespace-nowrap"
           >
             Calendar sync
           </Link>
           <Link
             to="/customize-theme"
-            className="chip chip-sm chip-muted no-underline hover:opacity-85"
+            className="spark-hub-tab whitespace-nowrap"
           >
             Brand theme
           </Link>
           <Link
             to="/legal-acceptances"
-            className="chip chip-sm chip-muted no-underline hover:opacity-85"
+            className="spark-hub-tab whitespace-nowrap"
           >
             Legal acceptances
           </Link>

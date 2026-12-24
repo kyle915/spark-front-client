@@ -17,13 +17,15 @@ describe("light-paper selected Sample format / SKU chips", () => {
     "utf8",
   );
 
-  it("styles choice chips with the same green selected fill as program chips", () => {
+  it("fills a chosen answer with ink and prints its words in white", () => {
     expect(css).toContain(".recap-choice-chip");
     expect(css).toContain(".recap-option-chip.is-selected");
     expect(css).toMatch(
-      /\.recap-choice-chip,\s*\n\.recap-option-chip\.is-selected\s*\{[\s\S]*?background:\s*#d9efb8/,
+      /\.recap-choice-chip,\s*\n\.recap-option-chip\.is-selected\s*\{[\s\S]*?background:\s*#171a1c/,
     );
-    expect(css).toContain("color: #1f3d0a");
+    expect(css).toMatch(
+      /\.recap-choice-chip,\s*\n\.recap-option-chip\.is-selected\s*\{\s*color:\s*#ffffff/,
+    );
     expect(css).not.toMatch(
       /\.recap-choice-chip\s*\{[\s\S]*?background:\s*#ffffff/,
     );

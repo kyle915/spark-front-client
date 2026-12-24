@@ -34,27 +34,36 @@ export const RebookBlock: React.FC<{
   return (
     <div
       data-testid="client-home-rebook"
-      className="w-full flex flex-wrap items-center gap-x-5 gap-y-2"
+      className="@container w-full py-1.5"
     >
-      <div className="shrink-0">
-        <h3 className="text-sm font-medium m-0 text-spark-text">Rebook these stores</h3>
-        <p className="text-xs m-0 mt-0.5 text-spark-meta">{periodLabel}</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] @3xl:grid-cols-[13.5rem_minmax(0,1fr)_auto] items-start @3xl:items-center gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-medium m-0 text-spark-text">Rebook these stores</h3>
+          <p className="text-xs m-0 mt-0.5 text-spark-meta">{periodLabel}</p>
+        </div>
+        {/* Names on one line and results on the next, level across the stores. */}
+        <ul className="list-none m-0 p-0 min-w-0 row-start-2 col-span-2 @3xl:row-start-1 @3xl:col-start-2 @3xl:col-span-1 grid grid-cols-1 @xl:grid-cols-3 gap-x-6 gap-y-2.5 @xl:gap-y-0.5">
+          {stores.map((store) => (
+            <li key={store.storeKey} className="min-w-0 @xl:grid @xl:grid-rows-subgrid @xl:row-span-2">
+              <p className="text-sm font-medium leading-snug m-0 break-words text-spark-text">{store.label}</p>
+              <p className="text-xs m-0 max-@xl:mt-0.5 tab-num text-spark-secondary">
+                {/* A line ends after a dot, never between a figure and its name. */}
+                {store.result
+                  .split(" · ")
+                  .map((part) => part.replaceAll(" ", "\u00a0"))
+                  .join("\u00a0· ")}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className="spark-btn-ghost !py-1.5 !px-3 !text-sm !text-spark-text shrink-0 min-w-[84px] row-start-1 col-start-2 @3xl:col-start-3"
+        >
+          Rebook
+        </button>
       </div>
-      <ul className="list-none m-0 p-0 flex-1 min-w-[min(100%,260px)] grid grid-cols-1 lg:grid-cols-3 gap-x-5 gap-y-2">
-        {stores.map((store) => (
-          <li key={store.storeKey} className="min-w-0">
-            <p className="text-sm font-medium m-0 break-words text-spark-text">{store.label}</p>
-            <p className="text-xs m-0 mt-0.5 tab-num text-spark-secondary">{store.result}</p>
-          </li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="spark-btn-ghost !py-1.5 !px-3 !text-sm shrink-0"
-      >
-        Rebook
-      </button>
       {confirming ? (
         <SparkConfirm
           kicker="Rebook"

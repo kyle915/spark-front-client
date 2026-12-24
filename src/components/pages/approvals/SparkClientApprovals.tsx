@@ -455,7 +455,7 @@ const ApprovalRow: React.FC<{
           <span className="text-sm font-semibold truncate">{row.name}</span>
           {row.typeLabel && (
             <span
-              className="text-xs font-medium px-2 py-0.5 rounded-full"
+              className="text-xs font-medium px-2 py-0.5 rounded-md"
               style={{
                 color: "var(--spark-text-secondary)",
                 background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -2108,7 +2108,8 @@ const RequestApprovalRow: React.FC<{
           style={{ accentColor: "var(--spark-lime)" }}
         />
         </CanEdit>
-        <div className="flex-1 min-w-0">
+        {/* Wide enough to read: the buttons go below before it gets narrower. */}
+        <div className="flex-1 min-w-[11rem]">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="mono text-xs tab-num text-spark-meta">
               {row.reqLabel}
@@ -2148,16 +2149,18 @@ const RequestApprovalRow: React.FC<{
               row.venue
             )}
           </p>
-          <div className="text-[13px] flex items-center gap-1.5 min-w-0 text-spark-meta">
+          <div className="text-[13px] flex flex-wrap items-center gap-x-1.5 min-w-0 text-spark-meta">
             {row.where ? (
-              <span className="truncate min-w-0">{row.where}</span>
+              <span className="min-w-0">
+                {row.where}
+                {row.date ? (
+                  <span aria-hidden className="opacity-50">
+                    {" ·"}
+                  </span>
+                ) : null}
+              </span>
             ) : !row.date ? (
               <span>—</span>
-            ) : null}
-            {row.where && row.date ? (
-              <span aria-hidden className="shrink-0 opacity-50">
-                ·
-              </span>
             ) : null}
             {row.date ? (
               <span className="shrink-0 whitespace-nowrap font-medium tab-num">
@@ -2992,7 +2995,7 @@ const ClientRequestApprovalsInner: React.FC<{
             className="rounded-lg px-2 py-1 text-xs cursor-pointer bg-[var(--spark-field-bg,var(--spark-bg))] border border-spark-border text-spark-text"
           >
             <option value="newest">Sort: Newest</option>
-            <option value="soonest">Sort: Soonest Event</option>
+            <option value="soonest">Sort: Soonest event</option>
             <option value="waiting">Sort: Longest Waiting</option>
             <option value="venue">Sort: Venue A–Z</option>
           </select>
@@ -3352,15 +3355,15 @@ const ApprovalsQueueSkeleton: React.FC<{ embedded: boolean }> = ({ embedded }) =
       {Array.from({ length: 4 }, (_, idx) => (
         <div key={idx} className="spark-card p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="skeleton-block shrink-0 w-12 h-12 rounded-[10px]" />
+            <div className="skeleton-block shrink-0 w-12 h-12 rounded-md" />
             <div className="space-y-2 min-w-0 flex-1">
               <div className="skeleton-block h-[15px] w-[56%]" />
               <div className="skeleton-block h-3 w-[38%]" />
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <div className="skeleton-block h-8 w-[78px] rounded-[10px]" />
-            <div className="skeleton-block h-8 w-[74px] rounded-[10px]" />
+            <div className="skeleton-block h-8 w-[78px] rounded-md" />
+            <div className="skeleton-block h-8 w-[74px] rounded-md" />
           </div>
         </div>
       ))}
@@ -3619,7 +3622,6 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
         </p>
       ) : (
         <SparkPageHeader
-          eyebrow="Approvals"
           title={viewOnly ? "Awaiting approval" : "Awaiting your approval"}
           support={subtitle}
         />

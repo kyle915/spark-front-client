@@ -81,16 +81,16 @@ export function SparkSheet({
             }`}
           >
             <div className="min-w-0 flex-1">
+              <Drawer.Title className="spark-sheet-title display font-semibold truncate">
+                {title}
+              </Drawer.Title>
               {eyebrow ? (
-                <Drawer.Description className="spark-sheet-eyebrow text-xs font-medium mb-0.5">
+                <Drawer.Description className="spark-sheet-eyebrow text-xs font-medium mt-0.5">
                   {eyebrow}
                 </Drawer.Description>
               ) : (
                 <Drawer.Description className="sr-only">{title}</Drawer.Description>
               )}
-              <Drawer.Title className="spark-sheet-title display font-semibold truncate">
-                {title}
-              </Drawer.Title>
             </div>
             {headerActions ? (
               <div className="flex items-center gap-2 shrink-0">{headerActions}</div>

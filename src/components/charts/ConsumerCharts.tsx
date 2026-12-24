@@ -38,6 +38,7 @@ import { EmptyChart } from "./EmptyChart";
 import { StoreHrefLoader } from "./StoreHrefLoader";
 import { WeeklyPlot, type WeeklyPlotProps } from "./WeeklyPlot";
 import { stageChartCopy, type StageMetric, type StageMode } from "./weeklyStageSeries";
+import { NO_RECAPS_LINE } from "@/shared/emptyLine";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
@@ -360,7 +361,7 @@ const StoreInner: React.FC<Window> = ({
         title={axisCopy.title}
         measure={axisCopy.measure}
         split={split}
-        empty="No approved recaps in these dates."
+        empty={NO_RECAPS_LINE}
         noun="store"
         ask={{ tenantId, startDate, endDate, chart: "consumers_by_store" }}
         where="at"
@@ -420,7 +421,7 @@ const StateInner: React.FC<
       title={axisCopy.title}
       measure={axisCopy.measure}
       split={split}
-      empty="No approved recaps in these dates."
+      empty={NO_RECAPS_LINE}
       noun="state"
       ask={{ tenantId, startDate, endDate, chart: "consumers_by_state" }}
       where="in"
@@ -552,7 +553,7 @@ const RetailerInner: React.FC<
       title={title}
       measure={measure}
       split={split}
-      empty="No approved recaps in these dates."
+      empty={NO_RECAPS_LINE}
       noun="store"
       ask={{ tenantId, startDate, endDate, chart: "consumers_by_store" }}
       where="at"

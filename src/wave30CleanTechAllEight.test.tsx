@@ -25,7 +25,8 @@ describe("Wave 30 — All 8 Clean-Tech Design & Look/Feel Upgrades", () => {
     expect(src).toContain("InkSwitch");
     expect(src).toContain("LeafTabs");
     expect(src).toContain("PanelSkeleton");
-    expect(src).toContain('eyebrow="Account"');
+    // The breadcrumb over the title already names the section.
+    expect(src).not.toMatch(/eyebrow="Account"/i);
     expect(src).not.toContain('eyebrow="ACCOUNT"');
     expect(src).not.toContain('accentColor: "var(--spark-lime)"');
     expect(src).toContain("spark-btn-ghost");
@@ -108,7 +109,7 @@ describe("Wave 30 — All 8 Clean-Tech Design & Look/Feel Upgrades", () => {
     expect(inviteSrc).not.toContain("text-[10px]");
   });
 
-  it("4. adds RecommendedActionsSkeleton, GPU-safe deeper insights disclosure, and light-mode card specular hairline", () => {
+  it("4. adds RecommendedActionsSkeleton, GPU-safe deeper insights disclosure, and flat cards", () => {
     const skeletonHtml = renderToStaticMarkup(<RecommendedActionsSkeleton />);
     expect(skeletonHtml).toContain('aria-label="Loading recommended actions"');
     expect(skeletonHtml).toContain("skeleton-block");
@@ -122,7 +123,8 @@ describe("Wave 30 — All 8 Clean-Tech Design & Look/Feel Upgrades", () => {
 
     const css = readRepo("src/index.css");
     expect(css).toContain(".spark-disclosure-grid");
-    expect(css).toContain("inset 0 1px 0 rgba(255, 255, 255, 0.72)");
+    // Cards are flat: a hairline and no shine along the top
+    expect(css).not.toContain("inset 0 1px 0 rgba(255, 255, 255");
   });
 
   it("5. adds stale-while-revalidate workspace cache to NotificationBellPopover while keeping existing contracts", () => {

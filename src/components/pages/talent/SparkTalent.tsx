@@ -18,7 +18,6 @@ import { AMBASSADOR_SIGN_IN_ENABLED } from "@/shared/ambassadorAppTools";
 import { PEOPLE_HUB_TABS } from "@/shared/sparkHubNav";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import { TalentRosterQuery } from "@/api/queries/TalentRosterQuery";
 import type { TalentRosterQuery as TalentRosterQueryType } from "@api/queries/__generated__/TalentRosterQuery.graphql";
 import { isWalkupPlaceholderEmail } from "@/utils/clientSafeBaName";
@@ -48,6 +47,7 @@ import {
   inferUsTimezoneFromLocation,
   persistTalentView,
   TIER_CHIP,
+  TIER_LABEL,
   type TalentDirectoryRow,
   type TalentDirectoryView,
   type TalentSegment,
@@ -571,11 +571,7 @@ const TalentInner: React.FC = () => {
       <div
         role="tablist"
         aria-label="Talent sections"
-        className="inline-flex items-center gap-1 p-1 rounded-2xl"
-        style={{
-          background: "var(--spark-surface)",
-          border: "1px solid var(--spark-border)",
-        }}
+        className="pill-group"
       >
         {(
           [
@@ -591,13 +587,7 @@ const TalentInner: React.FC = () => {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(t.id)}
-              className="px-4 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
-              style={{
-                background: isActive ? "var(--spark-selected-bg)" : "transparent",
-                color: isActive
-                  ? "var(--spark-selected-ink)"
-                  : "var(--spark-text-secondary)",
-              }}
+              className={`pill-btn ${isActive ? "on" : ""}`}
             >
               {t.label}
             </button>
@@ -633,11 +623,7 @@ const TalentInner: React.FC = () => {
             <div
               role="tablist"
               aria-label="Talent readiness segments"
-              className="flex flex-wrap items-center gap-1 p-1 rounded-2xl max-w-full"
-              style={{
-                background: "var(--spark-surface)",
-                border: "1px solid var(--spark-border)",
-              }}
+              className="pill-group flex-wrap max-w-full"
             >
               {segmentTabDefs.map((tab) => {
                 const isActive = segment === tab.id;
@@ -650,15 +636,7 @@ const TalentInner: React.FC = () => {
                     disabled={tab.disabled}
                     title={tab.disabled ? tab.disabledReason : undefined}
                     onClick={() => handleSelectSegment(tab.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                    style={{
-                      background: isActive
-                        ? "var(--spark-selected-bg)"
-                        : "transparent",
-                      color: isActive
-                        ? "var(--spark-selected-ink)"
-                        : "var(--spark-text-secondary)",
-                    }}
+                    className={`pill-btn inline-flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed ${isActive ? "on" : ""}`}
                   >
                     {tab.dotColor ? (
                       <span
@@ -670,15 +648,8 @@ const TalentInner: React.FC = () => {
                     <span>{tab.label}</span>
                     {tab.count !== null ? (
                       <span
-                        className="tab-num inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold leading-none"
-                        style={{
-                          background: isActive
-                            ? "rgba(var(--spark-ink-rgb), 0.12)"
-                            : "var(--spark-surface-2)",
-                          color: isActive
-                            ? "var(--spark-selected-ink)"
-                            : "var(--spark-text-meta)",
-                        }}
+                        className="tab-num text-xs leading-none"
+                        style={{ color: "var(--spark-text-meta)" }}
                       >
                         {tab.count.toLocaleString("en-US")}
                       </span>
@@ -691,25 +662,13 @@ const TalentInner: React.FC = () => {
             <div
               role="group"
               aria-label="Directory layout view"
-              className="inline-flex items-center gap-1 p-1 rounded-2xl shrink-0"
-              style={{
-                background: "var(--spark-surface)",
-                border: "1px solid var(--spark-border)",
-              }}
+              className="pill-group shrink-0"
             >
               <button
                 type="button"
                 aria-pressed={view === "table"}
                 onClick={() => handleToggleView("table")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
-                style={{
-                  background:
-                    view === "table" ? "var(--spark-selected-bg)" : "transparent",
-                  color:
-                    view === "table"
-                      ? "var(--spark-selected-ink)"
-                      : "var(--spark-text-secondary)",
-                }}
+                className={`pill-btn inline-flex items-center gap-1.5 ${view === "table" ? "on" : ""}`}
               >
                 <Table2 size={13} strokeWidth={1.9} aria-hidden />
                 <span>Table</span>
@@ -718,15 +677,7 @@ const TalentInner: React.FC = () => {
                 type="button"
                 aria-pressed={view === "cards"}
                 onClick={() => handleToggleView("cards")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
-                style={{
-                  background:
-                    view === "cards" ? "var(--spark-selected-bg)" : "transparent",
-                  color:
-                    view === "cards"
-                      ? "var(--spark-selected-ink)"
-                      : "var(--spark-text-secondary)",
-                }}
+                className={`pill-btn inline-flex items-center gap-1.5 ${view === "cards" ? "on" : ""}`}
               >
                 <LayoutGrid size={13} strokeWidth={1.9} aria-hidden />
                 <span>Cards</span>
@@ -789,7 +740,7 @@ const TalentInner: React.FC = () => {
               <option value="5">★ 5</option>
             </select>
             <label
-              className="flex items-center gap-2 px-3 py-2 rounded-[8px] text-sm cursor-pointer"
+              className="flex items-center gap-2 px-3 py-2 rounded-md text-sm cursor-pointer"
               style={{
                 background: "var(--spark-field-bg, var(--spark-bg))",
                 border: "1px solid var(--spark-border)",
@@ -811,7 +762,7 @@ const TalentInner: React.FC = () => {
               In college only
             </label>
             <label
-              className="flex items-center gap-2 px-3 py-2 rounded-[8px] text-sm cursor-pointer"
+              className="flex items-center gap-2 px-3 py-2 rounded-md text-sm cursor-pointer"
               style={{
                 background: "var(--spark-field-bg, var(--spark-bg))",
                 border: "1px solid var(--spark-border)",
@@ -827,7 +778,7 @@ const TalentInner: React.FC = () => {
               Active only
             </label>
             <label
-              className="flex items-center gap-2 px-3 py-2 rounded-[8px] text-sm cursor-pointer"
+              className="flex items-center gap-2 px-3 py-2 rounded-md text-sm cursor-pointer"
               style={{
                 background: "var(--spark-field-bg, var(--spark-bg))",
                 border: "1px solid var(--spark-border)",
@@ -870,9 +821,6 @@ const TalentInner: React.FC = () => {
               className="spark-card p-10 text-center text-sm space-y-3"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              {!readinessLoading ? (
-                <SparkIllustration kind="talent" size="sm" className="mx-auto" />
-              ) : null}
               <p className="m-0">
                 {all.length === 0
                   ? "No BAs match these filters."
@@ -930,7 +878,7 @@ const TalentInner: React.FC = () => {
                 ) : null}
               </div>
 
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {visibleRows.map((b) => {
                   const isSelected = effectiveSelectedIds.has(b.id);
                   const readiness = readinessById.get(b.id);
@@ -990,7 +938,7 @@ const TalentInner: React.FC = () => {
                             style={{
                               width: 52,
                               height: 52,
-                              borderRadius: 12,
+                              borderRadius: "var(--spark-radius-control)",
                               objectFit: "cover",
                             }}
                           />
@@ -1001,7 +949,7 @@ const TalentInner: React.FC = () => {
                               width: 52,
                               height: 52,
                               fontSize: "1rem",
-                              borderRadius: 12,
+                              borderRadius: "var(--spark-radius-control)",
                             }}
                           >
                             {b.initials}
@@ -1013,7 +961,7 @@ const TalentInner: React.FC = () => {
                               <h4 className="font-bold truncate">{b.name}</h4>
                               {b.isWalkup ? (
                                 <span
-                                  className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.06em] shrink-0"
+                                  className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold shrink-0"
                                   style={{
                                     background: "var(--spark-info-bg)",
                                     color: "var(--spark-info-ink)",
@@ -1029,11 +977,10 @@ const TalentInner: React.FC = () => {
                               <span
                                 className="mono text-xs shrink-0"
                                 style={{
-                                  letterSpacing: "0.16em",
                                   color: "var(--spark-text-meta)",
                                 }}
                               >
-                                INACTIVE
+                                Inactive
                               </span>
                             )}
                           </div>
@@ -1047,7 +994,7 @@ const TalentInner: React.FC = () => {
                               </p>
                               {tz ? (
                                 <span
-                                  className="mono-code inline-flex items-center rounded px-1 py-0.5 text-xs font-semibold uppercase shrink-0"
+                                  className="mono-code inline-flex items-center rounded px-1 py-0.5 text-xs font-semibold shrink-0"
                                   style={{
                                     background: "var(--spark-surface-2)",
                                     color: "var(--spark-text-secondary)",
@@ -1062,11 +1009,11 @@ const TalentInner: React.FC = () => {
                           )}
                           <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                             <span className={`${TIER_CHIP[b.tier]} inline-flex`}>
-                              {b.tier}
+                              {TIER_LABEL[b.tier]}
                             </span>
                             {b.inCollege && (
                               <span className="chip chip-sky inline-flex">
-                                IN COLLEGE
+                                In college
                               </span>
                             )}
                           </div>
@@ -1101,22 +1048,22 @@ const TalentInner: React.FC = () => {
                               ? `★ ${b.rating.toFixed(1)}`
                               : "—"}
                           </p>
-                          <p className="label-mini">RATING</p>
+                          <p className="label-mini">Rating</p>
                         </div>
                         <div>
                           <p className="tab-num text-lg font-bold">
                             {b.isActive ? "Active" : "—"}
                           </p>
-                          <p className="label-mini">STATUS</p>
+                          <p className="label-mini">Status</p>
                         </div>
                         <div>
                           <p
                             className="tab-num text-sm font-bold"
-                            style={{ color: "var(--spark-sky)" }}
+                            style={{ color: "var(--spark-text)" }}
                           >
                             View →
                           </p>
-                          <p className="label-mini">PROFILE</p>
+                          <p className="label-mini">Profile</p>
                         </div>
                       </div>
                     </div>

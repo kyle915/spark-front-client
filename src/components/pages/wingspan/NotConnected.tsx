@@ -13,21 +13,20 @@ export const WingspanNotConnected: React.FC<{ message: string }> = ({
   >
     <div className="flex items-start gap-4 flex-wrap">
       <div className="flex-1 min-w-0">
-        <p
-          className="mono text-xs"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-gold)",
-          }}
-        >
-          WINGSPAN · NOT CONNECTED
-        </p>
         <h2
-          className="display text-2xl font-bold mt-1"
+          className="display text-2xl font-bold"
           style={{ letterSpacing: "-0.02em" }}
         >
           Connect Wingspan to see live data.
         </h2>
+        <p
+          className="mono text-xs mt-1"
+          style={{
+            color: "var(--spark-text-meta)",
+          }}
+        >
+          Wingspan · Not connected
+        </p>
         <p
           className="mt-2 text-sm leading-relaxed"
           style={{ color: "var(--spark-text-secondary)" }}

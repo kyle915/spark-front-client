@@ -9,13 +9,13 @@ import {
   Check,
   Copy,
   Download,
-  Layers,
   Presentation,
-  Repeat,
   Search,
   X,
 } from "lucide-react";
 import { useFoldNumber } from "@/shared/foldOnPhone";
+import { SectionFinding } from "./SectionFinding";
+import { perDemoFinding } from "./sectionFindings";
 import { ScrollTable } from "@/shared/ScrollTable";
 import { buildRebookOneVisitWinnersUrl } from "./repeatWinnersUrl";
 import { computeMicroBarPct } from "./tableMagnitudeMath";
@@ -61,6 +61,7 @@ import {
 import { CanEdit } from "@/shared/ViewOnly";
 import { useAppearance } from "@/theme/appearance";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { NO_RECAPS_LINE } from "@/shared/emptyLine";
 
 type CohortOptionalKey =
   | "conversionPct"
@@ -72,7 +73,6 @@ type CohortOptionalKey =
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
-const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const allLabels = valueLabels("all");
 
 export interface CohortHeadToHeadMetricRow {
@@ -442,7 +442,9 @@ const CohortMatrixBody: React.FC<{
   useFoldNumber(
     benchmark && benchmark.visits > 0
       ? `${benchmark.visits.toLocaleString("en-US")} ${benchmark.visits === 1 ? "visit" : "visits"} compared`
-      : null,
+      : allRows.length === 0
+        ? NO_RECAPS_LINE
+        : null,
   );
   const { maxConsumers, maxUnitsSold, storesAwaitingBaseline } = useMemo(() => {
     let maxC = 0;
@@ -572,7 +574,7 @@ const CohortMatrixBody: React.FC<{
   if (!matrix || allRows.length === 0) {
     return (
       <p className="spark-section-line" data-section-empty>
-        No approved recaps in these dates to compare.
+        {NO_RECAPS_LINE}
       </p>
     );
   }
@@ -647,6 +649,7 @@ const CohortMatrixBody: React.FC<{
 
   return (
     <div className="space-y-3">
+      <SectionFinding text={perDemoFinding(allRows)} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs m-0 tab-num" style={META}>
           {search.trim()
@@ -801,7 +804,7 @@ const CohortMatrixBody: React.FC<{
                   Head to head, {cohortNoun(groupBy, 2)}
                 </span>
                 <span
-                  className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
+                  className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                   style={{
                     background: "var(--spark-ok-bg)",
                     color: "var(--spark-ok-ink)",
@@ -975,7 +978,7 @@ const CohortMatrixBody: React.FC<{
                       <td className="py-2 px-3 text-right tab-num whitespace-nowrap">
                         {winnerName && metric.deltaLabel ? (
                           <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold"
                             style={{
                               background: "var(--spark-ok-bg)",
                               color: "var(--spark-ok-ink)",
@@ -987,7 +990,7 @@ const CohortMatrixBody: React.FC<{
                           </span>
                         ) : metric.deltaLabel ? (
                           <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium"
                             style={{
                               background: "var(--spark-surface-2)",
                               color: "var(--spark-text-meta)",
@@ -1202,17 +1205,10 @@ const CohortMatrixBody: React.FC<{
                           <span
                             aria-hidden="true"
                             data-volume-microbar="consumers"
-                            className="block w-full h-1 rounded-full mt-1 overflow-hidden"
-                            style={{
-                              background: "rgba(var(--spark-ink-rgb), 0.08)",
-                            }}
+                            className="spark-bar mt-1"
                           >
                             <span
-                              className="block h-full rounded-full"
-                              style={{
-                                width: `${consumersBarPct}%`,
-                                background: "rgba(var(--spark-ink-rgb), 0.34)",
-                              }}
+                              style={{ width: `${consumersBarPct}%` }}
                             />
                           </span>
                         ) : null}
@@ -1225,17 +1221,10 @@ const CohortMatrixBody: React.FC<{
                           <span
                             aria-hidden="true"
                             data-volume-microbar="unitsSold"
-                            className="block w-full h-1 rounded-full mt-1 overflow-hidden"
-                            style={{
-                              background: "rgba(var(--spark-ink-rgb), 0.08)",
-                            }}
+                            className="spark-bar mt-1"
                           >
                             <span
-                              className="block h-full rounded-full"
-                              style={{
-                                width: `${unitsSoldBarPct}%`,
-                                background: "rgba(var(--spark-ok-rgb), 0.72)",
-                              }}
+                              style={{ width: `${unitsSoldBarPct}%` }}
                             />
                           </span>
                         ) : null}
@@ -1354,7 +1343,7 @@ const CohortMatrixBody: React.FC<{
                     boxShadow: "4px 0 8px -4px rgba(0, 0, 0, 0.12)",
                   }}
                 >
-                  Program Benchmark &amp; Totals
+                  Program benchmark and totals
                   <span className="ml-1.5 text-xs font-normal" style={META}>
                     ({benchmark.cohortCount})
                   </span>
@@ -1576,6 +1565,7 @@ const RepeatVisitBody: React.FC<{
 
   return (
     <div className="space-y-4">
+      <SectionFinding text={curve.headline} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs m-0 tab-num" style={META}>
           {curve.repeatStoreCount} repeat stores · {curve.totalVisits} approved
@@ -1689,7 +1679,7 @@ const RepeatVisitBody: React.FC<{
                             fallbackTitle: w.storeName,
                           })
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium tab-num cursor-pointer transition hover:opacity-85"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium tab-num cursor-pointer transition hover:opacity-85"
                         style={{
                           background: "var(--spark-surface)",
                           border: "1px solid var(--spark-border)",
@@ -1871,32 +1861,11 @@ const RepeatVisitBody: React.FC<{
         </div>
       ) : null}
 
-      {(curve.headline || curve.recommendedCadence) ? (
+      {curve.recommendedCadence ? (
         <div className="flex flex-wrap gap-2">
-          {curve.headline ? (
-            <span
-              className="text-xs font-medium px-2.5 py-1 rounded-lg"
-              style={{
-                background: "var(--spark-ok-bg)",
-                color: "var(--spark-ok-ink)",
-                border: "1px solid var(--spark-ok-border)",
-              }}
-            >
-              {curve.headline}
-            </span>
-          ) : null}
-          {curve.recommendedCadence ? (
-            <span
-              className="text-xs font-medium px-2.5 py-1 rounded-lg"
-              style={{
-                background: "var(--spark-surface-2)",
-                color: "var(--spark-text-secondary)",
-                ...BORDER,
-              }}
-            >
-              {curve.recommendedCadence}
-            </span>
-          ) : null}
+          <span className="text-xs font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+            {curve.recommendedCadence}
+          </span>
         </div>
       ) : null}
 
@@ -1913,8 +1882,7 @@ const RepeatVisitBody: React.FC<{
             metricOptions.length > 1 ? (
               <div
                 data-testid="repeat-curve-metric-toggle"
-                className="inline-flex rounded-lg p-0.5"
-                style={{ background: "var(--spark-surface-2)", ...BORDER }}
+                className="pill-group"
               >
                 {metricOptions.map((opt) => {
                   const isActive = activeMetric === opt.key;
@@ -1925,15 +1893,7 @@ const RepeatVisitBody: React.FC<{
                       data-testid={`repeat-curve-metric-${opt.key}`}
                       aria-pressed={isActive}
                       onClick={() => setCurveMetric(opt.key)}
-                      className="px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap"
-                      style={
-                        isActive
-                          ? {
-                              background: "var(--spark-lime)",
-                              color: "var(--spark-on-accent)",
-                            }
-                          : { color: "var(--spark-text-secondary)" }
-                      }
+                      className={`pill-btn whitespace-nowrap ${isActive ? "on" : ""}`}
                     >
                       {opt.label}
                     </button>
@@ -2069,77 +2029,53 @@ export const CohortAndRepeatSection: React.FC<{
   return (
     <section
       aria-label="Cohort matrix and repeat-visit curve"
-      className="spark-card p-5 sm:p-6 space-y-4 spark-print-keep"
+      className="spark-card spark-fills p-5 sm:p-6 space-y-4 spark-print-keep"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div>
           <h2 className="spark-section-title" data-fold-title>
             Cohort comparison &amp; repeat-visit lift
           </h2>
-          <p className="spark-section-note">
+          <p className="spark-section-note" data-when-filled>
             Compare retailers or markets side by side, and track how stores perform across Visit #1 → #4+.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div
-            className="inline-flex rounded-lg p-0.5"
-            style={{ background: "var(--spark-surface-2)", ...BORDER }}
-          >
+        <div className="flex items-center gap-x-8 gap-y-2 flex-wrap" data-when-filled>
+          <div role="group" aria-label="What to show" className="pill-group">
             <button
               type="button"
+              aria-pressed={tab === "cohort"}
               onClick={() => setTab("cohort")}
-              className="px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-              style={
-                tab === "cohort"
-                  ? { background: "var(--spark-lime)", color: "var(--spark-on-accent)" }
-                  : { color: "var(--spark-text-secondary)" }
-              }
+              className={`pill-btn ${tab === "cohort" ? "on" : ""}`}
             >
-              <Layers size={12.5} aria-hidden="true" />
-              <span>Cohort matrix</span>
+              Cohort matrix
             </button>
             <button
               type="button"
+              aria-pressed={tab === "repeat"}
               onClick={() => setTab("repeat")}
-              className="px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-              style={
-                tab === "repeat"
-                  ? { background: "var(--spark-lime)", color: "var(--spark-on-accent)" }
-                  : { color: "var(--spark-text-secondary)" }
-              }
+              className={`pill-btn ${tab === "repeat" ? "on" : ""}`}
             >
-              <Repeat size={12.5} aria-hidden="true" />
-              <span>Repeat-visit curve</span>
+              Repeat-visit curve
             </button>
           </div>
 
           {tab === "cohort" ? (
-            <div
-              className="inline-flex rounded-lg p-0.5"
-              style={{ background: "var(--spark-surface-2)", ...BORDER }}
-            >
+            <div role="group" aria-label="Compare" className="pill-group">
               <button
                 type="button"
+                aria-pressed={groupBy === "retailer"}
                 onClick={() => setGroupBy("retailer")}
-                className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer"
-                style={
-                  groupBy === "retailer"
-                    ? { background: "var(--spark-surface)", color: "var(--spark-text)", ...BORDER }
-                    : { color: "var(--spark-text-meta)" }
-                }
+                className={`pill-btn ${groupBy === "retailer" ? "on" : ""}`}
               >
                 By retailer
               </button>
               <button
                 type="button"
+                aria-pressed={groupBy === "market"}
                 onClick={() => setGroupBy("market")}
-                className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer"
-                style={
-                  groupBy === "market"
-                    ? { background: "var(--spark-surface)", color: "var(--spark-text)", ...BORDER }
-                    : { color: "var(--spark-text-meta)" }
-                }
+                className={`pill-btn ${groupBy === "market" ? "on" : ""}`}
               >
                 By market
               </button>

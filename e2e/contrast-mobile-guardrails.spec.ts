@@ -47,7 +47,7 @@ const AUTHENTICATED_ROUTES: readonly AuthenticatedRouteCase[] = [
   },
   {
     path: "/workspace",
-    readyText: "Workspace & Agencies",
+    readyText: "workspace and agencies",
   },
   {
     path: "/imports",
@@ -191,7 +191,7 @@ async function openSparkRoute(
           }),
         { timeout: 8_000 },
       )
-      .toMatch(/#14160f\|1\|rgb\(255,\s*255,\s*255\)\|rgb\(20,\s*22,\s*15\)\|true/);
+      .toMatch(/#171a1c\|1\|rgb\(255,\s*255,\s*255\)\|rgb\(23,\s*26,\s*28\)\|true/);
   } else {
     await page.waitForTimeout(150);
   }
@@ -344,7 +344,7 @@ test.describe("Workspace switcher states (multi-brand & single-brand) contrast g
         height: 900,
         authenticated: true,
         persona: "client-single",
-        readyText: "Workspace & Agencies",
+        readyText: "workspace and agencies",
       });
 
       const pill = page.getByTestId("workspace-single-pill");

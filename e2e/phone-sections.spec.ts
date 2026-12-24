@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openStory } from "./fixtures/dashboardStory";
 import { installMockGraphql, seedSparkSession, type MockPersona } from "./fixtures/mockGraphql";
 
 const PAGES = [
@@ -150,8 +151,56 @@ for (const who of PAGES) {
     await page.emulateMedia({ media: "screen" });
     await expect(map).toBeHidden();
 
+    // Beside the icon rail a small tablet has no more room than a phone.
     await page.setViewportSize({ width: 768, height: 900 });
+    await expect(map).toBeHidden();
+    await expect(row(page, "What consumers said")).toBeVisible();
+
+    await page.setViewportSize({ width: 1024, height: 900 });
     await expect(page.locator(".phone-fold-bar")).toHaveCount(0);
     await expect(map).toBeVisible();
+  });
+}
+
+for (const { persona } of PAGES) {
+  test(`the product table fits a phone, with every figure and link in view (${persona})`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await openStory(page, persona, { width: 390, height: 5000 });
+    await row(page, "Sampled to sold").click();
+    const table = page.locator(".spark-sku-table");
+    await expect(table).toBeVisible();
+    // Nothing in a product's row lies over anything else in it, or past the table's edge.
+    const boxes = await table.locator("tbody tr").first().evaluate((tr) =>
+      [...tr.querySelectorAll("a, button, .spark-sku-figure, .is-group > span")].map((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return { what: (el.textContent ?? "").trim(), left, right, top, bottom };
+      }),
+    );
+    // The name, three figures or more, the group and the two links.
+    expect(boxes.length).toBeGreaterThanOrEqual(7);
+    const edge = await table.evaluate((el) => el.getBoundingClientRect().right);
+    for (const [i, a] of boxes.entries()) {
+      expect(a.right, a.what).toBeLessThanOrEqual(edge + 1);
+      for (const b of boxes.slice(i + 1)) {
+        const apart = a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+        expect(apart, `${a.what} and ${b.what}`).toBe(true);
+      }
+    }
+    // Each figure stands under its own title.
+    const rights = (part: string) =>
+      table
+        .locator(`${part} tr`)
+        .first()
+        .locator(".is-number")
+        .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().right)));
+    expect(await rights("thead")).toEqual(await rights("tbody"));
+    const over = await page.evaluate(() => {
+      const main = document.querySelector("#main-content")!;
+      return Math.max(
+        main.scrollWidth - main.clientWidth,
+        document.documentElement.scrollWidth - window.innerWidth,
+      );
+    });
+    expect(over).toBe(0);
   });
 }

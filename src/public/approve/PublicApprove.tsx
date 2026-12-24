@@ -467,19 +467,17 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
     <div
       role="region"
       aria-label="Approval actions"
-      className="sticky bottom-4 z-20 mt-4 rounded-xl px-4 py-3"
+      className="sticky bottom-4 z-20 mt-4 rounded-md px-4 py-3"
       style={{
         background: "#ffffff",
-        border: "1px solid #dcddd5",
-        boxShadow:
-          "0 10px 28px rgba(20, 22, 15, 0.08), 0 1px 3px rgba(20, 22, 15, 0.04)",
+        border: "1px solid #d5d9da",
       }}
     >
       {showDecline ? (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <p
             className="text-xs font-medium m-0"
-            style={{ color: "rgba(20, 22, 15, 0.68)" }}
+            style={{ color: "rgba(23, 26, 28, 0.68)" }}
           >
             Add a reason above to send this decline.
           </p>
@@ -491,8 +489,8 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
                 background: "#ffffff",
-                color: "#14160f",
-                border: "1px solid #dcddd5",
+                color: "#171a1c",
+                border: "1px solid #d5d9da",
               }}
             >
               Cancel
@@ -515,7 +513,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p
             className="text-xs leading-snug m-0"
-            style={{ color: "rgba(20, 22, 15, 0.74)" }}
+            style={{ color: "rgba(23, 26, 28, 0.74)" }}
           >
             Approving notifies the requestor and the Ignite staffing team to confirm this activation.
           </p>
@@ -527,8 +525,8 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
                 background: "#ffffff",
-                color: "#14160f",
-                border: "1px solid #dcddd5",
+                color: "#171a1c",
+                border: "1px solid #d5d9da",
               }}
             >
               Cancel
@@ -539,7 +537,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               disabled={submitting}
               className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
-                background: "#14160f",
+                background: "#171a1c",
                 color: "#ffffff",
               }}
             >
@@ -551,7 +549,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <p
             className="text-xs font-medium m-0"
-            style={{ color: "rgba(20, 22, 15, 0.62)" }}
+            style={{ color: "rgba(23, 26, 28, 0.62)" }}
           >
             Ready to confirm this activation?
           </p>
@@ -563,8 +561,8 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
                 background: "#ffffff",
-                color: "#14160f",
-                border: "1px solid #dcddd5",
+                color: "#171a1c",
+                border: "1px solid #d5d9da",
               }}
             >
               Decline
@@ -575,7 +573,7 @@ export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
               disabled={submitting}
               className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer disabled:opacity-50"
               style={{
-                background: "#14160f",
+                background: "#171a1c",
                 color: "#ffffff",
               }}
             >
@@ -736,13 +734,13 @@ const PublicApprove: React.FC = () => {
           </div>
           <div
             className="rounded-xl overflow-hidden divide-y"
-            style={{ border: "1px solid #dcddd5" }}
+            style={{ border: "1px solid #d5d9da" }}
           >
             {[0, 1, 2, 3].map((rowIdx) => (
               <div
                 key={rowIdx}
                 className="px-4 py-3.5 flex items-center gap-4"
-                style={{ borderColor: "#ecece6" }}
+                style={{ borderColor: "#f2f4f4" }}
               >
                 <div className="skeleton-block h-3.5 w-24 rounded shrink-0" />
                 <div className="skeleton-block h-4 w-48 rounded flex-1 max-w-xs" />
@@ -816,7 +814,7 @@ const PublicApprove: React.FC = () => {
           {resolvedEyebrow ? (
             <span
               className="text-xs font-medium tab-num"
-              style={{ color: "rgba(20, 22, 15, 0.58)" }}
+              style={{ color: "rgba(23, 26, 28, 0.58)" }}
             >
               {resolvedEyebrow}
             </span>
@@ -824,13 +822,13 @@ const PublicApprove: React.FC = () => {
         </div>
         <h1
           className="display text-2xl font-bold mb-3"
-          style={{ letterSpacing: "-0.025em", color: "#14160f" }}
+          style={{ letterSpacing: "-0.025em", color: "#171a1c" }}
         >
           {resolvedState === "approved"
             ? "You're all set — Ignite is staffing it."
             : "Thanks for the heads-up."}
         </h1>
-        <p className="text-sm mb-6 leading-relaxed" style={{ color: "rgba(20, 22, 15, 0.74)" }}>
+        <p className="text-sm mb-6 leading-relaxed" style={{ color: "rgba(23, 26, 28, 0.74)" }}>
           {resolvedState === "approved"
             ? `${req.accountName} on ${req.date} has been marked approved. The requestor and the Ignite team have been notified.`
             : `${req.accountName} on ${req.date} has been declined. The requestor (${req.requestorEmail || "—"}) was notified along with your reason.`}
@@ -840,23 +838,23 @@ const PublicApprove: React.FC = () => {
             data-testid="public-approve-calendar-strip"
             className="rounded-xl p-4 space-y-3"
             style={{
-              background: "#f6f6f2",
-              border: "1px solid #dcddd5",
-              color: "#14160f",
+              background: "#f2f4f4",
+              border: "1px solid #d5d9da",
+              color: "#171a1c",
             }}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p
                   className="inline-flex items-center gap-1.5 text-xs font-semibold m-0"
-                  style={{ color: "#14160f" }}
+                  style={{ color: "#171a1c" }}
                 >
                   <Calendar size={14} strokeWidth={1.75} aria-hidden="true" />
                   <span>Add to calendar</span>
                 </p>
                 <p
                   className="text-xs tab-num mt-1 mb-0"
-                  style={{ color: "rgba(20, 22, 15, 0.66)" }}
+                  style={{ color: "rgba(23, 26, 28, 0.66)" }}
                 >
                   {[scheduleSummary, req.accountName || null]
                     .filter(Boolean)
@@ -869,7 +867,7 @@ const PublicApprove: React.FC = () => {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-medium underline underline-offset-2 shrink-0"
-                  style={{ color: "#2b4c08" }}
+                  style={{ color: "#17683e" }}
                 >
                   <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
                   <span>Open in Maps</span>
@@ -884,9 +882,9 @@ const PublicApprove: React.FC = () => {
                 onClick={() => downloadApprovalIcs(calendarLinks)}
                 className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
                 style={{
-                  background: "#14160f",
+                  background: "#171a1c",
                   color: "#ffffff",
-                  border: "1px solid #14160f",
+                  border: "1px solid #171a1c",
                 }}
               >
                 <Download size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -900,8 +898,8 @@ const PublicApprove: React.FC = () => {
                 className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold transition no-underline"
                 style={{
                   background: "#ffffff",
-                  color: "#14160f",
-                  border: "1px solid #dcddd5",
+                  color: "#171a1c",
+                  border: "1px solid #d5d9da",
                 }}
               >
                 <span>Google Calendar</span>
@@ -913,15 +911,15 @@ const PublicApprove: React.FC = () => {
         {req.declineReason && resolvedState === "declined" && (
           <div
             className="rounded-xl p-4 text-sm"
-            style={{ background: "#f6f6f2", border: "1px solid #dcddd5", color: "#14160f" }}
+            style={{ background: "#f2f4f4", border: "1px solid #d5d9da", color: "#171a1c" }}
           >
-            <p className="text-xs font-semibold mb-1" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+            <p className="text-xs font-semibold mb-1" style={{ color: "rgba(23, 26, 28, 0.58)" }}>
               Reason
             </p>
             {req.declineReason}
           </div>
         )}
-        <p className="mt-6 text-xs" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+        <p className="mt-6 text-xs" style={{ color: "rgba(23, 26, 28, 0.58)" }}>
           You can safely close this tab.
         </p>
       </Shell>
@@ -969,20 +967,20 @@ const PublicApprove: React.FC = () => {
         <PublicApproveStatusBadge state="pending" />
         <span
           className="text-xs font-medium tab-num"
-          style={{ color: "rgba(20, 22, 15, 0.58)" }}
+          style={{ color: "rgba(23, 26, 28, 0.58)" }}
         >
           {headerEyebrow}
         </span>
       </div>
       <h1
         className="display text-2xl sm:text-3xl font-bold mb-1"
-        style={{ letterSpacing: "-0.025em", color: "#14160f" }}
+        style={{ letterSpacing: "-0.025em", color: "#171a1c" }}
       >
         {req.accountName || "(no account name)"}
       </h1>
-      <p className="text-sm mb-6" style={{ color: "rgba(20, 22, 15, 0.72)" }}>
+      <p className="text-sm mb-6" style={{ color: "rgba(23, 26, 28, 0.72)" }}>
         Submitted by{" "}
-        <span className="font-semibold" style={{ color: "#14160f" }}>{req.requestorName || "—"}</span>
+        <span className="font-semibold" style={{ color: "#171a1c" }}>{req.requestorName || "—"}</span>
         {req.requestorEmail ? (
           <>
             {" "}
@@ -990,7 +988,7 @@ const PublicApprove: React.FC = () => {
             <a
               href={`mailto:${req.requestorEmail}`}
               className="underline"
-              style={{ color: "#14160f" }}
+              style={{ color: "#171a1c" }}
             >
               {req.requestorEmail}
             </a>
@@ -1000,7 +998,7 @@ const PublicApprove: React.FC = () => {
 
       <div
         className="rounded-xl overflow-hidden divide-y"
-        style={{ border: "1px solid #dcddd5", background: "#ffffff", borderColor: "#dcddd5" }}
+        style={{ border: "1px solid #d5d9da", background: "#ffffff", borderColor: "#d5d9da" }}
       >
         <Row
           label="Address"
@@ -1012,7 +1010,7 @@ const PublicApprove: React.FC = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium underline underline-offset-2 shrink-0"
-                style={{ color: "#2b4c08" }}
+                style={{ color: "#17683e" }}
               >
                 <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
                 <span>Open in Maps</span>
@@ -1066,12 +1064,12 @@ const PublicApprove: React.FC = () => {
         <div
           id="decline"
           className="mt-4 rounded-xl p-4"
-          style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
+          style={{ border: "1px solid #d5d9da", background: "#f2f4f4" }}
         >
           <label
             htmlFor="public-approve-decline-reason"
             className="block text-xs font-semibold mb-2"
-            style={{ color: "rgba(20, 22, 15, 0.72)" }}
+            style={{ color: "rgba(23, 26, 28, 0.72)" }}
           >
             What's the reason?
           </label>
@@ -1096,14 +1094,14 @@ const PublicApprove: React.FC = () => {
                   style={
                     selected
                       ? {
-                          background: "#14160f",
+                          background: "#171a1c",
                           color: "#ffffff",
-                          border: "1px solid #14160f",
+                          border: "1px solid #171a1c",
                         }
                       : {
                           background: "#ffffff",
-                          color: "#14160f",
-                          border: "1px solid #dcddd5",
+                          color: "#171a1c",
+                          border: "1px solid #d5d9da",
                         }
                   }
                 >
@@ -1120,15 +1118,15 @@ const PublicApprove: React.FC = () => {
             rows={3}
             placeholder="e.g. Different store — please use 2401 W Ave instead, same date"
             className="w-full rounded-lg p-3 text-base focus:outline-none"
-            style={{ background: "#ffffff", border: "1px solid #dcddd5", color: "#14160f" }}
+            style={{ background: "#ffffff", border: "1px solid #d5d9da", color: "#171a1c" }}
           />
-          <p className="text-xs mt-2 m-0" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+          <p className="text-xs mt-2 m-0" style={{ color: "rgba(23, 26, 28, 0.58)" }}>
             This goes back to {req.requestorEmail || "the requestor"} automatically.
           </p>
         </div>
       )}
 
-      <p className="mt-6 text-xs" style={{ color: "rgba(20, 22, 15, 0.5)" }}>
+      <p className="mt-6 text-xs" style={{ color: "rgba(23, 26, 28, 0.5)" }}>
         Spark by Ignite · This link is private to {data.recipientEmail || "you"}.
       </p>
     </Shell>
@@ -1142,14 +1140,14 @@ const Row: React.FC<{
 }> = ({ label, value, action }) => (
   <div
     className="px-4 py-3 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4"
-    style={{ borderColor: "#ecece6" }}
+    style={{ borderColor: "#f2f4f4" }}
   >
-    <span className={ROW_LABEL_CLS + " sm:w-36 shrink-0"} style={{ color: "rgba(20, 22, 15, 0.56)" }}>
+    <span className={ROW_LABEL_CLS + " sm:w-36 shrink-0"} style={{ color: "rgba(23, 26, 28, 0.56)" }}>
       {label}
     </span>
     <span
       className={ROW_VALUE_CLS + " tab-num flex-1 min-w-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"}
-      style={{ color: "#14160f" }}
+      style={{ color: "#171a1c" }}
     >
       <span>{value}</span>
       {action}
@@ -1173,8 +1171,8 @@ const BrandLogoPlate: React.FC<{
       <span
         className="inline-flex items-center rounded-lg px-2.5 py-1.5 shrink-0"
         style={{
-          background: plate === "dark" ? "#0A0B0D" : "#ffffff",
-          border: "1px solid #dcddd5",
+          background: plate === "dark" ? "#111415" : "#ffffff",
+          border: "1px solid #d5d9da",
         }}
       >
         <img
@@ -1196,7 +1194,7 @@ const BrandLogoPlate: React.FC<{
   return (
     <span
       className="text-xs font-semibold shrink-0"
-      style={{ color: "rgba(20, 22, 15, 0.68)" }}
+      style={{ color: "rgba(23, 26, 28, 0.68)" }}
     >
       {shortTenantName(brandName)}
     </span>
@@ -1226,8 +1224,8 @@ const Shell: React.FC<{
       data-spark-mode="light"
       className="min-h-dvh"
       style={{
-        background: "#f6f6f2",
-        color: "#14160f",
+        background: "#ffffff",
+        color: "#171a1c",
         colorScheme: "light",
         paddingBottom: "env(safe-area-inset-bottom, 0px)",
       }}
@@ -1248,17 +1246,17 @@ const Shell: React.FC<{
         </div>
         <div
           className="rounded-xl p-6 sm:p-8"
-          style={{ background: "#ffffff", border: "1px solid #dcddd5" }}
+          style={{ background: "#ffffff", border: "1px solid #d5d9da" }}
         >
           {children}
         </div>
         {dock}
-        <p className="mt-6 text-center text-xs" style={{ color: "rgba(20, 22, 15, 0.52)" }}>
+        <p className="mt-6 text-center text-xs" style={{ color: "rgba(23, 26, 28, 0.52)" }}>
           Questions?{" "}
           <a
             className="underline"
             href="mailto:staffing@igniteproductions.co"
-            style={{ color: "rgba(20, 22, 15, 0.74)" }}
+            style={{ color: "rgba(23, 26, 28, 0.74)" }}
           >
             staffing@igniteproductions.co
           </a>

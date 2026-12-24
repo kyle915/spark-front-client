@@ -22,7 +22,6 @@ import { Link, useNavigate } from "react-router";
 import { Image as ImageIcon } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useSidebarCounts from "@/hooks/useSidebarCounts";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import { RecapsCardGridSkeleton } from "@/layout/PageSkeletons";
 import { RecapPhotoImg } from "./RecapPhotoImg";
 import { RecapsListQuery } from "@/api/queries/RecapsListQuery";
@@ -418,7 +417,7 @@ const RecapCompactRow: React.FC<{
               </span>
               {showStatusCol ? (
                 <span
-                  className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium leading-none whitespace-nowrap"
+                  className="shrink-0 rounded-md px-2 py-0.5 text-xs font-medium leading-none whitespace-nowrap"
                   style={{ color: statusColor, background: statusBg }}
                 >
                   {status.text}
@@ -460,7 +459,7 @@ const RecapCompactRow: React.FC<{
         {showStatusCol ? (
           <div className="hidden md:flex md:justify-end min-w-0">
             <span
-              className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium leading-tight whitespace-nowrap"
+              className="inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium leading-tight whitespace-nowrap"
               style={{ color: statusColor, background: statusBg }}
             >
               {status.text}
@@ -719,7 +718,7 @@ const RecapQueueOlder: React.FC<{
     <button
       type="button"
       onClick={onShowAllDates}
-      className="mt-3 px-4 py-2 rounded-[8px] text-sm font-semibold cursor-pointer"
+      className="mt-3 px-4 py-2 rounded-md text-sm font-semibold cursor-pointer"
       style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
     >
       Show all dates
@@ -756,7 +755,6 @@ const RecapQueueEmpty: React.FC<{
   }
   return (
     <>
-      <SparkIllustration kind="inbox-zero" size="md" className="mx-auto mb-3" />
       <p className="display text-2xl font-bold" style={{ color: "var(--spark-text)" }}>
         You’re caught up.
       </p>
@@ -1281,7 +1279,6 @@ const RecapsListFetched: React.FC<
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.14em",
             color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
           }}
         >
@@ -1337,7 +1334,6 @@ const RecapsListFetched: React.FC<
           </ErrorBoundary>
         ) : emptyKind === "window" ? (
           <div className="text-center max-w-lg mx-auto">
-            <SparkIllustration kind="photos" size="md" className="mx-auto mb-3" />
             <p className="display text-2xl font-bold" style={{ color: "var(--spark-text)" }}>
               No approved recaps in this window.
             </p>
@@ -1364,9 +1360,8 @@ const RecapsListFetched: React.FC<
                 {filterChips.map((chip) => (
                   <span
                     key={chip.key}
-                    className="mono text-xs px-2.5 py-1.5 rounded-full"
+                    className="mono text-xs px-2.5 py-1.5 rounded-md"
                     style={{
-                      letterSpacing: "0.1em",
                       color: "var(--spark-ok-ink)",
                       background: "rgba(var(--spark-ok-rgb),0.10)",
                       border: "1px solid rgba(var(--spark-ok-rgb),0.28)",
@@ -1378,9 +1373,8 @@ const RecapsListFetched: React.FC<
                 <button
                   type="button"
                   onClick={onClearFilters}
-                  className="mono text-xs px-2.5 py-1.5 rounded-full font-semibold cursor-pointer"
+                  className="mono text-xs px-2.5 py-1.5 rounded-md font-semibold cursor-pointer"
                   style={{
-                    letterSpacing: "0.1em",
                     color: "var(--spark-on-accent)",
                     background: "var(--spark-lime)",
                     border: "none",

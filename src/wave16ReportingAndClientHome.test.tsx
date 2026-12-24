@@ -157,7 +157,7 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
             purchaseIntent={{
               rate: "82%",
               asked: "of 1,000 people sampled where an answer was recorded",
-              priorText: "prior 76% prior 30d",
+              priorText: "from 76%",
             }}
           />
         </MemoryRouter>,
@@ -440,11 +440,13 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       inOrder(results, [
         'data-testid="client-home-plain-summary"',
         "<ProgramPerformanceStage",
+        "<ClientFieldProofStrip",
         "<PaceToGoalHero",
         "<RepeatVisitLine",
-        "<ClientFieldProofStrip",
-        "<WeekAheadPanel",
+        "{nothingYet ? null : comingUp}",
       ]);
+      // With no approved event in the dates, what is booked leads instead.
+      inOrder(results, ["{nothingYet ? comingUp : null}", 'data-testid="client-home-plain-summary"']);
       inOrder(page, [
         'aria-label="Overview date horizon"',
         "{needsYou(context)}",

@@ -131,16 +131,15 @@ export default function PostToBoardModal({
           className="p-5"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
+          <h2 className="display text-xl font-bold">Post to job board</h2>
           <p
-            className="mono text-xs mb-1"
+            className="mono text-xs mt-1"
             style={{
-              letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
             }}
           >
-            POST TO JOB BOARD
+            Post to job board
           </p>
-          <h2 className="display text-xl font-bold">Post to job board</h2>
           {eventName && (
             <p
               className="text-sm mt-1 truncate"
@@ -163,11 +162,10 @@ export default function PostToBoardModal({
               <p
                 className="mono text-xs mb-1"
                 style={{
-                  letterSpacing: "0.18em",
                   color: "var(--spark-lime)",
                 }}
               >
-                ✓ POSTED
+                ✓ Posted
               </p>
               <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
                 Posted to the board — eligible BAs can now apply.
@@ -179,11 +177,10 @@ export default function PostToBoardModal({
                 <span
                   className="mono text-xs block mb-1.5"
                   style={{
-                    letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  HOURLY RATE ($) *
+                  Hourly rate ($) *
                 </span>
                 <input
                   type="text"
@@ -208,11 +205,10 @@ export default function PostToBoardModal({
                 <span
                   className="mono text-xs block mb-1.5"
                   style={{
-                    letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  TOTAL HOURS *
+                  Total hours *
                 </span>
                 <input
                   type="text"
@@ -236,11 +232,10 @@ export default function PostToBoardModal({
                 <span
                   className="mono text-xs block mb-1.5"
                   style={{
-                    letterSpacing: "0.16em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
-                  UNIFORM / NOTES
+                  Uniform / notes
                 </span>
                 <textarea
                   value={notes}
@@ -263,7 +258,6 @@ export default function PostToBoardModal({
                 <p
                   className="mono text-xs"
                   style={{
-                    letterSpacing: "0.14em",
                     color: "var(--spark-orange)",
                   }}
                 >

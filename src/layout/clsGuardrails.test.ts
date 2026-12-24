@@ -15,7 +15,7 @@ describe("layout-shift (CLS) guardrails", () => {
     expect(fontsCss).toContain("size-adjust: 99.98%");
 
     const indexCss = readRepoFile("src/index.css");
-    expect(indexCss).toContain("'Space Grotesk', 'Space Grotesk Fallback'");
+    expect(indexCss).toContain("'Geist', 'Geist Fallback'");
     expect(indexCss).toContain("'JetBrains Mono', 'JetBrains Mono Fallback'");
   });
 
@@ -36,9 +36,9 @@ describe("layout-shift (CLS) guardrails", () => {
     );
   });
 
-  it("reserves 4:3 hero aspect-ratio and structured loading skeleton on public /r/:token recaps", () => {
+  it("reserves the 3:4 photo aspect-ratio and structured loading skeleton on public /r/:token recaps", () => {
     const publicRecap = readRepoFile("src/public/recaps/PublicRecap.tsx");
-    expect(publicRecap).toContain('aspectRatio: "4 / 3"');
+    expect(publicRecap).toContain('aspectRatio: "3 / 4"');
     expect(publicRecap).toContain('aria-label="Loading recap"');
     expect(publicRecap).not.toContain("Loading recap…");
   });

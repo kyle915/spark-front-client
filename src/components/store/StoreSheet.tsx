@@ -263,8 +263,8 @@ const FirstTimeDoorCard: React.FC<{
                 data-testid="store-sheet-triage-status"
                 className={
                   triageEntry.status === "done"
-                    ? "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border"
-                    : "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-spark-surface-2 text-spark-secondary border border-spark-border"
+                    ? "inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-medium bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border"
+                    : "inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-medium bg-spark-surface-2 text-spark-secondary border border-spark-border"
                 }
               >
                 {triageEntry.status === "done" ? (
@@ -341,7 +341,7 @@ const FirstTimeDoorCard: React.FC<{
       <div className="spark-card p-5 space-y-4">
         <div className="space-y-2">
           <span
-            className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
+            className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold"
             style={{
               background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.06))",
               border: "1px solid var(--spark-border)",

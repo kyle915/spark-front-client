@@ -3,7 +3,6 @@ import { useParams } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { apiOrigin } from "@/api/httpClient";
 import PublicDeadLink from "@/public/PublicDeadLink";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   RECEIPT_UPLOAD_PREP,
   prepareImageForUpload,
@@ -262,18 +261,13 @@ const ReceiptUpload: React.FC = () => {
   if (done) {
     return (
       <Shell>
-        <SparkIllustration
-          kind="rebate-reward"
-          size="md"
-          className="mx-auto mb-4"
-        />
-        <p className="text-xs font-medium mb-2" style={{ color: "#2b4c08" }}>
-          Receipt received
-        </p>
-        <h1 className="display text-2xl font-bold mb-3" style={{ letterSpacing: "-0.025em", color: "#14160f" }}>
+        <h1 className="display text-2xl font-bold" style={{ letterSpacing: "-0.025em", color: "#171a1c" }}>
           Thanks — your receipt was submitted.
         </h1>
-        <p className="text-sm" style={{ color: "rgba(20, 22, 15, 0.74)" }}>
+        <p className="text-xs font-medium mt-1 mb-3" style={{ color: "#17683e" }}>
+          Receipt received
+        </p>
+        <p className="text-sm" style={{ color: "rgba(23, 26, 28, 0.74)" }}>
           We've got it. You can safely close this tab.
         </p>
       </Shell>
@@ -292,14 +286,14 @@ const ReceiptUpload: React.FC = () => {
 
   return (
     <Shell>
-      <p className="text-xs font-medium mb-1" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
-        {brand ? `${brand} · ` : ""}Receipt upload
-      </p>
-      <h1 className="display text-2xl font-bold mb-1" style={{ letterSpacing: "-0.025em", color: "#14160f" }}>
+      <h1 className="display text-2xl font-bold" style={{ letterSpacing: "-0.025em", color: "#171a1c" }}>
         {headline}
       </h1>
+      <p className="text-xs font-medium mt-1 mb-1" style={{ color: "rgba(23, 26, 28, 0.58)" }}>
+        {brand ? `${brand} · ` : ""}Receipt upload
+      </p>
       {event?.address && (
-        <p className="text-sm mb-5" style={{ color: "rgba(20, 22, 15, 0.72)" }}>{event.address}</p>
+        <p className="text-sm mb-5" style={{ color: "rgba(23, 26, 28, 0.72)" }}>{event.address}</p>
       )}
 
       <form
@@ -318,19 +312,19 @@ const ReceiptUpload: React.FC = () => {
             <div
               role="status"
               className="flex flex-col items-center justify-center gap-1.5 rounded-xl py-10"
-              style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
+              style={{ border: "1px solid #d5d9da", background: "#f2f4f4" }}
             >
-              <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
+              <span className="text-sm font-semibold" style={{ color: "#171a1c" }}>
                 Preparing receipt photo…
               </span>
-              <span className="text-xs font-medium" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+              <span className="text-xs font-medium" style={{ color: "rgba(23, 26, 28, 0.58)" }}>
                 Optimizing for fast upload
               </span>
             </div>
           ) : preview ? (
             <div
               className="rounded-xl overflow-hidden"
-              style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
+              style={{ border: "1px solid #d5d9da", background: "#f2f4f4" }}
             >
               <img src={preview} alt="Receipt preview" className="w-full h-auto object-contain max-h-80" />
             </div>
@@ -338,13 +332,12 @@ const ReceiptUpload: React.FC = () => {
             <div className="space-y-2">
               <label
                 className="flex flex-col items-center justify-center gap-2 rounded-xl py-7 px-4 cursor-pointer text-center"
-                style={{ border: "2px dashed #c8cac0", background: "#fafaf7" }}
+                style={{ border: "2px dashed #c5cbcd", background: "#f8f9f9" }}
               >
-                <SparkIllustration kind="receipts" size="md" className="mx-auto mb-1" />
-                <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
+                <span className="text-sm font-semibold" style={{ color: "#171a1c" }}>
                   Choose from photo library
                 </span>
-                <span className="text-xs font-medium" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+                <span className="text-xs font-medium" style={{ color: "rgba(23, 26, 28, 0.58)" }}>
                   JPG, PNG, or HEIC
                 </span>
                 <input
@@ -361,7 +354,7 @@ const ReceiptUpload: React.FC = () => {
               </label>
               <label
                 className="flex items-center justify-center min-h-[44px] rounded-lg py-2.5 cursor-pointer text-sm font-semibold"
-                style={{ border: "1px solid #dcddd5", background: "#ffffff", color: "#14160f" }}
+                style={{ border: "1px solid #d5d9da", background: "#ffffff", color: "#171a1c" }}
               >
                 Take photo
                 <input
@@ -383,7 +376,7 @@ const ReceiptUpload: React.FC = () => {
               type="button"
               onClick={() => onPickFile(null)}
               className="mt-2 min-h-[44px] inline-flex items-center text-sm underline cursor-pointer"
-              style={{ color: "rgba(20, 22, 15, 0.72)" }}
+              style={{ color: "rgba(23, 26, 28, 0.72)" }}
             >
               Choose a different photo
             </button>
@@ -393,8 +386,8 @@ const ReceiptUpload: React.FC = () => {
         <div
           className="rounded-xl overflow-hidden"
           style={{
-            background: "#fafaf7",
-            border: "1px solid #e4e5dd",
+            background: "#f8f9f9",
+            border: "1px solid #e1e5e6",
           }}
         >
           <button
@@ -403,7 +396,7 @@ const ReceiptUpload: React.FC = () => {
             aria-controls="receipt-optional-details"
             onClick={() => setDetailsOpen((prev) => !prev)}
             className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer"
-            style={{ background: "transparent", color: "#14160f" }}
+            style={{ background: "transparent", color: "#171a1c" }}
           >
             <div className="min-w-0">
               <span className="block text-sm font-semibold">
@@ -411,7 +404,7 @@ const ReceiptUpload: React.FC = () => {
               </span>
               <span
                 className="block text-xs mt-0.5 truncate"
-                style={{ color: "#5c6154" }}
+                style={{ color: "#5b6469" }}
               >
                 Store, date, amount, product &amp; contact (optional)
               </span>
@@ -422,7 +415,7 @@ const ReceiptUpload: React.FC = () => {
               aria-hidden
               className="shrink-0 transition-transform"
               style={{
-                color: "#5c6154",
+                color: "#5b6469",
                 transform: detailsOpen ? "rotate(180deg)" : "rotate(0deg)",
               }}
             />
@@ -434,7 +427,7 @@ const ReceiptUpload: React.FC = () => {
               className="px-4 pb-4 pt-3 space-y-4"
               style={{
                 background: "#ffffff",
-                borderTop: "1px solid #e4e5dd",
+                borderTop: "1px solid #e1e5e6",
               }}
             >
               <TextField label="Store" value={storeName} onChange={setStoreName} placeholder="Where did you buy it?" />
@@ -459,7 +452,7 @@ const ReceiptUpload: React.FC = () => {
               </div>
               <TextField label="Product" value={product} onChange={setProduct} placeholder="What did you buy?" />
 
-              <div className="pt-3" style={{ borderTop: "1px solid #ecece6" }}>
+              <div className="pt-3" style={{ borderTop: "1px solid #f2f4f4" }}>
                 <p className={LABEL_CLS + " mt-1 mb-2"}>Your details (optional)</p>
                 <div className="space-y-3">
                   <TextField label="Name" value={consumerName} onChange={setConsumerName} placeholder="Your name" />
@@ -510,7 +503,7 @@ const ReceiptUpload: React.FC = () => {
           disabled={submitting}
           className="w-full min-h-[48px] px-5 py-3 rounded-lg text-sm font-semibold transition cursor-pointer"
           style={{
-            background: "#14160f",
+            background: "#171a1c",
             color: "#ffffff",
             opacity: submitting ? 0.5 : preparing || !file ? 0.84 : 1,
           }}
@@ -519,7 +512,7 @@ const ReceiptUpload: React.FC = () => {
         </button>
       </form>
 
-      <p className="mt-8 text-xs" style={{ color: "rgba(20, 22, 15, 0.52)" }}>
+      <p className="mt-8 text-xs" style={{ color: "rgba(23, 26, 28, 0.52)" }}>
         Spark by Ignite · We'll only use this to verify your purchase.
       </p>
     </Shell>
@@ -575,16 +568,16 @@ const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     data-spark-mode="light"
     className="min-h-dvh"
     style={{
-      ["--spark-bg" as string]: "#fafaf7",
+      ["--spark-bg" as string]: "#f8f9f9",
       ["--spark-surface" as string]: "#ffffff",
-      ["--spark-surface-2" as string]: "#f4f4ee",
-      ["--spark-ink" as string]: "#14160f",
-      ["--spark-text" as string]: "#14160f",
-      ["--spark-text-secondary" as string]: "#4a4e42",
-      ["--spark-text-meta" as string]: "#5c6154",
-      ["--spark-border" as string]: "#dcddd5",
-      background: "#fafaf7",
-      color: "#14160f",
+      ["--spark-surface-2" as string]: "#f2f4f4",
+      ["--spark-ink" as string]: "#171a1c",
+      ["--spark-text" as string]: "#171a1c",
+      ["--spark-text-secondary" as string]: "#434a4e",
+      ["--spark-text-meta" as string]: "#5b6469",
+      ["--spark-border" as string]: "#d5d9da",
+      background: "#f8f9f9",
+      color: "#171a1c",
       colorScheme: "light",
       paddingBottom: "env(safe-area-inset-bottom, 0px)",
     }}
@@ -601,7 +594,7 @@ const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
       </div>
       <div
         className="rounded-xl p-6 sm:p-8"
-        style={{ background: "#ffffff", border: "1px solid #dcddd5" }}
+        style={{ background: "#ffffff", border: "1px solid #d5d9da" }}
       >
         {children}
       </div>

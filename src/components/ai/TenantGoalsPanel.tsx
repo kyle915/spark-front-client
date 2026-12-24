@@ -170,7 +170,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
           {hasTarget ? (
             <span
               data-testid="goal-pace-status-badge"
-              className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tab-num"
+              className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold tab-num"
               style={statusMeta.badgeStyle}
             >
               {statusMeta.label}
@@ -190,7 +190,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
         ) : (
           <p
             className="mono text-xs shrink-0 m-0"
-            style={{ letterSpacing: "0.06em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
             Set a target
           </p>
@@ -200,8 +200,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
       <div className="flex items-center gap-3">
         <div className="relative flex-1 py-1">
           <div
-            className="relative h-2.5 w-full rounded-full overflow-hidden"
-            style={{ background: "rgba(var(--spark-ink-rgb),0.08)" }}
+            className="spark-bar relative"
             role="progressbar"
             aria-label={`${item.label} progress toward ${year} target`}
             aria-valuenow={shownPct}
@@ -219,7 +218,7 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
               />
             ) : null}
             <div
-              className="relative z-[1] h-full rounded-full"
+              className="relative z-[1]"
               style={{
                 width: `${hasTarget ? fillPct : 0}%`,
                 background: barColor,
@@ -245,7 +244,6 @@ export const PaceRow: React.FC<{ item: GoalItem; year: number }> = ({
           <span
             className="mono tab-num text-xs font-semibold shrink-0"
             style={{
-              letterSpacing: "0.04em",
               color: barColor,
               minWidth: 38,
               textAlign: "right",
@@ -394,7 +392,7 @@ const EditGoalsModal: React.FC<{
   const inputStyle: React.CSSProperties = {
     background: "var(--spark-bg)",
     border: "1px solid var(--spark-border)",
-    borderRadius: 12,
+    borderRadius: "var(--spark-radius-control)",
     padding: "0.6rem 0.9rem",
     color: "var(--spark-text)",
     fontSize: "0.95rem",
@@ -411,18 +409,18 @@ const EditGoalsModal: React.FC<{
       label={`Edit goals ${year}`}
     >
       <div>
-        <p
-          className="mono text-xs mb-1"
-          style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
-        >
-          GOALS · {year}
-        </p>
         <h2
           className="display text-2xl font-bold"
           style={{ letterSpacing: "-0.03em" }}
         >
           Edit goals.
         </h2>
+        <p
+          className="mono text-xs mt-1"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          Goals · {year}
+        </p>
         <p
           className="text-sm mt-2 mb-4"
           style={{ color: "var(--spark-text-meta)", lineHeight: 1.5 }}
@@ -462,17 +460,17 @@ const EditGoalsModal: React.FC<{
               if (!isSaving) onClose();
             }}
             className="mono text-xs disabled:opacity-50"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            CANCEL
+            Cancel
           </button>
           <div className="flex items-center gap-3">
             {isSaving && (
               <span
                 className="mono text-xs"
-                style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+                style={{ color: "var(--spark-text-meta)" }}
               >
-                SAVING…
+                Saving…
               </span>
             )}
             <button
@@ -558,7 +556,7 @@ const TenantGoalsPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       <>
         <div
           className="spark-card p-5 flex items-center justify-between gap-4 flex-wrap"
-          style={{ borderRadius: 18 }}
+          style={{ borderRadius: "var(--spark-radius-control)" }}
         >
           <div>
             <h2
@@ -599,7 +597,7 @@ const TenantGoalsPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   }
 
   return (
-    <div className="spark-card p-6 lg:p-8" style={{ borderRadius: 22 }}>
+    <div className="spark-card p-6 lg:p-8" style={{ borderRadius: "var(--spark-radius-control)" }}>
       <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
         <h2
           className="display text-lg lg:text-xl font-bold"
@@ -610,9 +608,9 @@ const TenantGoalsPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         <div className="flex items-center gap-3 flex-wrap">
           <p
             className="mono text-xs"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            PACE TO TARGET · {year}
+            Pace to target · {year}
           </p>
           <button
             onClick={() => setEditing(true)}
@@ -621,10 +619,9 @@ const TenantGoalsPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               background: "rgba(var(--spark-accent-rgb),0.08)",
               border: "1px solid rgba(var(--spark-accent-rgb),0.30)",
               color: "var(--spark-lime)",
-              letterSpacing: "0.10em",
             }}
           >
-            EDIT GOALS
+            Edit goals
           </button>
         </div>
       </div>

@@ -71,16 +71,16 @@ export const LiveShiftMapPanel: React.FC<{
   const mapBg = sparkMapBackground(tone);
   const isLight = tone === "light";
   const arrowBorderColor = isLight
-    ? "rgba(20, 22, 15, 0.14)"
+    ? "rgba(23, 26, 28, 0.14)"
     : "rgba(255, 255, 255, 0.14)";
 
   return (
     <div
       data-map-tone={tone}
       style={{
-        borderRadius: 16,
+        borderRadius: "var(--spark-radius-control)",
         border: isLight
-          ? "1px solid var(--spark-border, rgba(20, 22, 15, 0.1))"
+          ? "1px solid var(--spark-border, rgba(23, 26, 28, 0.1))"
           : "1px solid var(--spark-border)",
         background: isLight
           ? "var(--spark-surface, #ffffff)"
@@ -103,7 +103,7 @@ export const LiveShiftMapPanel: React.FC<{
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: isLight ? "var(--spark-text, #14160f)" : "var(--spark-text)",
+              color: isLight ? "var(--spark-text, #171a1c)" : "var(--spark-text)",
             }}
           >
             Live shift map ({points.length} {points.length === 1 ? "pin" : "pins"})
@@ -111,7 +111,7 @@ export const LiveShiftMapPanel: React.FC<{
           <span
             style={{
               fontSize: 12,
-              color: isLight ? "var(--spark-text-meta, rgba(20,22,15,0.64))" : "var(--spark-text-meta)",
+              color: isLight ? "var(--spark-text-meta, rgba(23, 26, 28,0.64))" : "var(--spark-text-meta)",
             }}
           >
             ● Lime on clock · ● Orange late · ● Gold awaiting
@@ -124,12 +124,12 @@ export const LiveShiftMapPanel: React.FC<{
             fontSize: 12,
             fontWeight: 600,
             padding: "4px 10px",
-            borderRadius: 8,
+            borderRadius: "var(--spark-radius-control)",
             border: isLight
-              ? "1px solid var(--spark-border, rgba(20, 22, 15, 0.14))"
+              ? "1px solid var(--spark-border, rgba(23, 26, 28, 0.14))"
               : "1px solid var(--spark-border)",
             background: "transparent",
-            color: isLight ? "var(--spark-text, #14160f)" : "var(--spark-text)",
+            color: isLight ? "var(--spark-text, #171a1c)" : "var(--spark-text)",
             cursor: "pointer",
           }}
         >
@@ -142,7 +142,7 @@ export const LiveShiftMapPanel: React.FC<{
           style={{
             height: 300,
             borderTop: isLight
-              ? "1px solid var(--spark-border, rgba(20, 22, 15, 0.1))"
+              ? "1px solid var(--spark-border, rgba(23, 26, 28, 0.1))"
               : "1px solid var(--spark-border)",
             position: "relative",
             overflow: "hidden",
@@ -214,7 +214,7 @@ export const LiveShiftMapPanel: React.FC<{
                     <p
                       className="m-0 text-xs"
                       style={{
-                        color: isLight ? "#5c6154" : "#92978c",
+                        color: isLight ? "#5b6469" : "#8b9498",
                       }}
                     >
                       {selectedPoint.address}
@@ -255,7 +255,7 @@ export const LiveShiftMapPanel: React.FC<{
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs font-medium underline underline-offset-2 ml-auto"
-                      style={{ color: isLight ? "#3f4338" : "#c8ccc2" }}
+                      style={{ color: isLight ? "#434a4e" : "#c5cbcd" }}
                     >
                       Directions ↗
                     </a>

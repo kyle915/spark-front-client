@@ -529,11 +529,11 @@ export function formatSingleWorkspaceBadgeLabel(ctx: {
 
 export const PILOT_CONTRAST_PALETTE = {
   dark: {
-    pageBg: "#0A0B0D",
+    pageBg: "#111415",
     cardBg: "#141416",
     text: "#f2f3ee",
     ctaBg: "#f2f3ee",
-    ctaFg: "#0A0B0D",
+    ctaFg: "#111415",
     okBg: "#0d2e24",
     okFg: "#6ee7b7",
     infoBg: "#0f2942",
@@ -550,10 +550,10 @@ export const PILOT_CONTRAST_PALETTE = {
     meterDanger: "#ff7849",
   },
   light: {
-    pageBg: "#f6f6f2",
+    pageBg: "#ffffff",
     cardBg: "#ffffff",
-    text: "#14160f",
-    ctaBg: "#14160f",
+    text: "#171a1c",
+    ctaBg: "#171a1c",
     ctaFg: "#ffffff",
     okBg: "#ecfdf5",
     okFg: "#065f46",

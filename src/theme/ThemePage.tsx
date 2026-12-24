@@ -275,13 +275,12 @@ function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
   return (
     <div className="p-4 space-y-6">
       <SparkPageHeader
-        eyebrow="Workspace"
         title="Theme Customization"
         support="Configure brand palette tokens and logo marks for public forms and recaps."
         action={
           <div className="flex items-center gap-2 flex-wrap">
             <div
-              className="inline-flex rounded-[8px] p-0.5"
+              className="inline-flex rounded-md p-0.5"
               style={{
                 background: "var(--spark-surface-2)",
                 border: "1px solid var(--spark-border)",
@@ -289,7 +288,7 @@ function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
             >
               <button
                 type="button"
-                className="spark-press px-3 py-1 rounded-[6px] text-xs font-semibold cursor-pointer"
+                className="spark-press px-3 py-1 rounded-md text-xs font-semibold cursor-pointer"
                 style={
                   colorScheme === "light"
                     ? {
@@ -305,7 +304,7 @@ function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
               </button>
               <button
                 type="button"
-                className="spark-press px-3 py-1 rounded-[6px] text-xs font-semibold cursor-pointer"
+                className="spark-press px-3 py-1 rounded-md text-xs font-semibold cursor-pointer"
                 style={
                   colorScheme === "dark"
                     ? {

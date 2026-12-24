@@ -244,7 +244,6 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
     <div className="spark-scale space-y-5 w-full max-w-[1600px]">
       <SparkHubTabs tabs={PAYROLL_HUB_TABS} ariaLabel="Payroll sections" />
       <SparkPageHeader
-        eyebrow="Payments · Wingspan"
         title={headline}
         support="Every disbursement synced from Wingspan. Reconcile shifts in Payroll timesheet or run payouts directly in Wingspan."
         action={

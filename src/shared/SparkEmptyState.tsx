@@ -50,30 +50,19 @@ export function SparkEmptyState({
       {presets && presets.length > 0 ? (
         <div
           aria-label="Starter templates"
-          className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-w-3xl mx-auto text-left"
+          className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 max-w-3xl mx-auto text-left"
         >
           {presets.map((preset) => (
             <button
               key={preset.label}
               type="button"
               onClick={preset.onClick}
-              className="rounded-xl p-3.5 text-left cursor-pointer transition hover:opacity-95"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
+              className="border-0 border-t border-spark-border bg-transparent px-0 py-3 text-left text-spark-text cursor-pointer hover:border-spark-text"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">{preset.label}</span>
-                <span
-                  className="mono text-xs shrink-0 px-1.5 py-0.5 rounded"
-                  style={{
-                    background: "rgba(var(--spark-accent-rgb), 0.14)",
-                    color: "var(--spark-text)",
-                  }}
-                >
-                  + Start
+                <span className="text-sm font-semibold">{preset.label}</span>
+                <span className="text-xs font-medium shrink-0 underline underline-offset-4 decoration-spark-border">
+                  Start
                 </span>
               </div>
               {preset.description ? (

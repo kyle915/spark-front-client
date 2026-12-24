@@ -1,0 +1,43 @@
+{
+ "tiles": [
+  ["Consumers sampled", "2,962", "+17%"],
+  ["Units sold", "936", "+31%"],
+  ["Conversion %", "34.3%", "+3.7 pts"],
+  ["Events run", "41", "+17%"]
+ ],
+ "purchaseIntent": "Purchase intent 74% of 1,248 people sampled where an answer was recorded",
+ "whatChanged": [
+  ["Retailer", "Whole Foods Market", "+229 sampled"],
+  ["State", "TX", "+187 sampled"],
+  ["Retailer", "Sprouts Farmers Market", "-88 sampled"],
+  ["Product", "Citrus Spark 12oz Sparkling Functional Beverage", "+6.2 pts"],
+  ["Retailer", "Kroger", "-3.7 pts"]
+ ],
+ "lists": ["Whole Foods #104 — Austin, TX50417.0%", "Sprouts #218 — Denver, CO41514.0%", "Publix #412 — Tampa, FL35512.0%", "Kroger #31 — Dallas, TX32611.0%", "Central Market #2 — Houston, TX29610.0%", "Whole Foods Market71124.0%Build buyer pack", "Sprouts Farmers Market62221.0%Build buyer pack", "Kroger47416.0%Build buyer pack", "Publix35512.0%Build buyer pack", "Central Market29610.0%Build buyer pack", "TX1,12638.0%Map", "FL56219.0%Map", "AZ44415.0%Map", "CO41514.0%Map", "NC2679.0%Map", "Citrus Spark 12oz1,12036.1%Build SKU buyer pack", "Berry Reserve 12oz86027.7%Build SKU buyer pack", "Ginger Peach 12oz54017.4%Build SKU buyer pack", "Cold Brew Tonic 8oz36011.6%Build SKU buyer pack", "Hibiscus Lime 12oz2207.1%Build SKU buyer pack"],
+ "states": ["1,126", "1,126", "1,126", "14%", "148", "148", "15%", "19%", "2,962", "267", "267", "30", "38%", "415", "415", "444", "444", "5%", "562", "562", "6", "9%"],
+ "tables": [
+  [
+   ["Day", "Activations", "Sampled", "Sold", "Conv %", "Units / demo", "Samples / hr", "Sold / hr"],
+   ["Thursday", "7", "466", "133", "31.0%", "19.0", "16.6", "4.8"],
+   ["Friday", "10", "722", "225", "33.9%", "22.5", "18.1", "5.6"],
+   ["Saturday", "15", "1,215", "423", "37.8%", "28.2", "20.3", "7.1"],
+   ["Sunday", "9", "559", "155", "30.2%", "17.2", "15.5", "4.3"],
+   ["All rows", "41", "2,962", "936", "34.3%", "22.8", "18.1", "5.7"]
+  ],
+  [
+   ["Shift start", "Activations", "Sampled", "Sold", "Conv %", "Units / demo", "Samples / hr", "Sold / hr"],
+   ["Morning", "8", "493", "141", "31.1%", "17.6", "15.4", "4.4"],
+   ["Midday", "18", "1,352", "447", "35.9%", "24.8", "18.8", "6.2"],
+   ["Afternoon", "15", "1,117", "348", "33.9%", "23.2", "18.6", "5.8"],
+   ["All rows", "41", "2,962", "936", "34.3%", "22.8", "18.1", "5.7"]
+  ],
+  [
+   ["Store", "Activations", "Sampled", "Units sold", "Conv %", "Units / demo", "Samples / hr", "Sold / hr"],
+   ["Whole Foods #104Build buyer pack", "7", "504", "188", "40.5%", "26.9", "18", "6.7"],
+   ["Kroger #31Build buyer pack", "4", "326", "127", "42.3%", "31.8", "20.4", "7.9"],
+   ["Publix #412Build buyer pack", "5", "355", "118", "36.1%", "23.6", "17.8", "5.9"],
+   ["These 3 stores", "16", "1,185", "433", "39.7%", "27.1", "18.5", "6.8"]
+  ]
+ ],
+ "file": ["Metric,Value", "Date Range,\"Nov 24 – Dec 23, 2026\"", "Channel,All channels", "Active KPI,Consumers sampled", "Consumers Sampled,2962", "Units Sold,936", "Conversion %,34.3%", "Counted for Conversion,2725", "Events Run,41", "Avg / Event,72", "", "Consumers sampled per week", "Week starting,Consumers sampled,Demos,Per demo", "2026-11-23,612,9,68", "2026-11-30,744,10,74", "2026-12-07,538,7,77", "2026-12-14,881,12,73", "2026-12-21,187,3,62", "", "Top stores", "Store,Sampled", "\"Whole Foods #104 — Austin, TX\",504", "\"Sprouts #218 — Denver, CO\",415", "\"Publix #412 — Tampa, FL\",355", "\"Kroger #31 — Dallas, TX\",326", "\"Central Market #2 — Houston, TX\",296", "\"Harris Teeter #88 — Charlotte, NC\",267", "\"Safeway #1204 — Phoenix, AZ\",237", "\"Sprouts #51 — Scottsdale, AZ\",207", "\"Whole Foods #322 — Orlando, FL\",207", "\"Kroger #19 — Nashville, TN\",148", "", "Top retailers", "Retailer,Sampled", "Whole Foods Market,711", "Sprouts Farmers Market,622", "Kroger,474", "Publix,355", "Central Market,296", "Harris Teeter,267", "Safeway,237", "", "States", "State,Sampled", "TX,1126", "FL,562", "AZ,444", "CO,415", "NC,267", "TN,148", "", "Samples handed out by product", "Product,Samples", "Citrus Spark 12oz,1120", "Berry Reserve 12oz,860", "Ginger Peach 12oz,540", "Cold Brew Tonic 8oz,360", "Hibiscus Lime 12oz,220"]
+}

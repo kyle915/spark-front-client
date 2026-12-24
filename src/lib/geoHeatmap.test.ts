@@ -17,8 +17,8 @@ describe("rampColor", () => {
   });
 
   it("puts the top of the ramp on its last stop", () => {
-    expect(rampColor(1, "light")).toBe("#233a06");
-    expect(rampColor(0, "light")).toBe("#a7ba89");
+    expect(rampColor(1, "light")).toBe("#171a1c");
+    expect(rampColor(0, "light")).toBe("#a6adb0");
   });
 
   it("never matches the no-activity fill", () => {
@@ -44,9 +44,26 @@ describe("rampPosition", () => {
 });
 
 describe("labelInk", () => {
-  it("uses white on the darkest step and ink on the lightest", () => {
+  it("uses white on the darkest step and black on the lightest", () => {
     expect(labelInk("#233a06")).toBe("#ffffff");
-    expect(labelInk("#a7ba89")).toBe("#14160f");
+    expect(labelInk("#a7ba89")).toBe("#000000");
+  });
+
+  it("keeps the numbers on the map readable on every step", () => {
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const s = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const mode of ["light", "dark"] as const) {
+      for (let t = 0; t <= 1; t += 0.02) {
+        const fill = rampColor(t, mode);
+        const [low, high] = [luminance(fill), luminance(labelInk(fill))].sort((a, b) => a - b);
+        expect((high + 0.05) / (low + 0.05)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });
 

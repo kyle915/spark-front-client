@@ -89,19 +89,19 @@ const Inner: React.FC<{
     >
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <p
-            className="mono text-xs"
-            style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
-          >
-            BROKER &amp; DISTRIBUTOR SCOPING
-          </p>
           <h2
-            className="display text-lg font-bold mt-1 flex items-center gap-2"
+            className="display text-lg font-bold flex items-center gap-2"
             style={{ letterSpacing: "-0.02em" }}
           >
             <Building2 size={17} />
             <span>Distributor-scoped read views</span>
           </h2>
+          <p
+            className="mono text-xs mt-1"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Broker &amp; distributor scoping
+          </p>
           <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
             Assign a distributor (e.g. UNFI, KeHE, RNDC) to a client user to restrict their portal view strictly to events and recaps tied to that distributor.
           </p>

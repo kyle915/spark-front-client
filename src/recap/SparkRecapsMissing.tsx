@@ -837,7 +837,7 @@ const Inner: React.FC<{
         >
           <span
             className="mono text-xs flex-1 min-w-0"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-lime)" }}
+            style={{ color: "var(--spark-lime)" }}
           >
             {safeAttachRows.length} safe walk-up match
             {safeAttachRows.length === 1 ? "" : "es"}: filed orphan already
@@ -864,7 +864,7 @@ const Inner: React.FC<{
         >
           <span
             className="mono text-xs"
-            style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}
+            style={{ color: "var(--spark-lime)" }}
           >
             {selectedEvents.size} selected · {selectedBaCount} ambassador
             {selectedBaCount === 1 ? "" : "s"}
@@ -892,7 +892,7 @@ const Inner: React.FC<{
       {visibleRows.length === 0 ? (
         <div
           className="spark-card p-8 text-center space-y-2.5"
-          style={{ borderRadius: 14 }}
+          style={{ borderRadius: "var(--spark-radius-control)" }}
         >
           <p className="text-sm font-medium" style={{ color: "var(--spark-text)" }}>
             No missing-recap shifts match these filters.
@@ -917,7 +917,7 @@ const Inner: React.FC<{
           <div
             key={row.eventUuid}
             className="spark-card p-4"
-            style={{ borderRadius: 14 }}
+            style={{ borderRadius: "var(--spark-radius-control)" }}
           >
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <input
@@ -932,12 +932,11 @@ const Inner: React.FC<{
                   <span
                     className="chip text-xs mono"
                     style={{
-                      letterSpacing: "0.14em",
                       background: chip.background,
                       color: chip.color,
                       border: chip.border,
                       padding: "3px 8px",
-                      borderRadius: 999,
+                      borderRadius: "var(--spark-radius-control)",
                     }}
                   >
                     {chip.label}
@@ -946,7 +945,6 @@ const Inner: React.FC<{
                     <span
                       className="mono text-xs"
                       style={{
-                        letterSpacing: "0.14em",
                         color: "var(--spark-text-meta)",
                       }}
                     >
@@ -989,12 +987,11 @@ const Inner: React.FC<{
                 <span
                   className="chip text-xs mono"
                   style={{
-                    letterSpacing: "0.12em",
                     background: "rgba(var(--spark-accent-rgb),0.12)",
                     color: "var(--spark-text)",
                     border: "1px solid rgba(var(--spark-accent-rgb),0.35)",
                     padding: "3px 8px",
-                    borderRadius: 999,
+                    borderRadius: "var(--spark-radius-control)",
                   }}
                   title="Unique same-day place match using nightly auto-link rules"
                 >
@@ -1070,7 +1067,6 @@ const Inner: React.FC<{
                   }
                   className="mono text-xs ml-3"
                   style={{
-                    letterSpacing: "0.14em",
                     color: "var(--spark-lime)",
                   }}
                 >
@@ -1135,7 +1131,6 @@ const Inner: React.FC<{
                             <span
                               className="mono text-xs ml-2"
                               style={{
-                                letterSpacing: "0.14em",
                                 color: "rgba(255,200,60,0.85)",
                               }}
                             >
@@ -1147,7 +1142,6 @@ const Inner: React.FC<{
                           <p
                             className="mono text-xs truncate"
                             style={{
-                              letterSpacing: "0.14em",
                               color: "var(--spark-text-meta)",
                             }}
                           >
@@ -1160,7 +1154,6 @@ const Inner: React.FC<{
                           <p
                             className="mono text-xs mt-0.5"
                             style={{
-                              letterSpacing: "0.14em",
                               color: "var(--spark-text-meta)",
                             }}
                             title={ba.lastNudgedAt}
@@ -1261,7 +1254,6 @@ export default function SparkRecapsMissing() {
       <div className="w-full max-w-[1400px] mx-auto space-y-5 spark-scale">
         <SparkHubTabs tabs={RECAPS_HUB_TABS} ariaLabel="Recaps sections" />
         <SparkPageHeader
-          eyebrow="Recaps · Missing"
           title="Shifts still owing a recap"
           support={`Finished events missing a recap.${isAdmin ? " Text or call the ambassador, file it for them, or dismiss it." : " Text or call the ambassador, or file it for them."}`}
           action={

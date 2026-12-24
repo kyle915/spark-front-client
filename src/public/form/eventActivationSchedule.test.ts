@@ -206,10 +206,10 @@ describe("computeCreateRequestBlocker & quick-date presets", () => {
   it("builds quick-date presets including Today, Tomorrow, Fri, Sat, +7d, and +14d", () => {
     const presets = buildQuickDatePresets(new Date(2026, 9, 17, 15, 0, 0));
     expect(presets.map((p) => p.label)).toEqual([
-      "TODAY",
-      "TOMORROW",
-      "FRI · Oct 23",
-      "SAT · Oct 24",
+      "Today",
+      "Tomorrow",
+      "Fri · Oct 23",
+      "Sat · Oct 24",
       "+7D · Oct 24",
       "+14D · Oct 31",
     ]);

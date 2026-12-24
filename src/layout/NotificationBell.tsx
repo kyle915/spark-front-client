@@ -156,7 +156,7 @@ export default function NotificationBell() {
         onMouseEnter={warmPopover}
         onFocus={warmPopover}
         onClick={() => setOpen(!open)}
-        className="spark-focus-ring relative hidden md:flex w-8 h-8 rounded-[8px] items-center justify-center transition-colors hover:bg-[var(--spark-surface-2)] active:scale-95 cursor-pointer"
+        className="spark-focus-ring relative hidden md:flex w-8 h-8 rounded-md items-center justify-center transition-colors hover:bg-[var(--spark-surface-2)] active:scale-95 cursor-pointer"
         style={{
           color: open ? "var(--spark-text)" : "var(--spark-text-secondary)",
           border: "1px solid transparent",

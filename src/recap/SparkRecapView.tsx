@@ -551,7 +551,7 @@ const SparkRecapInner: React.FC<{
         fallback={
           <div
             className="spark-card p-8 text-center text-sm"
-            style={{ color: "var(--recap-muted, #5c6154)" }}
+            style={{ color: "var(--recap-muted, #5b6469)" }}
           >
             Loading recap…
           </div>
@@ -1301,7 +1301,6 @@ const SparkRecapInner: React.FC<{
                   <span
                     className="mono text-xs"
                     style={{
-                      letterSpacing: "0.1em",
                       color: "rgba(92,97,84,0.9)",
                     }}
                   >
@@ -1437,8 +1436,8 @@ const SparkRecapInner: React.FC<{
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 whitespace-nowrap cursor-pointer"
                     style={{
                       background: "var(--recap-surface, #ffffff)",
-                      color: "var(--recap-text, #14160f)",
-                      border: "1px solid var(--recap-border, #e2e4d8)",
+                      color: "var(--recap-text, #171a1c)",
+                      border: "1px solid var(--recap-border, #e1e5e6)",
                     }}
                   >
                     <Share2 size={14} strokeWidth={1.85} aria-hidden />
@@ -1451,8 +1450,8 @@ const SparkRecapInner: React.FC<{
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 whitespace-nowrap no-underline"
                     style={{
                       background: "var(--recap-surface, #ffffff)",
-                      color: "var(--recap-text, #14160f)",
-                      border: "1px solid var(--recap-border, #e2e4d8)",
+                      color: "var(--recap-text, #171a1c)",
+                      border: "1px solid var(--recap-border, #e1e5e6)",
                     }}
                   >
                     <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
@@ -1470,9 +1469,9 @@ const SparkRecapInner: React.FC<{
                     onClick={handlePdf}
                     className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer"
                     style={{
-                      background: "var(--recap-text, #14160f)",
-                      color: "#f6f6f2",
-                      border: "1px solid var(--recap-text, #14160f)",
+                      background: "var(--recap-text, #171a1c)",
+                      color: "#ffffff",
+                      border: "1px solid var(--recap-text, #171a1c)",
                       opacity: isPdfRunning ? 0.5 : 1,
                     }}
                   />
@@ -1488,8 +1487,8 @@ const SparkRecapInner: React.FC<{
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
                     style={{
                       background: "var(--recap-surface, #ffffff)",
-                      color: "var(--recap-text, #14160f)",
-                      border: "1px solid var(--recap-border, #e2e4d8)",
+                      color: "var(--recap-text, #171a1c)",
+                      border: "1px solid var(--recap-border, #e1e5e6)",
                     }}
                   >
                     <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden />
@@ -1508,8 +1507,8 @@ const SparkRecapInner: React.FC<{
                       className="absolute right-0 mt-1.5 w-56 rounded-xl p-1.5 z-30 space-y-0.5"
                       style={{
                         background: "var(--recap-surface, #ffffff)",
-                        border: "1px solid var(--recap-border, #e2e4d8)",
-                        boxShadow: "0 12px 28px rgba(20, 22, 15, 0.12)",
+                        border: "1px solid var(--recap-border, #e1e5e6)",
+                        boxShadow: "0 12px 28px rgba(23, 26, 28, 0.12)",
                       }}
                     >
                       {!isClient ? (
@@ -1521,8 +1520,8 @@ const SparkRecapInner: React.FC<{
                             setMoreActionsOpen(false);
                             handlePdf();
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-45"
-                          style={{ color: "var(--recap-text, #14160f)" }}
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f2f4f4] cursor-pointer disabled:opacity-45"
+                          style={{ color: "var(--recap-text, #171a1c)" }}
                         >
                           <FileText size={14} strokeWidth={1.85} aria-hidden />
                           <span>{existingPdfUrl ? "Download PDF" : "PDF"}</span>
@@ -1536,8 +1535,8 @@ const SparkRecapInner: React.FC<{
                           setMoreActionsOpen(false);
                           void handleDownloadPhotosZip();
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer disabled:opacity-45"
-                        style={{ color: "var(--recap-text, #14160f)" }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f2f4f4] cursor-pointer disabled:opacity-45"
+                        style={{ color: "var(--recap-text, #171a1c)" }}
                       >
                         <Download size={14} strokeWidth={1.85} aria-hidden />
                         <span>
@@ -1553,8 +1552,8 @@ const SparkRecapInner: React.FC<{
                           setMoreActionsOpen(false);
                           void handleCopyRecapBrief();
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
-                        style={{ color: "var(--recap-text, #14160f)" }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f2f4f4] cursor-pointer"
+                        style={{ color: "var(--recap-text, #171a1c)" }}
                         title="Copy a plain-text summary of this recap for Slack or email"
                       >
                         <Copy size={14} strokeWidth={1.85} aria-hidden />
@@ -1565,8 +1564,8 @@ const SparkRecapInner: React.FC<{
                           role="menuitem"
                           to={repeatHref}
                           onClick={() => setMoreActionsOpen(false)}
-                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left no-underline transition hover:bg-[#f6f6f2]"
-                          style={{ color: "var(--recap-text, #14160f)" }}
+                          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left no-underline transition hover:bg-[#f2f4f4]"
+                          style={{ color: "var(--recap-text, #171a1c)" }}
                         >
                           <CalendarPlus size={14} strokeWidth={1.85} aria-hidden />
                           <span>Book repeat demo</span>
@@ -1577,7 +1576,7 @@ const SparkRecapInner: React.FC<{
                           <div
                             role="separator"
                             className="my-1"
-                            style={{ borderTop: "1px solid var(--recap-border, #e2e4d8)" }}
+                            style={{ borderTop: "1px solid var(--recap-border, #e1e5e6)" }}
                           />
                           {fileCategoryTenantId !== "0" ? (
                             <div
@@ -1601,8 +1600,8 @@ const SparkRecapInner: React.FC<{
                               setMoreActionsOpen(false);
                               setReassignOpen(true);
                             }}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
-                            style={{ color: "var(--recap-text, #14160f)" }}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f2f4f4] cursor-pointer"
+                            style={{ color: "var(--recap-text, #171a1c)" }}
                             title="Move this recap to a different event (fixes wrong-event mis-links)"
                           >
                             <ArrowLeftRight size={14} strokeWidth={1.85} aria-hidden />
@@ -1613,10 +1612,10 @@ const SparkRecapInner: React.FC<{
                               recapId={recap.id}
                               kind="legacy"
                               recapName={recap.name}
-                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f2f4f4] cursor-pointer"
                               style={{
                                 background: "transparent",
-                                color: "var(--recap-text, #14160f)",
+                                color: "var(--recap-text, #171a1c)",
                                 border: "none",
                               }}
                             />
@@ -1786,13 +1785,13 @@ const SparkRecapInner: React.FC<{
           <div className="spark-card p-6">
             <p
               className="text-sm font-semibold"
-              style={{ color: "var(--recap-heading, #3f5c12)" }}
+              style={{ color: "var(--recap-heading, #171a1c)" }}
             >
               Products sampled
             </p>
             <ul
               className="list-none m-0 mt-3 p-0 space-y-0.5 text-sm"
-              style={{ color: "var(--recap-text, #14160f)" }}
+              style={{ color: "var(--recap-text, #171a1c)" }}
             >
               {(recap.productSamples ?? [])
                 .filter((s): s is NonNullable<typeof s> => Boolean(s))
@@ -1819,14 +1818,14 @@ const SparkRecapInner: React.FC<{
         >
           <p
             className="mono text-xs"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
+            style={{ color: "var(--spark-lime)" }}
           >
-            EDIT RECAP · ADMIN
+            Edit recap · Admin
           </p>
           <h3 className="display font-bold mt-1" style={{ letterSpacing: "-0.02em" }}>
             Edit recap details
           </h3>
-          <p className="text-xs mt-1" style={{ color: "var(--recap-muted, #5c6154)" }}>
+          <p className="text-xs mt-1" style={{ color: "var(--recap-muted, #5b6469)" }}>
             Numbers, BA assignment, environment notes, and feedback all
             save together. Leave a field blank to clear it. Photos and
             sales-performance rows are preserved.
@@ -1844,9 +1843,9 @@ const SparkRecapInner: React.FC<{
               <div key={f.key}>
                 <label
                   className="mono text-xs block mb-1"
-                  style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+                  style={{ color: "var(--recap-muted, #5b6469)" }}
                 >
-                  {f.label.toUpperCase()}
+                  {f.label}
                 </label>
                 {f.key === "accountSpendAmount" ? (
                   <SpendAmountInput
@@ -1885,7 +1884,7 @@ const SparkRecapInner: React.FC<{
           </div>
           <p
             className="mono text-xs mt-2"
-            style={{ color: "var(--recap-muted, #5c6154)" }}
+            style={{ color: "var(--recap-muted, #5b6469)" }}
           >
             * Products sold auto-fills from Cans + Packs. Type a value to
             override.
@@ -1899,7 +1898,7 @@ const SparkRecapInner: React.FC<{
               fallback={
                 <p
                   className="text-xs mt-5"
-                  style={{ color: "var(--recap-faint, #7a7f70)" }}
+                  style={{ color: "var(--recap-faint, #6b7479)" }}
                 >
                   Loading products…
                 </p>
@@ -1919,11 +1918,11 @@ const SparkRecapInner: React.FC<{
           <div className="mt-5">
             <label
               className="mono text-xs block mb-1"
-              style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+              style={{ color: "var(--recap-muted, #5b6469)" }}
             >
-              ASSIGNED BA
+              Assigned BA
             </label>
-            <p className="text-sm mb-2" style={{ color: "var(--recap-muted, #5c6154)" }}>
+            <p className="text-sm mb-2" style={{ color: "var(--recap-muted, #5b6469)" }}>
               {pickedBa ? (
                 <>
                   <span style={{ color: "var(--spark-lime)" }}>
@@ -1933,13 +1932,12 @@ const SparkRecapInner: React.FC<{
                     <span
                       className="mono text-xs ml-2 px-1.5 py-0.5 rounded"
                       style={{
-                        letterSpacing: "0.14em",
-                        color: "var(--recap-muted, #5c6154)",
-                        background: "rgba(20, 22, 15, 0.06)",
-                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        color: "var(--recap-muted, #5b6469)",
+                        background: "rgba(23, 26, 28, 0.06)",
+                        border: "1px solid var(--recap-border, #e1e5e6)",
                       }}
                     >
-                      EXTERNAL
+                      External
                     </span>
                   )}{" "}
                   <button
@@ -1961,17 +1959,16 @@ const SparkRecapInner: React.FC<{
                   <span
                     className="mono text-xs ml-2 px-1.5 py-0.5 rounded"
                     style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--recap-muted, #5c6154)",
-                      background: "rgba(20, 22, 15, 0.06)",
-                      border: "1px solid var(--recap-border, #e2e4d8)",
+                      color: "var(--recap-muted, #5b6469)",
+                      background: "rgba(23, 26, 28, 0.06)",
+                      border: "1px solid var(--recap-border, #e1e5e6)",
                     }}
                   >
-                    EXTERNAL
+                    External
                   </span>
                 </>
               ) : (
-                <span style={{ color: "var(--recap-muted, #5c6154)" }}>
+                <span style={{ color: "var(--recap-muted, #5b6469)" }}>
                   No BA assigned yet
                 </span>
               )}
@@ -1980,7 +1977,7 @@ const SparkRecapInner: React.FC<{
               fallback={
                 <div
                   className="mono text-xs py-2"
-                  style={{ color: "var(--recap-muted, #5c6154)" }}
+                  style={{ color: "var(--recap-muted, #5b6469)" }}
                 >
                   Loading BA search…
                 </div>
@@ -2001,9 +1998,9 @@ const SparkRecapInner: React.FC<{
           <div className="mt-6 pt-5" style={{ borderTop: "1px solid var(--spark-border)" }}>
             <p
               className="mono text-xs mb-3"
-              style={{ letterSpacing: "0.16em", color: "var(--recap-muted, #5c6154)" }}
+              style={{ color: "var(--recap-muted, #5b6469)" }}
             >
-              FEEDBACK &amp; NOTES
+              Feedback &amp; notes
             </p>
 
             {/* Recap-level: traffic + competitive presence (single line each) */}
@@ -2011,9 +2008,9 @@ const SparkRecapInner: React.FC<{
               <div>
                 <label
                   className="mono text-xs block mb-1"
-                  style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+                  style={{ color: "var(--recap-muted, #5b6469)" }}
                 >
-                  TRAFFIC DESCRIPTION
+                  Traffic description
                 </label>
                 <input
                   value={draft.trafficDescription ?? ""}
@@ -2032,9 +2029,9 @@ const SparkRecapInner: React.FC<{
               <div>
                 <label
                   className="mono text-xs block mb-1"
-                  style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+                  style={{ color: "var(--recap-muted, #5b6469)" }}
                 >
-                  COMPETITIVE PRESENCE
+                  Competitive presence
                 </label>
                 <input
                   value={draft.competitivePresence ?? ""}
@@ -2055,21 +2052,21 @@ const SparkRecapInner: React.FC<{
             {/* Consumer feedback group */}
             <p
               className="mono text-xs mt-5 mb-2"
-              style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+              style={{ color: "var(--recap-muted, #5b6469)" }}
             >
-              CONSUMER FEEDBACK
+              Consumer feedback
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {[
-                { key: "cfFeedback", label: "GENERAL FEEDBACK", placeholder: "What did consumers say overall?" },
-                { key: "cfQuotes", label: "QUOTES", placeholder: "Verbatim quotes from consumers" },
-                { key: "cfPositiveStories", label: "POSITIVE STORIES", placeholder: "Standout reactions, conversions" },
-                { key: "cfReasonsToDecline", label: "REASONS TO DECLINE", placeholder: "Why consumers passed" },
+                { key: "cfFeedback", label: "General feedback", placeholder: "What did consumers say overall?" },
+                { key: "cfQuotes", label: "Quotes", placeholder: "Verbatim quotes from consumers" },
+                { key: "cfPositiveStories", label: "Positive stories", placeholder: "Standout reactions, conversions" },
+                { key: "cfReasonsToDecline", label: "Reasons to decline", placeholder: "Why consumers passed" },
               ].map(({ key, label, placeholder }) => (
                 <div key={key}>
                   <label
                     className="mono text-xs block mb-1"
-                    style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+                    style={{ color: "var(--recap-muted, #5b6469)" }}
                   >
                     {label}
                   </label>
@@ -2093,9 +2090,9 @@ const SparkRecapInner: React.FC<{
               <div className="md:col-span-2">
                 <label
                   className="mono text-xs block mb-1"
-                  style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+                  style={{ color: "var(--recap-muted, #5b6469)" }}
                 >
-                  DEMOGRAPHICS
+                  Demographics
                 </label>
                 <textarea
                   value={draft.cfDemographics ?? ""}
@@ -2118,17 +2115,17 @@ const SparkRecapInner: React.FC<{
             {/* Account feedback group */}
             <p
               className="mono text-xs mt-5 mb-2"
-              style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+              style={{ color: "var(--recap-muted, #5b6469)" }}
             >
-              ACCOUNT FEEDBACK
+              Account feedback
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label
                   className="mono text-xs block mb-1"
-                  style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+                  style={{ color: "var(--recap-muted, #5b6469)" }}
                 >
-                  ACCOUNT FEEDBACK
+                  Account feedback
                 </label>
                 <textarea
                   value={draft.afFeedback ?? ""}
@@ -2149,9 +2146,9 @@ const SparkRecapInner: React.FC<{
               <div>
                 <label
                   className="mono text-xs block mb-1"
-                  style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+                  style={{ color: "var(--recap-muted, #5b6469)" }}
                 >
-                  THINGS TO DO DIFFERENTLY
+                  Things to do differently
                 </label>
                 <textarea
                   value={draft.afDoDifferently ?? ""}
@@ -2172,9 +2169,9 @@ const SparkRecapInner: React.FC<{
               <div className="md:col-span-2">
                 <label
                   className="mono text-xs block mb-1"
-                  style={{ letterSpacing: "0.14em", color: "var(--recap-muted, #5c6154)" }}
+                  style={{ color: "var(--recap-muted, #5b6469)" }}
                 >
-                  CORPORATE CARD REFERENCE
+                  Corporate card reference
                 </label>
                 <input
                   value={draft.afCorpoCard ?? ""}
@@ -2281,11 +2278,10 @@ const SparkRecapInner: React.FC<{
             <span
               className="mono text-xs"
               style={{
-                letterSpacing: "0.16em",
-                color: "var(--recap-muted, #5c6154)",
+                color: "var(--recap-muted, #5b6469)",
               }}
             >
-              FIELD-LOGGED · UNITS + DOLLARS
+              Field-logged · Units + dollars
             </span>
           </div>
           {/* Only render metrics that actually have a value — a partial
@@ -2295,7 +2291,7 @@ const SparkRecapInner: React.FC<{
           <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-6">
             {recap.totalCansSold != null && (
               <div>
-                <p className="label-mini">CANS SOLD</p>
+                <p className="label-mini">Cans sold</p>
                 <p
                   className="display tab-num font-bold mt-1"
                   style={{
@@ -2310,7 +2306,7 @@ const SparkRecapInner: React.FC<{
             )}
             {recap.totalPacksSold != null && (
               <div>
-                <p className="label-mini">PACKS SOLD</p>
+                <p className="label-mini">Packs sold</p>
                 <p
                   className="display tab-num font-bold mt-1"
                   style={{
@@ -2324,7 +2320,7 @@ const SparkRecapInner: React.FC<{
             )}
             {typeof recap.totalEarnings === "number" && (
               <div>
-                <p className="label-mini">REVENUE</p>
+                <p className="label-mini">Revenue</p>
                 <p
                   className="display tab-num font-bold mt-1"
                   style={{
@@ -2339,7 +2335,7 @@ const SparkRecapInner: React.FC<{
             )}
             {typeof recap.accountSpendAmount === "number" && (
               <div>
-                <p className="label-mini">ACCOUNT SPEND</p>
+                <p className="label-mini">Account spend</p>
                 <p
                   className="display tab-num font-bold mt-1"
                   style={{
@@ -2372,11 +2368,10 @@ const SparkRecapInner: React.FC<{
             <p
               className="mono text-xs"
               style={{
-                letterSpacing: "0.16em",
-                color: "var(--recap-muted, #5c6154)",
+                color: "var(--recap-muted, #5b6469)",
               }}
             >
-              QUOTES · DEMOGRAPHICS · WHAT WORKED
+              Quotes · Demographics · What worked
             </p>
           </div>
           {consumerFeedback.quotes && (
@@ -2384,16 +2379,15 @@ const SparkRecapInner: React.FC<{
               <p
                 className="mono text-xs mb-2"
                 style={{
-                  letterSpacing: "0.18em",
                   color: "var(--spark-lime)",
                 }}
               >
-                QUOTES FROM THE FLOOR
+                Quotes from the floor
               </p>
               <blockquote
                 className="italic text-sm leading-relaxed pl-4"
                 style={{
-                  color: "var(--recap-text, #14160f)",
+                  color: "var(--recap-text, #171a1c)",
                   borderLeft: "2px solid rgba(var(--spark-accent-rgb),0.5)",
                 }}
               >
@@ -2407,15 +2401,14 @@ const SparkRecapInner: React.FC<{
                 <p
                   className="mono text-xs mb-2"
                   style={{
-                    letterSpacing: "0.18em",
-                    color: "var(--spark-sky)",
+                    color: "var(--spark-text-meta)",
                   }}
                 >
-                  GENERAL FEEDBACK
+                  General feedback
                 </p>
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: "var(--recap-text, #14160f)" }}
+                  style={{ color: "var(--recap-text, #171a1c)" }}
                 >
                   {consumerFeedback.feedback}
                 </p>
@@ -2426,15 +2419,14 @@ const SparkRecapInner: React.FC<{
                 <p
                   className="mono text-xs mb-2"
                   style={{
-                    letterSpacing: "0.18em",
-                    color: "var(--spark-sky)",
+                    color: "var(--spark-text-meta)",
                   }}
                 >
-                  DEMOGRAPHICS
+                  Demographics
                 </p>
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: "var(--recap-text, #14160f)" }}
+                  style={{ color: "var(--recap-text, #171a1c)" }}
                 >
                   {consumerFeedback.demographics}
                 </p>
@@ -2445,15 +2437,14 @@ const SparkRecapInner: React.FC<{
                 <p
                   className="mono text-xs mb-2"
                   style={{
-                    letterSpacing: "0.18em",
                     color: "var(--spark-lime)",
                   }}
                 >
-                  POSITIVE STORIES
+                  Positive stories
                 </p>
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: "var(--recap-text, #14160f)" }}
+                  style={{ color: "var(--recap-text, #171a1c)" }}
                 >
                   {consumerFeedback.positiveStories}
                 </p>
@@ -2464,15 +2455,14 @@ const SparkRecapInner: React.FC<{
                 <p
                   className="mono text-xs mb-2"
                   style={{
-                    letterSpacing: "0.18em",
                     color: "var(--spark-orange)",
                   }}
                 >
-                  REASONS TO DECLINE
+                  Reasons to decline
                 </p>
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: "var(--recap-text, #14160f)" }}
+                  style={{ color: "var(--recap-text, #171a1c)" }}
                 >
                   {consumerFeedback.reasonsToDecline}
                 </p>
@@ -2495,15 +2485,14 @@ const SparkRecapInner: React.FC<{
                 <p
                   className="mono text-xs mb-2"
                   style={{
-                    letterSpacing: "0.18em",
-                    color: "var(--spark-sky)",
+                    color: "var(--spark-text-meta)",
                   }}
                 >
-                  WHAT WENT WELL
+                  What went well
                 </p>
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: "var(--recap-text, #14160f)" }}
+                  style={{ color: "var(--recap-text, #171a1c)" }}
                 >
                   {accountFeedback.feedback}
                 </p>
@@ -2514,15 +2503,14 @@ const SparkRecapInner: React.FC<{
                 <p
                   className="mono text-xs mb-2"
                   style={{
-                    letterSpacing: "0.18em",
                     color: "var(--spark-orange)",
                   }}
                 >
-                  DO DIFFERENTLY
+                  Do differently
                 </p>
                 <p
                   className="text-sm leading-relaxed"
-                  style={{ color: "var(--recap-text, #14160f)" }}
+                  style={{ color: "var(--recap-text, #171a1c)" }}
                 >
                   {accountFeedback.doDifferentlyFeedback}
                 </p>
@@ -2533,14 +2521,13 @@ const SparkRecapInner: React.FC<{
             <p
               className="mono text-xs"
               style={{
-                letterSpacing: "0.16em",
                 color: accountFeedback.wasCorpoCardUsed
                   ? "var(--spark-lime)"
-                  : "var(--recap-muted, #5c6154)",
+                  : "var(--recap-muted, #5b6469)",
               }}
             >
-              CORPORATE CARD ·{" "}
-              {accountFeedback.wasCorpoCardUsed ? "USED" : "NOT USED"}
+              Corporate card ·{" "}
+              {accountFeedback.wasCorpoCardUsed ? "Used" : "Not used"}
             </p>
           )}
         </div>
@@ -2555,8 +2542,6 @@ const SparkRecapInner: React.FC<{
         className="spark-card p-6"
         style={{
           borderColor: "rgba(var(--spark-accent-rgb),0.25)",
-          background:
-            "linear-gradient(180deg, rgba(var(--spark-accent-rgb),0.04), transparent)",
         }}
       >
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
@@ -2564,11 +2549,10 @@ const SparkRecapInner: React.FC<{
             <p
               className="mono text-xs"
               style={{
-                letterSpacing: "0.18em",
                 color: "var(--spark-lime)",
               }}
             >
-              UPLOAD · TENANT PHOTO SECTIONS
+              Upload · Tenant photo sections
             </p>
             <h3
               className="display font-bold mt-1"
@@ -2626,7 +2610,7 @@ const SparkRecapInner: React.FC<{
         </div>
         <p
           className="text-xs"
-          style={{ color: "var(--recap-muted, #5c6154)" }}
+          style={{ color: "var(--recap-muted, #5b6469)" }}
         >
           Pick a tenant photo section, then upload. Files go to GCS via
           signed URL and attach to this recap automatically — they appear
@@ -2823,8 +2807,8 @@ const SparkRecapInner: React.FC<{
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 disabled:opacity-50 cursor-pointer"
                       style={{
                         background: "var(--recap-surface, #ffffff)",
-                        color: "var(--recap-text, #14160f)",
-                        border: "1px solid var(--recap-border, #e2e4d8)",
+                        color: "var(--recap-text, #171a1c)",
+                        border: "1px solid var(--recap-border, #e1e5e6)",
                       }}
                       title="Copy a 2×2 co-branded highlight collage PNG using the first 4 recap photos and KPIs"
                     >
@@ -2852,14 +2836,14 @@ const SparkRecapInner: React.FC<{
                       style={
                         photoSelectMode
                           ? {
-                              background: "var(--recap-text, #14160f)",
-                              color: "#f6f6f2",
-                              border: "1px solid var(--recap-text, #14160f)",
+                              background: "var(--recap-text, #171a1c)",
+                              color: "#ffffff",
+                              border: "1px solid var(--recap-text, #171a1c)",
                             }
                           : {
                               background: "var(--recap-surface, #ffffff)",
-                              color: "var(--recap-text, #14160f)",
-                              border: "1px solid var(--recap-border, #e2e4d8)",
+                              color: "var(--recap-text, #171a1c)",
+                              border: "1px solid var(--recap-border, #e1e5e6)",
                             }
                       }
                     >
@@ -2870,11 +2854,10 @@ const SparkRecapInner: React.FC<{
                     <p
                       className="mono text-xs"
                       style={{
-                        letterSpacing: "0.16em",
-                        color: "var(--recap-muted, #5c6154)",
+                        color: "var(--recap-muted, #5b6469)",
                       }}
                     >
-                      CLICK ANY TILE →
+                      Click any tile →
                     </p>
                   )}
                 </div>
@@ -2886,19 +2869,19 @@ const SparkRecapInner: React.FC<{
                   data-no-print=""
                   className="mb-4 rounded-xl p-3 space-y-2.5 text-xs"
                   style={{
-                    background: "#f7f6f0",
-                    border: "1px solid var(--recap-border, #e2e4d8)",
-                    color: "var(--recap-text, #14160f)",
+                    background: "#f8f9f9",
+                    border: "1px solid var(--recap-border, #e1e5e6)",
+                    color: "var(--recap-text, #171a1c)",
                   }}
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className="mono text-xs font-semibold px-2 py-0.5 rounded-full tab-num"
+                        className="mono text-xs font-semibold px-2 py-0.5 rounded-md tab-num"
                         style={{
                           background: "#ffffff",
-                          border: "1px solid var(--recap-border, #e2e4d8)",
-                          color: "var(--recap-text, #14160f)",
+                          border: "1px solid var(--recap-border, #e1e5e6)",
+                          color: "var(--recap-text, #171a1c)",
                         }}
                       >
                         {selectedRecapPhotos.length} selected
@@ -2910,7 +2893,7 @@ const SparkRecapInner: React.FC<{
                             setSelectedPhotoKeys(recapPhotoItems.slice(0, 4).map((p) => p.key))
                           }
                           className="underline text-xs font-medium cursor-pointer bg-transparent border-0"
-                          style={{ color: "var(--recap-muted, #5c6154)" }}
+                          style={{ color: "var(--recap-muted, #5b6469)" }}
                         >
                           Select first {Math.min(4, recapPhotoItems.length)}
                         </button>
@@ -2923,7 +2906,7 @@ const SparkRecapInner: React.FC<{
                             setAlbumComposerOpen(false);
                           }}
                           className="underline text-xs font-medium cursor-pointer bg-transparent border-0"
-                          style={{ color: "var(--recap-muted, #5c6154)" }}
+                          style={{ color: "var(--recap-muted, #5b6469)" }}
                         >
                           Clear
                         </button>
@@ -2935,7 +2918,7 @@ const SparkRecapInner: React.FC<{
                         className="inline-flex items-center gap-1 rounded-lg p-0.5"
                         style={{
                           background: "#ffffff",
-                          border: "1px solid var(--recap-border, #e2e4d8)",
+                          border: "1px solid var(--recap-border, #e1e5e6)",
                         }}
                       >
                         <button
@@ -2949,7 +2932,7 @@ const SparkRecapInner: React.FC<{
                               : "Select 2–4 photos to generate a 2×2 collage PNG"
                           }
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-md font-semibold cursor-pointer disabled:opacity-45"
-                          style={{ color: "var(--recap-text, #14160f)" }}
+                          style={{ color: "var(--recap-text, #171a1c)" }}
                         >
                           <LayoutGrid size={13} strokeWidth={1.9} aria-hidden />
                           <span>{renderingCollage ? "Rendering…" : "2×2 Collage PNG"}</span>
@@ -2959,7 +2942,7 @@ const SparkRecapInner: React.FC<{
                           aria-label="Collage aspect ratio"
                           data-testid="recap-collage-aspect-toggle"
                           className="inline-flex items-center rounded-md p-0.5"
-                          style={{ background: "#f2f1ea" }}
+                          style={{ background: "#f2f4f4" }}
                         >
                           <button
                             type="button"
@@ -2969,10 +2952,10 @@ const SparkRecapInner: React.FC<{
                             style={
                               collageAspect === "landscape"
                                 ? {
-                                    background: "var(--recap-text, #14160f)",
-                                    color: "#f6f6f2",
+                                    background: "var(--recap-text, #171a1c)",
+                                    color: "#ffffff",
                                   }
-                                : { color: "var(--recap-muted, #5c6154)" }
+                                : { color: "var(--recap-muted, #5b6469)" }
                             }
                           >
                             4:3
@@ -2985,10 +2968,10 @@ const SparkRecapInner: React.FC<{
                             style={
                               collageAspect === "square"
                                 ? {
-                                    background: "var(--recap-text, #14160f)",
-                                    color: "#f6f6f2",
+                                    background: "var(--recap-text, #171a1c)",
+                                    color: "#ffffff",
                                   }
-                                : { color: "var(--recap-muted, #5c6154)" }
+                                : { color: "var(--recap-muted, #5b6469)" }
                             }
                           >
                             1:1
@@ -3002,7 +2985,7 @@ const SparkRecapInner: React.FC<{
                             title="Download 2×2 collage PNG"
                             aria-label="Download 2×2 collage PNG"
                             className="p-1 rounded-md inline-flex items-center justify-center cursor-pointer disabled:opacity-45"
-                            style={{ color: "var(--recap-muted, #5c6154)" }}
+                            style={{ color: "var(--recap-muted, #5b6469)" }}
                           >
                             <Download size={13} strokeWidth={1.9} aria-hidden />
                           </button>
@@ -3024,9 +3007,9 @@ const SparkRecapInner: React.FC<{
                         }
                         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer disabled:opacity-45 transition hover:opacity-85"
                         style={{
-                          background: "var(--recap-text, #14160f)",
-                          color: "#f6f6f2",
-                          border: "1px solid var(--recap-text, #14160f)",
+                          background: "var(--recap-text, #171a1c)",
+                          color: "#ffffff",
+                          border: "1px solid var(--recap-text, #171a1c)",
                         }}
                       >
                         <Link2 size={13} strokeWidth={1.9} aria-hidden />
@@ -3045,8 +3028,8 @@ const SparkRecapInner: React.FC<{
                       className="rounded-xl p-3.5 space-y-2.5"
                       style={{
                         background: "#ffffff",
-                        border: "1px solid var(--recap-border, #e2e4d8)",
-                        color: "var(--recap-text, #14160f)",
+                        border: "1px solid var(--recap-border, #e1e5e6)",
+                        color: "var(--recap-text, #171a1c)",
                       }}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -3054,10 +3037,10 @@ const SparkRecapInner: React.FC<{
                           <Link2 size={13.5} strokeWidth={2} aria-hidden />
                           <span className="font-semibold">Share Curated Album</span>
                           <span
-                            className="mono text-xs px-1.5 py-0.5 rounded-full tab-num"
+                            className="mono text-xs px-1.5 py-0.5 rounded-md tab-num"
                             style={{
-                              background: "#f2f1ea",
-                              color: "var(--recap-muted, #5c6154)",
+                              background: "#f2f4f4",
+                              color: "var(--recap-muted, #5b6469)",
                             }}
                           >
                             {selectedAlbumFileIds.length}{" "}
@@ -3069,7 +3052,7 @@ const SparkRecapInner: React.FC<{
                           aria-label="Close album composer"
                           onClick={() => setAlbumComposerOpen(false)}
                           className="p-1 rounded-md bg-transparent border-0 cursor-pointer"
-                          style={{ color: "var(--recap-muted, #5c6154)" }}
+                          style={{ color: "var(--recap-muted, #5b6469)" }}
                         >
                           <X size={13.5} />
                         </button>
@@ -3078,7 +3061,7 @@ const SparkRecapInner: React.FC<{
                         <label className="block space-y-1">
                           <span
                             className="block font-medium"
-                            style={{ color: "var(--recap-muted, #5c6154)" }}
+                            style={{ color: "var(--recap-muted, #5b6469)" }}
                           >
                             Album title
                           </span>
@@ -3090,16 +3073,16 @@ const SparkRecapInner: React.FC<{
                             placeholder={defaultRecapAlbumTitle}
                             className="w-full px-2.5 py-1.5 rounded-lg text-xs"
                             style={{
-                              background: "#faf9f5",
-                              border: "1px solid var(--recap-border, #e2e4d8)",
-                              color: "var(--recap-text, #14160f)",
+                              background: "#f8f9f9",
+                              border: "1px solid var(--recap-border, #e1e5e6)",
+                              color: "var(--recap-text, #171a1c)",
                             }}
                           />
                         </label>
                         <label className="block space-y-1">
                           <span
                             className="block font-medium"
-                            style={{ color: "var(--recap-muted, #5c6154)" }}
+                            style={{ color: "var(--recap-muted, #5b6469)" }}
                           >
                             Intro note for buyer / broker (optional)
                           </span>
@@ -3111,9 +3094,9 @@ const SparkRecapInner: React.FC<{
                             placeholder="Highlights from this month's top-performing doors…"
                             className="w-full px-2.5 py-1.5 rounded-lg text-xs resize-none"
                             style={{
-                              background: "#faf9f5",
-                              border: "1px solid var(--recap-border, #e2e4d8)",
-                              color: "var(--recap-text, #14160f)",
+                              background: "#f8f9f9",
+                              border: "1px solid var(--recap-border, #e1e5e6)",
+                              color: "var(--recap-text, #171a1c)",
                             }}
                           />
                         </label>
@@ -3121,7 +3104,7 @@ const SparkRecapInner: React.FC<{
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className="text-xs tab-num"
-                          style={{ color: "var(--recap-muted, #5c6154)" }}
+                          style={{ color: "var(--recap-muted, #5b6469)" }}
                         >
                           {albumNote.length}/500 chars
                         </span>
@@ -3132,8 +3115,8 @@ const SparkRecapInner: React.FC<{
                             className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
                             style={{
                               background: "#ffffff",
-                              color: "var(--recap-text, #14160f)",
-                              border: "1px solid var(--recap-border, #e2e4d8)",
+                              color: "var(--recap-text, #171a1c)",
+                              border: "1px solid var(--recap-border, #e1e5e6)",
                             }}
                           >
                             Cancel
@@ -3144,8 +3127,8 @@ const SparkRecapInner: React.FC<{
                             onClick={submitRecapAlbumShare}
                             className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
                             style={{
-                              background: "var(--recap-text, #14160f)",
-                              color: "#f6f6f2",
+                              background: "var(--recap-text, #171a1c)",
+                              color: "#ffffff",
                             }}
                           >
                             {sharingAlbum ? "Creating link…" : "Create & copy link"}
@@ -3221,9 +3204,9 @@ const SparkRecapInner: React.FC<{
                         }
                         className="block aspect-square rounded-lg overflow-hidden relative group"
                         style={{
-                          background: "rgba(20, 22, 15, 0.04)",
+                          background: "rgba(23, 26, 28, 0.04)",
                           border: isSelected
-                            ? "2px solid var(--recap-text, #14160f)"
+                            ? "2px solid var(--recap-text, #171a1c)"
                             : "1px solid var(--spark-border)",
                         }}
                       >
@@ -3249,10 +3232,10 @@ const SparkRecapInner: React.FC<{
                             }`}
                             style={{
                               background: isSelected
-                                ? "var(--recap-text, #14160f)"
+                                ? "var(--recap-text, #171a1c)"
                                 : "rgba(255, 255, 255, 0.92)",
-                              color: isSelected ? "#f6f6f2" : "var(--recap-text, #14160f)",
-                              border: "1px solid rgba(20, 22, 15, 0.24)",
+                              color: isSelected ? "#ffffff" : "var(--recap-text, #171a1c)",
+                              border: "1px solid rgba(23, 26, 28, 0.24)",
                             }}
                           >
                             {isSelected ? (
@@ -3261,7 +3244,7 @@ const SparkRecapInner: React.FC<{
                               <span
                                 aria-hidden
                                 className="w-3 h-3 rounded-[3px]"
-                                style={{ border: "1.5px solid rgba(20, 22, 15, 0.5)" }}
+                                style={{ border: "1.5px solid rgba(23, 26, 28, 0.5)" }}
                               />
                             )}
                           </button>
@@ -3282,7 +3265,7 @@ const SparkRecapInner: React.FC<{
                               className="w-6 h-6 rounded-full grid place-items-center transition opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 cursor-pointer disabled:opacity-60"
                               style={{
                                 background: "rgba(15, 19, 16, 0.78)",
-                                color: "#f6f6f2",
+                                color: "#ffffff",
                                 border: "1px solid rgba(255, 255, 255, 0.24)",
                               }}
                             >
@@ -3326,7 +3309,7 @@ const SparkRecapInner: React.FC<{
                                       }
                                     : {
                                         background: "rgba(15, 19, 16, 0.78)",
-                                        color: "#f6f6f2",
+                                        color: "#ffffff",
                                         border: "1px solid rgba(255, 255, 255, 0.24)",
                                       }
                                 }
@@ -3374,7 +3357,6 @@ const SparkRecapInner: React.FC<{
                                 className="mono"
                                 style={{
                                   fontSize: 12,
-                                  letterSpacing: "0.16em",
                                   color: "var(--spark-lime)",
                                 }}
                               >
@@ -3384,11 +3366,10 @@ const SparkRecapInner: React.FC<{
                                 className="mono mt-1"
                                 style={{
                                   fontSize: 12,
-                                  letterSpacing: "0.14em",
-                                  color: "var(--recap-muted, #5c6154)",
+                                  color: "var(--recap-muted, #5b6469)",
                                 }}
                               >
-                                {kind === "video" ? "PLAY" : "OPEN →"}
+                                {kind === "video" ? "Play" : "Open →"}
                               </p>
                             </div>
                           </div>
@@ -3405,8 +3386,7 @@ const SparkRecapInner: React.FC<{
           <p
             className="mt-3 mono text-xs"
             style={{
-              letterSpacing: "0.16em",
-              color: "var(--recap-muted, #5c6154)",
+              color: "var(--recap-muted, #5b6469)",
             }}
           >
             + {visibleFiles.length - 36} more files
@@ -3424,15 +3404,14 @@ const SparkRecapInner: React.FC<{
               <p
                 className="mono text-xs mb-3"
                 style={{
-                  letterSpacing: "0.18em",
-                  color: "var(--spark-sky)",
+                  color: "var(--spark-text-meta)",
                 }}
               >
-                TRAFFIC · ON THE GROUND
+                Traffic · On the ground
               </p>
               <p
                 className="text-sm leading-relaxed"
-                style={{ color: "var(--recap-text, #14160f)" }}
+                style={{ color: "var(--recap-text, #171a1c)" }}
               >
                 {recap.trafficDescription}
               </p>
@@ -3443,15 +3422,14 @@ const SparkRecapInner: React.FC<{
               <p
                 className="mono text-xs mb-3"
                 style={{
-                  letterSpacing: "0.18em",
                   color: "var(--spark-orange)",
                 }}
               >
-                COMPETITIVE PRESENCE
+                Competitive presence
               </p>
               <p
                 className="text-sm leading-relaxed"
-                style={{ color: "var(--recap-text, #14160f)" }}
+                style={{ color: "var(--recap-text, #171a1c)" }}
               >
                 {recap.competitivePresence}
               </p>
@@ -3487,11 +3465,10 @@ const SparkRecapInner: React.FC<{
                         <span
                           className="mono text-xs"
                           style={{
-                            letterSpacing: "0.14em",
-                            color: "var(--recap-muted, #5c6154)",
+                            color: "var(--recap-muted, #5b6469)",
                           }}
                         >
-                          {s.typeOfGood.name.toUpperCase()}
+                          {s.typeOfGood.name}
                         </span>
                       )}
                       <p
@@ -3514,7 +3491,7 @@ const SparkRecapInner: React.FC<{
               <blockquote
                 className="italic text-sm leading-relaxed pl-4"
                 style={{
-                  color: "var(--recap-text, #14160f)",
+                  color: "var(--recap-text, #171a1c)",
                   borderLeft: "2px solid rgba(var(--spark-accent-rgb),0.5)",
                 }}
               >
@@ -3524,24 +3501,22 @@ const SparkRecapInner: React.FC<{
                 <p
                   className="mono text-xs mt-3"
                   style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--recap-muted, #5c6154)",
+                    color: "var(--recap-muted, #5b6469)",
                   }}
                 >
                   —{" "}
                   {baLabel(
                     `${ambassadors[0].user.firstName ?? ""} ${ambassadors[0].user.lastName ?? ""}`.trim(),
-                  ).toUpperCase()}
+                  )}
                 </p>
               ) : recap.externalBaName ? (
                 <p
                   className="mono text-xs mt-3"
                   style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--recap-muted, #5c6154)",
+                    color: "var(--recap-muted, #5b6469)",
                   }}
                 >
-                  — {baLabel(recap.externalBaName).toUpperCase()} (EXTERNAL)
+                  — {baLabel(recap.externalBaName)} (external)
                 </p>
               ) : null}
             </div>
@@ -3578,20 +3553,19 @@ const SparkRecapInner: React.FC<{
                   <p
                     className="mono text-xs mt-0.5 inline-block px-1.5 py-0.5 rounded"
                     style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--recap-muted, #5c6154)",
-                      background: "rgba(20, 22, 15, 0.06)",
-                      border: "1px solid var(--recap-border, #e2e4d8)",
+                      color: "var(--recap-muted, #5b6469)",
+                      background: "rgba(23, 26, 28, 0.06)",
+                      border: "1px solid var(--recap-border, #e1e5e6)",
                     }}
                   >
-                    EXTERNAL · NOT IN SPARK
+                    External · Not in Spark
                   </p>
                 </div>
               </div>
             ) : ambassadors.length === 0 ? (
               <p
                 className="text-sm"
-                style={{ color: "var(--recap-muted, #5c6154)" }}
+                style={{ color: "var(--recap-muted, #5b6469)" }}
               >
                 No team logged yet.
               </p>
@@ -3623,7 +3597,7 @@ const SparkRecapInner: React.FC<{
                         </p>
                         <p
                           className="mono text-xs tab-num"
-                          style={{ color: "var(--recap-muted, #5c6154)" }}
+                          style={{ color: "var(--recap-muted, #5b6469)" }}
                         >
                           {shownRating != null && shownRating > 0 ? (
                             <span className="inline-flex items-center gap-1">
@@ -3642,11 +3616,10 @@ const SparkRecapInner: React.FC<{
                         <p
                           className="mono text-xs mb-1"
                           style={{
-                            letterSpacing: "0.12em",
-                            color: "var(--recap-faint, #7a7f70)",
+                            color: "var(--recap-faint, #6b7479)",
                           }}
                         >
-                          RATE THIS BA
+                          Rate this BA
                         </p>
                         <RateBaControl
                           ambassadorId={baId}
@@ -3888,15 +3861,15 @@ const SparkRecapInner: React.FC<{
           >
             <div className="space-y-4" data-testid="recap-send-back-modal">
               <div>
-                <p
-                  className="text-xs font-semibold mb-1"
-                  style={{ color: "var(--spark-orange)" }}
-                >
-                  Send back for retake
-                </p>
                 <h2 className="text-lg font-bold">
                   Request fixes from ambassador
                 </h2>
+                <p
+                  className="text-xs font-semibold mt-1"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Send back for retake
+                </p>
                 <p
                   className="text-xs mt-1"
                   style={{ color: "var(--spark-text-meta)" }}
@@ -3918,7 +3891,7 @@ const SparkRecapInner: React.FC<{
                   <input
                     type="checkbox"
                     className="checkbox checkbox-xs"
-                    style={{ accentColor: "var(--spark-orange)" }}
+                    style={{ accentColor: "var(--spark-text)" }}
                     checked={declineNotifyBa}
                     onChange={(e) => setDeclineNotifyBa(e.target.checked)}
                   />
@@ -3933,7 +3906,7 @@ const SparkRecapInner: React.FC<{
                   <input
                     type="checkbox"
                     className="checkbox checkbox-xs"
-                    style={{ accentColor: "var(--spark-orange)" }}
+                    style={{ accentColor: "var(--spark-text)" }}
                     checked={declineRequestRetake}
                     onChange={(e) => setDeclineRequestRetake(e.target.checked)}
                   />
@@ -4012,7 +3985,7 @@ const SparkRecapInner: React.FC<{
           data-no-print=""
           role="region"
           aria-label="Client recap review actions"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full px-3 py-2 max-w-[calc(100vw-2rem)]"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-md px-3 py-2 max-w-[calc(100vw-2rem)]"
           style={{
             background: "var(--spark-surface)",
             border: "1px solid var(--spark-border)",
@@ -4103,7 +4076,7 @@ const CustomRecapFallback: React.FC<{ uuid: string }> = ({ uuid }) => {
   return (
     <div
       className="spark-card p-8 text-center text-sm"
-      style={{ color: "var(--recap-muted, #5c6154)" }}
+      style={{ color: "var(--recap-muted, #5b6469)" }}
     >
       Recap not found.
     </div>

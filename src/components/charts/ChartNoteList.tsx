@@ -128,7 +128,7 @@ export const ChartNoteList: React.FC<
         </form>
       ) : null}
       {error ? (
-        <p role="alert" className="m-0" style={{ color: "var(--spark-orange)" }}>
+        <p role="alert" className="m-0" style={{ color: "var(--spark-flag-ink)" }}>
           {error}
         </p>
       ) : null}

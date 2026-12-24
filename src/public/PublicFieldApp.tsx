@@ -53,7 +53,7 @@ const PublicDeadLink = lazy(() => import("@/public/PublicDeadLink"));
 const Fallback = () => (
   <div
     className="min-h-[100dvh] flex items-start justify-center"
-    style={{ background: "#faf7f1", color: "#78716c", padding: "48px 20px" }}
+    style={{ background: "#ffffff", color: "#5b6469", padding: "48px 20px" }}
   >
     <p className="text-sm">Loading…</p>
   </div>

@@ -248,13 +248,13 @@ describe("Unbilled revenue rollup on /billing & multi-brand Job Board admin UI",
   it("wires enableJobBoard, jobBoardWaitlist, pay rates, and shiftKind in admin JobBoardPanel", () => {
     const panel = readSrc("src/field/JobBoardPanel.tsx");
     expect(panel).toContain("enableJobBoard");
-    expect(panel).toContain("Enable Job Board");
+    expect(panel).toContain("Turn on the job board");
     expect(panel).toContain("jobBoardWaitlist");
     expect(panel).toContain("hourlyRate");
     expect(panel).toContain("estimatedPayout");
     expect(panel).toContain("shiftKind");
     expect(panel).toContain("waitlistCount");
-    expect(panel).toContain("BACKUP WAITLIST");
+    expect(panel).toContain("Backup waitlist");
 
     const pub = readSrc("src/public/jobs/PublicJobBoard.tsx");
     expect(pub).toContain("Referred by");

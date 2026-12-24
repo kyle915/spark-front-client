@@ -16,7 +16,7 @@ export const DistributorScopeBadge: React.FC = () => {
   return (
     <span
       data-testid="distributor-scope-badge"
-      className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] text-xs font-semibold truncate max-w-[260px]"
+      className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold truncate max-w-[260px]"
       style={{
         background: "var(--spark-surface-2)",
         color: "var(--spark-text-secondary)",

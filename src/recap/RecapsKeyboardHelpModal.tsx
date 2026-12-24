@@ -50,7 +50,6 @@ export default function RecapsKeyboardHelpModal({
               <span
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.08em",
                   color: "var(--spark-text-secondary)",
                 }}
               >

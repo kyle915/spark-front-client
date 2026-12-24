@@ -746,9 +746,9 @@ describe("Wave 16 — Track F3: Recap Photo Count Parity, Client Title Hygiene &
       expect(clientHtml).toContain(">Total Wine Austin</h1>");
       expect(clientHtml).not.toContain("Mark Anthony Brands |");
       expect(clientHtml).not.toContain("— Event Recap");
-      expect(clientHtml).toContain("PHOTOS · 7");
-      expect(clientHtml).not.toContain("PHOTOS · 8");
-      expect(clientHtml).not.toContain("PHOTOS · 9");
+      expect(clientHtml).toContain("Photos · 7");
+      expect(clientHtml).not.toContain("Photos · 8");
+      expect(clientHtml).not.toContain("Photos · 9");
 
       // Admin view: keeps exact raw operational title untouched
       hoisted.isClient = false;

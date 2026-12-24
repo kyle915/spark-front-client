@@ -23,6 +23,13 @@ describe("spark chart style", () => {
     expect(compactNumber(Number.NaN)).toBe("");
   });
 
+  it("never prints the same count twice on a small chart's axis", () => {
+    const o = chartOptions<"bar">() as unknown as {
+      scales: { y: { ticks: { callback: (v: number) => string | null } } };
+    };
+    expect([0, 0.5, 1, 1.5, 2].map((v) => o.scales.y.ticks.callback(v))).toEqual(["0", null, "1", null, "2"]);
+  });
+
   it("prints a rate as a percent with at most one decimal", () => {
     expect(percentLabel(40)).toBe("40%");
     expect(percentLabel(12.46)).toBe("12.5%");

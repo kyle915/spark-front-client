@@ -498,8 +498,12 @@ for (const width of [390, 768]) {
   test(`the last Undo never lies over the next panel's buttons (${width})`, async ({ page }) => {
     await signIn(page, "admin-multi", { width });
     await openList(page, "admin-multi");
+    // On a phone the row has a More button. At 768 the sidebar starts as icons, so the
+    // list has room for the row's own buttons, which show when the pointer is on it.
     const more = (name: string) =>
-      rowOf(page, name).getByRole("button", { name: `More actions for ${name}` }).click();
+      width === 390
+        ? rowOf(page, name).getByRole("button", { name: `More actions for ${name}` }).click()
+        : rowOf(page, name).hover();
     await more("Total Vine");
     await openEdit(page, "Total Vine");
     await panel(page).getByRole("radio", { name: /^Total Wine & More/ }).check();

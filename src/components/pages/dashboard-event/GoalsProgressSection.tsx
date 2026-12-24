@@ -52,11 +52,10 @@ export default memo(function GoalsProgressSection({
 
               {/* PROGRESS BAR */}
               <div
-                className="w-full h-2 rounded-full overflow-hidden"
-                style={{ backgroundColor: barBg }}
+                className="spark-bar"
               >
                 <div
-                  className="h-full rounded-full bg-primary transition-[width]"
+                  className="transition-[width]"
                   style={{ width: `${progressWidth}%` }}
                 />
               </div>

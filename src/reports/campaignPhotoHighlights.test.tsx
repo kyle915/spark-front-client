@@ -4,17 +4,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import CampaignPhotoHighlights from "./CampaignPhotoHighlights";
 
-describe("CampaignPhotoHighlights bento sizing", () => {
-  it("uses absolute-inset image wrappers and flex-grow tiles so portrait photos never inflate cards with white space", () => {
+describe("CampaignPhotoHighlights", () => {
+  it("gives every photo the same upright frame, and none leads", () => {
     const photos = Array.from({ length: 6 }, (_, i) => ({
       url: `https://cdn.example.com/p-${i + 1}.jpg`,
       caption: `Photo ${i + 1}`,
     }));
     const html = renderToStaticMarkup(<CampaignPhotoHighlights photos={photos} />);
-    expect(html).toContain("absolute inset-0 w-full h-full");
-    expect(html).toContain("lg:flex-1 lg:min-h-[260px]");
-    expect(html).toContain("relative block w-full grow aspect-[4/3]");
-    expect(html).toContain("+1 more");
+    expect(html).toContain('class="spark-photo-grid"');
+    expect(html.match(/class="spark-photo-frame"/g)).toHaveLength(6);
+    expect(html).not.toMatch(/col-span|row-span|min-h-\[/);
   });
 
   it("clips portrait photos inside aspect-ratio frames in gallery sheets, shelf audits, and photo wall", () => {

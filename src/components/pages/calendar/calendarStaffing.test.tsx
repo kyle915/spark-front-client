@@ -363,7 +363,7 @@ describe("CalendarByBaGrid", () => {
     expect(html).toContain("Total Wine Austin");
     expect(html).toContain("12:00 PM–4:00 PM");
     expect(html).toContain("spark-live-clock-dot");
-    expect(html).toContain("LIVE");
+    expect(html).toContain("Live");
 
     expect(html).toContain("Jordan Reyes");
     expect(html).toContain("4.0h · $100");
@@ -420,13 +420,13 @@ describe("CalendarCoverageRail", () => {
     );
 
     // Live on Shift
-    expect(html).toContain("Live on Shift");
+    expect(html).toContain("Live on shift");
     expect(html).toContain("Total Wine Austin");
     expect(html).toContain("Torch");
     expect(html).toContain("spark-live-clock-dot");
 
     // Open & Cover Requests
-    expect(html).toContain("Open &amp; Cover Requests");
+    expect(html).toContain("Open and cover requests");
     expect(html).toContain("Erewhon Santa Monica");
     expect(html).toContain("Feel Free");
     expect(html).toContain("Urgent");
@@ -435,7 +435,7 @@ describe("CalendarCoverageRail", () => {
     expect(html).toContain("Assign BA");
 
     // Upcoming Retail Holidays anchored on May 20, 2026
-    expect(html).toContain("Upcoming Retail Holidays");
+    expect(html).toContain("Coming retail holidays");
     expect(html).toContain("Memorial Day");
     expect(html).toContain("Mon, May 25");
     expect(html).toContain("In 5d");

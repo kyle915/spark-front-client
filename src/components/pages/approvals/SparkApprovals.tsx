@@ -189,7 +189,7 @@ const ApprovalRow: React.FC<{
     const h = row.pendingHours;
     if (h === null) return null;
     let label: string;
-    if (h < 1) label = "JUST IN";
+    if (h < 1) label = "Just in";
     else if (h < 24) label = `${h}h OLD`;
     else if (h < 72) label = `${Math.floor(h / 24)}d OLD`;
     else label = `${Math.floor(h / 24)}d OLD · SLA BREACH`;
@@ -465,7 +465,7 @@ function refreshAfterDecision(
 
 const QUEUE_SORT_OPTIONS = [
   { key: "sla" as const, label: "SLA Age" },
-  { key: "soonest" as const, label: "Soonest Event" },
+  { key: "soonest" as const, label: "Soonest event" },
   { key: "venue" as const, label: "Venue" },
   { key: "requester" as const, label: "Requester" },
 ] as const;
@@ -1656,7 +1656,7 @@ const ApprovalsInner: React.FC<{
             : {
                 background: "rgba(239,90,42,0.12)",
                 border: "1px solid rgba(239,90,42,0.35)",
-                color: "var(--spark-orange)",
+                color: "var(--spark-flag-ink)",
               };
           const label = isApproved ? "Approved" : "Declined";
           const when = (() => {
@@ -1738,7 +1738,7 @@ const ApprovalsInner: React.FC<{
                     color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))",
                   }}
                 >
-                  {when.toUpperCase()}
+                  {when}
                 </span>
               </div>
               <p
@@ -2209,20 +2209,20 @@ const ApprovalsInner: React.FC<{
             size="md"
             label={`Approve ${selectedCount} requests`}
           >
-        <p
-          className="label-mini mb-1"
-          style={{
-            color: "var(--spark-ok-ink)",
-          }}
-        >
-          BULK APPROVE
-        </p>
         <h2
           className="display text-2xl font-bold"
           style={{ letterSpacing: "-0.03em" }}
         >
           Approve {selectedCount} request{selectedCount === 1 ? "" : "s"}?
         </h2>
+        <p
+          className="label-mini mt-1"
+          style={{
+            color: "var(--spark-ok-ink)",
+          }}
+        >
+          Bulk approve
+        </p>
         <p
           className="text-sm mt-2"
           style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
@@ -2303,7 +2303,7 @@ const ApprovalsInner: React.FC<{
               color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
             }}
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="button"
@@ -2345,20 +2345,20 @@ const ApprovalsInner: React.FC<{
             size="md"
             label={`Decline ${selectedCount} requests`}
           >
-        <p
-          className="label-mini mb-1"
-          style={{
-            color: "var(--spark-orange)",
-          }}
-        >
-          BULK DECLINE
-        </p>
         <h2
           className="display text-2xl font-bold"
           style={{ letterSpacing: "-0.03em" }}
         >
           Decline {selectedCount} request{selectedCount === 1 ? "" : "s"}?
         </h2>
+        <p
+          className="label-mini mt-1"
+          style={{
+            color: "var(--spark-text-meta)",
+          }}
+        >
+          Bulk decline
+        </p>
         <p
           className="text-sm mt-2"
           style={{ color: "var(--spark-text-secondary)" }}
@@ -2451,10 +2451,10 @@ const ApprovalsInner: React.FC<{
           }}
         >
           {bulkSilent && isAdmin
-            ? "QUIET MODE · NO EMAILS WILL BE SENT"
+            ? "Quiet mode · No emails will be sent"
             : bulkDeclineReason.trim().length < 8
-              ? "AT LEAST A SENTENCE — REQUIRED"
-              : `${bulkDeclineReason.trim().length} CHARS · WILL SEND TO ${selectedCount} REQUESTORS`}
+              ? "At least a sentence — required"
+              : `${bulkDeclineReason.trim().length} chars · Will send to ${selectedCount} requestors`}
         </p>
         <div className="flex justify-end gap-2 mt-5">
           <button
@@ -2471,7 +2471,7 @@ const ApprovalsInner: React.FC<{
               color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
             }}
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="button"
@@ -2514,20 +2514,20 @@ const ApprovalsInner: React.FC<{
             size="md"
             label={`Decline ${declining.reqId}?`}
           >
-          <p
-            className="label-mini mb-1"
-            style={{
-              color: "var(--spark-orange)",
-            }}
-          >
-            DECLINE REQUEST
-          </p>
           <h2
             className="display text-2xl font-bold"
             style={{ letterSpacing: "-0.03em" }}
           >
             Why are you declining {declining.reqId}?
           </h2>
+          <p
+            className="label-mini mt-1"
+            style={{
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            Decline request
+          </p>
           <p
             className="text-sm mt-2"
             style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
@@ -2590,8 +2590,8 @@ const ApprovalsInner: React.FC<{
             }}
           >
             {declineReason.trim().length < 8
-              ? "AT LEAST A SENTENCE — REQUIRED"
-              : `${declineReason.trim().length} CHARS`}
+              ? "At least a sentence — required"
+              : `${declineReason.trim().length} chars`}
           </p>
           <div className="flex justify-end gap-2 mt-5">
             <button
@@ -2607,7 +2607,7 @@ const ApprovalsInner: React.FC<{
                 color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
               }}
             >
-              CANCEL
+              Cancel
             </button>
             <button
               type="button"
@@ -2658,9 +2658,9 @@ const LinkedSheetChip: React.FC = () => {
       rel="noopener noreferrer"
       className="px-3 py-2 rounded-xl text-sm font-semibold transition inline-flex items-center gap-2"
       style={{
-        background: "rgba(95,184,239,0.10)",
-        color: "var(--spark-sky)",
-        border: "1px solid rgba(95,184,239,0.35)",
+        background: "var(--spark-surface)",
+        color: "var(--spark-text)",
+        border: "1px solid var(--spark-border)",
         textDecoration: "none",
       }}
       title="Open the brand's linked Google Sheet"
@@ -2895,7 +2895,7 @@ const OpsCleanQueueInner: React.FC = () => {
                   border: "1px solid var(--spark-ok-border)",
                 }}
               >
-                {totals.clean} CLEAN
+                {totals.clean} clean
               </span>
               {totals.needsEyes > 0 && firstNeedsEyesBrand ? (
                 <a
@@ -2908,11 +2908,11 @@ const OpsCleanQueueInner: React.FC = () => {
                   className="label-mini px-2 py-0.5 rounded-md tab-num inline-flex items-center gap-1 no-underline transition hover:opacity-85"
                   style={{
                     background: "rgba(239,90,42,0.14)",
-                    color: "var(--spark-orange)",
+                    color: "var(--spark-flag-ink)",
                     border: "1px solid rgba(239,90,42,0.35)",
                   }}
                 >
-                  <span>{totals.needsEyes} NEEDS EYES</span>
+                  <span>{totals.needsEyes} Needs eyes</span>
                   <ArrowUpRight size={10.5} strokeWidth={2} aria-hidden="true" />
                 </a>
               ) : null}
@@ -2986,7 +2986,7 @@ const OpsCleanQueueInner: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleCleanSort("brand")}
-                    className="inline-flex items-center gap-1 cursor-pointer uppercase"
+                    className="inline-flex items-center gap-1 cursor-pointer"
                   >
                     Brand <ArrowUpDown size={10} />
                   </button>
@@ -3004,7 +3004,7 @@ const OpsCleanQueueInner: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleCleanSort("clean")}
-                    className="inline-flex items-center gap-1 cursor-pointer uppercase ml-auto"
+                    className="inline-flex items-center gap-1 cursor-pointer ml-auto"
                   >
                     Clean <ArrowUpDown size={10} />
                   </button>
@@ -3022,7 +3022,7 @@ const OpsCleanQueueInner: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleCleanSort("needsEyes")}
-                    className="inline-flex items-center gap-1 cursor-pointer uppercase ml-auto"
+                    className="inline-flex items-center gap-1 cursor-pointer ml-auto"
                   >
                     Needs Eyes <ArrowUpDown size={10} />
                   </button>
@@ -3040,7 +3040,7 @@ const OpsCleanQueueInner: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleCleanSort("oldest")}
-                    className="inline-flex items-center gap-1 cursor-pointer uppercase ml-auto"
+                    className="inline-flex items-center gap-1 cursor-pointer ml-auto"
                   >
                     Oldest Pending <ArrowUpDown size={10} />
                   </button>
@@ -3054,7 +3054,7 @@ const OpsCleanQueueInner: React.FC = () => {
                 const ageTone =
                   brand.oldestPendingDays >= 3
                     ? {
-                        color: "var(--spark-orange)",
+                        color: "var(--spark-orange-ink)",
                         bg: "rgba(239,90,42,0.14)",
                         border: "rgba(239,90,42,0.38)",
                       }
@@ -3113,7 +3113,7 @@ const OpsCleanQueueInner: React.FC = () => {
                           title={`Switch workspace to ${brand.tenantName} and review ${brand.needsEyesCount} flagged ${brand.needsEyesCount === 1 ? "recap" : "recaps"}`}
                           className="inline-flex items-center justify-end gap-1 px-2 py-0.5 rounded-md text-xs font-semibold no-underline transition hover:opacity-85"
                           style={{
-                            color: "var(--spark-orange)",
+                            color: "var(--spark-flag-ink)",
                             background: "rgba(239,90,42,0.12)",
                             border: "1px solid rgba(239,90,42,0.34)",
                             opacity: switchingTenantId === brand.tenantId ? 0.55 : 1,
@@ -3171,7 +3171,7 @@ const OpsCleanQueueInner: React.FC = () => {
                           }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85"
                           style={{
-                            color: "var(--spark-orange)",
+                            color: "var(--spark-flag-ink)",
                             background: "rgba(239,90,42,0.1)",
                             border: "1px solid rgba(239,90,42,0.32)",
                           }}
@@ -3388,13 +3388,13 @@ export const ApprovalsBody: React.FC = () => {
         <div className="flex items-baseline justify-between gap-2 flex-wrap pt-1">
           <div className="flex items-baseline gap-2.5 flex-wrap">
             <h2 className="display text-base font-bold m-0">
-              Request Approvals
+              Requests
             </h2>
             <span
               className="text-xs"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              Requests only — recap QA is in the queue above.
+              Recaps to review are in the list above.
             </span>
           </div>
         </div>
@@ -3415,7 +3415,6 @@ export const ApprovalsBody: React.FC = () => {
           ariaLabel="Requests sections"
         />
         <SparkPageHeader
-          eyebrow="Pending approvals"
           title="Review & approve"
           infoTip="Approval routing: external requests email the mapped client with Approve/Decline links; internal submissions auto-approve with an admin FYI."
           action={
@@ -3430,7 +3429,7 @@ export const ApprovalsBody: React.FC = () => {
                     title="Copy the currently filtered approvals queue as a Slack-ready brief"
                   >
                     <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
-                    <span>Copy Filtered Ops Brief ({queueActions.count})</span>
+                    <span>Copy this list ({queueActions.count})</span>
                   </button>
                   <button
                     type="button"
@@ -3503,12 +3502,12 @@ class ApprovalsErrorBoundary extends Component<
     if (!this.state.error) return this.props.children;
     return (
       <div className="spark-card p-8 border-spark-orange/30">
-        <p className="label-mini text-spark-orange">
-          COULDN'T LOAD APPROVALS
-        </p>
-        <h2 className="display text-xl font-bold mt-2">
+        <h2 className="display text-xl font-bold">
           We hit a snag opening this page.
         </h2>
+        <p className="label-mini text-spark-meta mt-1">
+          Couldn't load approvals
+        </p>
         <p className="mt-2 text-sm text-spark-secondary">
           If you got here from an approval email, try clicking the button
           again — links sent after this fix lands open a no-login approval

@@ -10,7 +10,7 @@ describe("SignaturePad", () => {
     expect(html).toContain("Sign with a finger or a mouse.");
     expect(html).toContain("aria-label=\"Signature. Draw with a finger or a mouse.\"");
     expect(html).toContain("Clear");
-    expect(html).toContain("#1c1917");
+    expect(html).toContain("#171a1c");
     expect(html).toContain("#ffffff");
     expect(html).not.toContain("#c5f546");
   });

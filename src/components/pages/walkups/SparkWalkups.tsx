@@ -638,7 +638,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   <span>Tools</span>
                   {hasActiveFilters ? (
                     <span
-                      className="tab-num text-xs font-semibold px-1.5 rounded-full"
+                      className="tab-num text-xs font-semibold px-1.5 rounded-md"
                       style={{
                         background: "var(--spark-surface-2)",
                         color: "var(--spark-text-meta)",
@@ -821,7 +821,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   <span>{label}</span>
                   {val === "missing_hours" ? (
                     <span
-                      className="tab-num text-xs font-semibold px-1.5 rounded-full"
+                      className="tab-num text-xs font-semibold px-1.5 rounded-md"
                       style={{
                         background: active
                           ? "rgba(0,0,0,0.16)"
@@ -872,7 +872,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
       ) : null}
 
       {pendingUuids.length > 0 && (
-        <div className="spark-card overflow-hidden" style={{ borderRadius: 12 }}>
+        <div className="spark-card overflow-hidden" style={{ borderRadius: "var(--spark-radius-control)" }}>
           <div className="spark-queue-header px-4 py-2.5" style={{ borderBottom: "none" }}>
             <input
               ref={selectAllRef}
@@ -965,7 +965,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 </span>
                 {r.isNewAccount && (
                   <span
-                    className="text-xs font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-md"
                     style={{
                       color: "var(--spark-text-secondary)",
                       background: "rgba(var(--spark-ink-rgb),0.05)",
@@ -977,7 +977,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 )}
                 {r.isApproved ? (
                   <span
-                    className="text-xs font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-md"
                     style={{
                       color: "var(--spark-ok-ink)",
                       background: "rgba(var(--spark-accent-rgb),0.1)",
@@ -988,7 +988,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   </span>
                 ) : (
                   <span
-                    className="text-xs font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-md"
                     style={{
                       color: "var(--spark-flag-ink)",
                       background: "rgba(239,90,42,0.08)",
@@ -1000,7 +1000,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 )}
                 {r.hasRecap && !r.clockInAt ? (
                   <span
-                    className="text-xs font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-md"
                     style={{
                       color: "var(--spark-warn-ink)",
                       background: "var(--spark-warn-bg)",
@@ -1011,7 +1011,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   </span>
                 ) : r.clockInAt && !r.clockOutAt ? (
                   <span
-                    className="text-xs font-medium px-2 py-0.5 rounded-full"
+                    className="text-xs font-medium px-2 py-0.5 rounded-md"
                     style={{
                       color: "var(--spark-warn-ink)",
                       background: "var(--spark-warn-bg)",
@@ -1302,14 +1302,13 @@ export default function SparkWalkups() {
       </div>
       <SparkPageHeader
         className="mb-4"
-        eyebrow="Walk-ups"
         title="Walk-ups"
         support={
           tab === "codes"
-            ? "Programs and PDFs. Live codes never remint."
+            ? "One link for each brand. Ambassadors use it to check in, and it never changes."
             : tab === "queue"
-              ? "Walk-ups auto-approve so hours count immediately; reject any mistaken punch."
-              : "Crew check-in pages. Punches save GPS to Sheets."
+              ? "Walk-ups are approved right away, so their hours count. Reject one that is a mistake."
+              : "Check-in pages for crews. Each punch is saved with its location to Google Sheets."
         }
       />
 

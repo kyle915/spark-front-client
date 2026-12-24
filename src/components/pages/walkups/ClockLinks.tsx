@@ -37,7 +37,7 @@ const fieldStyle: CSSProperties = {
   background: "var(--spark-bg, #0d0f10)",
   border: "1px solid var(--spark-border)",
   color: "var(--spark-text)",
-  borderRadius: 10,
+  borderRadius: "var(--spark-radius-control)",
   padding: "8px 10px",
   fontSize: 14,
   width: "100%",
@@ -72,7 +72,7 @@ const duration = (minutes: number | null | undefined): string =>
 
 function Kicker({ children }: { children: ReactNode }) {
   return (
-    <p className="mono text-xs mb-1" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+    <p className="mono text-xs mb-1" style={{ color: "var(--spark-text-meta)" }}>
       {children}
     </p>
   );
@@ -98,7 +98,7 @@ function CopySyncEmailChip({ email }: { email: string }) {
       type="button"
       onClick={() => void handleCopy()}
       title={email}
-      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium mono cursor-pointer transition hover:opacity-85 max-w-full"
+      className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium mono cursor-pointer transition hover:opacity-85 max-w-full"
       style={{
         background: "var(--spark-surface-2)",
         color: "var(--spark-text-secondary)",
@@ -121,12 +121,11 @@ function Pill({ tone, children }: { tone: "lime" | "orange" | "muted"; children:
     <span
       className="mono text-xs"
       style={{
-        letterSpacing: "0.14em",
         color: colors[0],
         background: colors[1],
         border: `1px solid ${colors[2]}`,
         padding: "1px 6px",
-        borderRadius: 999,
+        borderRadius: "var(--spark-radius-control)",
         whiteSpace: "nowrap",
       }}
     >
@@ -190,15 +189,15 @@ function CreateClockLink({ serviceAccountEmail, onCreated }: { serviceAccountEma
   };
 
   return (
-    <div className="spark-card p-4 mb-5" style={{ borderRadius: 16 }}>
-      <Kicker>NEW CLOCK LINK</Kicker>
+    <div className="spark-card p-4 mb-5" style={{ borderRadius: "var(--spark-radius-control)" }}>
+      <Kicker>New clock link</Kicker>
       <p className="text-xs mb-3" style={{ color: muted }}>
         A public check in/out page for any crew — workers enter name, email, market, and work address; each punch saves
         one GPS fix and lands in a Google Sheet.
       </p>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs" style={{ color: muted }}>
-          NAME
+          Name
           <input
             style={fieldStyle}
             value={label}
@@ -208,7 +207,7 @@ function CreateClockLink({ serviceAccountEmail, onCreated }: { serviceAccountEma
           />
         </label>
         <label className="flex flex-col gap-1 text-xs" style={{ color: muted }}>
-          CLIENT (OPTIONAL — BRANDS THE PAGE)
+          Client (optional — brands the page)
           <select style={fieldStyle} value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
             <option value="">No client · Spark branding</option>
             {options.map((o) => (
@@ -316,8 +315,8 @@ function SessionsTable({ linkId, refreshKey, onChanged }: { linkId: string; refr
     <div className="overflow-x-auto mt-3">
       <table className="w-full text-[12px]" style={{ borderCollapse: "collapse", minWidth: 900 }}>
         <thead>
-          <tr className="mono text-xs" style={{ color: "var(--spark-text-meta)", letterSpacing: "0.08em" }}>
-            {["NAME", "MARKET · ADDRESS", "IN", "OUT", "HRS", "GPS IN", "GPS OUT", "SHEET", ""].map((h) => (
+          <tr className="mono text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            {["NAME", "Market · Address", "IN", "OUT", "HRS", "GPS in", "GPS out", "SHEET", ""].map((h) => (
               <th key={h} className="text-left font-normal py-2 pr-3">
                 {h}
               </th>
@@ -339,7 +338,7 @@ function SessionsTable({ linkId, refreshKey, onChanged }: { linkId: string; refr
               </td>
               <td className="py-2 pr-3 align-top whitespace-nowrap">{fmt(s.clockInAt, s.timezone)}</td>
               <td className="py-2 pr-3 align-top whitespace-nowrap">
-                {s.clockOutAt ? fmt(s.clockOutAt, s.timezone) : <Pill tone="lime">CHECKED IN</Pill>}
+                {s.clockOutAt ? fmt(s.clockOutAt, s.timezone) : <Pill tone="lime">Checked in</Pill>}
               </td>
               <td className="py-2 pr-3 align-top mono">{duration(s.durationMinutes)}</td>
               <td className="py-2 pr-3 align-top whitespace-nowrap">
@@ -436,14 +435,14 @@ function LinkCard({ link, serviceAccountEmail, bump, refreshKey }: { link: Link;
   };
 
   return (
-    <div className="spark-card p-4" style={{ borderRadius: 16, opacity: link.isActive ? 1 : 0.7 }}>
+    <div className="spark-card p-4" style={{ borderRadius: "var(--spark-radius-control)", opacity: link.isActive ? 1 : 0.7 }}>
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-base font-semibold">{link.label}</span>
-            {link.tenantName ? <Pill tone="muted">{link.tenantName.toUpperCase()}</Pill> : null}
-            {link.isActive ? <Pill tone="lime">ACTIVE</Pill> : <Pill tone="orange">OFF</Pill>}
-            {link.openCount > 0 ? <Pill tone="lime">{link.openCount} CHECKED IN</Pill> : null}
+            {link.tenantName ? <Pill tone="muted">{link.tenantName}</Pill> : null}
+            {link.isActive ? <Pill tone="lime">Active</Pill> : <Pill tone="orange">OFF</Pill>}
+            {link.openCount > 0 ? <Pill tone="lime">{link.openCount} Checked in</Pill> : null}
           </div>
           <p className="mono text-xs mt-1 break-all" style={{ color: "var(--spark-text-secondary)" }}>
             {link.url}

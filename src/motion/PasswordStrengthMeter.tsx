@@ -37,7 +37,7 @@ export const PasswordStrengthMeter: React.FC<{
         <span className="font-semibold" style={{ color: res.color }}>
           {res.label}
         </span>
-        <span className="truncate" style={{ color: "var(--spark-text-meta, #78716c)" }}>
+        <span className="truncate" style={{ color: "var(--spark-text-meta, #5b6469)" }}>
           {res.hint}
         </span>
       </div>

@@ -128,7 +128,6 @@ const ProductsList = () => {
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px]">
         <SparkPageHeader
-          eyebrow="Catalog"
           title="Products & SKUs"
           support="Active SKUs appear in Request and BA Check-In pickers. Archiving a discontinued or seasonal SKU hides it from new dropdowns while keeping all historical recap attribution intact."
           action={

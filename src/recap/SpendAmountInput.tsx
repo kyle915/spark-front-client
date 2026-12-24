@@ -33,13 +33,13 @@ export function SpendAmountInput({
   const fixBtnStyle: CSSProperties = {
     minHeight: 32,
     padding: "4px 10px",
-    borderRadius: 8,
+    borderRadius: "var(--spark-radius-control)",
     fontSize: 12,
     fontWeight: 600,
     cursor: "pointer",
-    background: "var(--spark-surface-2, #f4f4f1)",
-    border: "1px solid var(--spark-border, #d6d3d1)",
-    color: "var(--spark-text, #14160f)",
+    background: "var(--spark-surface-2, #f2f4f4)",
+    border: "1px solid var(--spark-border, #d5d9da)",
+    color: "var(--spark-text, #171a1c)",
   };
   return (
     <div>

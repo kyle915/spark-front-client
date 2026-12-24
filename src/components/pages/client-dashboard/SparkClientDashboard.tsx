@@ -61,6 +61,31 @@ const DecisionNumber: React.FC<{ counts: SidebarCounts | null; recapsText: strin
   return null;
 };
 
+/** One thing to decide. The whole of it is the button; what it does stands at the right. */
+const DecisionRow: React.FC<{
+  /** The first one on the card is the one to do first. */
+  first: boolean;
+  action: string;
+  onClick: () => void;
+  onWarm?: () => void;
+  children: React.ReactNode;
+}> = ({ first, action, onClick, onWarm, children }) => (
+  <button
+    type="button"
+    onPointerEnter={onWarm}
+    onFocus={onWarm}
+    onClick={onClick}
+    className="group spark-decision w-full justify-between gap-3 text-left text-sm bg-transparent border-0 border-solid cursor-pointer"
+  >
+    <span className="min-w-0">{children}</span>{" "}
+    <span
+      className={`${first ? "spark-btn-primary" : "spark-btn-ghost group-hover:border-[rgba(var(--spark-ink-rgb),0.24)]"} !py-1.5 !px-3 !text-sm shrink-0 min-w-[84px] ${first ? "" : "!text-spark-text"}`}
+    >
+      {action}
+    </span>
+  </button>
+);
+
 /**
  * Approvals, recaps to review, unread messages and stores worth booking again.
  * Nothing when there is nothing to decide. `counts` is null when they did not load, and it says so.
@@ -104,72 +129,70 @@ const DecisionBlock: React.FC<{
               data-present-hide="true"
               data-testid="client-home-needs-decision"
               aria-label={title}
-              className="spark-card px-4 py-3 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-3 sm:gap-y-1"
+              // The rows are buttons, which paper leaves out. Without stores to name, only the title is left.
+              className={`spark-card spark-decisions px-4 py-1.5 sm:px-5${rebook ? "" : " print:hidden"}`}
             >
-              <h2 className="spark-section-title" data-fold-title>
-                {title}
-              </h2>
-              {counts ? null : <DidNotLoad what="Approvals and messages" onRetry={onRetry} />}
-              {recaps === null ? (
-                <DidNotLoad what="Recaps to review" onRetry={retryRecaps} />
-              ) : null}
-              {hasActions ? (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+              <div className="spark-decisions-line">
+                <h2 className="spark-section-title" data-fold-title>
+                  {title}
+                </h2>
+                <div className="spark-decisions-items">
+                  {counts ? null : (
+                    <div className="spark-decision">
+                      <DidNotLoad what="Approvals and messages" onRetry={onRetry} />
+                    </div>
+                  )}
+                  {recaps === null ? (
+                    <div className="spark-decision">
+                      <DidNotLoad what="Recaps to review" onRetry={retryRecaps} />
+                    </div>
+                  ) : null}
                   {approvals > 0 ? (
-                    <button
-                      type="button"
-                      onPointerEnter={warmApprovals}
-                      onFocus={warmApprovals}
+                    <DecisionRow
+                      first
+                      onWarm={warmApprovals}
                       onClick={() => setApprovalsOpen(true)}
-                      className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded-[8px] cursor-pointer bg-transparent border border-spark-border text-left transition hover:bg-spark-surface-2"
+                      action={viewOnly ? "View" : "Review"}
                     >
-                      <span
-                        aria-hidden="true"
-                        className="w-1.5 h-1.5 rounded-full shrink-0 bg-spark-orange"
-                      />
                       <span className="font-semibold tab-num text-spark-text">
                         <CountReel value={approvals} />
-                      </span>
+                      </span>{" "}
                       <span className="text-spark-secondary">
                         approval{approvals === 1 ? "" : "s"} waiting
                       </span>
-                      <span className="text-xs font-medium ml-1 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text text-spark-text">
-                        {viewOnly ? "View" : "Review"}
-                      </span>
-                    </button>
+                    </DecisionRow>
                   ) : null}
                   {recapsText ? (
-                    <button
-                      type="button"
+                    <DecisionRow
+                      first={approvals === 0}
                       onClick={() => navigate("/my-approvals?tab=recaps")}
-                      className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded-[8px] cursor-pointer bg-transparent border border-spark-hairline text-left transition hover:bg-spark-surface-2"
+                      action={viewOnly ? "View" : "Review"}
                     >
-                      <span className="tab-num text-spark-secondary">{recapsText}</span>
-                      <span className="text-xs font-medium ml-1 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text text-spark-text">
-                        {viewOnly ? "View" : "Review"}
+                      <span className="font-semibold tab-num text-spark-text">
+                        {recapsText.split(" ", 1)[0]}
                       </span>
-                    </button>
+                      <span className="text-spark-secondary">
+                        {recapsText.slice(recapsText.indexOf(" "))}
+                      </span>
+                    </DecisionRow>
                   ) : null}
                   {unread > 0 ? (
-                    <button
-                      type="button"
+                    <DecisionRow
+                      first={approvals === 0 && !recapsText}
                       onClick={() => navigate("/inbox")}
-                      className="group inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded-[8px] cursor-pointer bg-transparent border border-spark-hairline text-left transition hover:bg-spark-surface-2"
+                      action="Open"
                     >
                       <span className="font-semibold tab-num text-spark-text">
                         <CountReel value={unread} />
-                      </span>
+                      </span>{" "}
                       <span className="text-spark-secondary">
                         unread message{unread === 1 ? "" : "s"}
                       </span>
-                      <span className="text-xs font-medium ml-1 underline underline-offset-4 decoration-spark-border group-hover:decoration-spark-text text-spark-text">
-                        Open
-                      </span>
-                    </button>
+                    </DecisionRow>
                   ) : null}
                 </div>
-              ) : null}
-              {rebook}
+              </div>
+              {rebook ? <div className="spark-decisions-rebook">{rebook}</div> : null}
             </section>
           ) : null
         }

@@ -16,14 +16,14 @@ describe("training hub tenant skin", () => {
     expect(theme.displayFont).toContain("Bungee");
   });
 
-  it("uses light Spark studio paper + Space Grotesk for other brands", () => {
+  it("uses white paper and Geist for other brands", () => {
     const theme = trainingHubTheme("Torch THC");
     expect(theme.isLiquidDeath).toBe(false);
-    expect(theme.bg).toBe("#f6f6f2");
+    expect(theme.bg).toBe("#ffffff");
     expect(theme.cardBg).toBe("#ffffff");
-    expect(theme.accent).toBe("#14160f");
-    expect(theme.displayFont).toContain("Space Grotesk");
-    expect(theme.text).toBe("#14160f");
+    expect(theme.accent).toBe("#171a1c");
+    expect(theme.displayFont).toContain("Geist");
+    expect(theme.text).toBe("#171a1c");
   });
 
   it("resolves a tenant logo through the shared candidates, null when unknown", () => {

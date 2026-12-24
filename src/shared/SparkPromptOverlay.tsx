@@ -24,7 +24,7 @@ export const SparkPromptOverlay: React.FC<SparkPromptOverlayProps> = ({
   open,
   title,
   description,
-  kicker = "Name",
+  kicker,
   placeholder = "",
   defaultValue = "",
   confirmLabel = "Save",
@@ -65,13 +65,8 @@ export const SparkPromptOverlay: React.FC<SparkPromptOverlayProps> = ({
       label={title}
     >
       <form onSubmit={handleSubmit}>
-        <p
-          className="spark-overlay-kicker"
-          style={{ color: "var(--spark-lime)" }}
-        >
-          {kicker}
-        </p>
         <h2 className="spark-overlay-title">{title}</h2>
+        {kicker ? <p className="spark-overlay-kicker">{kicker}</p> : null}
         {description ? (
           <div className="spark-overlay-copy">{description}</div>
         ) : null}

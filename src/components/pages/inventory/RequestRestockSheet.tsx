@@ -176,9 +176,8 @@ export const RequestRestockSheet: React.FC<{
               />
               <div>
                 <p
-                  className="mono text-xs uppercase m-0"
+                  className="mono text-xs m-0"
                   style={{
-                    letterSpacing: "0.1em",
                     color: "var(--spark-text-meta)",
                   }}
                 >
@@ -263,7 +262,7 @@ export const RequestRestockSheet: React.FC<{
               <p
                 role="alert"
                 className="text-xs font-semibold m-0"
-                style={{ color: "var(--spark-orange)" }}
+                style={{ color: "var(--spark-flag-ink)" }}
               >
                 {formError}
               </p>

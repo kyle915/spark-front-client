@@ -367,7 +367,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
             className="spark-btn-ghost !p-1.5 disabled:opacity-35"
             title={createEventLabel}
             aria-label={createEventLabel}
-            style={{ color: "var(--spark-sky)" }}
+            style={{ color: "var(--spark-text)" }}
             onClick={() =>
               isApprovedEventless
                 ? handleCreateMissingEvent(request)
@@ -1136,7 +1136,7 @@ const RequestsList = ({ fixedFilters }: RequestsListProps) => {
                         key={key}
                         type="button"
                         onClick={() => setDateChip(key)}
-                        className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer"
+                        className="px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer"
                         style={{
                           background: active
                             ? "var(--spark-lime)"
@@ -1158,7 +1158,7 @@ const RequestsList = ({ fixedFilters }: RequestsListProps) => {
                     onClick={() =>
                       setDateSort((s) => (s === "desc" ? "asc" : "desc"))
                     }
-                    className="ml-auto px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                    className="ml-auto px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
                     style={{
                       background: "transparent",
                       color: "var(--spark-text)",

@@ -3,7 +3,7 @@ import { signatureSrc } from "./retailerSignoff";
 
 type Point = { x: number; y: number };
 
-const INK = "#1c1917";
+const INK = "#171a1c";
 const PAPER = "#ffffff";
 
 /**
@@ -13,7 +13,7 @@ const PAPER = "#ffffff";
 export function SignaturePad({
   value,
   onChange,
-  helperColor = "#44403c",
+  helperColor = "#434a4e",
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -107,7 +107,7 @@ export function SignaturePad({
     marginTop: 8,
     minHeight: 44,
     padding: "8px 14px",
-    borderRadius: 12,
+    borderRadius: "var(--spark-radius-control)",
     border: `1px solid ${INK}`,
     background: PAPER,
     color: INK,
@@ -130,7 +130,7 @@ export function SignaturePad({
             objectFit: "contain",
             background: PAPER,
             border: `1px solid ${INK}`,
-            borderRadius: 12,
+            borderRadius: "var(--spark-radius-control)",
           }}
         />
         <button
@@ -162,7 +162,7 @@ export function SignaturePad({
           touchAction: "none",
           background: PAPER,
           border: `1px solid ${INK}`,
-          borderRadius: 12,
+          borderRadius: "var(--spark-radius-control)",
           cursor: "crosshair",
         }}
         onPointerDown={onDown}

@@ -83,7 +83,7 @@ export default function ShiftStatusActionCard({
         <div
           role="status"
           style={{
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             padding: "9px 11px",
             background: "#f0fdf4",
             border: "1px solid #166534",
@@ -116,7 +116,7 @@ export default function ShiftStatusActionCard({
           }}
         >
           <span>{tf(lang, "Running late / Need backup")}</span>
-          <span style={{ fontSize: 12, fontWeight: 600, color: "#57534e" }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: "#5b6469" }}>
             Alert Ops →
           </span>
         </button>
@@ -130,13 +130,13 @@ export default function ShiftStatusActionCard({
                 flex: 1,
                 minHeight: 44,
                 padding: "8px 10px",
-                borderRadius: 10,
+                borderRadius: "var(--spark-radius-control)",
                 border:
                   mode === "running_late"
-                    ? "1.5px solid #1c1917"
-                    : "1px solid rgba(28, 25, 23, 0.16)",
-                background: mode === "running_late" ? "#fef3c7" : "#fafaf8",
-                color: "#1c1917",
+                    ? "1.5px solid #171a1c"
+                    : "1px solid rgba(23, 26, 28, 0.16)",
+                background: mode === "running_late" ? "#fef3c7" : "#f8f9f9",
+                color: "#171a1c",
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: "pointer",
@@ -151,13 +151,13 @@ export default function ShiftStatusActionCard({
                 flex: 1,
                 minHeight: 44,
                 padding: "8px 10px",
-                borderRadius: 10,
+                borderRadius: "var(--spark-radius-control)",
                 border:
                   mode === "need_backup"
                     ? "1.5px solid #991b1b"
-                    : "1px solid rgba(28, 25, 23, 0.16)",
-                background: mode === "need_backup" ? "#fee2e2" : "#fafaf8",
-                color: mode === "need_backup" ? "#991b1b" : "#1c1917",
+                    : "1px solid rgba(23, 26, 28, 0.16)",
+                background: mode === "need_backup" ? "#fee2e2" : "#f8f9f9",
+                color: mode === "need_backup" ? "#991b1b" : "#171a1c",
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: "pointer",
@@ -182,13 +182,13 @@ export default function ShiftStatusActionCard({
                       flex: 1,
                       minHeight: 44,
                       padding: "8px 6px",
-                      borderRadius: 9,
+                      borderRadius: "var(--spark-radius-control)",
                       border:
                         etaMinutes === m
-                          ? "1.5px solid #1c1917"
-                          : "1px solid rgba(28, 25, 23, 0.14)",
-                      background: etaMinutes === m ? "#1c1917" : "#ffffff",
-                      color: etaMinutes === m ? "#ffffff" : "#1c1917",
+                          ? "1.5px solid #171a1c"
+                          : "1px solid rgba(23, 26, 28, 0.14)",
+                      background: etaMinutes === m ? "#171a1c" : "#ffffff",
+                      color: etaMinutes === m ? "#ffffff" : "#171a1c",
                       fontSize: 13,
                       fontWeight: 700,
                       cursor: "pointer",
@@ -205,7 +205,7 @@ export default function ShiftStatusActionCard({
                   gap: 8,
                   minHeight: 44,
                   fontSize: 13,
-                  color: "#292524",
+                  color: "#2c3235",
                   marginTop: 2,
                   cursor: "pointer",
                 }}
@@ -239,10 +239,10 @@ export default function ShiftStatusActionCard({
               style={{
                 minHeight: 44,
                 padding: "10px 14px",
-                borderRadius: 10,
-                border: "1px solid rgba(28, 25, 23, 0.16)",
+                borderRadius: "var(--spark-radius-control)",
+                border: "1px solid rgba(23, 26, 28, 0.16)",
                 background: "transparent",
-                color: "#57534e",
+                color: "#5b6469",
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: "pointer",
@@ -258,7 +258,7 @@ export default function ShiftStatusActionCard({
                 flex: 1,
                 minHeight: 44,
                 padding: "10px 14px",
-                borderRadius: 10,
+                borderRadius: "var(--spark-radius-control)",
                 border: "none",
                 background: mode === "need_backup" ? "#b91c1c" : accentBg,
                 color: mode === "need_backup" ? "#ffffff" : accentInk,

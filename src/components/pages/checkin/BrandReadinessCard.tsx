@@ -12,10 +12,10 @@ const inputStyle: CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
   padding: "10px 12px",
-  borderRadius: 10,
-  border: "1px solid rgba(28, 25, 23, 0.18)",
+  borderRadius: "var(--spark-radius-control)",
+  border: "1px solid rgba(23, 26, 28, 0.18)",
   background: "#ffffff",
-  color: "#1c1917",
+  color: "#171a1c",
   fontSize: 14,
 };
 
@@ -30,7 +30,7 @@ const pillBase: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: 6,
-  borderRadius: 999,
+  borderRadius: "var(--spark-radius-control)",
   padding: "4px 10px",
   fontSize: 12,
   fontWeight: 700,
@@ -82,7 +82,7 @@ export function BrandReadinessCard({
           justifyContent: "space-between",
           gap: 8,
           padding: "8px 12px",
-          borderRadius: 12,
+          borderRadius: "var(--spark-radius-control)",
           border: "1px solid rgba(22, 101, 52, 0.28)",
           background: "#f0fdf4",
           color: "#14532d",
@@ -183,7 +183,7 @@ export function BrandReadinessCard({
         marginBottom: 12,
         border: isRequiredCheckin
           ? "1px solid #b45309"
-          : "1px solid rgba(28, 25, 23, 0.14)",
+          : "1px solid rgba(23, 26, 28, 0.14)",
         background: isRequiredCheckin ? "#fffbeb" : "#ffffff",
       }}
       aria-label="Brand readiness"
@@ -200,9 +200,9 @@ export function BrandReadinessCard({
         <span
           style={{
             ...pillBase,
-            background: isRequiredCheckin ? "#fef3c7" : "#f5f5f4",
-            color: isRequiredCheckin ? "#92400e" : "#1c1917",
-            border: "1px solid rgba(28, 25, 23, 0.12)",
+            background: isRequiredCheckin ? "#fef3c7" : "#f2f4f4",
+            color: isRequiredCheckin ? "#92400e" : "#171a1c",
+            border: "1px solid rgba(23, 26, 28, 0.12)",
           }}
         >
           {readiness.needsRecert
@@ -219,7 +219,7 @@ export function BrandReadinessCard({
       </div>
 
       {needsQuiz ? (
-        <p style={{ ...helperText, margin: "8px 0 0", color: "#292524" }}>
+        <p style={{ ...helperText, margin: "8px 0 0", color: "#2c3235" }}>
           {readiness.needsRecert
             ? "This brand updated its guide. Take the quick check in the Brand Hub to stay certified."
             : "Review talking points, shopper FAQs, and pass the quick readiness check."}
@@ -243,10 +243,10 @@ export function BrandReadinessCard({
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              minHeight: 40,
+              minHeight: 44,
               padding: "0 14px",
-              borderRadius: 10,
-              background: "#1c1917",
+              borderRadius: "var(--spark-radius-control)",
+              background: "#171a1c",
               color: "var(--spark-ok-ink)",
               fontSize: 13,
               fontWeight: 700,
@@ -261,12 +261,12 @@ export function BrandReadinessCard({
             type="button"
             onClick={() => setUploadOpen((v) => !v)}
             style={{
-              minHeight: 40,
+              minHeight: 44,
               padding: "0 12px",
-              borderRadius: 10,
-              border: "1px solid rgba(28, 25, 23, 0.2)",
+              borderRadius: "var(--spark-radius-control)",
+              border: "1px solid rgba(23, 26, 28, 0.2)",
               background: "#ffffff",
-              color: "#1c1917",
+              color: "#171a1c",
               fontSize: 13,
               fontWeight: 600,
               cursor: "pointer",
@@ -287,7 +287,7 @@ export function BrandReadinessCard({
           style={{
             marginTop: 8,
             padding: "8px 10px",
-            borderRadius: 10,
+            borderRadius: "var(--spark-radius-control)",
             background: "#fffbeb",
             border: "1px solid #f59e0b",
             color: "#92400e",
@@ -310,7 +310,7 @@ export function BrandReadinessCard({
           style={{
             marginTop: 10,
             paddingTop: 10,
-            borderTop: "1px solid rgba(28, 25, 23, 0.1)",
+            borderTop: "1px solid rgba(23, 26, 28, 0.1)",
             display: "flex",
             flexDirection: "column",
             gap: 8,
@@ -350,8 +350,8 @@ export function BrandReadinessCard({
               alignItems: "center",
               justifyContent: "center",
               minHeight: 44,
-              borderRadius: 10,
-              background: "#1c1917",
+              borderRadius: "var(--spark-radius-control)",
+              background: "#171a1c",
               color: "#fff",
               fontSize: 13.5,
               fontWeight: 700,

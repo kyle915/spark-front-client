@@ -31,9 +31,8 @@ export const GeofenceBadge: React.FC<GeofenceBadgeProps> = ({
     border: `1px solid ${
       isDanger ? "var(--spark-danger-border)" : "var(--spark-warn-border)"
     }`,
-    borderRadius: 999,
+    borderRadius: "var(--spark-radius-control)",
     padding: compact ? "1px 6px" : "2px 8px",
-    letterSpacing: "0.04em",
     lineHeight: 1.35,
   };
 

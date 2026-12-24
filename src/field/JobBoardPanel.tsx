@@ -313,9 +313,9 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
       } else {
         setWaitlistByGig({});
       }
-    } catch (e) {
+    } catch {
       setLoaded(true);
-      setError(e instanceof Error ? e.message : "Couldn't load the job board.");
+      setError("The job board did not load. Reload the page to try again.");
     }
   }, [tenantId, loadWaitlistForBoard]);
 
@@ -349,8 +349,8 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
           ...prev,
           [gigId]: data.jobBoardWaitlist ?? [],
         }));
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Couldn't load the backup waitlist.");
+      } catch {
+        setError("The waitlist did not load. Close it and open it again.");
       } finally {
         setLoadingWaitlistGig((cur) => (cur === gigId ? null : cur));
       }
@@ -407,16 +407,12 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
     return (
       <section className="spark-card p-5 space-y-4" aria-labelledby="job-board-enable-title">
         <div>
-          <p className="label-mini text-spark-meta">
-            JOB BOARD · BA SIGN-UPS
-          </p>
-          <h2 id="job-board-enable-title" className="spark-title text-lg text-spark-text mt-1">
-            Enable public job board for this brand
+          <h2 id="job-board-enable-title" className="spark-title text-lg text-spark-text">
+            Job board for this brand
           </h2>
           <p className="spark-support text-sm mt-1">
-            Mint a shareable <span className="mono-code text-spark-text">/jobs/:token</span> link so BAs can claim upcoming
-            field events and retail sampling shifts directly, see hourly pay, and join backup waitlists
-            when shifts fill.
+            A public page where ambassadors pick up open shifts, see the hourly pay, and join a
+            waitlist when a shift is full. You share it with one link.
           </p>
         </div>
 
@@ -462,7 +458,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
             disabled={togglingBoard}
             onClick={() => void saveBoardConfig(true)}
           >
-            {togglingBoard ? "Enabling…" : "Enable Job Board"}
+            {togglingBoard ? "Turning on…" : "Turn on the job board"}
           </SparkPrimaryButton>
         </div>
       </section>
@@ -552,14 +548,11 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
     <section className="spark-card p-5 space-y-4" aria-labelledby="job-board-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="label-mini text-spark-meta">
-            JOB BOARD · BA SIGN-UPS
-          </p>
-          <h2 id="job-board-title" className="spark-title text-lg text-spark-text mt-1">
+          <h2 id="job-board-title" className="spark-title text-lg text-spark-text">
             {liveGigs.length} gig{liveGigs.length === 1 ? "" : "s"} on the board
             {totalWaitlisted > 0 ? (
               <span
-                className="mono text-xs font-semibold ml-2 px-2 py-0.5 rounded-full align-middle"
+                className="mono text-xs font-semibold ml-2 px-2 py-0.5 rounded-md align-middle"
                 style={{
                   background: "var(--spark-warn-badge-bg)",
                   color: "var(--spark-warn-badge-ink)",
@@ -569,6 +562,9 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
               </span>
             ) : null}
           </h2>
+          <p className="label-mini text-spark-meta mt-1">
+            Job board · BA sign-ups
+          </p>
           <p className="spark-support text-sm mt-1">
             Share this link with BAs (append <span className="mono-code text-spark-text">?ref=CODE</span> for referral
             attribution). They pick gigs, see hourly pay, or join backup waitlists on full shifts.
@@ -688,19 +684,19 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                         {gig.dateLabel} · <span className="font-normal text-spark-meta">{gig.timeLabel}</span>
                       </p>
                       {kindLabel ? (
-                        <span className="mono text-xs px-2 py-0.5 rounded-full bg-spark-surface-2 text-spark-secondary border border-spark-hairline">
+                        <span className="mono text-xs px-2 py-0.5 rounded-md bg-spark-surface-2 text-spark-secondary border border-spark-hairline">
                           {kindLabel}
                         </span>
                       ) : null}
                       {rateLabel || payoutLabel ? (
-                        <span className="mono text-xs font-semibold px-2 py-0.5 rounded-full tab-num bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border">
+                        <span className="mono text-xs font-semibold px-2 py-0.5 rounded-md tab-num bg-spark-ok-bg text-spark-ok-ink border border-spark-ok-border">
                           {[rateLabel, payoutLabel].filter(Boolean).join(" · ")}
                         </span>
                       ) : null}
                     </div>
                     <p className="text-sm text-spark-text m-0 mt-0.5">{gig.venue}</p>
-                    <p className="mono text-xs tracking-[0.12em] text-spark-meta mt-0.5 m-0">
-                      {[gig.market, gig.typeLabel].filter(Boolean).join(" · ").toUpperCase()}
+                    <p className="mono text-xs text-spark-meta mt-0.5 m-0">
+                      {[gig.market, gig.typeLabel].filter(Boolean).join(" · ")}
                       {gig.requestCode ? (
                         <>
                           {" · "}
@@ -722,7 +718,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                         : "bg-spark-ok-bg text-spark-ok-ink border-spark-ok-border"
                     }`}
                   >
-                    {gig.booked} booked · {full ? "FULL" : `${gig.spotsLeft} open`}
+                    {gig.booked} booked · {full ? "Full" : `${gig.spotsLeft} open`}
                   </span>
                   {gig.waitlistCount > 0 ? (
                     <button
@@ -784,10 +780,10 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                     style={{ borderColor: "var(--spark-warn-border)" }}
                   >
                     <p
-                      className="mono text-xs font-semibold tracking-[0.14em] m-0"
+                      className="mono text-xs font-semibold m-0"
                       style={{ color: "var(--spark-warn-badge-ink)" }}
                     >
-                      BACKUP WAITLIST ({waitlistEntries.length || gig.waitlistCount})
+                      Backup waitlist ({waitlistEntries.length || gig.waitlistCount})
                     </p>
                     {loadingWaitlistGig === gig.id ? (
                       <p className="text-xs text-spark-meta m-0">
@@ -837,7 +833,7 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
         <div className="space-y-2">
           <div>
             <p className="label-mini text-spark-meta">
-              NOT ON THE BOARD YET
+              Not on the board yet
             </p>
             <p className="spark-support text-xs mt-1">
               A plan lists once its request is approved. Approve it here and it goes up with the plan's BA count as open
@@ -854,8 +850,8 @@ export default function JobBoardPanel({ tenantId }: { tenantId: string | null | 
                   <p className="text-sm text-spark-text">
                     {startsOnLabel(p.startsOn)} · {p.name}
                   </p>
-                  <p className="mono text-xs tracking-[0.12em] text-spark-meta mt-0.5">
-                    {[p.market, `${p.openShifts} BA${p.openShifts === 1 ? "" : "s"}`].filter(Boolean).join(" · ").toUpperCase()}{" "}
+                  <p className="mono text-xs text-spark-meta mt-0.5">
+                    {[p.market, `${p.openShifts} BA${p.openShifts === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}{" "}
                     ·{" "}
                     <a href={p.requestUrl} className="underline text-spark-secondary hover:text-spark-text">
                       {p.requestCode}

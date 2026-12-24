@@ -432,7 +432,7 @@ describe("Wave 13 — Track F3: BA Upcoming Shifts + Calendar Feed, Staff Photo 
       expect(src).toContain('className="text-xl font-bold tab-num"');
       expect(src).toContain('className="font-bold tab-num"');
       expect(src).toContain('className="checkbox checkbox-xs"');
-      expect(src).toContain('accentColor: "var(--spark-orange)"');
+      expect(src).toContain('accentColor: "var(--spark-text)"');
     });
   });
 });

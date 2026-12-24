@@ -69,18 +69,17 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
           <p
             className="mono text-xs"
             style={{
-              letterSpacing: "0.18em",
               color: "var(--spark-text-meta)",
             }}
           >
-            ROSTER · {eventLabel.toUpperCase()}
+            Roster · {eventLabel}
           </p>
         </div>
         <p
           className="text-xs"
           style={{ color: "var(--spark-text-meta)" }}
         >
-          No BAs invited to this shift yet. Use the ✦ INVITE BA button
+          No BAs invited to this shift yet. Use the Invite BA button
           above to send a push.
         </p>
       </div>
@@ -100,7 +99,7 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
         : confirmed
           ? "✓ CONFIRMED"
           : asked
-            ? "⏳ NO RESPONSE"
+            ? "No response"
             : "ACCEPTED";
     const color =
       tone !== "lime"
@@ -132,11 +131,10 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
           <span
             className="mono text-xs ml-2"
             style={{
-              letterSpacing: "0.16em",
               color,
               border: `1px solid ${color}55`,
               padding: "2px 8px",
-              borderRadius: 999,
+              borderRadius: "var(--spark-radius-control)",
             }}
           >
             {chipText}
@@ -150,11 +148,10 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
             <span
               className="mono text-xs"
               style={{
-                letterSpacing: "0.14em",
                 color: "var(--spark-text-meta)",
               }}
             >
-              RATE
+              Rate
             </span>
             <RateBaControl
               ambassadorId={baId}
@@ -174,42 +171,38 @@ const Inner: React.FC<{ eventId: string; eventLabel: string }> = ({
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-text-meta)",
           }}
         >
-          ROSTER · {eventLabel.toUpperCase()}
+          Roster · {eventLabel}
         </p>
         <div className="flex items-center gap-2">
           <span
             className="mono text-xs"
             style={{
-              letterSpacing: "0.16em",
               color: "var(--spark-lime)",
             }}
           >
-            {accepted.length} ACCEPTED
+            {accepted.length} accepted
           </span>
           {confirmedCount > 0 && (
             <span
               className="mono text-xs"
               style={{
-                letterSpacing: "0.16em",
                 color: "var(--spark-lime)",
               }}
             >
-              ✓ {confirmedCount} CONFIRMED
+              ✓ {confirmedCount} confirmed
             </span>
           )}
           {pending.length > 0 && (
             <span
               className="mono text-xs"
               style={{
-                letterSpacing: "0.16em",
                 color: "var(--spark-gold)",
               }}
             >
-              {pending.length} PENDING
+              {pending.length} pending
             </span>
           )}
         </div>

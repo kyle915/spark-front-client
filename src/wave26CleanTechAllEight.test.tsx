@@ -153,12 +153,12 @@ describe("Wave 26 — All 8 Clean-Tech Upgrades", () => {
     expect(execStrip).toContain("divide-spark-hairline");
   });
 
-  it("Item 4: replaces behind-text table fill boxes with 2px GPU scaleX TableHairlineMeter across all 6 financial/inventory pages", () => {
+  it("Item 4: replaces behind-text table fill boxes with the one bar style, TableHairlineMeter, across all 6 financial/inventory pages", () => {
     const html = renderToStaticMarkup(
       <TableHairlineMeter pct={64} name="total-cost" tone="ok" align="right" />,
     );
     expect(html).toContain('data-magnitude-bar="total-cost"');
-    expect(html).toContain("h-[2px]");
+    expect(html).toContain("spark-bar");
     expect(html).toContain("scaleX(0.64)");
     expect(html).toContain("origin-right");
 
@@ -276,7 +276,7 @@ describe("Wave 26 — All 8 Clean-Tech Upgrades", () => {
     expect(legacyWrapStyle.minHeight).toBe("100dvh");
 
     const vars = checkinAccentVars("#ffffff") as Record<string, string>;
-    expect(vars["--checkin-btn-bg"]).toBe("#1c1917");
+    expect(vars["--checkin-btn-bg"]).toBe("#171a1c");
     expect(vars["--checkin-btn-ink"]).toBe("#ffffff");
 
     const checkinCss = readRepo(

@@ -56,7 +56,7 @@ export function MetricCard({
   return (
     <div
       className="spark-card hov relative px-4 py-4 lg:px-5"
-      style={{ borderRadius: 16 }}
+      style={{ borderRadius: "var(--spark-radius-control)" }}
     >
       <div className="flex items-start gap-3">
         {icon ? (

@@ -308,7 +308,7 @@ export const SparkTopbar: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate("/requests/create")}
-          className="hidden sm:flex md:hidden items-center gap-1.5 h-8 px-3 sm:px-3.5 rounded-[8px] text-xs font-semibold transition hover:opacity-90 active:scale-[0.99]"
+          className="hidden sm:flex md:hidden items-center gap-1.5 h-8 px-3 sm:px-3.5 rounded-md text-xs font-semibold transition hover:opacity-90 active:scale-[0.99]"
           aria-label="Create Request"
           style={{
             background: "var(--spark-lime)",
@@ -326,7 +326,7 @@ export const SparkTopbar: React.FC = () => {
         </CanEdit>
 
         <div
-          className="inline-flex items-center box-content h-11 md:box-border md:h-8 rounded-[8px] overflow-hidden"
+          className="inline-flex items-center box-content h-11 md:box-border md:h-8 rounded-md overflow-hidden"
           style={{
             border: "1px solid var(--spark-border)",
             background: "var(--spark-surface)",
@@ -347,7 +347,7 @@ export const SparkTopbar: React.FC = () => {
             <Search className="w-4 h-4 md:w-[13px] md:h-[13px]" strokeWidth={1.85} aria-hidden="true" />
             <span className="hidden sm:inline">Jump</span>
             <span
-              className="hidden lg:inline ml-1 mono-code text-xs px-1.5 py-0.5 rounded-[5px]"
+              className="hidden lg:inline ml-1 mono-code text-xs px-1.5 py-0.5 rounded-md"
               style={{
                 background: "var(--spark-surface-2)",
                 color: "var(--spark-text-secondary)",
@@ -387,7 +387,7 @@ export const SparkTopbar: React.FC = () => {
                 <SparkEmblem size={13} />
                 <span className="leading-none">Ask Spark</span>
                 <span
-                  className="hidden lg:inline ml-0.5 mono-code text-xs px-1.5 py-0.5 rounded-[5px]"
+                  className="hidden lg:inline ml-0.5 mono-code text-xs px-1.5 py-0.5 rounded-md"
                   style={{
                     background: "var(--spark-surface-2)",
                     color: "var(--spark-text-secondary)",
@@ -427,7 +427,7 @@ export const SparkTopbar: React.FC = () => {
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             aria-label={unseenNews ? "Account menu, what's new" : "Account menu"}
-            className="spark-focus-ring relative w-8 h-8 rounded-[8px] text-xs font-semibold flex items-center justify-center transition"
+            className="spark-focus-ring relative w-8 h-8 rounded-md text-xs font-semibold flex items-center justify-center transition"
             style={{
               background: "var(--spark-surface-2)",
               color: "var(--spark-text)",
@@ -509,7 +509,7 @@ export const SparkTopbar: React.FC = () => {
                   type="button"
                   role="menuitem"
                   onClick={() => openPanel("whatsNew")}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
                   style={{ color: "var(--spark-text)" }}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -524,7 +524,7 @@ export const SparkTopbar: React.FC = () => {
                   </span>
                   {unseenNews ? (
                     <span
-                      className="text-xs font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                      className="text-xs font-semibold px-1.5 py-0.5 rounded-md shrink-0"
                       style={{
                         background: "var(--spark-orange)",
                         color: "var(--spark-badge-alert-ink, #ffffff)",
@@ -538,7 +538,7 @@ export const SparkTopbar: React.FC = () => {
                   type="button"
                   role="menuitem"
                   onClick={() => openPanel("shortcuts")}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
                   style={{ color: "var(--spark-text)" }}
                 >
                   <Keyboard
@@ -557,7 +557,7 @@ export const SparkTopbar: React.FC = () => {
                     setMenuOpen(false);
                     navigate("/email-preferences");
                   }}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
                   style={{ color: "var(--spark-text)" }}
                 >
                   <Mail
@@ -575,7 +575,7 @@ export const SparkTopbar: React.FC = () => {
                   onClick={() => {
                     setAppearance(appearance === "light" ? "dark" : "light");
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
                   style={{ color: "var(--spark-text)" }}
                 >
                   <span className="flex items-center gap-2.5">
@@ -618,7 +618,7 @@ export const SparkTopbar: React.FC = () => {
                     setMenuOpen(false);
                     navigate("/help");
                   }}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
                   style={{ color: "var(--spark-text)" }}
                 >
                   <HelpCircle
@@ -639,7 +639,7 @@ export const SparkTopbar: React.FC = () => {
                     clientName,
                   })}
                   onClick={() => setMenuOpen(false)}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-[var(--spark-surface-2)] cursor-pointer"
                   style={{ textDecoration: "none", color: "var(--spark-text)" }}
                 >
                   <MessageSquare
@@ -662,7 +662,7 @@ export const SparkTopbar: React.FC = () => {
                 type="button"
                 role="menuitem"
                 onClick={onLogout}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors text-spark-text hover:bg-[var(--spark-surface-2)] hover:text-spark-danger cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors text-spark-text hover:bg-[var(--spark-surface-2)] hover:text-spark-danger cursor-pointer"
               >
                 <LogOut size={14} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
                 <span>Log out</span>

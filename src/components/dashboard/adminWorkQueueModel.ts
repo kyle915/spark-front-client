@@ -1097,6 +1097,37 @@ export function summarizeQueueStages(
   });
 }
 
+export interface ArrangedStages {
+  /** The stages with work, the most urgent first. */
+  waiting: QueueStageSummary[];
+  /** Nothing is known about these, so they are not called clear. */
+  notLoaded: QueueStageSummary[];
+  clear: QueueStageSummary[];
+}
+
+/**
+ * Splits the stages for the short row on the dashboard. `items` come sorted, so
+ * a stage is as urgent as its first item; one past its time limit goes first.
+ */
+export function arrangeQueueStages(
+  stages: ReadonlyArray<QueueStageSummary>,
+  items: ReadonlyArray<AdminWorkQueueItem>,
+): ArrangedStages {
+  const first = new Map<QueueStageKey, number>();
+  items.forEach((item, index) => {
+    const key = STAGE_BY_TYPE.get(item.type);
+    if (key && !first.has(key)) first.set(key, index);
+  });
+  const place = (s: QueueStageSummary) => first.get(s.key) ?? items.length;
+  return {
+    waiting: stages
+      .filter((s) => (s.count ?? 0) > 0)
+      .sort((a, b) => Number(b.overdue) - Number(a.overdue) || place(a) - place(b)),
+    notLoaded: stages.filter((s) => s.count === null),
+    clear: stages.filter((s) => s.count === 0),
+  };
+}
+
 /** The stages each source feeds, for telling "clear" apart from "did not load". */
 export function failedQueueStages(source: {
   live: boolean;

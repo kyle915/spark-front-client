@@ -702,21 +702,21 @@ const ClientInbox: React.FC = () => {
     () => [
       {
         key: "needs_you",
-        label: `${viewOnly ? "Open items" : "Needs You"} · ${counts.all}`,
+        label: `${viewOnly ? "Open items" : "Needs you"} · ${counts.all}`,
       },
       {
         key: "activity",
         label:
           effectiveActivityUnread > 0
-            ? `Recent Activity · ${effectiveActivityUnread} unread`
-            : "Recent Activity",
+            ? `Recent activity · ${effectiveActivityUnread} unread`
+            : "Recent activity",
       },
       {
         key: "feedback",
         label:
           feedbackSummary.open > 0
-            ? `Client Feedback · ${feedbackSummary.open} open`
-            : "Client Feedback",
+            ? `Client feedback · ${feedbackSummary.open} open`
+            : "Client feedback",
       },
     ],
     [counts.all, effectiveActivityUnread, feedbackSummary.open, viewOnly],
@@ -1079,7 +1079,7 @@ const ClientInbox: React.FC = () => {
       showAlert(`Copied ${items.length} inbox triage items to clipboard.`, "success");
       window.setTimeout(() => setBriefCopied(false), 2000);
     } catch {
-      showAlert("Could not copy triage brief to clipboard.", "error");
+      showAlert("Could not copy the summary.", "error");
     }
   };
 
@@ -1331,7 +1331,7 @@ const ClientInbox: React.FC = () => {
     { key: "unread", label: "Unread", count: quickCounts.unread },
     {
       key: "needs_action",
-      label: viewOnly ? "Open" : "Needs Action",
+      label: viewOnly ? "Open" : "Needs action",
       count: quickCounts.needsAction,
     },
   ];
@@ -1369,7 +1369,7 @@ const ClientInbox: React.FC = () => {
 
   return (
     <div
-      className={`space-y-5 w-full spark-fade-in ${
+      className={`spark-plain space-y-5 w-full spark-fade-in ${
         selectedUuids.size > 0 || undoBanner
           ? "pb-[calc(6rem+env(safe-area-inset-bottom,0px))]"
           : ""
@@ -1381,19 +1381,19 @@ const ClientInbox: React.FC = () => {
           effectiveActivityUnread > 0
             ? `${effectiveActivityUnread} unread · ${counts.all} ${viewOnly ? "open" : "awaiting action"}`
             : counts.all > 0
-              ? `${counts.all} ${viewOnly ? "open" : "awaiting action"} · unified workspace feed`
-              : "Unified workspace feed"
+              ? `${counts.all} ${viewOnly ? "open" : "awaiting action"}`
+              : undefined
         }
         title="Inbox & Activity"
         support={
           viewOnly
-            ? "Requests and recaps still open, and recent updates, in one feed."
-            : "Actionable approvals, recent workspace updates, and client recap feedback in one feed."
+            ? "Requests and recaps still open, and recent updates."
+            : "Requests to decide, recent updates, and comments on recaps."
         }
         infoTip={
           viewOnly
-            ? "Use j/k to step through the split-pane queue, x to select, e to dismiss (with Undo), and Enter to open the full request."
-            : "Use j/k to step through the split-pane queue, x to select, a to approve, d to decline, e to dismiss (with Undo), and Enter to open the full request."
+            ? "Use j/k to step through the list, x to select, e to dismiss (with Undo), and Enter to open the full request."
+            : "Use j/k to step through the list, x to select, a to approve, d to decline, e to dismiss (with Undo), and Enter to open the full request."
         }
         action={
           <>
@@ -1401,7 +1401,7 @@ const ClientInbox: React.FC = () => {
             <SparkGhostButton onClick={() => void handleCopyTriageBrief()}>
               <span className="inline-flex items-center gap-1.5">
                 {briefCopied ? <Check size={14} /> : <Copy size={14} />}
-                {briefCopied ? "Brief copied" : "Copy Triage Brief"}
+                {briefCopied ? "Summary copied" : "Copy summary"}
               </span>
             </SparkGhostButton>
             <SparkGhostButton onClick={handleMarkEverythingRead}>
@@ -1419,7 +1419,7 @@ const ClientInbox: React.FC = () => {
               to="/my-approvals"
               className="spark-btn-ghost text-xs px-3 py-2 rounded-lg no-underline inline-flex items-center gap-1.5"
             >
-              Approvals triage
+              Approvals
               <ArrowRight size={13} />
             </Link>
           </>
@@ -1432,8 +1432,8 @@ const ClientInbox: React.FC = () => {
       />
 
       {/* Unified Inbox stream + urgency/quick-filter command bar */}
-      <div className="spark-card divide-y divide-[var(--spark-hairline,var(--spark-border))]">
-        <div className="px-3 py-2 flex items-center justify-between gap-2.5 flex-wrap">
+      <div>
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
           <LeafTabs
             options={streamTabs}
             value={activeStream}
@@ -1536,13 +1536,12 @@ const ClientInbox: React.FC = () => {
         {activeStream === "needs_you" && counts.all > 0 ? (
           <div
             data-testid="inbox-fused-urgency-strip"
-            className="px-3 py-1.5 flex items-center gap-2 flex-wrap rounded-b-xl"
-            style={{ background: "var(--spark-surface-2)" }}
+            className="mt-2 flex items-center gap-x-6 gap-y-0 flex-wrap"
           >
             <div
               role="group"
               aria-label="Filter inbox by urgency"
-              className="flex items-center gap-1 flex-wrap"
+              className="pill-group flex-wrap gap-y-0"
             >
               {(
                 [
@@ -1551,24 +1550,21 @@ const ClientInbox: React.FC = () => {
                     label: "Waiting 3d+",
                     hint: "Oldest requests needing a decision",
                     count: counts.sla,
-                    dot: "var(--spark-orange)",
-                    color: "var(--spark-flag-ink)",
+                    act: true,
                   },
                   {
                     key: "pending" as const,
                     label: "Awaiting approval",
                     hint: "Incoming requests under 72 hours",
                     count: counts.pending,
-                    dot: "var(--spark-warn-ink)",
-                    color: "var(--spark-warn-badge-ink)",
+                    act: true,
                   },
                   {
                     key: "declined" as const,
                     label: "Declined (7d)",
                     hint: "Recent declines to re-route or follow up",
                     count: counts.declined,
-                    dot: "var(--spark-sky)",
-                    color: "var(--spark-info-ink)",
+                    act: false,
                   },
                 ] as const
               ).map((card) => {
@@ -1589,36 +1585,17 @@ const ClientInbox: React.FC = () => {
                         setQuickFilter("all");
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition cursor-pointer"
-                    style={{
-                      background: active
-                        ? "var(--spark-selected-bg)"
-                        : "transparent",
-                      color: active ? "var(--spark-selected-ink)" : card.color,
-                      border: active
-                        ? "1px solid var(--spark-border)"
-                        : "1px solid transparent",
-                      fontWeight: active ? 600 : 500,
-                    }}
+                    className={`pill-btn inline-flex items-center gap-1.5 !text-xs tab-num ${active ? "on" : ""}`}
                   >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ background: card.dot }}
-                      aria-hidden="true"
-                    />
-                    <span>{card.label}</span>
-                    <span
-                      className="tab-num text-xs font-bold px-1.5 py-0.5 rounded-full leading-none"
-                      style={{
-                        background: active
-                          ? "var(--spark-surface)"
-                          : "rgba(var(--spark-ink-rgb), 0.06)",
-                        color: active
-                          ? "var(--spark-selected-ink)"
-                          : "var(--spark-text)",
-                      }}
-                    >
-                      {card.count}
+                    {card.act && card.count > 0 ? (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ background: "var(--spark-orange)" }}
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span>
+                      {card.label} {card.count}
                     </span>
                   </button>
                 );
@@ -1645,7 +1622,7 @@ const ClientInbox: React.FC = () => {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setQuickFilter(pill.key)}
-                      className={`pill-btn inline-flex items-center gap-1.5 !py-1 !px-2.5 !text-xs ${active ? "on" : ""}`}
+                      className={`pill-btn inline-flex items-center gap-1.5 !text-xs ${active ? "on" : ""}`}
                     >
                       <span>{pill.label}</span>
                       <span
@@ -1720,10 +1697,7 @@ const ClientInbox: React.FC = () => {
               <div className="w-full lg:w-[400px] xl:w-[440px] lg:shrink-0 spark-card overflow-hidden flex flex-col">
                 <div
                   className="px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap"
-                  style={{
-                    borderBottom: "1px solid var(--spark-border)",
-                    background: "var(--spark-surface-2)",
-                  }}
+                  style={{ borderBottom: "1px solid var(--spark-border)" }}
                 >
                   <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs">
                     <input
@@ -1747,12 +1721,12 @@ const ClientInbox: React.FC = () => {
                   <div
                     role="group"
                     aria-label="Sort inbox queue"
-                    className="flex items-center gap-1 flex-wrap text-xs"
+                    className="pill-group flex-wrap gap-y-0"
                   >
                     {(
                       [
-                        ["urgency", "Urgency / SLA"],
-                        ["soonest", "Soonest Event"],
+                        ["urgency", "Most urgent"],
+                        ["soonest", "Soonest event"],
                         ["newest", "Newest"],
                       ] as ReadonlyArray<[InboxSortKey, string]>
                     ).map(([k, lbl]) => (
@@ -1760,16 +1734,8 @@ const ClientInbox: React.FC = () => {
                         key={k}
                         type="button"
                         onClick={() => setSortBy(k)}
-                        className="px-2 py-0.5 rounded-md cursor-pointer transition"
-                        style={{
-                          background:
-                            sortBy === k ? "var(--spark-selected-bg)" : "transparent",
-                          color:
-                            sortBy === k
-                              ? "var(--spark-selected-ink)"
-                              : "var(--spark-text-secondary)",
-                          fontWeight: sortBy === k ? 600 : 500,
-                        }}
+                        aria-pressed={sortBy === k}
+                        className={`pill-btn !text-xs ${sortBy === k ? "on" : ""}`}
                       >
                         {lbl}
                       </button>
@@ -1944,7 +1910,7 @@ const ClientInbox: React.FC = () => {
 
                                 <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                                   <span
-                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold"
                                     style={{
                                       background: meta.badgeBg,
                                       color: meta.tone,

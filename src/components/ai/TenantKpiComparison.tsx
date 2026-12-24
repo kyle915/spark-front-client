@@ -285,7 +285,7 @@ const TenantKpiComparison: React.FC<{
             aria-label="Comparison period"
             value={period}
             onChange={(e) => setPeriodLocal(e.target.value)}
-            className="display text-[12px] rounded-[8px] px-2.5 py-1.5 cursor-pointer"
+            className="display text-[12px] rounded-md px-2.5 py-1.5 cursor-pointer"
             style={{
               background: "rgba(var(--spark-ink-rgb),0.04)",
               border: "1px solid var(--spark-border)",

@@ -241,7 +241,7 @@ describe("ChartBlock & ChartCard sortable tables, share bars, Totals row, CSV & 
     );
   });
 
-  it("renders sortable headers, inline share bars, sticky Totals row, CSV & Copy rows in Table mode", () => {
+  it("renders sortable headers, shares as plain numbers, sticky Totals row, CSV & Copy rows in Table mode", () => {
     const html = renderToStaticMarkup(
       <ChartBlock
         title="Consumers sampled by store"
@@ -266,7 +266,6 @@ describe("ChartBlock & ChartCard sortable tables, share bars, Totals row, CSV & 
     expect(html).toContain("Expand");
     expect(html).toContain('aria-sort="descending"');
     expect(html).toContain('aria-sort="none"');
-    expect(html).toContain("rgba(var(--spark-ink-rgb), 0.14)");
     expect(html).toContain("60.0%");
     expect(html).toContain("20.0%");
     expect(html).toContain("<tfoot>");
@@ -648,7 +647,7 @@ describe("SparkPnl 6-stat strip, search, Incomplete/Est. filter, sort, cost-shar
     },
   ];
 
-  it("renders the flattened 6-stat hairline strip, cost-share bars, and bold TOTAL footer", () => {
+  it("renders the flattened 6-stat hairline strip, cost-share bars, and bold Total footer", () => {
     const html = renderToStaticMarkup(
       <EventPnlView rows={pnlRows} start="2026-11-01" end="2026-11-30" />,
     );
@@ -669,7 +668,7 @@ describe("SparkPnl 6-stat strip, search, Incomplete/Est. filter, sort, cost-shar
     expect(html).toContain("Incomplete / Est. only");
     expect(html).toContain("rgba(var(--spark-ink-rgb), 0.14)");
     expect(html).toContain("<tfoot>");
-    expect(html).toContain("TOTAL");
+    expect(html).toContain("Total");
     expect(html).toContain("3 events");
   });
 

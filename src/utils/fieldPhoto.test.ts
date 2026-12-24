@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFieldPhotoCategory, leadLastToEnd, pickFieldPhoto } from "./fieldPhoto";
+import { isFieldPhotoCategory, leadLastToEnd, pickFieldPhoto, pickFieldPhotoFile } from "./fieldPhoto";
 
 const img = (name: string, category: string | null) => ({
   url: `https://storage.googleapis.com/b/${name}.jpg`,
@@ -39,6 +39,13 @@ describe("pickFieldPhoto", () => {
     const blurry = { ...img("booth", "Table setup"), leadLast: true };
     expect(pickFieldPhoto([blurry, img("misc", null)])).toContain("misc.jpg");
     expect(pickFieldPhoto([blurry])).toContain("booth.jpg");
+  });
+  it("puts the demo's next photo in the place of one that did not load", () => {
+    const files = [img("action", "Sampling"), img("misc", null)];
+    const first = pickFieldPhotoFile(files)!;
+    expect(first.src).toContain("action.jpg");
+    expect(pickFieldPhotoFile(files, new Set([first.src]))?.src).toContain("misc.jpg");
+    expect(pickFieldPhotoFile([files[0]], new Set([first.src]))).toBeNull();
   });
   it("ignores PDFs", () => {
     const pdf = { url: "https://storage.googleapis.com/b/recap.pdf", fileType: { name: "pdf" }, fileRecapCategory: null };

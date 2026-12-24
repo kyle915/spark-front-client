@@ -2212,7 +2212,7 @@ export const AskAiModal: React.FC<{
                 dictating
                   ? {
                       background: "rgba(239, 90, 42, 0.14)",
-                      color: "var(--spark-orange)",
+                      color: "var(--spark-flag-ink)",
                       border: "1px solid rgba(239, 90, 42, 0.45)",
                     }
                   : {

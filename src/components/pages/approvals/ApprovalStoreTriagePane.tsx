@@ -312,8 +312,8 @@ const ResolvedStoreProfilePanel: React.FC<{
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="min-w-0">
             <h3
-              className="text-xs font-semibold uppercase tracking-wider m-0"
-              style={{ color: "var(--spark-text-meta)", letterSpacing: "0.08em" }}
+              className="text-xs font-semibold m-0"
+              style={{ color: "var(--spark-text-meta)" }}
             >
               Live store performance
             </h3>
@@ -429,7 +429,7 @@ const ResolvedStoreProfilePanel: React.FC<{
             {store.products.slice(0, 3).map((p) => (
               <span
                 key={p.label}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs tab-num"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs tab-num"
                 style={{
                   background: "rgba(var(--spark-ink-rgb), 0.04)",
                   border: RULE,
@@ -782,7 +782,7 @@ export const ApprovalStoreTriagePane: React.FC<{
             {item.products.map((prod) => (
               <span
                 key={prod}
-                className="px-2 py-0.5 rounded-full text-xs"
+                className="px-2 py-0.5 rounded-md text-xs"
                 style={{
                   background: "rgba(var(--spark-ink-rgb), 0.05)",
                   color: "var(--spark-text-secondary)",

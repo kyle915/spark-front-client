@@ -134,7 +134,7 @@ describe("check-in service worker: recap preview", () => {
   it("handles Background Sync by waking open /checkin clients and precaches manifest + Latin fonts", async () => {
     const src = readFileSync(resolve(__dirname, "../../../../public/checkin/sw.js"), "utf8");
     expect(src).toContain("/checkin/manifest.webmanifest");
-    expect(src).toContain("/fonts/V8mDoQDjQSkFtoMM3T6r8E7mPbF4C_k3HqU.woff2");
+    expect(src).toContain("/fonts/geist-latin-wght-normal.woff2");
 
     const posted: Array<{ url: string; msg: unknown }> = [];
     const handlers: Record<string, (ev: unknown) => void> = {};
@@ -183,12 +183,12 @@ describe("check-in service worker: recap preview", () => {
     ]);
   });
 
-  it("prunes stale shell caches on activate while retaining active v5, preview, and training caches", async () => {
+  it("prunes stale shell caches on activate while retaining active v6, preview, and training caches", async () => {
     const src = readFileSync(resolve(__dirname, "../../../../public/checkin/sw.js"), "utf8");
     const keys = [
       "spark-checkin-shell-v3",
-      "spark-checkin-shell-v4",
       "spark-checkin-shell-v5",
+      "spark-checkin-shell-v6",
       "spark-checkin-preview-v1",
       "spark-checkin-training-v1",
     ];
@@ -224,7 +224,7 @@ describe("check-in service worker: recap preview", () => {
     });
     await pending;
 
-    expect(deleted).toEqual(["spark-checkin-shell-v3", "spark-checkin-shell-v4"]);
+    expect(deleted).toEqual(["spark-checkin-shell-v3", "spark-checkin-shell-v5"]);
   });
 
   it("pre-caches Ideal Tasting Table Setup photo via SPARK_CHECKIN_PRECACHE_MEDIA and serves it offline", async () => {

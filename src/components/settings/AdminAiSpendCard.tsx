@@ -80,7 +80,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
         >
           <div
             className="mono text-xs"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
             Cache hit
           </div>
@@ -95,7 +95,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
         >
           <div
             className="mono text-xs"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
             Reasoning tokens per question
           </div>
@@ -110,7 +110,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
         >
           <div
             className="mono text-xs"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
             Thumbs down
           </div>
@@ -130,7 +130,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
         >
           <div
             className="mono text-xs"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
             Unsupported
           </div>
@@ -144,7 +144,7 @@ function ChatQualitySection({ chatQuality }: { chatQuality: AdminAiChatQuality }
         <div className="space-y-1.5 pt-1">
           <div
             className="mono text-xs"
-            style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           >
             Top thumbs-down topics
           </div>
@@ -251,7 +251,7 @@ function ReceiptRequeueSection() {
       </div>
 
       {error ? (
-        <p role="alert" className="m-0" style={{ color: "var(--spark-orange)" }}>
+        <p role="alert" className="m-0" style={{ color: "var(--spark-flag-ink)" }}>
           {error}
         </p>
       ) : null}
@@ -447,7 +447,7 @@ const AdminAiSpendCard: React.FC = () => {
           style={{
             background: "rgba(255,95,46,0.08)",
             border: "1px solid rgba(255,95,46,0.28)",
-            color: "var(--spark-orange)",
+            color: "var(--spark-flag-ink)",
           }}
         >
           {error}
@@ -460,7 +460,7 @@ const AdminAiSpendCard: React.FC = () => {
           style={{
             background: "rgba(255,95,46,0.08)",
             border: "1px solid rgba(255,95,46,0.28)",
-            color: "var(--spark-orange)",
+            color: "var(--spark-flag-ink)",
           }}
         >
           {pingError}
@@ -640,7 +640,6 @@ const AdminAiSpendCard: React.FC = () => {
               <div
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
                 }}
               >
@@ -660,7 +659,6 @@ const AdminAiSpendCard: React.FC = () => {
               <div
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
                 }}
               >
@@ -693,7 +691,6 @@ const AdminAiSpendCard: React.FC = () => {
               <div
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
                 }}
               >
@@ -719,7 +716,6 @@ const AdminAiSpendCard: React.FC = () => {
               <div
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
                 }}
               >
@@ -745,15 +741,11 @@ const AdminAiSpendCard: React.FC = () => {
               </span>
             </div>
             <div
-              className="h-1.5 rounded-full overflow-hidden"
-              style={{ background: "var(--spark-surface-2)" }}
+              className="spark-bar"
             >
               <div
-                className="h-full rounded-full transition-[width,background-color]"
-                style={{
-                  width: `${limits.pct}%`,
-                  background: limits.color,
-                }}
+                className="transition-[width,background-color]"
+                style={{ width: `${limits.pct}%`, background: limits.color }}
               />
             </div>
           </div>
@@ -772,7 +764,6 @@ const AdminAiSpendCard: React.FC = () => {
               <span
                 className="mono text-xs"
                 style={{
-                  letterSpacing: "0.12em",
                   color: "var(--spark-text-meta)",
                 }}
               >
@@ -816,7 +807,6 @@ const AdminAiSpendCard: React.FC = () => {
                       className="text-left mono"
                       style={{
                         fontSize: 12,
-                        letterSpacing: "0.12em",
                         color: "var(--spark-text-meta)",
                         background: "var(--spark-surface-2)",
                         borderBottom: "1px solid var(--spark-border)",

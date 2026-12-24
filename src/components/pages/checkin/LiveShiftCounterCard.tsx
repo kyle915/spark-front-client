@@ -39,10 +39,10 @@ const stepperBtnBase: CSSProperties = {
   height: 44,
   minWidth: 44,
   minHeight: 44,
-  borderRadius: 11,
-  border: "1px solid rgba(28, 25, 23, 0.16)",
-  background: "#faf7f1",
-  color: "#1c1917",
+  borderRadius: "var(--spark-radius-control)",
+  border: "1px solid rgba(23, 26, 28, 0.16)",
+  background: "#f2f4f4",
+  color: "#171a1c",
   fontSize: 20,
   fontWeight: 700,
   lineHeight: 1,
@@ -61,7 +61,7 @@ const countDisplayStyle: CSSProperties = {
   fontSize: 16,
   fontWeight: 700,
   fontVariantNumeric: "tabular-nums",
-  color: "#1c1917",
+  color: "#171a1c",
 };
 
 function formatQuoteTime(savedAt: number): string {
@@ -285,11 +285,9 @@ export default function LiveShiftCounterCard({
           >
             <span
               style={{
-                color: "#44403c",
+                color: "#434a4e",
                 fontSize: 12,
                 fontWeight: 700,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
               }}
             >
               Live shift tally
@@ -299,9 +297,9 @@ export default function LiveShiftCounterCard({
                 fontSize: 12,
                 fontWeight: 600,
                 padding: "2px 8px",
-                borderRadius: 999,
-                background: "rgba(28, 25, 23, 0.06)",
-                color: "#44403c",
+                borderRadius: "var(--spark-radius-control)",
+                background: "rgba(23, 26, 28, 0.06)",
+                color: "#434a4e",
               }}
             >
               Saved offline
@@ -313,15 +311,16 @@ export default function LiveShiftCounterCard({
                 aria-pressed={wakeLock.enabled}
                 onClick={wakeLock.toggle}
                 style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  padding: "2px 8px",
-                  borderRadius: 999,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  minHeight: 44,
+                  padding: "4px 12px",
+                  borderRadius: "var(--spark-radius-control)",
                   border: wakeLock.enabled
                     ? "1px solid #166534"
-                    : "1px solid rgba(28, 25, 23, 0.16)",
+                    : "1px solid rgba(23, 26, 28, 0.16)",
                   background: wakeLock.enabled ? "#dcfce7" : "#ffffff",
-                  color: wakeLock.enabled ? "#14532d" : "#44403c",
+                  color: wakeLock.enabled ? "#14532d" : "#434a4e",
                   cursor: "pointer",
                 }}
               >
@@ -338,7 +337,7 @@ export default function LiveShiftCounterCard({
                 margin: "4px 0 0",
                 fontSize: 13,
                 fontWeight: 600,
-                color: "#1c1917",
+                color: "#171a1c",
                 fontVariantNumeric: "tabular-nums",
               }}
               data-testid="live-counter-summary"
@@ -356,10 +355,10 @@ export default function LiveShiftCounterCard({
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
           style={{
-            border: "1px solid rgba(28, 25, 23, 0.14)",
-            background: "#faf7f1",
-            color: "#1c1917",
-            borderRadius: 10,
+            border: "1px solid rgba(23, 26, 28, 0.14)",
+            background: "#f2f4f4",
+            color: "#171a1c",
+            borderRadius: "var(--spark-radius-control)",
             padding: "8px 14px",
             minWidth: 44,
             minHeight: 44,
@@ -379,9 +378,9 @@ export default function LiveShiftCounterCard({
           <div
             style={{
               padding: "12px 14px",
-              borderRadius: 14,
-              border: "1px solid rgba(28, 25, 23, 0.1)",
-              background: "#faf7f1",
+              borderRadius: "var(--spark-radius-control)",
+              border: "1px solid rgba(23, 26, 28, 0.1)",
+              background: "#f2f4f4",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -390,10 +389,10 @@ export default function LiveShiftCounterCard({
             }}
           >
             <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#1c1917" }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "#171a1c" }}>
                 Total consumers sampled
               </div>
-              <div style={{ fontSize: 12, color: "#44403c", marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: "#434a4e", marginTop: 2 }}>
                 Distinct people who tasted today
               </div>
             </div>
@@ -428,10 +427,10 @@ export default function LiveShiftCounterCard({
                   fontSize: 17,
                   fontWeight: 700,
                   fontVariantNumeric: "tabular-nums",
-                  borderRadius: 10,
-                  border: "1px solid rgba(28, 25, 23, 0.16)",
+                  borderRadius: "var(--spark-radius-control)",
+                  border: "1px solid rgba(23, 26, 28, 0.16)",
                   background: "#fff",
-                  color: "#1c1917",
+                  color: "#171a1c",
                   padding: "0 6px",
                 }}
               />
@@ -463,13 +462,13 @@ export default function LiveShiftCounterCard({
                   marginBottom: 8,
                 }}
               >
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#1c1917" }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#171a1c" }}>
                   Active SKUs ({skus.length})
                 </span>
                 <span
                   style={{
                     fontSize: 12,
-                    color: "#44403c",
+                    color: "#434a4e",
                     fontVariantNumeric: "tabular-nums",
                   }}
                 >
@@ -512,18 +511,18 @@ export default function LiveShiftCounterCard({
                       data-testid={`live-sku-row-${sku.id}`}
                       style={{
                         padding: "10px 12px",
-                        borderRadius: 13,
+                        borderRadius: "var(--spark-radius-control)",
                         border: active
-                          ? "1px solid rgba(28, 25, 23, 0.24)"
-                          : "1px solid rgba(28, 25, 23, 0.09)",
-                        background: active ? "#fff" : "rgba(250, 247, 241, 0.55)",
+                          ? "1px solid rgba(23, 26, 28, 0.24)"
+                          : "1px solid rgba(23, 26, 28, 0.09)",
+                        background: active ? "#fff" : "#ffffff",
                       }}
                     >
                       <div
                         style={{
                           fontSize: 14,
                           fontWeight: 700,
-                          color: "#1c1917",
+                          color: "#171a1c",
                           lineHeight: 1.3,
                           marginBottom: 8,
                         }}
@@ -534,7 +533,7 @@ export default function LiveShiftCounterCard({
                             style={{
                               fontWeight: 500,
                               fontSize: 12,
-                              color: "#57534e",
+                              color: "#5b6469",
                               marginLeft: 6,
                             }}
                           >
@@ -559,17 +558,15 @@ export default function LiveShiftCounterCard({
                             justifyContent: "space-between",
                             gap: 10,
                             padding: "6px 10px",
-                            borderRadius: 10,
-                            background: "#faf7f1",
+                            borderRadius: "var(--spark-radius-control)",
+                            background: "#f2f4f4",
                           }}
                         >
                           <span
                             style={{
                               fontSize: 12,
                               fontWeight: 700,
-                              color: "#44403c",
-                              textTransform: "uppercase",
-                              letterSpacing: "0.04em",
+                              color: "#434a4e",
                             }}
                           >
                             Samples
@@ -629,17 +626,15 @@ export default function LiveShiftCounterCard({
                             justifyContent: "space-between",
                             gap: 10,
                             padding: "6px 10px",
-                            borderRadius: 10,
-                            background: "#faf7f1",
+                            borderRadius: "var(--spark-radius-control)",
+                            background: "#f2f4f4",
                           }}
                         >
                           <span
                             style={{
                               fontSize: 12,
                               fontWeight: 700,
-                              color: "#44403c",
-                              textTransform: "uppercase",
-                              letterSpacing: "0.04em",
+                              color: "#434a4e",
                             }}
                           >
                             Sold
@@ -699,7 +694,7 @@ export default function LiveShiftCounterCard({
           <div
             style={{
               paddingTop: 12,
-              borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+              borderTop: "1px solid rgba(23, 26, 28, 0.08)",
             }}
           >
             <label
@@ -708,7 +703,7 @@ export default function LiveShiftCounterCard({
                 display: "block",
                 fontSize: 13,
                 fontWeight: 700,
-                color: "#1c1917",
+                color: "#171a1c",
               }}
             >
               Consumer quote scratchpad
@@ -749,7 +744,7 @@ export default function LiveShiftCounterCard({
                     minHeight: 46,
                     padding: "0 12px",
                     fontSize: 13,
-                    background: dictating ? "#fef3c7" : "#faf7f1",
+                    background: dictating ? "#fef3c7" : "#f2f4f4",
                   }}
                 >
                   {dictating ? "Stop" : "Mic"}
@@ -763,10 +758,10 @@ export default function LiveShiftCounterCard({
                   flex: "0 0 auto",
                   minHeight: 46,
                   padding: "0 14px",
-                  borderRadius: 12,
+                  borderRadius: "var(--spark-radius-control)",
                   border: "none",
-                  background: quoteDraft.trim() ? accentBg : "rgba(28, 25, 23, 0.1)",
-                  color: quoteDraft.trim() ? accentInk : "#78716c",
+                  background: quoteDraft.trim() ? accentBg : "rgba(23, 26, 28, 0.1)",
+                  color: quoteDraft.trim() ? accentInk : "#5b6469",
                   fontSize: 14,
                   fontWeight: 700,
                   cursor: quoteDraft.trim() ? "pointer" : "default",
@@ -798,17 +793,17 @@ export default function LiveShiftCounterCard({
                         justifyContent: "space-between",
                         gap: 8,
                         padding: "8px 10px",
-                        borderRadius: 10,
-                        background: "#faf7f1",
-                        border: "1px solid rgba(28, 25, 23, 0.08)",
+                        borderRadius: "var(--spark-radius-control)",
+                        background: "#f2f4f4",
+                        border: "1px solid rgba(23, 26, 28, 0.08)",
                         fontSize: 13,
-                        color: "#1c1917",
+                        color: "#171a1c",
                       }}
                     >
                       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>
                         “{q.text}”
                         {stamped ? (
-                          <span style={{ color: "#78716c", fontSize: 12, marginLeft: 6 }}>
+                          <span style={{ color: "#5b6469", fontSize: 12, marginLeft: 6 }}>
                             {stamped}
                           </span>
                         ) : null}
@@ -820,14 +815,14 @@ export default function LiveShiftCounterCard({
                         style={{
                           border: "none",
                           background: "transparent",
-                          color: "#57534e",
+                          color: "#5b6469",
                           fontSize: 18,
                           fontWeight: 700,
                           width: 44,
                           height: 44,
                           minWidth: 44,
                           minHeight: 44,
-                          borderRadius: 8,
+                          borderRadius: "var(--spark-radius-control)",
                           cursor: "pointer",
                           flexShrink: 0,
                         }}

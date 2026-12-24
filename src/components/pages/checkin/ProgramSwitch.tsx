@@ -22,7 +22,7 @@ const linkBtn = {
   border: "none",
   padding: "10px 0",
   minHeight: 44,
-  color: "#1c1917",
+  color: "#171a1c",
   fontSize: 14,
   fontWeight: 700,
   textDecoration: "underline",
@@ -149,7 +149,7 @@ export default function ProgramSwitch({
     <div style={{ ...card, padding: "12px 18px" }} data-testid="program-switch">
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 10px" }}>
         <div style={{ fontSize: 14 }}>
-          <span style={{ color: "#44403c" }}>Program: </span>
+          <span style={{ color: "#434a4e" }}>Program: </span>
           <strong>{label_}</strong>
         </div>
         {state?.allowed === false ? null : !open ? (

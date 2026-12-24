@@ -57,16 +57,14 @@ const Inner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.18em",
             color: "var(--spark-text-meta)",
           }}
         >
-          PACE · LAST 7 DAYS
+          Pace · Last 7 days
         </p>
         <p
           className="mono text-xs"
           style={{
-            letterSpacing: "0.14em",
             color: "var(--spark-text-meta)",
           }}
           title={summary.periodLabel}
@@ -102,7 +100,7 @@ const Inner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
         >
           {summary.topStores.length > 0 && (
             <RankedList
-              title="TOP STORES"
+              title="Top stores"
               rows={summary.topStores.map((r) => ({
                 label: r.label,
                 value: r.primaryMetric,
@@ -113,7 +111,7 @@ const Inner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
           )}
           {summary.topBas.length > 0 && (
             <RankedList
-              title="TOP BAS"
+              title="Top BAs"
               rows={summary.topBas.map((r) => ({
                 label: r.label,
                 value: r.primaryMetric,
@@ -146,11 +144,10 @@ const StatTile: React.FC<{
     <p
       className="mono text-xs"
       style={{
-        letterSpacing: "0.14em",
         color: "var(--spark-text-meta)",
       }}
     >
-      {label.toUpperCase()}
+      {label}
     </p>
     <p
       className="tab-num font-bold mt-1"
@@ -182,7 +179,6 @@ const RankedList: React.FC<{
     <p
       className="mono text-xs mb-1.5"
       style={{
-        letterSpacing: "0.18em",
         color: "var(--spark-text-meta)",
       }}
     >
@@ -204,7 +200,6 @@ const RankedList: React.FC<{
           <p
             className="mono text-xs shrink-0"
             style={{
-              letterSpacing: "0.12em",
               color: "var(--spark-text-secondary)",
             }}
           >

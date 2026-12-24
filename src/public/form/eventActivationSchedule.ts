@@ -198,10 +198,10 @@ export function buildQuickDatePresets(baseDate = new Date()): QuickDatePreset[] 
     });
 
   return [
-    { label: "TODAY", iso: fmt(today) },
-    { label: "TOMORROW", iso: fmt(addDays(1)) },
-    { label: `FRI · ${fmtChip(nextDow(5))}`, iso: fmt(nextDow(5)) },
-    { label: `SAT · ${fmtChip(nextDow(6))}`, iso: fmt(nextDow(6)) },
+    { label: "Today", iso: fmt(today) },
+    { label: "Tomorrow", iso: fmt(addDays(1)) },
+    { label: `Fri · ${fmtChip(nextDow(5))}`, iso: fmt(nextDow(5)) },
+    { label: `Sat · ${fmtChip(nextDow(6))}`, iso: fmt(nextDow(6)) },
     { label: `+7D · ${fmtChip(addDays(7))}`, iso: fmt(addDays(7)) },
     { label: `+14D · ${fmtChip(addDays(14))}`, iso: fmt(addDays(14)) },
   ];

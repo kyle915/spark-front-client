@@ -49,32 +49,32 @@ export const RescueClaimCardView: React.FC<{
     <PublicPaperAppearanceGuard>
       <main
         className="min-h-[100dvh] flex items-start justify-center px-4 py-8 sm:py-12"
-        style={{ background: "#faf7f1", color: "#14160f", colorScheme: "light" }}
+        style={{ background: "#ffffff", color: "#171a1c", colorScheme: "light" }}
       >
         <div
           data-testid="public-rescue-claim-card"
           className="w-full max-w-md rounded-2xl overflow-hidden shadow-sm"
-          style={{ background: "#ffffff", border: "1px solid #e2e4d8" }}
+          style={{ background: "#ffffff", border: "1px solid #e1e5e6" }}
         >
           <div
             className="px-5 py-4 space-y-1"
             style={{
-              borderBottom: "1px solid #e2e4d8",
-              background: "#f5f6f0",
+              borderBottom: "1px solid #e1e5e6",
+              background: "#f2f4f4",
             }}
           >
+            <h1 className="text-xl font-bold leading-snug m-0">
+              {info.venue || "Activation Shift"}
+            </h1>
             <p
-              className="text-xs font-semibold uppercase tracking-[0.14em] m-0 inline-flex items-center gap-1.5"
+              className="text-xs font-semibold m-0 inline-flex items-center gap-1.5 mt-1"
               style={{ color: "#c2410c" }}
             >
               <Zap size={13} strokeWidth={1.75} aria-hidden="true" />
               {info.brandName || "Spark"} · Backup Shift Rescue
             </p>
-            <h1 className="text-xl font-bold leading-snug m-0">
-              {info.venue || "Activation Shift"}
-            </h1>
             {info.baName ? (
-              <p className="text-xs m-0" style={{ color: "#57534e" }}>
+              <p className="text-xs m-0" style={{ color: "#5b6469" }}>
                 Hi {info.baName} — 1-tap backup coverage link
               </p>
             ) : null}
@@ -83,23 +83,23 @@ export const RescueClaimCardView: React.FC<{
           <div className="p-5 space-y-4">
             <div
               className="rounded-xl p-3.5 space-y-2 text-sm"
-              style={{ background: "#fafaf7", border: "1px solid #e7e5e4" }}
+              style={{ background: "#f8f9f9", border: "1px solid #e1e5e6" }}
             >
               {info.shiftDate ? (
                 <div className="flex items-center gap-2">
-                  <Calendar size={15} strokeWidth={1.75} className="shrink-0" style={{ color: "#57534e" }} aria-hidden="true" />
+                  <Calendar size={15} strokeWidth={1.75} className="shrink-0" style={{ color: "#5b6469" }} aria-hidden="true" />
                   <span className="font-semibold">{info.shiftDate}</span>
                 </div>
               ) : null}
               {timeWindow ? (
                 <div className="flex items-center gap-2">
-                  <Clock size={15} strokeWidth={1.75} className="shrink-0" style={{ color: "#57534e" }} aria-hidden="true" />
+                  <Clock size={15} strokeWidth={1.75} className="shrink-0" style={{ color: "#5b6469" }} aria-hidden="true" />
                   <span>{timeWindow}</span>
                 </div>
               ) : null}
               {info.address ? (
                 <div className="flex items-start gap-2">
-                  <MapPin size={15} strokeWidth={1.75} className="shrink-0 mt-0.5" style={{ color: "#57534e" }} aria-hidden="true" />
+                  <MapPin size={15} strokeWidth={1.75} className="shrink-0 mt-0.5" style={{ color: "#5b6469" }} aria-hidden="true" />
                   <span>{info.address}</span>
                 </div>
               ) : null}
@@ -151,9 +151,9 @@ export const RescueClaimCardView: React.FC<{
               <div
                 className="rounded-xl p-4 space-y-2"
                 style={{
-                  background: "#f5f5f4",
-                  border: "1px solid #d6d3d1",
-                  color: "#44403c",
+                  background: "#f2f4f4",
+                  border: "1px solid #d5d9da",
+                  color: "#434a4e",
                 }}
               >
                 <div className="flex items-center gap-2 font-bold text-sm">
@@ -173,11 +173,11 @@ export const RescueClaimCardView: React.FC<{
                   disabled={claiming}
                   onClick={onClaim}
                   className="w-full min-h-[48px] py-3.5 px-5 rounded-xl text-base font-bold cursor-pointer transition disabled:opacity-50"
-                  style={{ background: "#14160f", color: "#ffffff" }}
+                  style={{ background: "#171a1c", color: "#ffffff" }}
                 >
                   {claiming ? "Booking your shift…" : "Claim This Shift"}
                 </button>
-                <p className="text-xs text-center m-0" style={{ color: "#57534e" }}>
+                <p className="text-xs text-center m-0" style={{ color: "#5b6469" }}>
                   First ambassador to tap claims the shift immediately. You&apos;ll get your check-in link right away.
                 </p>
               </div>
@@ -277,18 +277,18 @@ export default function PublicRescueClaim() {
       <PublicPaperAppearanceGuard>
         <main
           className="min-h-[100dvh] flex items-start justify-center px-4 py-8 sm:py-12"
-          style={{ background: "#faf7f1", color: "#14160f", colorScheme: "light" }}
+          style={{ background: "#ffffff", color: "#171a1c", colorScheme: "light" }}
           aria-busy="true"
           aria-label="Loading backup shift details"
           data-testid="public-rescue-claim-skeleton"
         >
           <div
             className="w-full max-w-md rounded-2xl overflow-hidden"
-            style={{ background: "#ffffff", border: "1px solid #e2e4d8" }}
+            style={{ background: "#ffffff", border: "1px solid #e1e5e6" }}
           >
             <div
               className="px-5 py-4 space-y-2"
-              style={{ borderBottom: "1px solid #e2e4d8", background: "#f5f6f0" }}
+              style={{ borderBottom: "1px solid #e1e5e6", background: "#f2f4f4" }}
             >
               <div className="skeleton-block rounded" style={{ height: 11, width: 160 }} />
               <div className="skeleton-block rounded-md" style={{ height: 24, width: "74%" }} />
@@ -297,7 +297,7 @@ export default function PublicRescueClaim() {
             <div className="p-5 space-y-4">
               <div
                 className="rounded-xl p-3.5 space-y-2.5"
-                style={{ background: "#fafaf7", border: "1px solid #e7e5e4" }}
+                style={{ background: "#f8f9f9", border: "1px solid #e1e5e6" }}
               >
                 <div className="skeleton-block rounded" style={{ height: 16, width: "48%" }} />
                 <div className="skeleton-block rounded" style={{ height: 15, width: "56%" }} />

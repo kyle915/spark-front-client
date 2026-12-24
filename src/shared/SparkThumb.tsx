@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PHOTO_UNAVAILABLE, PhotoUnavailable } from "./PhotoUnavailable";
 
 /**
  * A grid thumbnail that never sits there as a blank gray box.
@@ -8,8 +9,8 @@ import { useEffect, useRef, useState } from "react";
  * - If the thumbnail fails (resize endpoint, expired private-media token,
  *   a HEIC rewrite with no JPEG twin), it retries the next source in
  *   `sources` — usually the full-resolution original.
- * - When every source fails, it says so in words ("Photo unavailable")
- *   rather than leaving an empty tile.
+ * - When every source fails, it says so ("Photo unavailable", or a small sign
+ *   where there is no room for words) rather than leaving an empty tile.
  *
  * Fills its parent: give the parent the size / aspect ratio.
  */
@@ -20,6 +21,8 @@ export type SparkThumbProps = {
   className?: string;
   /** Text shown when no source loads. */
   unavailableLabel?: string;
+  /** Called when no source loads, for a caller that has another photo to try. */
+  onUnavailable?: () => void;
 };
 
 const nextThumbSource = (
@@ -36,7 +39,8 @@ export function SparkThumb({
   sources,
   alt,
   className = "",
-  unavailableLabel = "Photo unavailable",
+  unavailableLabel = PHOTO_UNAVAILABLE,
+  onUnavailable,
 }: SparkThumbProps) {
   const [failed, setFailed] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -63,19 +67,7 @@ export function SparkThumb({
   }, [src]);
 
   if (!src) {
-    return (
-      <div
-        className="w-full h-full flex items-center justify-center text-xs"
-        style={{
-          background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
-          color: "var(--spark-text-meta)",
-        }}
-        role="img"
-        aria-label={alt}
-      >
-        {unavailableLabel}
-      </div>
-    );
+    return <PhotoUnavailable alt={alt} label={unavailableLabel} className="w-full h-full" />;
   }
 
   const opacityClass = instant
@@ -110,6 +102,7 @@ export function SparkThumb({
         decoding="async"
         onLoad={() => setLoaded(true)}
         onError={() => {
+          if (!nextThumbSource(sources, failed + 1)) onUnavailable?.();
           setInstant(false);
           setLoaded(false);
           setFailed((n) => n + 1);

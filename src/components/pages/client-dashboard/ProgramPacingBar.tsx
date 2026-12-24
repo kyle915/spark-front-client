@@ -343,7 +343,7 @@ export const ProgramPacingBar: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span
-            className="text-xs font-semibold uppercase tracking-[0.06em]"
+            className="text-xs font-semibold"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {periodLabel}
@@ -377,7 +377,7 @@ export const ProgramPacingBar: React.FC<{
           {metrics.hit85Milestone ? (
             <Link
               to="/requests/create"
-              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium no-underline transition hover:opacity-90"
+              className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium no-underline transition hover:opacity-90"
               style={{
                 background: "var(--spark-surface-2)",
                 border: "1px solid var(--spark-border)",
@@ -408,7 +408,7 @@ export const ProgramPacingBar: React.FC<{
           {metrics.effectiveRemaining > 0 ? (
             <Link
               to={buildBookRemainingUrl(metrics.effectiveRemaining)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold no-underline transition hover:opacity-90 active:scale-[0.98]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold no-underline transition hover:opacity-90 active:scale-[0.98]"
               style={{
                 background: "var(--spark-lime)",
                 color: "var(--spark-on-accent)",
@@ -419,7 +419,7 @@ export const ProgramPacingBar: React.FC<{
             </Link>
           ) : (
             <span
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold"
               style={{
                 background: "var(--spark-ok-bg)",
                 border: "1px solid var(--spark-ok-border)",
@@ -520,16 +520,14 @@ export const ProgramPacingBar: React.FC<{
         aria-valuemin={0}
         aria-valuemax={metrics.target}
         aria-valuenow={Math.min(metrics.target, metrics.committed)}
-        className="relative h-2.5 w-full rounded-full overflow-hidden"
-        style={{ background: "rgba(var(--spark-ink-rgb), 0.09)" }}
+        className="spark-bar relative"
       >
         {metrics.scheduledBarPct > 0 ? (
           <div
             className="absolute inset-0 origin-left"
             style={{
               transform: `scaleX(${Math.max(0, Math.min(1, (metrics.completedBarPct + metrics.scheduledBarPct) / 100))})`,
-              backgroundImage:
-                "repeating-linear-gradient(135deg, rgba(var(--spark-ink-rgb), 0.44) 0 5px, rgba(var(--spark-ink-rgb), 0.16) 5px 10px)",
+              background: "rgba(var(--spark-ink-rgb), 0.35)",
               transition: "transform 280ms cubic-bezier(0.16, 1, 0.3, 1)",
             }}
           />
@@ -539,7 +537,6 @@ export const ProgramPacingBar: React.FC<{
             className="absolute inset-0 origin-left"
             style={{
               transform: `scaleX(${Math.max(0, Math.min(1, metrics.completedBarPct / 100))})`,
-              background: "var(--spark-lime)",
               transition: "transform 280ms cubic-bezier(0.16, 1, 0.3, 1)",
             }}
           />

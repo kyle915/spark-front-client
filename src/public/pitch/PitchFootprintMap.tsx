@@ -11,7 +11,7 @@ import {
 export const PitchFootprintMap: React.FC<{
   states: readonly PitchFootprintState[];
   accentHex?: string;
-}> = ({ states, accentHex = "#2B4C08" }) => {
+}> = ({ states, accentHex = "#17683e" }) => {
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
 
   const { byCode, maxVal } = useMemo(() => {
@@ -39,7 +39,7 @@ export const PitchFootprintMap: React.FC<{
         {FOOTPRINT_SHAPES.map((shape) => {
           const row = byCode.get(shape.code);
           const ratio = row ? (row.visits || row.stores || 1) / maxVal : 0;
-          const fill = row ? blendFootprintColor(ratio, accentHex) : "#EEF0E8";
+          const fill = row ? blendFootprintColor(ratio, accentHex) : "#f2f4f4";
           const isHovered = hoveredCode === shape.code;
           const stateName = STATE_BY_CODE[shape.code]?.name ?? shape.code;
           const label = row
@@ -50,14 +50,14 @@ export const PitchFootprintMap: React.FC<{
               key={shape.code}
               d={shape.d}
               fill={fill}
-              stroke={isHovered ? "#14160F" : "#FFFFFF"}
+              stroke={isHovered ? "#171a1c" : "#FFFFFF"}
               strokeWidth={isHovered ? 2 : 1.2}
               tabIndex={row ? 0 : undefined}
               role={row ? "button" : undefined}
               aria-label={label}
               className={
                 row
-                  ? "focus-visible:outline-none focus-visible:stroke-[#14160F] focus-visible:stroke-[2.5]"
+                  ? "focus-visible:outline-none focus-visible:stroke-[#171a1c] focus-visible:stroke-[2.5]"
                   : undefined
               }
               style={{
@@ -99,7 +99,7 @@ export const PitchFootprintMap: React.FC<{
           const row = byCode.get(shape.code);
           if (!row) return null;
           const ratio = (row.visits || row.stores || 1) / maxVal;
-          const textFill = ratio > 0.55 ? "#FFFFFF" : "#14160F";
+          const textFill = ratio > 0.55 ? "#FFFFFF" : "#171a1c";
           return (
             <g key={`lbl-${shape.code}`} style={{ pointerEvents: "none" }}>
               <text
@@ -133,14 +133,14 @@ export const PitchFootprintMap: React.FC<{
           className="absolute bottom-2 left-2 rounded-lg px-3 py-2 text-xs shadow-sm pointer-events-none"
           style={{
             background: "rgba(255,255,255,0.96)",
-            border: "1px solid #dcddd5",
-            color: "#14160f",
+            border: "1px solid #d5d9da",
+            color: "#171a1c",
           }}
         >
           <p className="font-semibold">
             {STATE_BY_CODE[hovered.state]?.name ?? hovered.state}
           </p>
-          <p className="tab-num" style={{ color: "#5c6154" }}>
+          <p className="tab-num" style={{ color: "#5b6469" }}>
             {hovered.stores} {hovered.stores === 1 ? "door" : "doors"} ·{" "}
             {hovered.visits} {hovered.visits === 1 ? "visit" : "visits"} ·{" "}
             {hovered.samples.toLocaleString()} samples ·{" "}

@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FusedKpiHeaderBand } from "./FusedKpiHeaderBand";
 import { computeMonthlyConversionSeries } from "./fusedKpiTabs";
 import {
@@ -45,7 +45,6 @@ import {
   colorWithAlpha,
   computeChartDistributionStats,
   lineSeries,
-  verticalAreaGradient,
 } from "@/lib/sparkChart";
 import ChartBlock from "./ChartBlock";
 import { ChannelComparisonStrip } from "./ProgramPerformanceStage";
@@ -211,28 +210,9 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
   });
 });
 
-describe("2. Vertical area gradients, rich HTML hover cards & dashed provisional weeks", () => {
-  it("creates a 12% to 0% vertical linear gradient on canvas and falls back cleanly before layout", () => {
-    expect(colorWithAlpha("#14160f", 0.12)).toBe("rgba(20, 22, 15, 0.12)");
-    const gradFn = verticalAreaGradient("#14160f", 0.12);
-
-    // Pre-layout fallback (no chartArea yet)
-    expect(gradFn({})).toBe("rgba(20, 22, 15, 0.12)");
-
-    // Canvas linear gradient creation
-    const addColorStop = vi.fn();
-    const createLinearGradient = vi.fn(() => ({ addColorStop }));
-    const result = gradFn({
-      chart: {
-        ctx: { createLinearGradient } as unknown as CanvasRenderingContext2D,
-        chartArea: { top: 20, bottom: 220 },
-      },
-    });
-
-    expect(createLinearGradient).toHaveBeenCalledWith(0, 20, 0, 220);
-    expect(addColorStop).toHaveBeenNthCalledWith(1, 0, "rgba(20, 22, 15, 0.12)");
-    expect(addColorStop).toHaveBeenNthCalledWith(2, 1, "rgba(20, 22, 15, 0)");
-    expect(result).toEqual({ addColorStop });
+describe("2. Flat area tints, rich HTML hover cards & dashed provisional weeks", () => {
+  it("turns a colour into a see-through tint", () => {
+    expect(colorWithAlpha("#171a1c", 0.12)).toBe("rgba(23, 26, 28, 0.12)");
   });
 
   it("styles provisional current-week segments dashed and includes This week in trend window", () => {
@@ -250,7 +230,9 @@ describe("2. Vertical area gradients, rich HTML hover cards & dashed provisional
       area: true,
       provisionalFromIndex: 2,
     });
-    expect(typeof series.backgroundColor).toBe("function");
+    // One flat tint under the line: no gradient, so nothing to work out per draw
+    expect(typeof series.backgroundColor).toBe("string");
+    expect(series.backgroundColor).not.toContain("gradient");
     const borderDash = (
       series.segment as {
         borderDash?: (ctx: { p1DataIndex: number }) => number[] | undefined;
@@ -538,7 +520,7 @@ describe("5. Rate cell tint ramp, volume micro-bars, Total/Avg footer & shared-r
     expect(effFooter.avgUnitsPerHour).toBe(6.7);
   });
 
-  it("renders shared-row SkuComparisonMatrix, rate tints with Values & colors toggle, micro-bars, and sticky Total/Avg footers", () => {
+  it("renders shared-row SkuComparisonMatrix, rate tints with their Shade by value switch, micro-bars, and sticky Total/Avg footers", () => {
     const winners = computeDeckWinners(sampleSkus);
     const matrixHtml = renderToStaticMarkup(
       <SkuComparisonMatrix items={sampleSkus} winners={winners} showRateColors />,
@@ -546,9 +528,9 @@ describe("5. Rate cell tint ramp, volume micro-bars, Total/Avg footer & shared-r
     expect(matrixHtml).toContain('data-sku-comparison-matrix="true"');
     expect(matrixHtml).toContain("Mango Chainsaw 12oz");
     expect(matrixHtml).toContain("Severed Lime 12oz");
-    expect(matrixHtml).toContain("Units / Demo");
+    expect(matrixHtml).toContain("Units / demo");
     expect(matrixHtml).toContain("Conversion %");
-    expect(matrixHtml).toContain("First-Time Buyer %");
+    expect(matrixHtml).toContain("First-time buyer %");
     expect(matrixHtml).toContain("Leader");
     expect(matrixHtml).toContain("rgba(var(--spark-ok-rgb),");
 
@@ -567,7 +549,7 @@ describe("5. Rate cell tint ramp, volume micro-bars, Total/Avg footer & shared-r
         onToggleSku={() => {}}
       />,
     );
-    expect(tableOnHtml).toContain("Values &amp; colors");
+    expect(tableOnHtml).toMatch(/aria-pressed="true"[^>]*>\s*Shade by value/);
     expect(tableOnHtml).toContain("rgba(var(--spark-ok-rgb), 0.24)");
     expect(tableOnHtml).toContain("<tfoot>");
     expect(tableOnHtml).toContain("Total / Avg");
@@ -589,7 +571,7 @@ describe("5. Rate cell tint ramp, volume micro-bars, Total/Avg footer & shared-r
         onToggleSku={() => {}}
       />,
     );
-    expect(tableOffHtml).toContain("Values only");
+    expect(tableOffHtml).toMatch(/aria-pressed="false"[^>]*>\s*Shade by value/);
     expect(tableOffHtml).not.toContain("rgba(var(--spark-ok-rgb), 0.24)");
 
     const effHtml = renderToStaticMarkup(
@@ -602,10 +584,11 @@ describe("5. Rate cell tint ramp, volume micro-bars, Total/Avg footer & shared-r
           { label: "Sprouts", recaps: 2, sampled: 80, sold: 20, conversionSold: 0, conversionBase: 0, conversionPct: null, hours: 4, samplesPerHour: 20, unitsPerHour: 5 },
         ]}
         showVelocityMetrics
+        initialShowRateColors
         totalLabel="These 2 stores"
       />,
     );
-    expect(effHtml).toContain("Values &amp; colors");
+    expect(effHtml).toContain("Shade by value");
     expect(effHtml).toContain("rgba(var(--spark-ok-rgb),");
     expect(effHtml).toContain("<tfoot>");
     // Only the store with people counted for conversion is in the total's rate.

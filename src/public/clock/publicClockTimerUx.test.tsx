@@ -106,14 +106,14 @@ describe("PublicClock focal shift timer, GPS verified chip & safe check-out", ()
     expect(html).toContain('data-testid="public-clock-elapsed-timer"');
     expect(html).toContain("01:23:45");
     expect(html).toContain("font-variant-numeric:tabular-nums");
-    expect(html).toContain("Space Grotesk");
+    expect(html).toContain("var(--font-display");
     expect(html).toContain('data-testid="public-clock-status-pill"');
-    expect(html).toContain("CHECKED IN");
+    expect(html).toContain("Checked in");
     expect(html).toContain("Dana, you&#x27;re checked in");
     expect(html).toContain("Since");
     expect(html).toContain("Where");
     expect(html).toContain("Market");
-    expect(html).toContain("border-top:1px solid rgba(28, 25, 23, 0.08)");
+    expect(html).toContain("border-top:1px solid rgba(23, 26, 28, 0.08)");
     expect(html).toContain('data-testid="public-clock-gps-verified"');
     expect(html).toContain("GPS verified");
   });
@@ -199,7 +199,7 @@ describe("SparkCheckin live elapsed shift timer hero lockup", () => {
     expect(heroHtml).toContain("02:05:09");
     expect(heroHtml).toContain("clamp(40px, 11vw, 52px)");
     expect(heroHtml).toContain('data-testid="checkin-hero-status-pill"');
-    expect(heroHtml).toContain("CHECKED IN");
+    expect(heroHtml).toContain("Checked in");
 
     const checkinSrc = readRepo("src/components/pages/checkin/SparkCheckin.tsx");
     expect(checkinSrc).toContain("<ShiftElapsedBadge");

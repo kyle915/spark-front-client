@@ -193,7 +193,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
                 Reorder &amp; promo leads
               </h2>
               <span
-                className="px-2 py-0.5 rounded-full text-xs font-semibold tab-num"
+                className="px-2 py-0.5 rounded-md text-xs font-semibold tab-num"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -254,7 +254,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
               <div className="flex items-start gap-3 min-w-0 flex-1">
                 {row.photoUrl ? (
                   <div
-                    className="w-12 h-12 rounded-[8px] overflow-hidden shrink-0"
+                    className="w-12 h-12 rounded-md overflow-hidden shrink-0"
                     style={{
                       background: "var(--spark-surface-2)",
                       boxShadow:

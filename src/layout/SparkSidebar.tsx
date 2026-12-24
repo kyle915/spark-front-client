@@ -686,7 +686,7 @@ const RailMoreFlyout: React.FC<{
                 className="spark-dark-surface spark-rail-flyout spark-scale spark-scroll-thin fixed left-[78px] z-[85] w-[252px] max-h-[min(72vh,460px)] overflow-y-auto rounded-xl p-1.5"
                 style={{
                   top: panelTop,
-                  background: "var(--spark-obsidian-elev, #131519)",
+                  background: "var(--spark-obsidian-elev, #1c2022)",
                   border: "1px solid rgba(255, 255, 255, 0.08)",
                   fontFamily: "var(--spark-font-sans, var(--font-body))",
                   boxShadow:
@@ -722,7 +722,7 @@ const RailMoreFlyout: React.FC<{
                           const label =
                             isClient && item.clientLabel ? item.clientLabel : item.label;
                           const rowClass =
-                            "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[8px] text-[13px] transition-colors cursor-pointer text-left no-underline";
+                            "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] transition-colors cursor-pointer text-left no-underline";
                           const rowStyle: React.CSSProperties = {
                             background: active
                               ? "rgba(255, 255, 255, 0.1)"
@@ -948,7 +948,7 @@ const NavRow: React.FC<{
         {item.hint ? (
           <span
             className="block truncate text-xs font-normal leading-tight mt-0.5"
-            style={{ color: "rgba(242, 243, 238, 0.5)" }}
+            style={{ color: "rgba(242, 243, 238, 0.72)" }}
           >
             {item.hint}
           </span>
@@ -1417,14 +1417,14 @@ export const SparkSidebar: React.FC = () => {
 
   const tenantFallback = (
     <div
-      className="spark-tenant-single flex items-center gap-2 px-3 py-2 rounded-[8px]"
+      className="spark-tenant-single flex items-center gap-2 px-3 py-2 rounded-md"
       style={{
         background: "rgba(var(--spark-ink-rgb),0.025)",
         border: "1px solid var(--spark-border)",
       }}
     >
       <span
-        className="w-5 h-5 rounded-[6px] text-xs leading-none font-semibold flex items-center justify-center shrink-0"
+        className="w-5 h-5 rounded-md text-xs leading-none font-semibold flex items-center justify-center shrink-0"
         style={{
           background: "rgba(var(--spark-accent-rgb),0.12)",
           color: "var(--spark-lime)",
@@ -1533,7 +1533,7 @@ export const SparkSidebar: React.FC = () => {
           open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         ].join(" ")}
         style={{
-          background: "var(--spark-obsidian-elev, #131519)",
+          background: "var(--spark-obsidian-elev, #1c2022)",
           borderRight: "1px solid rgba(255, 255, 255, 0.1)",
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
         }}
@@ -1589,7 +1589,7 @@ export const SparkSidebar: React.FC = () => {
                 )
               }
               onBlur={() => hideTip()}
-              className="spark-sidebar-brand-toggle spark-focus-ring hidden md:inline-flex relative items-center justify-center w-[38px] h-[38px] rounded-[10px] cursor-pointer"
+              className="spark-sidebar-brand-toggle spark-focus-ring hidden md:inline-flex relative items-center justify-center w-[38px] h-[38px] rounded-md cursor-pointer"
               style={{ background: "transparent", border: "none", padding: 0 }}
               aria-label="Expand sidebar ([)"
             >
@@ -1689,7 +1689,7 @@ export const SparkSidebar: React.FC = () => {
               setOpen(false);
               openNotifications(true);
             }}
-            className="spark-focus-ring w-full flex items-center gap-2.5 min-h-[var(--spark-hit,44px)] px-2.5 rounded-[8px] text-sm text-left cursor-pointer hover:bg-white/[0.07]"
+            className="spark-focus-ring w-full flex items-center gap-2.5 min-h-[var(--spark-hit,44px)] px-2.5 rounded-md text-sm text-left cursor-pointer hover:bg-white/[0.07]"
             style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
           >
             <Bell size={16} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
@@ -1762,7 +1762,7 @@ export const SparkSidebar: React.FC = () => {
               }
               onBlur={() => hideTip()}
               aria-label="Show full navigation"
-              className="hidden md:inline-flex spark-focus-ring items-center justify-center w-[34px] h-[34px] rounded-[9px] transition-colors hover:bg-white/10 active:scale-95 cursor-pointer"
+              className="hidden md:inline-flex spark-focus-ring items-center justify-center w-[34px] h-[34px] rounded-md transition-colors hover:bg-white/10 active:scale-95 cursor-pointer"
               style={{
                 background: "transparent",
                 border: "none",
@@ -1808,7 +1808,7 @@ export const SparkSidebar: React.FC = () => {
             onBlur={() => {
               if (collapsed) hideTip();
             }}
-            className={`md:hidden spark-focus-ring flex items-center gap-3 rounded-[10px] text-left transition-colors hover:bg-white/[0.07] cursor-pointer ${
+            className={`md:hidden spark-focus-ring flex items-center gap-3 rounded-md text-left transition-colors hover:bg-white/[0.07] cursor-pointer ${
               collapsed
                 ? "p-1 -m-1 flex-1 min-w-0"
                 : "flex-1 min-w-0 p-1.5 -m-1.5"
@@ -1845,7 +1845,7 @@ export const SparkSidebar: React.FC = () => {
                   style={{
                     left: accountMenuPos.left,
                     bottom: accountMenuPos.bottom,
-                    background: "var(--spark-obsidian-elev, #131519)",
+                    background: "var(--spark-obsidian-elev, #1c2022)",
                     color: "#f2f3ee",
                     border: "1px solid rgba(255, 255, 255, 0.1)",
                     fontFamily: "var(--spark-font-sans, var(--font-body))",
@@ -1887,7 +1887,7 @@ export const SparkSidebar: React.FC = () => {
                           setRole(isClient ? "admin" : "client");
                           navigate(isClient ? "/" : "/client-dashboard");
                         }}
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
                         style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
                       >
                         <ArrowLeftRight size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
@@ -1906,7 +1906,7 @@ export const SparkSidebar: React.FC = () => {
                           }),
                         );
                       }}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
                       style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
@@ -1915,7 +1915,7 @@ export const SparkSidebar: React.FC = () => {
                       </span>
                       {sidebarUnseenNews ? (
                         <span
-                          className="text-xs font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                          className="text-xs font-semibold px-1.5 py-0.5 rounded-md shrink-0"
                           style={{
                             background: "var(--spark-orange, #d9480f)",
                             color: "var(--spark-badge-alert-ink, #ffffff)",
@@ -1937,7 +1937,7 @@ export const SparkSidebar: React.FC = () => {
                           }),
                         );
                       }}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
                       style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
                     >
                       <Keyboard size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
@@ -1951,7 +1951,7 @@ export const SparkSidebar: React.FC = () => {
                         setOpen(false);
                         navigate("/email-preferences");
                       }}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
                       style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
                     >
                       <Mail size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
@@ -1963,7 +1963,7 @@ export const SparkSidebar: React.FC = () => {
                       onClick={() => {
                         setAppearance(appearance === "light" ? "dark" : "light");
                       }}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
                       style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
                     >
                       <span className="flex items-center gap-2.5">
@@ -1998,7 +1998,7 @@ export const SparkSidebar: React.FC = () => {
                         setOpen(false);
                         navigate("/help");
                       }}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
                       style={{ background: "transparent", border: "none", color: "#f2f3ee" }}
                     >
                       <HelpCircle size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
@@ -2016,7 +2016,7 @@ export const SparkSidebar: React.FC = () => {
                         setAccountOpen(false);
                         setOpen(false);
                       }}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-white/[0.08] cursor-pointer"
                       style={{ textDecoration: "none", color: "#f2f3ee" }}
                     >
                       <MessageSquare size={14} strokeWidth={1.85} className="shrink-0 opacity-75" aria-hidden="true" />
@@ -2036,7 +2036,7 @@ export const SparkSidebar: React.FC = () => {
                       logout();
                       navigate("/login");
                     }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] text-[13px] text-left transition-colors hover:bg-white/[0.08] text-[#f2f3ee] hover:text-[#ff7a7a] cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-white/[0.08] text-[#f2f3ee] hover:text-[#ff7a7a] cursor-pointer"
                     style={{ background: "transparent", border: "none" }}
                   >
                     <LogOut size={14} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />

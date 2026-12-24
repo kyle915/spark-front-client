@@ -44,27 +44,27 @@ export const ClientWelcomeBanner: React.FC<{
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p
-            className="text-xs font-medium m-0"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            {brandName ? `Welcome to ${brandName}` : "Workspace getting started"}
-          </p>
           <h2
-            className="display text-lg font-semibold mt-0.5"
+            className="display text-lg font-semibold"
             style={{ letterSpacing: "-0.02em" }}
           >
             {greetingName
               ? `Glad you're here, ${greetingName}`
               : "Your field program at a glance"}
           </h2>
+          <p
+            className="text-xs font-medium m-0 mt-1"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {brandName ? `Welcome to ${brandName}` : "Workspace getting started"}
+          </p>
         </div>
         <button
           type="button"
           onClick={dismiss}
           aria-label="Dismiss welcome guide"
           title="Dismiss"
-          className="rounded-[8px] p-1.5 transition spark-row-hover"
+          className="rounded-md p-1.5 transition spark-row-hover"
           style={{ color: "var(--spark-text-meta)" }}
         >
           <X size={16} strokeWidth={1.75} />
@@ -74,7 +74,7 @@ export const ClientWelcomeBanner: React.FC<{
       <div className="grid sm:grid-cols-3 gap-2.5">
         <Link
           to="/requests/create"
-          className="rounded-[8px] p-3 transition hov flex items-start gap-2.5"
+          className="rounded-md p-3 transition hov flex items-start gap-2.5"
           style={{
             background: "var(--spark-bg)",
             border: "1px solid var(--spark-border)",
@@ -101,7 +101,7 @@ export const ClientWelcomeBanner: React.FC<{
 
         <Link
           to="/account-map"
-          className="rounded-[8px] p-3 transition hov flex items-start gap-2.5"
+          className="rounded-md p-3 transition hov flex items-start gap-2.5"
           style={{
             background: "var(--spark-bg)",
             border: "1px solid var(--spark-border)",
@@ -113,7 +113,7 @@ export const ClientWelcomeBanner: React.FC<{
             size={16}
             strokeWidth={1.75}
             className="shrink-0 mt-0.5"
-            style={{ color: "var(--spark-sky)" }}
+            style={{ color: "var(--spark-text-meta)" }}
           />
           <div className="min-w-0">
             <p className="text-sm font-semibold">Account Map &amp; Recaps</p>
@@ -128,7 +128,7 @@ export const ClientWelcomeBanner: React.FC<{
 
         <Link
           to="/email-preferences"
-          className="rounded-[8px] p-3 transition hov flex items-start gap-2.5"
+          className="rounded-md p-3 transition hov flex items-start gap-2.5"
           style={{
             background: "var(--spark-bg)",
             border: "1px solid var(--spark-border)",

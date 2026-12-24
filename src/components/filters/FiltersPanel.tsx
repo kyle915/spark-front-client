@@ -92,7 +92,7 @@ export default function FiltersPanel({ onApplyFilters }: FiltersPanelProps) {
   const dateRange = watch("dateRange");
 
   /* =========================
-     DISTRIBUTOR LOGIC
+     Distributor logic
   ========================== */
 
   const [distributorOptions, setDistributorOptions] = useState<FilterOption[]>(
@@ -184,7 +184,7 @@ export default function FiltersPanel({ onApplyFilters }: FiltersPanelProps) {
   }, [loadRmm, rmmSearch]);
 
   /* =========================
-     APPLY FILTERS
+     Apply filters
   ========================== */
   const handleApply = handleSubmit((values) => {
     const normalized: DashboardFilters = {

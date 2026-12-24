@@ -116,7 +116,7 @@ const ImportsBody: React.FC<{
   return (
     <div className="space-y-5 w-full">
       <SparkPageHeader
-        eyebrow={`Repeatable Field Ingestion · ${ws.tenantName}`}
+        eyebrow={ws.tenantName}
         title="Provider CSV Imports & Canonical Visit Alignment"
         support="Zero-write preview, saved agency column templates, idempotent re-uploads, and store/SKU alias matching."
       />

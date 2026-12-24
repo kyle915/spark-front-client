@@ -690,7 +690,7 @@ const PhotoPicker: React.FC<{
         >
           {[0, 1, 2, 3].map((idx) => (
             <div key={idx} className="space-y-1.5">
-              <div className="skeleton-block w-full aspect-[4/3] rounded-[8px]" />
+              <div className="skeleton-block w-full aspect-[4/3] rounded-md" />
               <div className="skeleton-block h-3 w-3/4 rounded" />
             </div>
           ))}

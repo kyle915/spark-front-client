@@ -5,13 +5,19 @@ import { ReportsBestPhotosQuery } from "@/api/queries/ReportsBestPhotosQuery";
 import type { ReportsBestPhotosQuery as ReportsBestPhotosQueryType } from "@api/queries/__generated__/ReportsBestPhotosQuery.graphql";
 import { TenantPhotoGalleryQuery } from "@/api/queries/TenantPhotoGalleryQuery";
 import type { TenantPhotoGalleryQuery as TenantPhotoGalleryQueryType } from "@api/queries/__generated__/TenantPhotoGalleryQuery.graphql";
-import { bestPhotoCaption, onePhotoPerStop, type FieldPhotoView } from "./fieldPhotos";
+import {
+  onePhotoPerStop,
+  photoCount,
+  reportPhoto,
+  type FieldPhotoView,
+  type ReportPhoto,
+} from "./fieldPhotos";
 import { conversionFigure } from "./conversionTile";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
-import { thumbUrl } from "@/utils/thumb";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { EmptySection } from "@/shared/EmptySection";
+import { NO_PHOTOS_LINE } from "@/shared/emptyLine";
 import SparkInfoTip from "@/shared/SparkInfoTip";
 import { SOLID_STICKY_BAR } from "@/components/dashboard/solidStickyBar";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -43,6 +49,8 @@ import {
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { openFoldAt, useFoldNumber, useFoldsOnPhone } from "@/shared/foldOnPhone";
+import { SectionFinding } from "./SectionFinding";
+import { weekFinding } from "./sectionFindings";
 import { PhoneFold } from "@/shared/PhoneFold";
 import { chainLabel } from "@/shared/chainNames";
 import { PrintNote } from "@/shared/PrintNote";
@@ -123,7 +131,10 @@ import type { WeeklyOverlayMetric } from "@/components/charts/ConsumerCharts";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { pickTopStoresForWave, storeKeysByLabel } from "@/components/charts/rebookTopStores";
 import { ChannelComparisonStrip } from "@/components/charts/ProgramPerformanceStage";
-import type { TenantChannelSplitData } from "@/components/charts/programPerformanceHelpers";
+import {
+  formatFriendlyDateRange,
+  type TenantChannelSplitData,
+} from "@/components/charts/programPerformanceHelpers";
 import { buildTrackerUrlParams } from "@/requests/masterTrackerFilters";
 
 const ReportsRebookTopStores: React.FC<{
@@ -157,6 +168,9 @@ const ReportsRebookTopStores: React.FC<{
   );
 };
 import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
+import { weekCoverage } from "@/components/charts/weekCoverage";
+import { weekLabel } from "@/components/charts/weeklyStageSeries";
+import { PART_WEEK_KEY } from "@/components/charts/weeklyPlotBars";
 import { mergeSameLabel, rankRows, sharePercent } from "@/lib/chartRows";
 import { foldToOther } from "@/lib/sparkChart";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -194,6 +208,7 @@ import {
   computePriorDateWindow,
   type ReportChartMetric,
 } from "./programReportHelpers";
+import { DashChapter } from "./DashChapter";
 import { DeferredReportBand } from "./DeferredReportBand";
 import { CanEdit } from "@/shared/ViewOnly";
 import { useViewOnly } from "@/hooks/useViewOnly";
@@ -233,9 +248,7 @@ const SavedViewsDigestBar = lazy(() =>
   })),
 );
 const VoiceIntelligencePanel = lazy(() => import("./VoiceIntelligencePanel"));
-const CampaignPhotoHighlights = lazy(
-  () => import("@/reports/CampaignPhotoHighlights"),
-);
+const ReportPhotoGrid = lazy(() => import("./ReportPhotoGrid"));
 const OnShelfSummary = lazy(() => import("@/components/charts/OnShelfSummary"));
 const MonthHighlight = lazy(() => import("@/components/explain/MonthHighlight"));
 const ProgramBriefCard = lazy(() => import("./ProgramBriefCard"));
@@ -317,7 +330,7 @@ const RankedBars: React.FC<{
   <Suspense
     fallback={
       <div
-        className="h-full w-full min-h-[160px] spark-skeleton-bar rounded-[12px]"
+        className="h-full w-full min-h-[160px] spark-skeleton-bar rounded-md"
         aria-hidden="true"
       />
     }
@@ -352,6 +365,8 @@ const useReportsRequestsRollup = () => {
 const EventsPerWeekChart: React.FC<{
   labels: string[];
   values: number[];
+  partWeeks: boolean[];
+  current: number;
   hoveredIndex: number | null;
   selectedIndex?: number | null;
   onHoverIndex: (idx: number | null) => void;
@@ -360,6 +375,8 @@ const EventsPerWeekChart: React.FC<{
 }> = ({
   labels,
   values,
+  partWeeks,
+  current,
   hoveredIndex,
   selectedIndex = null,
   onHoverIndex,
@@ -373,7 +390,7 @@ const EventsPerWeekChart: React.FC<{
     <Suspense
       fallback={
         <div
-          className="h-full w-full min-h-[200px] spark-skeleton-bar rounded-[12px]"
+          className="h-full w-full min-h-[200px] spark-skeleton-bar rounded-md"
           aria-hidden="true"
         />
       }
@@ -381,6 +398,8 @@ const EventsPerWeekChart: React.FC<{
       <LazyEventsPerWeekBar
         labels={labels}
         values={values}
+        partWeeks={partWeeks}
+        current={current}
         hoveredIndex={hoveredIndex}
         selectedIndex={selectedIndex}
         onHoverIndex={onHoverIndex}
@@ -430,7 +449,7 @@ const RequestsPerWeekCard: React.FC = () => {
 
   useEffect(() => () => canvasCleanupRef.current?.(), []);
 
-  const { keys, labels, values } = useMemo(() => {
+  const { keys, labels, values, partWeeks, current } = useMemo(() => {
     const buckets = weekBuckets(range);
     const idxByKey = new Map(buckets.map((b, i) => [b.key, i]));
 
@@ -441,10 +460,13 @@ const RequestsPerWeekCard: React.FC = () => {
       const idx = idxByKey.get(key);
       if (idx !== undefined) buckets[idx].count += dayRow.count;
     }
+    const [from, to] = [ymdLocal(range.start), ymdLocal(range.end)];
     return {
       keys: buckets.map((b) => b.key),
       labels: buckets.map((b) => b.label),
       values: buckets.map((b) => b.count),
+      partWeeks: buckets.map((b) => weekCoverage(b.key, from, to).partial),
+      current: buckets.findIndex((b) => weekLabel(b.key) === "This week"),
     };
   }, [rollup.byDay, range]);
 
@@ -538,10 +560,25 @@ const RequestsPerWeekCard: React.FC = () => {
       }
       onPlotMouseLeave={resetHover}
       fit={!hasRequests}
+      finding={weekFinding(labels, values)}
+      foot={
+        values.some((v, i) => v > 0 && partWeeks[i]) ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="inline-block w-3 h-3 rounded-[2px] shrink-0"
+              style={PART_WEEK_KEY}
+            />
+            Striped bars cover part of a week.
+          </>
+        ) : null
+      }
     >
       <EventsPerWeekChart
         labels={labels}
         values={values}
+        partWeeks={partWeeks}
+        current={current}
         hoveredIndex={hoveredIndex}
         selectedIndex={selectedIndex}
         onHoverIndex={setHoveredIndexSafe}
@@ -552,9 +589,9 @@ const RequestsPerWeekCard: React.FC = () => {
   );
 };
 
-const ActivationMixChart: React.FC = () => {
+const useActivationMix = () => {
   const rollup = useReportsRequestsRollup();
-  const mix = useMemo(() => {
+  return useMemo(() => {
     const rows = rollup.byRequestType
       .filter((r) => r.count > 0)
       .map((r) => ({
@@ -563,6 +600,16 @@ const ActivationMixChart: React.FC = () => {
       }));
     return rankRows(mergeSameLabel(foldToOther(rows, 7)));
   }, [rollup.byRequestType]);
+};
+
+const activationMixLine = (mix: ReadonlyArray<{ label: string; value: number }>): string | null => {
+  if (mix.length < 2) return null;
+  const total = mix.reduce((sum, r) => sum + r.value, 0);
+  return `${mix[0].label} is ${sharePercent(mix[0].value, total)}% of ${total.toLocaleString()} requests.`;
+};
+
+const ActivationMixChart: React.FC = () => {
+  const mix = useActivationMix();
   const total = mix.reduce((sum, r) => sum + r.value, 0);
   useFoldNumber(
     mix.length > 0 ? `${sharePercent(mix[0].value, total)}% ${mix[0].label}` : null,
@@ -584,40 +631,40 @@ const ActivationMixChart: React.FC = () => {
     );
   }
   return (
-    <div className="flex h-full flex-col gap-2">
-      <div className="relative min-h-0 flex-1">
-        <RankedBars label="Requests" rows={mix} />
-      </div>
-      <p className="text-xs text-spark-meta">
-        {mix[0].label} is {sharePercent(mix[0].value, total)}% of{" "}
-        {total.toLocaleString()} requests.
-      </p>
+    <div className="relative h-full">
+      <RankedBars label="Requests" rows={mix} />
     </div>
   );
 };
 
-const PhotosCard: React.FC<{ tabs?: React.ReactNode; children: React.ReactNode }> = ({
-  tabs,
-  children,
-}) => (
+const PhotosCard: React.FC<{
+  tabs?: React.ReactNode;
+  /** Said beside the title when there are no tabs to say it. */
+  count: number;
+  children: React.ReactNode;
+}> = ({ tabs, count, children }) => (
   <div className="spark-card p-5 sm:p-6 spark-print-keep" id="report-photos">
     <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
       <h2 className="spark-section-title">Photos</h2>
-      {tabs}
+      {tabs ?? <span className="text-xs tab-num text-spark-meta">{photoCount(count)}</span>}
     </div>
     {children}
   </div>
 );
 
-const AllFieldPhotos: React.FC<{
+type AllPhotosArgs = {
   tenantId: string;
   startDate: string;
   endDate: string;
   territory: { states?: string[]; chains?: string[] };
-  extra: ReadonlyArray<{ url: string; caption: string }>;
-  tabs?: React.ReactNode;
-}> = ({ tenantId, startDate, endDate, territory, extra, tabs }) => {
-  const data = useLazyLoadQuery<TenantPhotoGalleryQueryType>(
+};
+
+/** The same question as the dashboard's row of recent photos, so one answer serves both. */
+const useAllPhotos = (
+  { tenantId, startDate, endDate, territory }: AllPhotosArgs,
+  fetchPolicy: "store-or-network" | "store-only",
+) =>
+  useLazyLoadQuery<TenantPhotoGalleryQueryType>(
     TenantPhotoGalleryQuery,
     {
       tenantId,
@@ -628,30 +675,41 @@ const AllFieldPhotos: React.FC<{
       offset: 0,
       ...territory,
     },
-    { fetchPolicy: "store-or-network" },
+    { fetchPolicy },
   );
-  const photos = useMemo(
-    () =>
-      leadLastToEnd(data.tenantPhotoGallery.photos.slice(0, 24)).map((p) => ({
-        url: thumbUrl(p.url, 800) || p.url,
-        caption: bestPhotoCaption(p),
-      })),
-    [data],
-  );
-  const dedupedExtra = extra.filter((frame) => !photos.some((photo) => photo.url === frame.url));
-  const allPhotos = [...photos, ...dedupedExtra];
-  if (allPhotos.length === 0) {
+
+const AllFieldPhotos: React.FC<
+  AllPhotosArgs & {
+    /** Picked photos, for the ones older than the newest that `photos` holds. */
+    extra: ReadonlyArray<ReportPhoto>;
+    tabs?: React.ReactNode;
+  }
+> = ({ extra, tabs, ...args }) => {
+  const { photos: rows, total } = useAllPhotos(args, "store-or-network").tenantPhotoGallery;
+  const photos = useMemo(() => {
+    const newest = leadLastToEnd(rows).map(reportPhoto);
+    if (total <= newest.length) return newest;
+    const seen = new Set(newest.map((photo) => photo.id));
+    return [...newest, ...extra.filter((photo) => !seen.has(photo.id))];
+  }, [rows, total, extra]);
+  if (photos.length === 0) {
     return (
       <EmptySection title="Photos" id="report-photos">
-        No photos from approved recaps in these dates.
+        {NO_PHOTOS_LINE}
       </EmptySection>
     );
   }
   return (
-    <PhotosCard tabs={tabs}>
-      <CampaignPhotoHighlights photos={allPhotos} />
+    <PhotosCard tabs={tabs} count={total}>
+      <ReportPhotoGrid photos={photos} total={total} />
     </PhotosCard>
   );
+};
+
+/** How many photos there are in all, once something on the page has read it. Never asks for it. */
+const useKnownPhotoTotal = (args: AllPhotosArgs): number | undefined => {
+  const data = useAllPhotos(args, "store-only");
+  return (data as Partial<typeof data> | null)?.tenantPhotoGallery?.total;
 };
 
 const FieldPhotos: React.FC<{
@@ -690,20 +748,17 @@ const FieldPhotos: React.FC<{
     { fetchPolicy: "store-or-network" },
   );
   const picked = useMemo(() => {
-    const frames = (best?.tenantPhotoGallery?.photos ?? []).map((p) => ({
-      url: thumbUrl(p.url, 800) || p.url,
-      store: p.store,
-      state: p.state,
-      eventDate: p.eventDate,
-      caption: p.caption,
-    }));
-    const split = onePhotoPerStop(frames);
-    const toView = (p: (typeof frames)[number]) => ({
-      url: p.url,
-      caption: bestPhotoCaption(p),
-    });
-    return { best: split.best.map(toView), rest: split.rest.map(toView) };
+    const split = onePhotoPerStop(best?.tenantPhotoGallery?.photos ?? []);
+    return { best: split.best.map(reportPhoto), rest: split.rest.map(reportPhoto) };
   }, [best]);
+  const allPicked = useMemo(() => [...picked.best, ...picked.rest], [picked]);
+  const allArgs = {
+    tenantId: String(tenantId ?? ""),
+    startDate: startStr,
+    endDate: endStr,
+    territory: territoryArgs,
+  };
+  const total = useKnownPhotoTotal(allArgs);
   if (!tenantId) return null;
   const hasBest = picked.best.length > 0;
   const tabs = hasBest ? (
@@ -714,28 +769,21 @@ const FieldPhotos: React.FC<{
       value={view}
       onChange={setView}
       options={[
-        { key: "best", label: "Best photos" },
-        { key: "all", label: "All photos" },
+        { key: "best", label: "Best photos", count: picked.best.length },
+        { key: "all", label: "All photos", count: total },
       ]}
     />
   ) : null;
   if (hasBest && view !== "all") {
     return (
-      <PhotosCard tabs={tabs}>
-        <CampaignPhotoHighlights photos={picked.best} />
+      <PhotosCard tabs={tabs} count={picked.best.length}>
+        <ReportPhotoGrid photos={picked.best} />
       </PhotosCard>
     );
   }
   return (
     <Suspense fallback={<ReportPhotoGridSkeleton />}>
-      <AllFieldPhotos
-        tenantId={tenantId}
-        startDate={startStr}
-        endDate={endStr}
-        territory={territoryArgs}
-        extra={picked.rest}
-        tabs={tabs}
-      />
+      <AllFieldPhotos {...allArgs} extra={allPicked} tabs={tabs} />
     </Suspense>
   );
 };
@@ -749,31 +797,30 @@ const ReportChartsGridSkeleton: React.FC = () => (
     <div className="lg:col-span-2 spark-card p-5 sm:p-6 space-y-3">
       <div className="skeleton-block h-4 w-36" />
       <div className="skeleton-block h-3 w-48" />
-      <div className="skeleton-block h-[220px] sm:h-[240px] w-full rounded-[12px]" />
+      <div className="skeleton-block h-[220px] sm:h-[240px] w-full rounded-md" />
     </div>
     <div className="spark-card p-5 sm:p-6 space-y-3">
       <div className="skeleton-block h-4 w-32" />
       <div className="skeleton-block h-3 w-44" />
-      <div className="skeleton-block h-[220px] sm:h-[240px] w-full rounded-[12px]" />
+      <div className="skeleton-block h-[220px] sm:h-[240px] w-full rounded-md" />
     </div>
   </div>
 );
 
 const ReportPhotoGridSkeleton: React.FC = () => (
   <div
-    className="spark-card p-5 sm:p-6 space-y-4"
+    className="spark-card p-5 sm:p-6"
     aria-busy="true"
     aria-label="Loading field photos"
   >
-    <div className="skeleton-block h-7 w-44 rounded-full" />
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-      {[0, 1, 2, 3].map((i) => (
-        <div
-          key={i}
-          className="skeleton-block aspect-[4/3] w-full rounded-[10px]"
-        />
+    <div className="skeleton-block mb-4 h-7 w-44" />
+    <ul className="spark-photo-grid">
+      {Array.from({ length: 12 }, (_, i) => (
+        <li key={i}>
+          <span className="spark-photo-frame skeleton-block" />
+        </li>
       ))}
-    </div>
+    </ul>
   </div>
 );
 
@@ -787,8 +834,8 @@ const ProgramReportLayoutSkeleton: React.FC = () => (
     <div className="flex items-center justify-between gap-2.5 flex-wrap py-2">
       <div className="skeleton-block h-8 w-72 rounded-full" />
       <div className="flex items-center gap-2">
-        <div className="skeleton-block h-8 w-32 rounded-[8px]" />
-        <div className="skeleton-block h-8 w-28 rounded-[8px]" />
+        <div className="skeleton-block h-8 w-32 rounded-md" />
+        <div className="skeleton-block h-8 w-28 rounded-md" />
       </div>
     </div>
     <section className="spark-card p-5 sm:p-6 space-y-5">
@@ -796,7 +843,7 @@ const ProgramReportLayoutSkeleton: React.FC = () => (
         <div className="skeleton-block h-5 w-52 rounded" />
         <div className="skeleton-block h-3 w-40 rounded" />
       </div>
-      <div className="rounded-[10px] p-4 sm:p-5 bg-spark-surface-2 border border-spark-hairline">
+      <div className="rounded-md p-4 sm:p-5 bg-spark-surface-2 border border-spark-hairline">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div className="space-y-2">
             <div className="skeleton-block h-3 w-28 rounded" />
@@ -821,7 +868,7 @@ const ProgramReportLayoutSkeleton: React.FC = () => (
       </div>
       <div className="pt-5 border-t border-spark-hairline space-y-3">
         <div className="skeleton-block h-7 w-80 max-w-full rounded-full" />
-        <div className="skeleton-block h-[248px] w-full rounded-[12px]" />
+        <div className="skeleton-block h-[248px] w-full rounded-md" />
       </div>
     </section>
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -830,7 +877,7 @@ const ProgramReportLayoutSkeleton: React.FC = () => (
           <div className="skeleton-block h-7 w-48 rounded-full" />
           <div className="space-y-2.5">
             {[0, 1, 2, 3, 4].map((row) => (
-              <div key={row} className="skeleton-block h-8 w-full rounded-[8px]" />
+              <div key={row} className="skeleton-block h-8 w-full rounded-md" />
             ))}
           </div>
         </div>
@@ -916,10 +963,14 @@ const ChartCard: React.FC<{
   onPlotMouseLeave?: () => void;
   /** As tall as what is in it, for a card that holds a figure or a line and no chart. */
   fit?: boolean;
+  finding?: string | null;
+  /** What the reader needs to read the bars. */
+  foot?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ title, subtitle, headline, onPlotMouseLeave, fit, children }) => (
+}> = ({ title, subtitle, headline, onPlotMouseLeave, fit, finding, foot, children }) => (
   <div className="spark-card p-5 sm:p-6 spark-print-keep">
     <h2 className="spark-section-title" data-fold-title>{title}</h2>
+    <SectionFinding text={finding} />
     <p className="spark-section-note mb-3">{subtitle}</p>
     {headline ? <div className="mb-3">{headline}</div> : null}
     <div
@@ -934,11 +985,15 @@ const ChartCard: React.FC<{
         {children}
       </Suspense>
     </div>
+    {foot ? (
+      <p className="mt-2 mb-0 flex items-center gap-2 text-xs text-spark-secondary">{foot}</p>
+    ) : null}
   </div>
 );
 
 const RequestChartsRow: React.FC = () => {
   const rollup = useReportsRequestsRollup();
+  const mix = useActivationMix();
   if (rollup.totalCount <= 0) return null;
   const types = rollup.byRequestType.filter((r) => r.count > 0).length;
   return (
@@ -947,7 +1002,12 @@ const RequestChartsRow: React.FC = () => {
         <RequestsPerWeekCard />
       </PhoneFold>
       <PhoneFold title="Activation mix" note="Requests by activation type" eager>
-        <ChartCard title="Activation mix" subtitle="The same requests, by type." fit={types < 2}>
+        <ChartCard
+          title="Activation mix"
+          subtitle="The same requests, by type."
+          fit={types < 2}
+          finding={activationMixLine(mix)}
+        >
           <ActivationMixChart />
         </ChartCard>
       </PhoneFold>
@@ -995,14 +1055,14 @@ const SummaryItem: React.FC<{
     className={`min-w-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 ${className}`.trim()}
     style={style}
   >
-    <dt className="col-start-1 row-start-1 text-xs font-medium leading-none text-spark-secondary truncate min-h-[20px] flex items-center">
+    <dt className="col-start-1 row-start-1 text-xs font-medium leading-tight text-spark-secondary min-h-[20px] flex items-center">
       {label}
     </dt>
     <dd
       className={
         tier === "headline"
-          ? "col-span-2 row-start-2 display tab-num m-0 mt-1.5 text-2xl sm:text-3xl font-semibold truncate leading-none text-spark-text tracking-[-0.03em]"
-          : "col-span-2 row-start-2 display tab-num m-0 mt-1.5 text-xl sm:text-2xl font-semibold truncate leading-none text-spark-text tracking-[-0.03em]"
+          ? "col-span-2 row-start-2 display tab-num m-0 mt-2 text-4xl sm:text-[44px] font-semibold truncate leading-none text-spark-text tracking-[-0.035em]"
+          : "col-span-2 row-start-2 display tab-num m-0 mt-1.5 text-2xl sm:text-3xl font-semibold truncate leading-none text-spark-text tracking-[-0.03em]"
       }
     >
       {figure}
@@ -1655,6 +1715,7 @@ interface ProgramReportBodyInnerProps {
   embedded: boolean;
   pagePrinting: boolean;
   pageLoadAll: boolean;
+  allPhotosAsked: number;
   initialUrlPatch: ReturnType<typeof parseReportsUrlParams>;
   rangeKey: RangeKey;
   setRangeKey: (next: RangeKey) => void;
@@ -1689,6 +1750,7 @@ export function ProgramReportBody({
   fixedWindow,
   printing = false,
   loadAll = false,
+  allPhotosAsked = 0,
 }: {
   /** Renders the sections alone, under a page that has its own headline and dates. */
   embedded?: boolean;
@@ -1700,6 +1762,8 @@ export function ProgramReportBody({
   printing?: boolean;
   /** Load the sections further down now, before they are reached. */
   loadAll?: boolean;
+  /** Goes up each time the page above wants every photo shown. */
+  allPhotosAsked?: number;
 } = {}) {
   const { tenantId } = useAuthStore();
   const [searchParams] = useSearchParams();
@@ -1900,6 +1964,7 @@ export function ProgramReportBody({
       embedded={embedded}
       pagePrinting={printing}
       pageLoadAll={loadAll}
+      allPhotosAsked={allPhotosAsked}
       initialUrlPatch={initialUrlPatch}
       rangeKey={rangeKey}
       setRangeKey={setRangeKey}
@@ -1956,6 +2021,7 @@ function ProgramReportBodyInner({
   embedded,
   pagePrinting,
   pageLoadAll,
+  allPhotosAsked,
   initialUrlPatch,
   rangeKey,
   setRangeKey,
@@ -1989,6 +2055,11 @@ function ProgramReportBodyInner({
   const [photosView, setPhotosView] = useState<ReportPhotosMode>(
     initialUrlPatch.photos ?? "best",
   );
+  const [answeredAllPhotos, setAnsweredAllPhotos] = useState(0);
+  if (allPhotosAsked !== answeredAllPhotos) {
+    setAnsweredAllPhotos(allPhotosAsked);
+    setPhotosView("all");
+  }
   const [forceMountBands, setForceMountBands] = useState(false);
   const bandResetKey = `${startYmd}|${endYmd}|${crossChain}|${crossState}`;
   const foldsOnPhone = useFoldsOnPhone();
@@ -2353,7 +2424,7 @@ function ProgramReportBodyInner({
   const rangeWithDates =
     rangeKey === "custom" && !customIncomplete && !embedded
       ? range.label
-      : `${range.label} (${startYmd} → ${endYmd})`;
+      : `${range.label}, ${formatFriendlyDateRange(startYmd, endYmd)}`;
   const brandTitle =
     tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || "Program";
 
@@ -2510,7 +2581,7 @@ function ProgramReportBodyInner({
               if (norm) setSharedPeriod(norm);
               startTransition(() => setRangeKey(key));
             }}
-            className="px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer transition border-0"
+            className="px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer transition border-0"
             style={
               active
                 ? {
@@ -2557,7 +2628,7 @@ function ProgramReportBodyInner({
           role="menu"
           aria-label="More report actions"
           aria-hidden={!exportMenuOpen}
-          className={`${exportMenuOpen ? "block" : "hidden"} absolute max-sm:left-0 sm:right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40 bg-spark-surface border border-spark-border`}
+          className={`${exportMenuOpen ? "block" : "hidden"} absolute max-sm:left-0 sm:right-0 mt-1.5 w-60 rounded-md p-1.5 z-40 bg-spark-surface border border-spark-border`}
           style={{
             boxShadow: "var(--spark-elev-2)",
           }}
@@ -2765,7 +2836,11 @@ function ProgramReportBodyInner({
   return (
       <ReportsRangeContext.Provider value={range}>
         <TerritoryScopeOverrideProvider value={reportScopeOverride}>
-        <div ref={reportRootRef} className="space-y-6 w-full spark-fade-in spark-scale [&_[id^=report-]]:scroll-mt-24">
+        {/* On its own the report is set like the dashboard, which holds it otherwise. */}
+        <div
+          ref={reportRootRef}
+          className={`${embedded ? "space-y-6 w-full" : "spark-dash"} spark-fade-in spark-scale [&_[id^=report-]]:scroll-mt-24`}
+        >
           <PrintNote text={ownPrint.printNote} />
           {/* Print-only executive masthead */}
           <header
@@ -2773,12 +2848,12 @@ function ProgramReportBodyInner({
             style={{ borderBottom: "1px solid #d1d5db" }}
           >
             <div>
-              <p className="text-xs font-medium" style={{ color: "#6b7280" }}>
-                Program performance report · {rangeWithDates}
-              </p>
-              <h1 className="display text-2xl font-semibold mt-0.5">
+              <h1 className="display text-2xl font-semibold">
                 {brandTitle}
               </h1>
+              <p className="text-xs font-medium mt-1" style={{ color: "#6b7280" }}>
+                Program performance report · {rangeWithDates}
+              </p>
               <p className="text-xs mt-0.5" style={{ color: "#6b7280" }}>
                 Compiled from approved recaps on Spark by Ignite Productions
               </p>
@@ -2808,7 +2883,7 @@ function ProgramReportBodyInner({
             ) : null}
 
             <div className="flex items-center justify-between gap-2.5 flex-wrap">
-              <ReportSectionNav first={{ id: "report-kpis", label: "Results" }} />
+              <ReportSectionNav first={{ id: "report-kpis", label: "Results" }} className="is-quiet" />
 
               {/* Right: Compact filter popovers (Date range, Saved views, Section jump) */}
               <div className="flex items-center gap-2 flex-wrap">
@@ -2822,7 +2897,7 @@ function ProgramReportBodyInner({
                     aria-haspopup="dialog"
                     aria-expanded={rangePopoverOpen}
                     aria-label="Date range and compare prior window"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold cursor-pointer transition whitespace-nowrap bg-spark-surface text-spark-text border border-spark-border"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition whitespace-nowrap bg-spark-surface text-spark-text border border-spark-border"
                   >
                     <Calendar
                       size={13}
@@ -2832,14 +2907,7 @@ function ProgramReportBodyInner({
                     />
                     <span className="tab-num">{range.label}</span>
                     {comparePrior ? (
-                      <span
-                        className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold bg-spark-lime"
-                        style={{
-                          color: "var(--spark-on-accent)",
-                        }}
-                      >
-                        vs prior
-                      </span>
+                      <span className="text-xs font-medium text-spark-secondary">vs prior</span>
                     ) : null}
                     <ChevronDown
                       size={12.5}
@@ -2853,7 +2921,7 @@ function ProgramReportBodyInner({
                     <div
                       role="dialog"
                       aria-label="Date range and comparison settings"
-                      className={`absolute left-0 sm:left-auto sm:right-0 mt-1.5 rounded-[12px] p-3 z-40 bg-spark-surface border border-spark-border ${
+                      className={`absolute left-0 sm:left-auto sm:right-0 mt-1.5 rounded-md p-3 z-40 bg-spark-surface border border-spark-border ${
                         rangeKey === "custom"
                           ? "w-[calc(100vw-2rem)] max-w-[660px]"
                           : "w-[296px] sm:w-[320px]"
@@ -2903,7 +2971,7 @@ function ProgramReportBodyInner({
                                       startTransition(() => setRangeKey(key));
                                       if (key !== "custom") setRangePopoverOpen(false);
                                     }}
-                                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition text-left border-0 ${
+                                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition text-left border-0 ${
                                       active
                                         ? "bg-spark-surface-2 text-spark-text"
                                         : "bg-transparent text-spark-secondary"
@@ -3016,7 +3084,7 @@ function ProgramReportBodyInner({
                                   selected: {
                                     backgroundColor: "var(--spark-lime)",
                                     color: "var(--spark-on-accent)",
-                                    borderRadius: 6,
+                                    borderRadius: "var(--spark-radius-control)",
                                     fontWeight: 700,
                                   },
                                 }}
@@ -3042,7 +3110,7 @@ function ProgramReportBodyInner({
                               className="flex items-center justify-between gap-2 pt-2 border-t border-spark-hairline text-xs tab-num text-spark-secondary"
                             >
                               <span>
-                                {customFrom || "Start date"} → {customTo || "End date"}
+                                {customFrom || "Start date"} to {customTo || "End date"}
                               </span>
                               {customFrom || customTo ? (
                                 <button
@@ -3079,7 +3147,7 @@ function ProgramReportBodyInner({
                     type="button"
                     aria-expanded={savedViewsOpen}
                     onClick={() => setSavedViewsOpen((v) => !v)}
-                    className={`max-sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap border ${
+                    className={`max-sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition whitespace-nowrap border ${
                       savedViewsOpen
                         ? "bg-spark-surface-2 text-spark-text border-spark-text"
                         : "bg-spark-surface text-spark-secondary border-spark-border"
@@ -3101,7 +3169,7 @@ function ProgramReportBodyInner({
               >
                 {crossChain ? (
                   <span
-                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -3122,7 +3190,7 @@ function ProgramReportBodyInner({
                 ) : null}
                 {crossState ? (
                   <span
-                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold"
                     style={{
                       background: "var(--spark-ok-bg)",
                       color: "var(--spark-ok-ink)",
@@ -3279,14 +3347,8 @@ function ProgramReportBodyInner({
               </div>
             </div>
 
-            {/* Tier 1: 2 headline figures inside a --spark-surface-2 inset box */}
-            <div
-              className="rounded-[10px] p-4 sm:p-5"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-hairline, var(--spark-border))",
-              }}
-            >
+            {/* Tier 1: the two headline figures, under one line */}
+            <div className="border-t border-spark-border pt-4">
               <dl
                 className={`m-0 grid grid-cols-1 gap-5 sm:gap-0 ${
                   eventsOnlyProgram ? "" : "sm:grid-cols-2"
@@ -3381,12 +3443,12 @@ function ProgramReportBodyInner({
             {/* Tier 2: Hairline-divided supporting metrics */}
             <dl
               className={`m-0 mt-4 pt-4 grid grid-cols-2 border-t border-spark-hairline ${
-                eventsOnlyProgram ? "md:grid-cols-3" : "md:grid-cols-4"
+                eventsOnlyProgram ? "lg:grid-cols-3" : "lg:grid-cols-4"
               }`}
             >
               {eventsOnlyProgram ? null : (
                 <div
-                  className="pr-4 pb-3.5 md:p-0 md:pr-5 border-spark-hairline min-w-0"
+                  className="pr-4 pb-3.5 lg:p-0 lg:pr-5 border-spark-hairline min-w-0"
                 >
                   {tenantId ? (
                     <ErrorBoundary
@@ -3430,7 +3492,7 @@ function ProgramReportBodyInner({
               )}
 
               <div
-                className="pl-4 pb-3.5 border-l md:p-0 md:px-5 md:border-l border-spark-hairline min-w-0"
+                className="pl-4 pb-3.5 border-l lg:p-0 lg:px-5 lg:border-l border-spark-hairline min-w-0"
               >
                 <SummaryItem
                   tier="supporting"
@@ -3461,7 +3523,7 @@ function ProgramReportBodyInner({
                 />
               </div>
               <div
-                className="pr-4 pt-3.5 border-t md:p-0 md:px-5 md:border-t-0 md:border-l border-spark-hairline min-w-0"
+                className="pr-4 pt-3.5 border-t lg:p-0 lg:px-5 lg:border-t-0 lg:border-l border-spark-hairline min-w-0"
               >
                 <SummaryItem
                   tier="supporting"
@@ -3477,7 +3539,7 @@ function ProgramReportBodyInner({
                 />
               </div>
               <div
-                className="pl-4 pt-3.5 border-t border-l md:p-0 md:pl-5 md:border-t-0 md:border-l border-spark-hairline min-w-0"
+                className="pl-4 pt-3.5 border-t border-l lg:p-0 lg:pl-5 lg:border-t-0 lg:border-l border-spark-hairline min-w-0"
               >
                 <SummaryItem
                   tier="supporting"
@@ -3496,7 +3558,7 @@ function ProgramReportBodyInner({
             {channelSplit?.hasMultipleChannels ? (
               <ChannelComparisonStrip
                 split={channelSplit}
-                className="mt-4 rounded-[10px] border border-spark-hairline"
+                className="mt-4 rounded-md border border-spark-hairline"
               />
             ) : null}
             {tenantId ? (
@@ -3508,7 +3570,7 @@ function ProgramReportBodyInner({
                     <Suspense
                       fallback={
                         <div
-                          className="min-h-[48px] spark-skeleton-bar rounded-[12px]"
+                          className="min-h-[48px] spark-skeleton-bar rounded-md"
                           aria-hidden="true"
                         />
                       }
@@ -3576,7 +3638,7 @@ function ProgramReportBodyInner({
                         aria-haspopup="menu"
                         aria-expanded={overlayMenuOpen}
                         aria-label="Second weekly chart"
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap border border-spark-border ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition whitespace-nowrap border border-spark-border ${
                           overlayMetric !== "none"
                             ? "bg-spark-surface-2 text-spark-text"
                             : "bg-spark-surface text-spark-secondary"
@@ -3609,7 +3671,7 @@ function ProgramReportBodyInner({
                         <div
                           role="menu"
                           aria-label="Second chart options"
-                          className="absolute right-0 mt-1.5 w-48 rounded-[12px] p-1.5 z-40 space-y-0.5 bg-spark-surface border border-spark-border"
+                          className="absolute right-0 mt-1.5 w-48 rounded-md p-1.5 z-40 space-y-0.5 bg-spark-surface border border-spark-border"
                           style={{
                             boxShadow: "var(--spark-elev-2)",
                           }}
@@ -3628,7 +3690,7 @@ function ProgramReportBodyInner({
                                   setOverlayMenuOpen(false);
                                   startTransition(() => setOverlayMetric(opt.key));
                                 }}
-                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-left cursor-pointer border-0 transition hover:bg-spark-surface-2 ${
+                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium text-left cursor-pointer border-0 transition hover:bg-spark-surface-2 ${
                                   active
                                     ? "bg-spark-surface-2 text-spark-text"
                                     : "bg-transparent text-spark-secondary"
@@ -3666,7 +3728,7 @@ function ProgramReportBodyInner({
                     <Suspense
                       fallback={
                         <div
-                          className="min-h-[240px] spark-skeleton-bar rounded-[12px]"
+                          className="min-h-[240px] spark-skeleton-bar rounded-md"
                           aria-hidden="true"
                         />
                       }
@@ -3688,7 +3750,7 @@ function ProgramReportBodyInner({
                     <Suspense
                       fallback={
                         <div
-                          className="min-h-[300px] spark-skeleton-bar rounded-[12px]"
+                          className="min-h-[300px] spark-skeleton-bar rounded-md"
                           aria-hidden="true"
                         />
                       }
@@ -3787,7 +3849,8 @@ function ProgramReportBodyInner({
             </>
           ) : null}
 
-          {tenantId ? (
+          {/* The dashboard shows this beside its main chart. */}
+          {tenantId && !embedded ? (
             <PhoneFold title="What changed" note="These dates beside the ones before" eager>
               <ErrorBoundary
                 key={`what-changed|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
@@ -3796,7 +3859,7 @@ function ProgramReportBodyInner({
                 <Suspense
                   fallback={
                     <div
-                      className="min-h-[84px] spark-skeleton-bar rounded-[12px]"
+                      className="min-h-[84px] spark-skeleton-bar rounded-md"
                       aria-hidden="true"
                     />
                   }
@@ -3822,6 +3885,7 @@ function ProgramReportBodyInner({
             </PhoneFold>
           ) : null}
 
+          {tenantId ? <DashChapter title="Products and repeat visits" /> : null}
           {tenantId && embedded ? (
             // The page above already lists stores, retailers, states and products.
             <PhoneFold title="Sampled to sold, and how each SKU performs" note="From tasting to purchase, by product" eager>
@@ -3869,7 +3933,7 @@ function ProgramReportBodyInner({
                   <Suspense
                     fallback={
                       <div
-                        className="min-h-[240px] spark-skeleton-bar rounded-[12px]"
+                        className="min-h-[240px] spark-skeleton-bar rounded-md"
                         aria-hidden="true"
                       />
                     }
@@ -3920,7 +3984,7 @@ function ProgramReportBodyInner({
                       {(
                         [
                           ["skus", "SKUs"],
-                          ["funnel", "Trial-to-Sale Funnel"],
+                          ["funnel", "Trial-to-sale funnel"],
                         ] as [ProductBreakdownTab, string][]
                       ).map(([key, lbl]) => {
                         const active = productTab === key;
@@ -3944,7 +4008,7 @@ function ProgramReportBodyInner({
                     <Suspense
                       fallback={
                         <div
-                          className="min-h-[240px] spark-skeleton-bar rounded-[12px]"
+                          className="min-h-[240px] spark-skeleton-bar rounded-md"
                           aria-hidden="true"
                         />
                       }
@@ -3998,6 +4062,7 @@ function ProgramReportBodyInner({
             </PhoneFold>
           ) : null}
 
+          {tenantId ? <DashChapter title="Where and when" /> : null}
           {tenantId ? (
             <PhoneFold title="Geographic performance" note="Results by state" id="report-markets" className="spark-print-keep" force={mountBands}>
               <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
@@ -4031,6 +4096,7 @@ function ProgramReportBodyInner({
                     extraStates={territoryArgs.states}
                     periodLabel={range.label}
                     hideRebook
+                    tablesOpen={!embedded}
                   />
                 </Suspense>
                 <ErrorBoundary
@@ -4054,14 +4120,15 @@ function ProgramReportBodyInner({
             </PhoneFold>
           ) : null}
 
+          {tenantId ? <DashChapter title="Shoppers and shelf" /> : null}
           {tenantId ? (
             <PhoneFold title="What consumers said" note="Themes in recap comments" id="report-themes" force={mountBands}>
-              <section className="spark-card p-5 sm:p-6 spark-print-keep space-y-6">
+              <section className="spark-card p-5 sm:p-6 spark-print-flow space-y-6">
                 <DeferredReportBand resetKey={bandResetKey} forceMount={mountBands} minHeight={260}>
                   <Suspense
                     fallback={
                       <div
-                        className="min-h-[180px] spark-skeleton-bar rounded-[12px]"
+                        className="min-h-[180px] spark-skeleton-bar rounded-md"
                         aria-hidden="true"
                       />
                     }
@@ -4140,6 +4207,7 @@ function ProgramReportBodyInner({
             </PhoneFold>
           ) : null}
 
+          {tenantId ? <DashChapter title="All numbers and photos" /> : null}
           <Suspense fallback={foldsOnPhone ? <StillLoading /> : <ReportChartsGridSkeleton />}>
             <RequestChartsRow />
           </Suspense>

@@ -28,7 +28,7 @@ export function PlanMoreMenu({
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-60 rounded-[14px] border border-spark-border bg-spark-surface p-1.5 shadow-lg z-40"
+          className="absolute right-0 mt-2 w-60 rounded-md border border-spark-border bg-spark-surface p-1.5 shadow-lg z-40"
         >
           {children(close)}
         </div>

@@ -28,7 +28,7 @@ function SeverityTag({ severity }: { severity: RecapCheckItem["severity"] }) {
       style={{
         ...tag.style,
         alignSelf: "flex-start",
-        borderRadius: 6,
+        borderRadius: "var(--spark-radius-control)",
         padding: "2px 8px",
         fontSize: 12,
         fontWeight: 700,
@@ -42,10 +42,10 @@ function SeverityTag({ severity }: { severity: RecapCheckItem["severity"] }) {
 const actionBtn: CSSProperties = {
   minHeight: 44,
   padding: "8px 14px",
-  borderRadius: 10,
+  borderRadius: "var(--spark-radius-control)",
   border: "1px solid rgba(0,0,0,0.2)",
   background: "#fff",
-  color: "#1c1917",
+  color: "#171a1c",
   fontSize: 14,
   fontWeight: 600,
   cursor: "pointer",
@@ -66,7 +66,7 @@ function ConfirmButton({
       style={{
         ...actionBtn,
         ...(confirmed
-          ? { background: "#1c1917", color: "#fff", borderColor: "#1c1917" }
+          ? { background: "#171a1c", color: "#fff", borderColor: "#171a1c" }
           : {}),
       }}
     >
@@ -90,16 +90,16 @@ function NoteCard({
     <div
       style={{
         padding: "10px 12px",
-        borderRadius: 10,
+        borderRadius: "var(--spark-radius-control)",
         border: "1px solid rgba(0,0,0,0.16)",
-        background: confirmed ? "#f5f5f4" : "#faf7f1",
+        background: confirmed ? "#f2f4f4" : "#f2f4f4",
         display: "flex",
         flexDirection: "column",
         gap: 8,
       }}
     >
       <SeverityTag severity={item.severity} />
-      <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "#1c1917" }}>
+      <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "#171a1c" }}>
         {item.message}
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -146,7 +146,7 @@ export function RecapCheckNotes({
       aria-label="Before this goes in"
       style={{
         border: "1px solid rgba(0,0,0,0.2)",
-        borderRadius: 14,
+        borderRadius: "var(--spark-radius-control)",
         background: "#fff",
         padding: "12px 14px",
         display: "flex",
@@ -155,10 +155,10 @@ export function RecapCheckNotes({
       }}
     >
       <div>
-        <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#1c1917" }}>
+        <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#171a1c" }}>
           {items.length === 1 ? "One thing to double-check" : `${items.length} things to double-check`}
         </p>
-        <p style={{ margin: "4px 0 0", fontSize: 13, color: "#44403c" }}>
+        <p style={{ margin: "4px 0 0", fontSize: 13, color: "#434a4e" }}>
           Fix anything that is off. If a number is right, tap “This is correct” so
           your lead knows.
         </p>
@@ -183,10 +183,10 @@ export function RecapCheckNotes({
         disabled={busy}
         style={{
           minHeight: 48,
-          borderRadius: 10,
+          borderRadius: "var(--spark-radius-control)",
           border: "1px solid rgba(0,0,0,0.2)",
-          background: allConfirmed ? "#1c1917" : "transparent",
-          color: allConfirmed ? "#fff" : "#1c1917",
+          background: allConfirmed ? "#171a1c" : "transparent",
+          color: allConfirmed ? "#fff" : "#171a1c",
           fontSize: 14,
           fontWeight: 700,
           cursor: busy ? "default" : "pointer",

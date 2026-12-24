@@ -57,7 +57,7 @@ export function EventTypesTableContent({
         render: (row) => (
           <button
             type="button"
-            className="spark-press px-2.5 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="spark-press px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             style={{
               background: "var(--spark-surface)",
               border: "1px solid var(--spark-border)",

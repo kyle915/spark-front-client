@@ -188,7 +188,7 @@ export const AskSparkChannelPill: React.FC<{
       type="button"
       data-testid="ask-spark-channel-pill"
       onClick={() => resetLens()}
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium max-w-full transition hover:opacity-85 cursor-pointer ${className}`.trim()}
+      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium max-w-full transition hover:opacity-85 cursor-pointer ${className}`.trim()}
       style={{
         background: "var(--spark-surface-2)",
         border: "1px solid var(--spark-border)",
@@ -223,7 +223,7 @@ export const AskSparkTerritoryPill: React.FC<{
   return (
     <span
       data-testid="ask-spark-territory-pill"
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium max-w-full ${className}`.trim()}
+      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium max-w-full ${className}`.trim()}
       style={{
         background: "var(--spark-ok-bg, var(--spark-surface-2))",
         border: "1px solid var(--spark-ok-border, var(--spark-border))",
@@ -294,7 +294,7 @@ export const AskSparkEvidenceBar: React.FC<{
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium transition hover:opacity-85 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium transition hover:opacity-85 cursor-pointer"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -318,7 +318,7 @@ export const AskSparkEvidenceBar: React.FC<{
         </button>
       ) : (
         <span
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-hairline, var(--spark-border))",

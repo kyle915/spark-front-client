@@ -23,9 +23,9 @@ function optionText<T extends string>(opt: LeafTabOption<T>): string | null {
 }
 
 /**
- * Leaf Tabs — segmented Studio pill bar (default) or bottom-underline tab bar
- * with a smooth sliding indicator (measured via offsetLeft/offsetWidth + ResizeObserver).
- * Preserves `.pill-group` and `.pill-btn` visual tokens across light & dark mode.
+ * Leaf Tabs: words in a row, with an ink line under the chosen one. The line
+ * slides to the next word (measured via offsetLeft/offsetWidth + ResizeObserver)
+ * and sits on the rule of the row; `underline` is the same tabs over a full-width rule.
  */
 export function LeafTabs<T extends string>({
   options,
@@ -104,7 +104,7 @@ export function LeafTabs<T extends string>({
       ? "px-1 py-1.5 text-xs"
       : "px-1 py-2 text-sm"
     : size === "sm"
-      ? "!px-2.5 !py-1 !text-xs"
+      ? "!text-xs"
       : "";
 
   const containerClass = isUnderline
@@ -163,13 +163,8 @@ export function LeafTabs<T extends string>({
             <span>{opt.label}</span>
             {showCount ? (
               <span
-                className="text-xs tab-num px-1.5 py-0.5 rounded-full leading-none"
-                style={{
-                  background: active
-                    ? "rgba(var(--spark-ink-rgb), 0.1)"
-                    : "rgba(var(--spark-ink-rgb), 0.06)",
-                  color: active ? "var(--spark-text)" : "var(--spark-text-meta)",
-                }}
+                className="text-xs tab-num leading-none"
+                style={{ color: active ? "var(--spark-text-secondary)" : "var(--spark-text-meta)" }}
               >
                 {opt.count}
               </span>

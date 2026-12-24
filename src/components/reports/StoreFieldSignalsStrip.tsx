@@ -218,15 +218,15 @@ const StoreSignalActionControls: React.FC<SignalActionControlsProps> = ({
   };
 
   const btnStyle = {
-    background: lightTheme ? "#f4f5ef" : "var(--spark-surface-2)",
-    color: lightTheme ? "#14160f" : "var(--spark-text)",
+    background: lightTheme ? "#f2f4f4" : "var(--spark-surface-2)",
+    color: lightTheme ? "#171a1c" : "var(--spark-text)",
     border: `1px solid ${border}`,
   };
 
   const okBadgeStyle = {
-    background: lightTheme ? "#ebf3e1" : "var(--spark-ok-bg)",
-    color: lightTheme ? "#2b4c08" : "var(--spark-ok-ink)",
-    border: `1px solid ${lightTheme ? "rgba(43,76,8,0.24)" : "var(--spark-ok-border)"}`,
+    background: lightTheme ? "#e8f2ec" : "var(--spark-ok-bg)",
+    color: lightTheme ? "#17683e" : "var(--spark-ok-ink)",
+    border: `1px solid ${lightTheme ? "rgba(23, 104, 62,0.24)" : "var(--spark-ok-border)"}`,
   };
 
   if (recordedAction) {
@@ -362,9 +362,9 @@ export const StoreFieldSignalsStrip: React.FC<{
   if (cards.length === 0) return null;
 
   const surface = lightTheme ? "#ffffff" : "var(--spark-surface)";
-  const border = lightTheme ? "#e2e4d8" : "var(--spark-border)";
-  const ink = lightTheme ? "#14160f" : "var(--spark-text)";
-  const meta = lightTheme ? "#5c6154" : "var(--spark-text-meta)";
+  const border = lightTheme ? "#e1e5e6" : "var(--spark-border)";
+  const ink = lightTheme ? "#171a1c" : "var(--spark-text)";
+  const meta = lightTheme ? "#5b6469" : "var(--spark-text-meta)";
   const canRecordAction = Boolean(tenantId && storeKey);
 
   const handleCopyBrief = async (
@@ -400,9 +400,9 @@ export const StoreFieldSignalsStrip: React.FC<{
           const pillStyle =
             card.tone === "ok"
               ? {
-                  background: lightTheme ? "#ebf3e1" : "var(--spark-ok-bg)",
-                  color: lightTheme ? "#2b4c08" : "var(--spark-ok-ink)",
-                  border: `1px solid ${lightTheme ? "rgba(43,76,8,0.24)" : "var(--spark-ok-border)"}`,
+                  background: lightTheme ? "#e8f2ec" : "var(--spark-ok-bg)",
+                  color: lightTheme ? "#17683e" : "var(--spark-ok-ink)",
+                  border: `1px solid ${lightTheme ? "rgba(23, 104, 62,0.24)" : "var(--spark-ok-border)"}`,
                 }
               : card.tone === "warn"
                 ? {
@@ -411,7 +411,7 @@ export const StoreFieldSignalsStrip: React.FC<{
                     border: "1px solid rgba(217, 119, 6, 0.28)",
                   }
                 : {
-                    background: lightTheme ? "#f4f5ef" : "var(--spark-surface-2)",
+                    background: lightTheme ? "#f2f4f4" : "var(--spark-surface-2)",
                     color: ink,
                     border: `1px solid ${border}`,
                   };
@@ -445,7 +445,7 @@ export const StoreFieldSignalsStrip: React.FC<{
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold"
                     style={pillStyle}
                   >
                     {card.icon}
@@ -478,7 +478,7 @@ export const StoreFieldSignalsStrip: React.FC<{
                     onClick={() => void handleCopyBrief(card.key, restockBriefText)}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition cursor-pointer hover:opacity-85"
                     style={{
-                      background: lightTheme ? "#f4f5ef" : "var(--spark-surface-2)",
+                      background: lightTheme ? "#f2f4f4" : "var(--spark-surface-2)",
                       color: ink,
                       border: `1px solid ${border}`,
                     }}

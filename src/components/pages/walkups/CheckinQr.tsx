@@ -55,8 +55,8 @@ export default function CheckinQr({
       </div>
       <div className="min-w-0">
         <p
-          className="mono text-xs uppercase"
-          style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+          className="mono text-xs"
+          style={{ color: "var(--spark-text-meta)" }}
         >
           Scan to open check-in
         </p>
