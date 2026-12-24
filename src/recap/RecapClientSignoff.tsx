@@ -20,6 +20,11 @@ const OPS_RESOLUTION_PRESETS = [
   "Added store photos",
 ] as const;
 
+/**
+ * Feedback on a recap. A client is never asked to approve or sign off: this
+ * only offers a way to say something looks off. Older records can still say
+ * "looks_good"; staff see those as history, clients see the plain offer.
+ */
 export function RecapClientSignoff({
   existingStatus,
   existingComment,
@@ -36,7 +41,6 @@ export function RecapClientSignoff({
   onApprove,
   approving,
   initialMode = "default",
-  feedbackTrigger = 0,
   readOnly = false,
 }: {
   existingStatus?: SignoffStatus | string | null;
@@ -46,23 +50,23 @@ export function RecapClientSignoff({
   resolvedAt?: string | null;
   resolvedBy?: string | null;
   busy?: boolean;
-  onSubmit: (status: "looks_good" | "has_feedback", comment: string) => void;
+  onSubmit: (status: "has_feedback", comment: string) => void;
   /** Admin/Ops mode: allow resolving or reopening client feedback right on the recap. */
   canResolve?: boolean;
   resolving?: boolean;
+  /** Only staff views pass this. */
   onResolve?: (note: string, reopen?: boolean) => void;
   /**
-   * Client sign-off is feedback on an approved recap — it never approves.
+   * Clients give feedback on an approved recap — it never approves.
    * Brand logins can't load unapproved recaps, so an unapproved one here is
    * an Ignite admin in Client view: offer the real approve instead.
    */
   approved?: boolean;
   onApprove?: () => void;
   approving?: boolean;
+  /** "feedback" starts with the box open, for links that ask for it. */
   initialMode?: "default" | "feedback";
-  /** Increment from a parent control (e.g. floating dock or email link) to open the feedback box. */
-  feedbackTrigger?: number;
-  /** Admin readout mode: display saved client sign-off/feedback without interactive inputs. */
+  /** Show what was saved without inputs: staff, and clients who can only view. */
   readOnly?: boolean;
 }) {
   const serverKey = `${existingStatus ?? ""}|${existingComment ?? ""}|${existingAt ?? ""}`;
@@ -71,7 +75,6 @@ export function RecapClientSignoff({
   const [manualFeedbackKey, setManualFeedbackKey] = useState<string | null>(
     initialMode === "feedback" ? serverKey : null,
   );
-  const [dismissedTrigger, setDismissedTrigger] = useState(0);
   const [resolutionDraft, setResolutionDraft] = useState(
     (resolutionNote ?? "").trim(),
   );
@@ -113,9 +116,8 @@ export function RecapClientSignoff({
     existingStatus === "looks_good" ||
     existingStatus === "has_feedback" ||
     existingStatus === "need_more_photos";
-  const triggerOpen = feedbackTrigger > 0 && feedbackTrigger > dismissedTrigger;
   const isFeedbackOpen =
-    !readOnly && approved && (manualFeedbackKey === serverKey || triggerOpen);
+    !readOnly && approved && manualFeedbackKey === serverKey;
 
   useEffect(() => {
     if (isFeedbackOpen) {
@@ -124,7 +126,7 @@ export function RecapClientSignoff({
   }, [isFeedbackOpen]);
 
   if (readOnly) {
-    if (!done) return null;
+    if (!done || (existingStatus === "looks_good" && !onResolve)) return null;
     const label = statusLabelFor(existingStatus);
     const showOpsResolver =
       canResolve &&
@@ -307,8 +309,8 @@ export function RecapClientSignoff({
           Awaiting Ignite approval
         </p>
         <p className="mt-2 text-sm" style={{ color: "var(--recap-muted, #5b6469)" }}>
-          This recap is still a draft. The brand can’t see it, and client
-          sign-off opens once it’s approved.
+          This recap is still a draft. The brand can’t see it until it’s
+          approved.
         </p>
         {onApprove ? (
           <button
@@ -328,7 +330,7 @@ export function RecapClientSignoff({
     );
   }
 
-  const openFeedback = (prefill = "") => {
+  const openFeedback = (prefill: string) => {
     setComment(prefill);
     setLocalError(null);
     setManualFeedbackKey(serverKey);
@@ -336,7 +338,6 @@ export function RecapClientSignoff({
 
   const closeFeedback = () => {
     setManualFeedbackKey(null);
-    if (feedbackTrigger > 0) setDismissedTrigger(feedbackTrigger);
     setLocalError(null);
   };
 
@@ -347,7 +348,6 @@ export function RecapClientSignoff({
       return;
     }
     setLocalError(null);
-    if (feedbackTrigger > 0) setDismissedTrigger(feedbackTrigger);
     onSubmit("has_feedback", trimmed);
   };
 
@@ -355,15 +355,13 @@ export function RecapClientSignoff({
     return (
       <div className="spark-card p-5" data-testid="recap-feedback-composer">
         <p
-          className="mono text-xs"
-          style={{
-            color: "var(--recap-brand, var(--spark-lime))",
-          }}
+          className="m-0 text-sm font-semibold"
+          style={{ color: "var(--recap-text, var(--spark-text))" }}
         >
           Your feedback
         </p>
         <p
-          className="mt-2 text-sm font-medium"
+          className="mt-1 text-sm"
           style={{ color: "var(--recap-text, var(--spark-text))" }}
         >
           What looks off, or what feedback can we share with our team?
@@ -427,54 +425,27 @@ export function RecapClientSignoff({
     );
   }
 
-  if (done) {
-    const isGreat = existingStatus === "looks_good";
+  if (existingStatus === "has_feedback" || existingStatus === "need_more_photos") {
     const isFeedback = existingStatus === "has_feedback";
-    const isLegacyPhotos = existingStatus === "need_more_photos";
     return (
       <div
         className="spark-card p-5"
+        data-testid="recap-client-feedback"
         style={{
-          borderColor: isGreat
-            ? "var(--spark-ok-border, rgba(23, 104, 62, 0.28))"
-            : "color-mix(in srgb, var(--recap-brand, #f2f3ee) 40%, transparent)",
+          borderColor:
+            "color-mix(in srgb, var(--recap-brand, #f2f3ee) 40%, transparent)",
         }}
       >
         <p
-          className="mono text-xs"
-          style={{
-            color: isGreat
-              ? "var(--spark-ok-ink, #17683e)"
-              : "var(--recap-brand, var(--spark-lime))",
-          }}
+          className="m-0 text-sm font-semibold"
+          style={{ color: "var(--recap-text, var(--spark-text))" }}
         >
-          {isFeedback ? "Your feedback" : "Your sign-off"}
+          Your feedback
         </p>
-        {isGreat ? (
-          <div
-            className="mt-2 inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold"
-            style={{
-              background: "var(--spark-ok-bg, #e8f2ec)",
-              border: "1px solid var(--spark-ok-border, rgba(23, 104, 62, 0.28))",
-              color: "var(--spark-ok-ink, #17683e)",
-            }}
-          >
-            <Check size={13} strokeWidth={2.25} aria-hidden="true" />
-            <span>This is great</span>
-          </div>
-        ) : (
-          <p className="mt-2 text-sm font-semibold">
-            {isFeedback
-              ? "Feedback sent to the Ignite team"
-              : "Need more photos"}
-          </p>
-        )}
         <p className="mt-1 text-sm" style={{ color: "var(--recap-muted, #5b6469)" }}>
-          {isGreat
-            ? "Thanks — we let the Ignite team know everything looks good."
-            : isFeedback
-              ? "Your comments were automatically sent to our team."
-              : "We sent this to the ambassador."}
+          {isFeedback
+            ? "Feedback sent to the Ignite team."
+            : "You asked for more photos. We sent this to the ambassador."}
         </p>
         {existingComment ? (
           <p
@@ -497,103 +468,43 @@ export function RecapClientSignoff({
           </p>
         ) : null}
         {renderResolutionReply()}
-        <div className="flex flex-wrap items-center gap-3 mt-3">
-          {isGreat ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => openFeedback("")}
-              className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
-              style={{ color: "var(--recap-muted, #5b6469)" }}
-            >
-              Have feedback or spot something off? Leave a comment
-            </button>
-          ) : null}
-          {isFeedback ? (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => openFeedback(existingComment ?? "")}
-                className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
-                style={{ color: "var(--recap-muted, #5b6469)" }}
-              >
-                Add or update comment
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => onSubmit("looks_good", "")}
-                className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
-                style={{ color: "var(--spark-ok-ink, var(--recap-brand, #17683e))" }}
-              >
-                Mark “This is great”
-              </button>
-            </>
-          ) : null}
-          {isLegacyPhotos ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => openFeedback("")}
-              className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
-              style={{ color: "var(--recap-muted, #5b6469)" }}
-            >
-              Leave feedback
-            </button>
-          ) : null}
-        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => openFeedback(isFeedback ? (existingComment ?? "") : "")}
+          className="mt-3 text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
+          style={{ color: "var(--recap-muted, #5b6469)" }}
+        >
+          {isFeedback ? "Add or update comment" : "Leave feedback"}
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="spark-card p-5">
+    <div
+      className="spark-card p-5 flex flex-wrap items-center justify-between gap-3"
+      data-testid="recap-client-feedback"
+    >
       <p
-        className="mono text-xs"
-        style={{
-          color: "var(--recap-brand, var(--spark-lime))",
-        }}
-      >
-        Your sign-off
-      </p>
-      <p
-        className="mt-2 text-sm font-medium"
+        className="m-0 text-sm"
         style={{ color: "var(--recap-text, var(--spark-text))" }}
       >
-        How does this recap look?
+        Something look off? Tell the Ignite team.
       </p>
-      <p className="mt-1 text-xs" style={{ color: "var(--recap-muted, #5b6469)" }}>
-        Tap “This is great” if everything looks right, or leave a comment and it
-        automatically sends to our team.
-      </p>
-      <div className="flex flex-wrap gap-2 mt-3.5">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onSubmit("looks_good", "")}
-          className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
-          style={{
-            background: "var(--recap-brand, var(--spark-lime))",
-            color: "var(--recap-brand-ink, var(--spark-on-accent))",
-          }}
-        >
-          {busy ? "Saving…" : "This is great"}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => openFeedback("")}
-          className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
-          style={{
-            background: "transparent",
-            border: "1px solid var(--spark-border, #24292b)",
-            color: "var(--recap-text, var(--spark-text))",
-          }}
-        >
-          Leave feedback
-        </button>
-      </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => openFeedback("")}
+        className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
+        style={{
+          background: "transparent",
+          border: "1px solid var(--spark-border, #24292b)",
+          color: "var(--recap-text, var(--spark-text))",
+        }}
+      >
+        Leave feedback
+      </button>
     </div>
   );
 }

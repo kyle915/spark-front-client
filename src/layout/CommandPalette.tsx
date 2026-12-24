@@ -1030,7 +1030,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {
           id: "action-triage-my-approvals",
           label: "My Approvals",
-          hint: "Triage · Review requests & recaps awaiting your call",
+          hint: "Triage · Review requests awaiting your call",
           to: "/my-approvals",
           Icon: CheckCircle2,
           keywords: "my approvals pending review triage queue",

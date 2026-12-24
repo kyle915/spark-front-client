@@ -43,34 +43,6 @@ export const REQUEST_DECLINE_QUICK_REASONS: readonly QuickReasonPreset[] = [
   },
 ] as const;
 
-export const RECAP_FEEDBACK_QUICK_REASONS: readonly QuickReasonPreset[] = [
-  {
-    key: "1",
-    label: "Missing shelf photo",
-    text: "Missing a clear shelf or endcap display photo — please upload before sign-off.",
-  },
-  {
-    key: "2",
-    label: "Verify units sold",
-    text: "Please double-check the units sold and consumers sampled counts on this recap.",
-  },
-  {
-    key: "3",
-    label: "Receipt unclear",
-    text: "Receipt / product spend photo is blurry or incomplete — please attach a clear copy.",
-  },
-  {
-    key: "4",
-    label: "Wrong store or date",
-    text: "Store location or shift date looks mismatched — please verify and update.",
-  },
-  {
-    key: "5",
-    label: "Add shopper notes",
-    text: "Please add more detail on shopper feedback or store manager notes from the shift.",
-  },
-] as const;
-
 export function resolveQuickReasonShortcut(
   key: string,
   presets: readonly QuickReasonPreset[],
@@ -145,16 +117,4 @@ export async function runBoundedConcurrentApprovals<T>(
   const workers = Array.from({ length: Math.min(cap, items.length) }, () => worker());
   await Promise.all(workers);
   return { succeeded, failed };
-}
-
-export function selectWithPhotosKeys<
-  T extends { kind: string; id: string; heroImage: string | null; fileCount: number },
->(rows: readonly T[]): Set<string> {
-  const keys = new Set<string>();
-  for (const r of rows) {
-    if (Boolean(r.heroImage) || r.fileCount > 0) {
-      keys.add(`${r.kind}:${r.id}`);
-    }
-  }
-  return keys;
 }

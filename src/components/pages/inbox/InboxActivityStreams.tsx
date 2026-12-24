@@ -544,17 +544,19 @@ export const ClientFeedbackStream: React.FC<{
     () => filterClientFeedbackItems(rows, "resolved").length,
     [rows],
   );
+  // Clients are no longer asked for this; only older records carry it.
   const looksGoodCount = useMemo(
     () => filterClientFeedbackItems(rows, "looks_good").length,
     [rows],
   );
+  const activeFilter = filter === "looks_good" && looksGoodCount === 0 ? "all" : filter;
 
   useEffect(() => {
     onCountChange?.({ total: rows.length, open: openCount });
   }, [rows.length, openCount, onCountChange]);
 
   const visible = useMemo(() => {
-    const base = filterClientFeedbackItems(rows, filter);
+    const base = filterClientFeedbackItems(rows, activeFilter);
     const q = searchQuery.trim().toLowerCase();
     if (!q) return base;
     return base.filter((r) =>
@@ -562,7 +564,7 @@ export const ClientFeedbackStream: React.FC<{
         .toLowerCase()
         .includes(q),
     );
-  }, [rows, filter, searchQuery]);
+  }, [rows, activeFilter, searchQuery]);
 
   const exportFeedbackCsv = () => {
     const headers = [
@@ -570,9 +572,9 @@ export const ClientFeedbackStream: React.FC<{
       "Venue",
       "State",
       "Event Date",
-      "Signoff Status",
+      "Feedback Status",
       "Client Comment",
-      "Signoff At",
+      "Feedback At",
       "Resolution Note",
       "Resolved By",
       "Sampled",
@@ -661,14 +663,16 @@ export const ClientFeedbackStream: React.FC<{
               ["all", `All (${rows.length})`],
               ["open", `Open feedback (${openCount})`],
               ["resolved", `Resolved (${resolvedCount})`],
-              ["looks_good", `This is great (${looksGoodCount})`],
+              ...(looksGoodCount > 0
+                ? [["looks_good", `This is great (${looksGoodCount})`] as const]
+                : []),
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => setFilter(id)}
-              className={`pill-btn !text-xs ${filter === id ? "on" : ""}`}
+              className={`pill-btn !text-xs ${activeFilter === id ? "on" : ""}`}
             >
               {label}
             </button>
@@ -676,7 +680,7 @@ export const ClientFeedbackStream: React.FC<{
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
           <span className="text-xs hidden sm:inline" style={{ color: "var(--spark-text-meta)" }}>
-            Recap sign-offs and Ignite Ops resolution replies
+            Client feedback on recaps and replies from Ignite Ops
           </span>
           {visible.length > 0 ? (
             <button
@@ -693,26 +697,26 @@ export const ClientFeedbackStream: React.FC<{
 
       {visible.length === 0 ? (
         <SparkEmptyState
-          done={filter === "open"}
+          done={activeFilter === "open"}
           illustration="inbox-zero"
           title={
-            filter === "open"
+            activeFilter === "open"
               ? "No open client feedback."
               : "No recap feedback recorded yet."
           }
           body={
-            filter === "open"
+            activeFilter === "open"
               ? "Every recap comment from clients has been addressed."
-              : "When brand stakeholders click “This is great” or “Leave feedback” on a recap or shared link, it appears here."
+              : "When a client leaves feedback on a recap or a shared link, it appears here."
           }
           action={
-            filter !== "all" && rows.length > 0 ? (
+            activeFilter !== "all" && rows.length > 0 ? (
               <button
                 type="button"
                 onClick={() => setFilter("all")}
                 className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg"
               >
-                Show all {rows.length} sign-offs
+                Show all feedback ({rows.length})
               </button>
             ) : undefined
           }

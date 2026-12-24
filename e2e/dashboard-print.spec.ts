@@ -61,7 +61,7 @@ for (const [who, persona, path] of [
 
 test("on paper a heading stays with its section", async ({ page }) => {
   test.setTimeout(60_000);
-  await openStory(page, "client-single", { decisions: 4 });
+  await openStory(page, "client-single", { decisions: 3 });
   await expect(page.locator("[data-program-performance-stage] canvas")).toBeVisible({ timeout: 20_000 });
   await page.evaluate(() => {
     window.print = () => document.documentElement.setAttribute("data-asked-to-print", "");
@@ -98,7 +98,7 @@ test("the last section is on paper wherever the page before it ends", async ({ p
     width: 700,
     height: 900,
     channels: true,
-    decisions: 4,
+    decisions: 3,
     photos: fieldPhotos(12),
   });
   await expect(page.getByTestId("stage-ranked-lists").first()).toBeVisible({ timeout: 40_000 });

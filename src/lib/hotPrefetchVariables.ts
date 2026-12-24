@@ -53,6 +53,17 @@ export function approvalsDecidedPrefetchVariables(tenantId: string) {
   };
 }
 
+/** Exact initial variables for SparkClientApprovals (`ClientRequestApprovalsInner`). */
+export function clientApprovalsQueueVariables(
+  tenantId: string,
+  territoryArgs?: { states?: string[]; chains?: string[] },
+) {
+  return {
+    first: 300,
+    filters: { tenantId, statusSlug: "pending", ...(territoryArgs ?? {}) },
+  };
+}
+
 /** Exact initial variables for MasterTracker (`MasterTrackerInner`). */
 export function trackerDefaultPrefetchVariables(tenantId: string) {
   return {

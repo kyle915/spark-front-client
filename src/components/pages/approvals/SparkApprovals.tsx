@@ -1932,7 +1932,6 @@ const ApprovalsInner: React.FC<{
   const focusedRow = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
   const triageItem: TriagePaneItem | null = focusedRow
     ? {
-        kind: "request",
         tenantId: focusedRow.tenantId,
         id: focusedRow.id,
         uuid: focusedRow.uuid,

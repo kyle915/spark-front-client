@@ -32,20 +32,30 @@ class MemoryStorage implements StorageLike {
 }
 
 describe("Phase 2 Frontend — Client Loop, Billing, and Field PWA Hardening", () => {
-  it("migrates /my-approvals recaps to submitRecapClientSignoff with inline feedback", () => {
+  it("asks clients to decide on requests only, never on recaps", () => {
     const src = read("src/components/pages/approvals/SparkClientApprovals.tsx");
-    expect(src).toContain("RecapClientSignoffMutation");
-    expect(src).toContain("hasClientFeedback: false");
-    expect(src).toContain('status: "looks_good"');
-    expect(src).toContain('"has_feedback"');
-    expect(src).toContain("Request changes");
-    expect(src).toContain("Send feedback");
+    expect(src).toContain("ApproveRequestMutation");
+    expect(src).toContain("DeclineRequestMutation");
+    expect(src).not.toContain("RecapClientSignoffMutation");
+    expect(src).not.toContain("hasClientFeedback");
+    expect(src).not.toContain("looks_good");
     expect(src).not.toContain("ApproveRecapMutation");
     expect(src).not.toContain("ApproveCustomRecapMutation");
 
     const peek = read("src/recap/RecapQuickPeekSheet.tsx");
-    expect(peek).toContain("onRequestFeedback");
-    expect(peek).toContain("Request changes");
+    expect(peek).not.toContain("onRequestFeedback");
+    expect(peek).not.toContain("Request changes");
+
+    // Clients can only send feedback; nothing in the app records a sign-off.
+    for (const rel of [
+      "src/recap/SparkRecapView.tsx",
+      "src/recap/RecapCustomView.tsx",
+      "src/public/recaps/PublicRecap.tsx",
+    ]) {
+      const page = read(rel);
+      expect(page, rel).toContain("<RecapClientSignoff");
+      expect(page, rel).not.toMatch(/looks_good|status: "approved"|Reviewing recap|save (your )?sign-off/);
+    }
   });
 
   it("removes Billing & Invoices from client sidebar while keeping the /billing route intact for admins", () => {

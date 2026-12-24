@@ -551,7 +551,7 @@ export type StoryOptions = {
   /** More than one sales channel, so the page offers to pick one. */
   channels?: boolean;
   /** How many different things wait for the client. */
-  decisions?: 0 | 1 | 3 | 4;
+  decisions?: 0 | 1 | 2 | 3;
   /** A login that can look and change nothing. */
   viewOnly?: boolean;
   /** Demo photos. Left out, the server has none. */
@@ -664,25 +664,17 @@ export async function openStory(
       case "SidebarCountsQuery":
         return give({
           sidebarRequestCounts: { tracker: 14, approvals: decisions >= 1 ? 3 : 0, approvalsSlaBreach: 1, upcoming: 7, done30d: 26, recapsDue: 2 },
-          sidebarAlertCandidates: decisions >= 3 ? ["a1", "a2"].map((id) => ({ id, createdAt: TODAY.toISOString(), updatedAt: TODAY.toISOString(), statusSlug: "approved" })) : [],
+          sidebarAlertCandidates: decisions >= 2 ? ["a1", "a2"].map((id) => ({ id, createdAt: TODAY.toISOString(), updatedAt: TODAY.toISOString(), statusSlug: "approved" })) : [],
           pendingWalkupCount: 1,
           recapsNeedsReview: { total: 4 },
-          myUnreadNotificationCount: decisions >= 3 ? 2 : 0,
+          myUnreadNotificationCount: decisions >= 2 ? 2 : 0,
         });
       case "ProgramDashboardInsightsQuery":
-        return give(INSIGHTS(decisions === 4));
+        return give(INSIGHTS(decisions === 3));
       default:
         if (PANELS[op]) return give(PANELS[op]);
         if (text.includes("programBrief(")) return give(BRIEF);
         break;
-    }
-    if (op === "ClientApprovalsOverviewQuery" && Number(v.first) === 1) {
-      const none = { edges: [], totalCount: 0 };
-      return give({
-        requests: none,
-        recaps: none,
-        customRecaps: { edges: [], totalCount: decisions >= 3 ? 2 : 0 },
-      });
     }
     return route.fallback();
   });

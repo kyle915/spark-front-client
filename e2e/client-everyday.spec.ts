@@ -251,7 +251,7 @@ for (const width of [1280, 1440]) {
 
 /* Approvals */
 
-test("approving the last request keeps its tab and its Undo", async ({ page }) => {
+test("approvals hold only requests, and approving the last one keeps its Undo", async ({ page }) => {
   const asked = await signIn(page, { ClientApprovalsOverviewQuery: waitingRecaps(2) });
   await open(page, "/my-approvals");
   const main = page.locator("#main-content");
@@ -262,8 +262,10 @@ test("approving the last request keeps its tab and its Undo", async ({ page }) =
   await approve.first().click();
   await expect(page.getByRole("button", { name: /Undo/ }).first()).toBeVisible();
   await page.waitForTimeout(1200);
-  await expect(main.getByRole("tab", { name: /Requests/ })).toHaveAttribute("aria-selected", "true");
+  await expect(main.getByRole("tab")).toHaveCount(0);
+  await expect(main).not.toContainText("Greenway Market");
   expect(asked.filter((a) => a.name === "ApproveRequestMutation")).toEqual([]);
+  expect(asked.filter((a) => a.name === "ClientApprovalsOverviewQuery")).toEqual([]);
   await page.getByRole("button", { name: /Undo/ }).first().click();
   await expect(approve.first()).toBeVisible();
 });
@@ -326,22 +328,177 @@ test("the approvals panel on Home is one column, and its error sits under the no
   expect(errorBox.y - (noteBox.y + noteBox.height)).toBeLessThan(24);
 });
 
-test("Home names the recaps to review apart from the approvals", async ({ page }) => {
+test("Home with approved recaps nobody signed off shows no recap row", async ({ page }) => {
   await signIn(page, { ClientApprovalsOverviewQuery: waitingRecaps(2) });
   await open(page, "/client-dashboard");
   const decisions = page.getByTestId("client-home-needs-decision");
   await expect(decisions).toContainText(/3\s*approvals waiting/, { timeout: 20_000 });
-  const recaps = decisions.getByRole("button", { name: /2 recaps to review/ });
-  await recaps.click();
-  await expect(page).toHaveURL(/\/my-approvals\?tab=recaps/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  await expect(decisions.getByRole("button", { name: /recap/i })).toHaveCount(0);
+  await expect(decisions).not.toContainText("to review");
 });
 
-test("Home says nothing about recaps when none are waiting", async ({ page }) => {
-  await signIn(page);
+test("an old link to the recaps tab opens the recap list, and Back does not return to it", async ({
+  page,
+}) => {
+  await signIn(page, { ClientApprovalsOverviewQuery: waitingRecaps(2) });
   await open(page, "/client-dashboard");
-  const decisions = page.getByTestId("client-home-needs-decision");
-  await expect(decisions).toContainText(/3\s*approvals waiting/, { timeout: 20_000 });
-  await expect(decisions).not.toContainText("to review");
+  await expect(page.getByTestId("client-home-needs-decision")).toBeVisible({ timeout: 20_000 });
+  // The way an address inside Spark changes, so the page before it stays in the history.
+  await page.evaluate(() => {
+    window.history.pushState(null, "", "/my-approvals?tab=recaps");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page).toHaveURL(/\/recaps\/list$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/client-dashboard/);
+});
+
+/* Feedback on a recap */
+
+const FILED = {
+  id: "UmVjYXA6NzAx",
+  uuid: "11111111-2222-4333-8444-555555555701",
+  name: "Greenway Market sampling",
+  createdAt: "2026-12-19T18:00:00+00:00",
+  updatedAt: "2026-12-19T18:00:00+00:00",
+  approved: true,
+  approvedAt: "2026-12-20T18:00:00+00:00",
+  clientSignoffStatus: null,
+  metricEdits: [],
+};
+const FILED_CUSTOM = {
+  ...FILED,
+  submittedAt: "2026-12-19T18:00:00+00:00",
+  eventDate: "2026-12-19",
+  eventRetailer: "Greenway Market",
+  storeSuggestions: [],
+  customRecapTemplate: { id: "form-1", name: "Tasting", layout: null, tenant: null },
+  customRecapProductSample: [],
+  customRecapSalePerformance: [],
+  customField: [],
+  customRecapFiles: [],
+};
+const FILED_STANDARD = {
+  ...FILED,
+  event: { id: "RXZlbnQ6NzAx", uuid: "event-701", name: "Greenway Market sampling", date: "2026-12-19" },
+  consumerEngagements: [],
+  productSamples: [],
+  salesPerformance: [],
+  consumerFeedback: [],
+  recapFiles: [],
+};
+
+for (const [form, path, answers] of [
+  ["custom", `/recap/view-custom/${FILED.uuid}`, { CustomRecapsQueryDetailsQuery: { customRecap: FILED_CUSTOM } }],
+  [
+    "standard",
+    `/recap/view/${FILED.uuid}`,
+    { RecapQuery: { recap: FILED_STANDARD }, FileRecapCategoriesQuery: { fileRecapCategories: { edges: [] } } },
+  ],
+] as const) {
+  test(`a client's ${form} recap offers feedback and no approval, and sends it as feedback`, async ({
+    page,
+  }) => {
+    const asked = await signIn(page, {
+      ...answers,
+      RecapClientSignoffMutation: {
+        submitRecapClientSignoff: { success: true, message: null, recap: null, customRecap: null },
+      },
+    });
+    await open(page, path);
+    const leave = page.getByRole("button", { name: "Leave feedback" }).filter({ visible: true });
+    await expect(leave).toHaveCount(1, { timeout: 20_000 });
+    await expect(
+      page.getByRole("button", { name: /this is great|^approve|sign.?off|request changes/i }),
+    ).toHaveCount(0);
+    await expect(page.locator("#main-content")).not.toContainText(/your sign.?off|reviewing recap/i);
+    await expect(page.getByText("Something look off? Tell the Ignite team.").filter({ visible: true })).toHaveCount(1);
+
+    await leave.click();
+    const box = page.getByTestId("recap-feedback-composer").filter({ visible: true });
+    await box.getByRole("textbox").fill("The display photo is from another store.");
+    await box.getByRole("button", { name: "Send feedback" }).click();
+    await expect(page.getByText("Feedback sent to the Ignite team.").first()).toBeVisible();
+    const sent = asked.filter((a) => a.name === "RecapClientSignoffMutation");
+    expect(sent.map((a) => a.variables.input)).toEqual([
+      expect.objectContaining({
+        status: "has_feedback",
+        comment: "The display photo is from another store.",
+      }),
+    ]);
+  });
+}
+
+/** Opens the shared page as a person would, and lists what it posts to the sign-off address. */
+async function openShared(page: Page, search: string): Promise<unknown[]> {
+  // The old page recorded nothing for automated browsers, so this one does not say it is one.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "webdriver", { get: () => false });
+    Object.defineProperty(navigator, "userAgent", {
+      get: () => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15",
+    });
+  });
+  const posted: unknown[] = [];
+  await page.route("**/api/public/recap/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/signoff")) {
+      posted.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: { signoff: { status: "has_feedback", comment: "Wrong store.", at: null } },
+      });
+    }
+    if (url.pathname.endsWith("/view")) return route.fulfill({ json: {} });
+    return route.fulfill({
+      json: {
+        recap: {
+          kind: "custom",
+          name: "Greenway Market sampling",
+          date: "2026-12-19",
+          retailer: "Greenway Market",
+          venue: null,
+          address: "10 Main St, Austin, TX",
+          city: "Austin",
+          state: "TX",
+          approved: true,
+          ambassadorName: null,
+          templateName: null,
+          kpis: [{ label: "Consumers sampled", value: 40 }],
+          samples: [],
+          fields: [],
+          photos: [],
+          clientSignoff: null,
+          comments: [],
+        },
+      },
+    });
+  });
+  await open(page, `/r/shared-recap${search}`);
+  await expect(page.getByText("Greenway Market").first()).toBeVisible({ timeout: 20_000 });
+  return posted;
+}
+
+test("the shared recap opened from an old approve button records nothing", async ({ page }) => {
+  const posted = await openShared(page, "?signoff=great&from=email");
+  await expect(page).toHaveURL(/\/r\/shared-recap\?from=email$/);
+  await page.waitForTimeout(1_000);
+  expect(posted).toEqual([]);
+  await expect(page.getByRole("button", { name: /this is great|approve|sign.?off/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Leave feedback" })).toHaveCount(1);
+});
+
+test("the shared recap opened from the feedback button opens the box and sends feedback", async ({
+  page,
+}) => {
+  const posted = await openShared(page, "?signoff=feedback");
+  await expect(page).toHaveURL(/\/r\/shared-recap$/);
+  const box = page.getByTestId("recap-feedback-composer");
+  await expect(box).toBeInViewport();
+  expect(posted).toEqual([]);
+  await box.getByRole("textbox").first().fill("Wrong store.");
+  await box.getByRole("button", { name: "Send feedback" }).click();
+  await expect(page.getByText("Your feedback").first()).toBeVisible();
+  expect(posted).toEqual([expect.objectContaining({ status: "has_feedback" })]);
 });
 
 /* The dashboard */

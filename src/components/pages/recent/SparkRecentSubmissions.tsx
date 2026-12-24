@@ -104,7 +104,7 @@ const Inner: React.FC = () => {
   // Inline request approval. Clients (and admins) can approve a PENDING
   // request straight from this list — the backend `approveRequest` enforces
   // tenant membership + blocks BAs, so it's safe to expose to clients
-  // (mirrors the client recap sign-off on /my-approvals). Uses shared
+  // (mirrors the request approval on /my-approvals). Uses shared
   // `postGql` so no Relay artifact is needed.
   const approveRequestRow = async (row: Row) => {
     setBusyId(row.uuid);

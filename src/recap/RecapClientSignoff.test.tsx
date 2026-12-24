@@ -5,12 +5,17 @@ import { RecapClientSignoff } from "./RecapClientSignoff";
 const noop = () => {};
 
 describe("RecapClientSignoff", () => {
-  it("offers This is great / Leave feedback on an approved recap without upfront textarea", () => {
+  /** Words that would ask a client to approve a recap. */
+  const ASKS_FOR_APPROVAL = /this is great|sign-?off|approve|how does this recap look/i;
+
+  it("offers clients one way to leave feedback, and asks for no approval", () => {
     const html = renderToStaticMarkup(
       <RecapClientSignoff approved onSubmit={noop} />,
     );
-    expect(html).toContain("This is great");
+    expect(html).toContain("Something look off? Tell the Ignite team.");
+    expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toContain("Leave feedback");
+    expect(html).not.toMatch(ASKS_FOR_APPROVAL);
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain("Need more photos");
     expect(html).not.toContain("Awaiting Ignite approval");
@@ -26,16 +31,33 @@ describe("RecapClientSignoff", () => {
     expect(html).toContain("Cancel");
   });
 
-  it("renders confirmation for looks_good with a link to leave feedback", () => {
-    const html = renderToStaticMarkup(
+  it("shows clients the same offer when an old record says looks_good", () => {
+    const old = renderToStaticMarkup(
       <RecapClientSignoff
         approved
         existingStatus="looks_good"
+        existingAt="2026-12-06T18:00:00Z"
         onSubmit={noop}
       />,
     );
-    expect(html).toContain("This is great");
-    expect(html).toContain("Leave a comment");
+    expect(old).toBe(
+      renderToStaticMarkup(<RecapClientSignoff approved onSubmit={noop} />),
+    );
+  });
+
+  it("keeps an old request for more photos, with a way to leave feedback", () => {
+    const html = renderToStaticMarkup(
+      <RecapClientSignoff
+        approved
+        existingStatus="need_more_photos"
+        existingComment="Endcap, please"
+        onSubmit={noop}
+      />,
+    );
+    expect(html).toContain("You asked for more photos.");
+    expect(html).toContain("Endcap, please");
+    expect(html).toContain("Leave feedback");
+    expect(html).not.toMatch(ASKS_FOR_APPROVAL);
   });
 
   it("renders sent feedback confirmation and quoted comment for has_feedback", () => {
@@ -50,7 +72,8 @@ describe("RecapClientSignoff", () => {
     expect(html).toContain("Feedback sent to the Ignite team");
     expect(html).toContain("Sales count should be 48 cans");
     expect(html).toContain("Add or update comment");
-    expect(html).toContain("Mark “This is great”");
+    expect(html).toContain("Your feedback");
+    expect(html).not.toMatch(ASKS_FOR_APPROVAL);
   });
 
   it("renders readOnly admin readout only when client feedback exists", () => {
@@ -73,6 +96,22 @@ describe("RecapClientSignoff", () => {
     expect(populatedHtml).not.toContain("Send feedback");
   });
 
+  it("shows an old looks_good to staff as history, and not to a client who can only view", () => {
+    const staff = renderToStaticMarkup(
+      <RecapClientSignoff
+        readOnly
+        existingStatus="looks_good"
+        onResolve={noop}
+        onSubmit={noop}
+      />,
+    );
+    expect(staff).toContain("This is great");
+    const viewOnlyClient = renderToStaticMarkup(
+      <RecapClientSignoff readOnly existingStatus="looks_good" onSubmit={noop} />,
+    );
+    expect(viewOnlyClient).toBe("");
+  });
+
   it("never offers sign-off on an unapproved recap — shows the real approve", () => {
     const html = renderToStaticMarkup(
       <RecapClientSignoff
@@ -83,7 +122,9 @@ describe("RecapClientSignoff", () => {
       />,
     );
     expect(html).toContain("Awaiting Ignite approval");
+    expect(html).toContain("The brand can’t see it until it’s");
     expect(html).toContain("Approve recap");
+    expect(html).not.toMatch(/sign-?off/i);
     expect(html).not.toContain("This is great");
     expect(html).not.toContain("Leave feedback");
   });

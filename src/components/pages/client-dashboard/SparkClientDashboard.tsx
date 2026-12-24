@@ -5,8 +5,6 @@
 import React, { lazy, Suspense, useEffect, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { recapsToReviewText } from "@/components/pages/approvals/recapsToReview";
-import { useRecapsToReview } from "@/components/pages/approvals/useRecapsToReview";
 import {
   ProgramDashboard,
   type ProgramDashboardContext,
@@ -40,23 +38,16 @@ const warmApprovals = () => {
 };
 
 /** On a phone, what is waiting under the folded title. */
-const DecisionNumber: React.FC<{ counts: SidebarCounts | null; recapsText: string | null }> = ({
-  counts,
-  recapsText,
-}) => {
+const DecisionNumber: React.FC<{ counts: SidebarCounts | null }> = ({ counts }) => {
   const { approvals = 0, alertsUnread: unread = 0 } = counts ?? {};
-  const waiting =
-    approvals > 0
-      ? `${approvals.toLocaleString("en-US")} ${approvals === 1 ? "approval" : "approvals"} waiting`
-      : null;
   useFoldNumber(
     !counts
       ? "Approvals did not load"
-      : // Two things to do, so two numbers. They are never added up.
-        [waiting, recapsText].filter(Boolean).join(" · ") ||
-          (unread > 0
-            ? `${unread.toLocaleString("en-US")} unread ${unread === 1 ? "message" : "messages"}`
-            : null),
+      : approvals > 0
+        ? `${approvals.toLocaleString("en-US")} ${approvals === 1 ? "approval" : "approvals"} waiting`
+        : unread > 0
+          ? `${unread.toLocaleString("en-US")} unread ${unread === 1 ? "message" : "messages"}`
+          : null,
   );
   return null;
 };
@@ -87,7 +78,7 @@ const DecisionRow: React.FC<{
 );
 
 /**
- * Approvals, recaps to review, unread messages and stores worth booking again.
+ * Requests to approve, unread messages and stores worth booking again.
  * Nothing when there is nothing to decide. `counts` is null when they did not load, and it says so.
  */
 const DecisionBlock: React.FC<{
@@ -107,14 +98,12 @@ const DecisionBlock: React.FC<{
   useEffect(() => {
     if (approvalsOpen) setApprovalsMounted(true);
   }, [approvalsOpen]);
-  const { recaps, retry: retryRecaps } = useRecapsToReview(tenantId);
-  const recapsText = recapsToReviewText(recaps);
-  const hasActions = approvals > 0 || unread > 0 || recapsText !== null;
+  const hasActions = approvals > 0 || unread > 0;
 
   return (
     <>
       <PhoneFold title={title} note={viewOnly ? "Approvals and messages" : "Approvals and stores to rebook"} data-present-hide="true" eager>
-        <DecisionNumber counts={counts} recapsText={recapsText} />
+        <DecisionNumber counts={counts} />
         <RebookDecision
         enabled={Boolean(tenantId) && canCreateRequests(user)}
         tenantId={tenantId}
@@ -124,7 +113,7 @@ const DecisionBlock: React.FC<{
         periodLabel={dates.heading}
       >
         {(rebook) =>
-          hasActions || rebook || !counts || recaps === null ? (
+          hasActions || rebook || !counts ? (
             <section
               data-present-hide="true"
               data-testid="client-home-needs-decision"
@@ -142,11 +131,6 @@ const DecisionBlock: React.FC<{
                       <DidNotLoad what="Approvals and messages" onRetry={onRetry} />
                     </div>
                   )}
-                  {recaps === null ? (
-                    <div className="spark-decision">
-                      <DidNotLoad what="Recaps to review" onRetry={retryRecaps} />
-                    </div>
-                  ) : null}
                   {approvals > 0 ? (
                     <DecisionRow
                       first
@@ -162,23 +146,9 @@ const DecisionBlock: React.FC<{
                       </span>
                     </DecisionRow>
                   ) : null}
-                  {recapsText ? (
-                    <DecisionRow
-                      first={approvals === 0}
-                      onClick={() => navigate("/my-approvals?tab=recaps")}
-                      action={viewOnly ? "View" : "Review"}
-                    >
-                      <span className="font-semibold tab-num text-spark-text">
-                        {recapsText.split(" ", 1)[0]}
-                      </span>
-                      <span className="text-spark-secondary">
-                        {recapsText.slice(recapsText.indexOf(" "))}
-                      </span>
-                    </DecisionRow>
-                  ) : null}
                   {unread > 0 ? (
                     <DecisionRow
-                      first={approvals === 0 && !recapsText}
+                      first={approvals === 0}
                       onClick={() => navigate("/inbox")}
                       action="Open"
                     >

@@ -928,32 +928,6 @@ function buildGraphqlData(
     };
   }
 
-  if (op === "ClientApprovalsOverviewQuery") {
-    return {
-      recapListKinds: { hasLegacy: false, hasCustom: true },
-      recaps: {
-        totalCount: 0,
-        pageInfo: {
-          hasNextPage: false,
-          hasPreviousPage: false,
-          startCursor: null,
-          endCursor: null,
-        },
-        edges: [],
-      },
-      customRecaps: {
-        totalCount: 0,
-        pageInfo: {
-          hasNextPage: false,
-          hasPreviousPage: false,
-          startCursor: null,
-          endCursor: null,
-        },
-        edges: [],
-      },
-    };
-  }
-
   if (op === "AdminApprovalsOverviewQuery") {
     return {
       queueRequests: { edges: [] },
