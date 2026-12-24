@@ -31,12 +31,15 @@ describe("6-part visual & workflow upgrades", () => {
   it("returns tailored Ask Spark starter prompts per route", () => {
     const reports = routeAskSparkPrompts("/reports", true);
     const upcoming = routeAskSparkPrompts("/upcoming", false);
-    const recaps = routeAskSparkPrompts("/my-approvals", true);
+    const recaps = routeAskSparkPrompts("/recaps/list", true);
+    const approvals = routeAskSparkPrompts("/my-approvals", true);
     const map = routeAskSparkPrompts("/account-map", true);
 
     expect(reports[0]).toContain("last period");
     expect(upcoming[0]).toContain("upcoming");
     expect(recaps[0]).toContain("recaps");
+    expect(approvals[0]).toContain("requests");
+    expect(approvals.join("\n")).not.toMatch(/recap/i);
     expect(map[0]).toContain("wave");
   });
 
@@ -84,14 +87,15 @@ describe("6-part visual & workflow upgrades", () => {
       resolve(__dirname, "../components/pages/approvals/SparkClientApprovals.tsx"),
       "utf8",
     );
-    expect(clientApprovalsSrc).toContain("RecapQuickPeekSheet");
-    expect(clientApprovalsSrc).toContain("allowClientApprove");
+    expect(clientApprovalsSrc).toContain("RequestQuickPeekSheet");
 
     const recapPeekSrc = readFileSync(
       resolve(__dirname, "../recap/RecapQuickPeekSheet.tsx"),
       "utf8",
     );
-    expect(recapPeekSrc).toContain("(!isClient || allowClientApprove) && !approved && !emptyShell && onApprove");
+    // Only staff approve a recap here.
+    expect(recapPeekSrc).toContain("!isClient && !approved && !emptyShell && onApprove");
+    expect(recapPeekSrc).not.toContain("allowClientApprove");
 
     const sheetSrc = readFileSync(
       resolve(__dirname, "../shared/SparkSheet.tsx"),

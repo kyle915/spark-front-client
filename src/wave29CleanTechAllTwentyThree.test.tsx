@@ -118,11 +118,6 @@ describe("Wave 29 — All 23 Mobbin-Grounded UI/UX & Feature Upgrades (P0/P1/P2)
     expect(reports).toContain("weekBuckets");
     expect(reportsHelpers).toContain("formatWeekAxisLabel");
 
-    const clientApprovals = readRepo(
-      "src/components/pages/approvals/SparkClientApprovals.tsx",
-    );
-    expect(clientApprovals).toContain("onRecapsCountSeed");
-
     const clientDash = readRepo(
       "src/components/pages/dashboard-event/ProgramDashboard.tsx",
     );

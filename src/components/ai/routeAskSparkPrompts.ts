@@ -87,11 +87,18 @@ export function routeAskSparkPrompts(
     ];
   }
 
+  if (clean === "/my-approvals") {
+    return [
+      "Which activation requests are still waiting for a decision?",
+      "Group our pending requests by market and date",
+      "How did past demos do at the stores with pending requests?",
+    ];
+  }
+
   if (
     clean.startsWith("/recaps") ||
     clean.startsWith("/custom-recap") ||
     clean.startsWith("/recap/") ||
-    clean === "/my-approvals" ||
     clean === "/approvals" ||
     clean.startsWith("/photos")
   ) {

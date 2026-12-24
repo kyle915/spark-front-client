@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   approvalsDecidedPrefetchVariables,
   approvalsQueuePrefetchVariables,
+  clientApprovalsQueueVariables,
   clientDashboardRollupVariables,
   programReportsConversionVariables,
   programReportsRollupVariables,
@@ -20,6 +21,18 @@ describe("hotPrefetchVariables (exact Relay cache-key alignment)", () => {
     expect(approvalsDecidedPrefetchVariables("t-1")).toEqual({
       first: 300,
       filters: { tenantId: "t-1", statusSlugs: ["approved", "declined"] },
+    });
+  });
+
+  it("matches the client's pending requests query shape exactly", () => {
+    expect(clientApprovalsQueueVariables("t-1")).toEqual({
+      first: 300,
+      filters: { tenantId: "t-1", statusSlug: "pending" },
+    });
+    expect(clientApprovalsQueueVariables("t-1", { states: ["TX"] }).filters).toEqual({
+      tenantId: "t-1",
+      statusSlug: "pending",
+      states: ["TX"],
     });
   });
 

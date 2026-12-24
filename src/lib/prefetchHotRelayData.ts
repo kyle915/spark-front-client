@@ -62,6 +62,7 @@ import {
 import {
   approvalsDecidedPrefetchVariables,
   approvalsQueuePrefetchVariables,
+  clientApprovalsQueueVariables,
   clientDashboardRollupVariables,
   complianceQueueDefaultVariables,
   fieldSamplingEventTypesVariables,
@@ -347,7 +348,21 @@ export function prefetchRouteDataOnIntent(
     return;
   }
 
-  if (path === "/recaps/list" || path === "/my-approvals") {
+  if (path === "/my-approvals") {
+    void fetchQuery(
+      environment,
+      RequestsQuery,
+      clientApprovalsQueueVariables(
+        tenantId,
+        readCurrentTerritoryFilterArgs(isClient),
+      ),
+    )
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/recaps/list") {
     warmRecapsListForTenant(environment, tenantId, isClient);
     return;
   }

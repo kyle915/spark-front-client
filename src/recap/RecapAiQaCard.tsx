@@ -183,7 +183,7 @@ const RecapAiQaView: React.FC<{
               <AlertTriangle size={14} className="shrink-0 mt-0.5" />
               <div className="space-y-1.5">
                 <p className="m-0 font-semibold">
-                  {qa.safetyWarning || "Content safety check flagged this recap for staff review before client approval."}
+                  {qa.safetyWarning || "Content safety check flagged this recap for staff review before the client sees it."}
                 </p>
                 {qa.moderationFlags && qa.moderationFlags.length > 0 ? (
                   <div className="flex flex-wrap gap-1">

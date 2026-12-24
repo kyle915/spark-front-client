@@ -1756,16 +1756,11 @@ const SparkRecapInner: React.FC<{
               variables: { input: { recapId: recap.id, status, comment } },
               onCompleted: (res) => {
                 if (res.submitRecapClientSignoff?.success) {
-                  showAlert(
-                    status === "has_feedback"
-                      ? "Feedback sent to the Ignite team."
-                      : "Marked as looking great!",
-                    "success",
-                  );
+                  showAlert("Feedback sent to the Ignite team.", "success");
                   onRefresh();
                 } else {
                   showAlert(
-                    res.submitRecapClientSignoff?.message ?? "Couldn't save sign-off.",
+                    res.submitRecapClientSignoff?.message ?? "Couldn't send your feedback.",
                     "error",
                   );
                 }
@@ -3978,68 +3973,6 @@ const SparkRecapInner: React.FC<{
           onConfirm={executeRemoveFile}
           onCancel={() => setPendingRemoveFile(null)}
         />
-      ) : null}
-      {isClient && !recap.clientSignoffStatus ? (
-        <CanEdit>
-        <div
-          data-no-print=""
-          role="region"
-          aria-label="Client recap review actions"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-md px-3 py-2 max-w-[calc(100vw-2rem)]"
-          style={{
-            background: "var(--spark-surface)",
-            border: "1px solid var(--spark-border)",
-            boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(0,0,0,0.35))",
-          }}
-        >
-          <span
-            className="text-xs font-medium pl-1.5 pr-1 whitespace-nowrap"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            Reviewing recap
-          </span>
-          <button
-            type="button"
-            disabled={isSigningOff}
-            onClick={() => {
-              commitSignoff({
-                variables: {
-                  input: { recapId: recap.id, status: "approved", comment: null },
-                },
-                onCompleted: (res) => {
-                  if (res.submitRecapClientSignoff?.success) {
-                    showAlert("Marked as approved!", "success");
-                    onRefresh();
-                  } else {
-                    showAlert(
-                      res.submitRecapClientSignoff?.message ?? "Couldn't save sign-off.",
-                      "error",
-                    );
-                  }
-                },
-                onError: (err) => showAlert(err.message, "error"),
-              });
-            }}
-            className="spark-btn-primary !py-1.5 !px-3.5 !text-xs whitespace-nowrap disabled:opacity-50"
-          >
-            {isSigningOff ? "Saving…" : "Approve"}
-          </button>
-          <button
-            type="button"
-            disabled={isSigningOff}
-            onClick={() => {
-              setDetailTab("overview");
-              const el = document.querySelector("[data-testid='recap-client-signoff']");
-              if (el && "scrollIntoView" in el) {
-                el.scrollIntoView({ behavior: "smooth", block: "center" });
-              }
-            }}
-            className="spark-btn-ghost !py-1.5 !px-3 !text-xs whitespace-nowrap"
-          >
-            Request changes
-          </button>
-        </div>
-        </CanEdit>
       ) : null}
     </div>
   );

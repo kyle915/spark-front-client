@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s136",
+    date: "December 24, 2026",
+    title: "Recaps from Ignite no longer need your approval",
+    items: [
+      "When Ignite runs your program, our team checks and approves each recap before you see it. Spark no longer asks you to sign off on it too.",
+      "Approvals now shows only the activation requests that wait for a decision.",
+      "If something looks off, choose Leave feedback on the recap. It goes to the Ignite team.",
+    ],
+  },
+  {
     id: "2026-12-24s132",
     date: "December 24, 2026",
     title: "A clearer look across Spark",

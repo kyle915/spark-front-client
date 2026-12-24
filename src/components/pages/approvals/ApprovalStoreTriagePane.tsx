@@ -39,14 +39,12 @@ import {
 } from "@/lib/storeProfile";
 import { countedForConversion } from "@/lib/resultLabels";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
-import { approvalNumberParts, type ApprovalNumbers } from "./approvalNumbers";
 import { CanEdit } from "@/shared/ViewOnly";
 
 const LazyLocationMap = lazy(() => import("@/shared/LocationMap"));
 
+/** The request in focus. */
 export interface TriagePaneItem {
-  kind: "request" | "recap";
-  recapKind?: "legacy" | "custom";
   tenantId?: string | null;
   id: string;
   uuid: string;
@@ -61,9 +59,6 @@ export interface TriagePaneItem {
   typeLabel?: string | null;
   requester?: string | null;
   products?: readonly string[];
-  heroImage?: string | null;
-  fileCount?: number;
-  numbers?: ApprovalNumbers;
 }
 
 const RULE = "1px solid var(--spark-border)";
@@ -605,8 +600,8 @@ const StoreKeyResolver: React.FC<{
     {
       tenantId,
       storeKey: null,
-      requestId: item.kind === "request" ? item.id : null,
-      recapId: item.kind === "recap" ? item.uuid : null,
+      requestId: item.id,
+      recapId: null,
       storeName: item.venue || item.title || null,
       address: item.address || null,
     },
@@ -651,14 +646,6 @@ export const ApprovalStoreTriagePane: React.FC<{
       </aside>
     );
   }
-
-  const fullHref =
-    item.kind === "request"
-      ? `/request/view/${item.uuid}`
-      : item.recapKind === "custom"
-        ? `/recap/view-custom/${item.uuid}`
-        : `/recap/view/${item.uuid}`;
-  const recapNumbers = item.numbers ? approvalNumberParts(item.numbers) : [];
 
   return (
     <aside
@@ -711,18 +698,6 @@ export const ApprovalStoreTriagePane: React.FC<{
         </div>
 
         <div className="flex items-start gap-3">
-          {item.heroImage ? (
-            <RecapPhotoImg
-              displayUrl={item.heroImage}
-              rawUrl={item.heroImage}
-              width={400}
-              preferDirectThumb
-              eager
-              alt={item.venue || item.title || "Recap photo"}
-              className="w-16 h-16 rounded-xl shrink-0 overflow-hidden"
-              style={{ border: RULE }}
-            />
-          ) : null}
           <div className="min-w-0 flex-1">
             <h2
               className="text-base font-bold m-0 truncate"
@@ -756,22 +731,6 @@ export const ApprovalStoreTriagePane: React.FC<{
           </div>
         </div>
 
-        {recapNumbers.length > 0 ? (
-          <div
-            className="flex items-center gap-4 flex-wrap pt-2 text-xs"
-            style={{ borderTop: RULE }}
-          >
-            {recapNumbers.map((part) => (
-              <span key={part.label}>
-                <span className="font-bold tab-num" style={{ color: "var(--spark-text)" }}>
-                  {part.value}
-                </span>{" "}
-                <span style={{ color: "var(--spark-text-meta)" }}>{part.label}</span>
-              </span>
-            ))}
-          </div>
-        ) : null}
-
         {item.products && item.products.length > 0 ? (
           <div
             className="flex items-center gap-1.5 flex-wrap pt-2"
@@ -804,10 +763,10 @@ export const ApprovalStoreTriagePane: React.FC<{
             </button>
           ) : null}
           <Link
-            to={fullHref}
+            to={`/request/view/${item.uuid}`}
             className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg no-underline inline-flex items-center gap-1"
           >
-            {item.kind === "request" ? "Open full request" : "Open full recap"}
+            Open full request
             <ArrowUpRight size={12} />
           </Link>
         </div>
@@ -816,7 +775,7 @@ export const ApprovalStoreTriagePane: React.FC<{
       {/* Live Store Performance + Map + Past Recap History */}
       {effectiveTenantId ? (
         <ErrorBoundary
-          key={`${effectiveTenantId}:${item.kind}:${item.id}`}
+          key={`${effectiveTenantId}:${item.id}`}
           fallback={
             <FirstTimeDoorFallback item={item} tenantId={String(effectiveTenantId)} />
           }

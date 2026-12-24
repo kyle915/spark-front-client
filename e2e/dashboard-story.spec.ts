@@ -368,8 +368,8 @@ for (const width of [900, 1200, 1440]) {
 for (const [decisions, rows] of [
   [0, 0],
   [1, 1],
-  [3, 3],
-  [4, 3],
+  [2, 2],
+  [3, 2],
 ] as const) {
   test(`one line of decisions, each with its button (${decisions})`, async ({ page }) => {
     const asked = await openStory(page, "client-single", { decisions });
@@ -383,7 +383,7 @@ for (const [decisions, rows] of [
     const tops = await Promise.all((await buttons.all()).map(async (row) => (await box(row)).y));
     expect(new Set(tops).size).toBe(1);
     await expect(card.locator(".spark-btn-primary")).toHaveCount(1);
-    if (decisions < 4) return;
+    if (decisions < 3) return;
     await expect(card).toContainText("Harris Teeter Neighborhood Food & Pharmacy #88");
     // Asks first, and sends nothing.
     await card.getByRole("button", { name: "Rebook", exact: true }).click();
@@ -394,9 +394,10 @@ for (const [decisions, rows] of [
 }
 
 test("people who only look see what is open, and no action they cannot take", async ({ page }) => {
-  await openStory(page, "client-single", { decisions: 4, viewOnly: true });
+  await openStory(page, "client-single", { decisions: 3, viewOnly: true });
   const card = page.getByTestId("client-home-needs-decision");
   await expect(card.getByRole("heading", { name: "Open items" })).toBeVisible({ timeout: 20_000 });
-  await expect(card.getByRole("button", { name: "View" })).toHaveCount(2);
+  await expect(card.getByRole("button", { name: /View$/ })).toHaveCount(1);
+  await expect(card.getByRole("button", { name: /Open$/ })).toHaveCount(1);
   await expect(card.getByRole("button", { name: /Review|Re-?book|Approve/ })).toHaveCount(0);
 });

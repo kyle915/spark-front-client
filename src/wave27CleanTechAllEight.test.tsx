@@ -142,13 +142,7 @@ describe("Wave 27 — All 8 Clean-Tech Design, Speed, AI & Workflow Upgrades", (
     expect(switchSrc).not.toContain('className="pill-group');
   });
 
-  it("Item 5: hydrates Client & Admin Approvals in 1 POST with admin-gated opsCleanRecapQueue, LeafTabs & keyboard footer", () => {
-    const clientQ = readRepo("src/api/queries/ClientApprovalsOverviewQuery.ts");
-    expect(clientQ).toContain("query ClientApprovalsOverviewQuery");
-    expect(clientQ).toContain("recapListKinds");
-    expect(clientQ).toContain("recaps(");
-    expect(clientQ).toContain("customRecaps(");
-
+  it("Item 5: hydrates Admin Approvals in 1 POST with admin-gated opsCleanRecapQueue, LeafTabs & keyboard footer", () => {
     const adminQ = readRepo("src/api/queries/AdminApprovalsOverviewQuery.ts");
     expect(adminQ).toContain("query AdminApprovalsOverviewQuery");
     expect(adminQ).toContain("queueRequests: requests(");
@@ -157,7 +151,6 @@ describe("Wave 27 — All 8 Clean-Tech Design, Speed, AI & Workflow Upgrades", (
 
     const clientSrc = readRepo("src/components/pages/approvals/SparkClientApprovals.tsx");
     const adminSrc = readRepo("src/components/pages/approvals/SparkApprovals.tsx");
-    expect(clientSrc).toContain("ClientApprovalsOverviewHydrator");
     expect(clientSrc).toContain('data-testid="approvals-keyboard-triage-footer"');
     expect(clientSrc).toContain("<LeafTabs");
     expect(clientSrc).not.toContain('className="pill-group');
@@ -242,7 +235,6 @@ describe("Wave 27 — All 8 Clean-Tech Design, Speed, AI & Workflow Upgrades", (
     const r2Mocks = readRepo("e2e/fixtures/sprintR2Mocks.ts");
     for (const opName of [
       "ProgramReportOverviewQuery",
-      "ClientApprovalsOverviewQuery",
       "AdminApprovalsOverviewQuery",
       "JobDetailOverviewQuery",
       "MasterTrackerOverviewQuery",

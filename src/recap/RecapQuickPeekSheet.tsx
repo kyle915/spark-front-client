@@ -151,14 +151,12 @@ export function RecapQuickPeekSheet({
   onPrev,
   onNext,
   isClient,
-  allowClientApprove: mayApprove = false,
   forceApproved = false,
   approving = false,
   onApprove,
   onApproveAndNext,
   onDecline,
   declining = false,
-  onRequestFeedback,
   onCopyShareLink: copyShareLink,
   onOpenShareModal: openShareModal,
   onDownloadPdf,
@@ -181,7 +179,6 @@ export function RecapQuickPeekSheet({
   onPrev: () => void;
   onNext: () => void;
   isClient: boolean;
-  allowClientApprove?: boolean;
   forceApproved?: boolean;
   approving?: boolean;
   onApprove?: (recap: RecapQuickPeekItem) => void;
@@ -191,7 +188,6 @@ export function RecapQuickPeekSheet({
     opts: { reason: string; notifyBa: boolean; requestRetake: boolean },
   ) => void;
   declining?: boolean;
-  onRequestFeedback?: (recap: RecapQuickPeekItem, comment: string) => void;
   onCopyShareLink?: (recap: RecapQuickPeekItem) => Promise<void> | void;
   onOpenShareModal?: (recap: RecapQuickPeekItem) => void;
   onDownloadPdf?: (recap: RecapQuickPeekItem) => Promise<void> | void;
@@ -205,7 +201,6 @@ export function RecapQuickPeekSheet({
   onRecapUpdated?: (recap: RecapQuickPeekItem) => void;
 }) {
   const viewOnly = useViewOnly();
-  const allowClientApprove = mayApprove && !viewOnly;
   const onCopyShareLink = viewOnly ? undefined : copyShareLink;
   const onOpenShareModal = viewOnly ? undefined : openShareModal;
   const baLabel = useBaLabel();
@@ -220,8 +215,6 @@ export function RecapQuickPeekSheet({
   const [photoIndex, setPhotoIndex] = useState(0);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [zippingPhotos, setZippingPhotos] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedbackDraft, setFeedbackDraft] = useState("");
   const [declineOpen, setDeclineOpen] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
   const [declineNotifyBa, setDeclineNotifyBa] = useState(true);
@@ -302,8 +295,6 @@ export function RecapQuickPeekSheet({
     setPhotoIndex(0);
     setDownloadingPdf(false);
     setZippingPhotos(false);
-    setFeedbackOpen(false);
-    setFeedbackDraft("");
     setDeclineOpen(false);
     setDeclineReason("");
     setDeclineNotifyBa(true);
@@ -546,7 +537,7 @@ export function RecapQuickPeekSheet({
   );
   const canApprove = Boolean(
     recap &&
-      (!isClient || allowClientApprove) &&
+      !isClient &&
       !approved &&
       !emptyShell &&
       onApprove &&
@@ -1443,7 +1434,7 @@ export function RecapQuickPeekSheet({
       photos.length > 0,
   );
   const showApproveControls = Boolean(
-    (!isClient || allowClientApprove) && !approved && !emptyShell && onApprove,
+    !isClient && !approved && !emptyShell && onApprove,
   );
   const resolvedFullHref =
     fullHref ??
@@ -1647,55 +1638,9 @@ export function RecapQuickPeekSheet({
         </div>
       ) : null}
 
-      {feedbackOpen && isClient && allowClientApprove && onRequestFeedback ? (
-        <div className="flex flex-col gap-2">
-          <textarea
-            rows={2}
-            value={feedbackDraft}
-            onChange={(e) => setFeedbackDraft(e.target.value)}
-            placeholder="Leave feedback or request changes for Ignite Ops…"
-            className="w-full rounded-lg px-3 py-2 text-sm resize-y"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
-          />
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              disabled={approving}
-              onClick={() => {
-                setFeedbackOpen(false);
-                setFeedbackDraft("");
-              }}
-              className="spark-btn-ghost !py-1.5 !px-3 !text-xs"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={approving || !feedbackDraft.trim()}
-              onClick={() => {
-                const note = feedbackDraft.trim();
-                if (!note) return;
-                onRequestFeedback(recap, note);
-              }}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
-              style={{
-                background: "var(--spark-orange)",
-                color: "#ffffff",
-              }}
-            >
-              {approving ? "Sending…" : "Send feedback"}
-            </button>
-          </div>
-        </div>
-      ) : null}
-
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          {(!isClient || allowClientApprove) && !approved && !emptyShell && onApprove ? (
+          {!isClient && !approved && !emptyShell && onApprove ? (
             <>
               <button
                 type="button"
@@ -1725,21 +1670,6 @@ export function RecapQuickPeekSheet({
                   <kbd className="mono text-xs opacity-75 px-1 py-0.5 rounded border border-[var(--spark-border)]">
                     ⇧A
                   </kbd>
-                </button>
-              ) : null}
-              {isClient && allowClientApprove && onRequestFeedback ? (
-                <button
-                  type="button"
-                  disabled={approving}
-                  onClick={() => setFeedbackOpen((v) => !v)}
-                  className="spark-btn-ghost !py-2 !px-3 !text-xs whitespace-nowrap shrink-0 disabled:opacity-50"
-                  style={{
-                    borderColor: feedbackOpen ? "var(--spark-orange)" : undefined,
-                    color: feedbackOpen ? "var(--spark-orange)" : undefined,
-                    background: feedbackOpen ? "rgba(239, 90, 42, 0.1)" : undefined,
-                  }}
-                >
-                  Request changes
                 </button>
               ) : null}
               {canDecline ? (

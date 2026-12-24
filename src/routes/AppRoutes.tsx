@@ -289,9 +289,8 @@ const SparkRecapTemplateEdit = lazyDefault(
 );
 const RecapView = lazyDefault(() => import("@/recap/RecapView"));
 const RecapCustomView = lazyDefault(loadRecapCustomView);
-// Client-facing recap sign-off list (/my-approvals). The clean counterpart
-// to the admin /approvals ops queue — see SparkClientApprovals for why it's
-// list-only and how it's tenant-scoped.
+// The client's activation requests to decide on (/my-approvals). The clean
+// counterpart to the admin /approvals ops queue.
 const SparkClientApprovals = lazyDefault(loadSparkClientApprovals);
 
 // Calendar / Scheduling
@@ -815,12 +814,12 @@ const RequestsLinks = {
       isPublic: false,
     },
     {
-      // Client-facing recap sign-off list. NOT AdminOnly — clients land
-      // here from the sidebar "Approvals" item (clientTo: /my-approvals)
-      // while admins keep the /approvals ops queue. Auth-gated; the page
-      // reads only the tenant-scoped recaps/customRecaps queries and the
-      // backend forces a client to their own tenant, so it's safe to
-      // expose (mirrors /account-map, /today).
+      // Activation requests waiting for the client's decision. NOT AdminOnly —
+      // clients land here from the sidebar "Approvals" item (clientTo:
+      // /my-approvals) while admins keep the /approvals ops queue. Auth-gated;
+      // the page reads only the tenant-scoped requests query and the backend
+      // forces a client to their own tenant, so it's safe to expose (mirrors
+      // /account-map, /today). An old ?tab=recaps link goes to /recaps/list.
       path: "/my-approvals",
       component: <SparkClientApprovals />,
       isPublic: false,
