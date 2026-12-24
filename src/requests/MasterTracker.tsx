@@ -4658,11 +4658,9 @@ export default function MasterTracker() {
             eventDate={assignBaSource.eventDate}
             eventAddress={assignBaSource.eventAddress}
             onClose={() => setAssignBaSource(null)}
-            onInvited={() => {
-              setAssignBaSource(null);
-              // Refetch so the row shows the newly assigned BA.
-              bumpRefetch();
-            }}
+            // Refetch so the row shows the newly assigned BA.
+            onInvited={bumpRefetch}
+            closeWhenAssigned
           />
         </Suspense>
       )}

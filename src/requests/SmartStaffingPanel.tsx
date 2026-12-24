@@ -29,7 +29,7 @@ import { ambassadorKey } from "@/components/staffing/ambassadorKey";
 import ConflictBadge from "@/components/staffing/ConflictBadge";
 import { resolveCandidateConflict } from "@/components/staffing/conflictHelpers";
 import { useAssignToShift } from "@/components/staffing/useAssignToShift";
-import { useOnAnyShiftThatDay } from "@/components/staffing/useShiftMarks";
+import { useOnOtherShiftsThatDay } from "@/components/staffing/useShiftMarks";
 import RetryOnFailure, { DidNotLoad } from "@/shared/RetryOnFailure";
 import { useAuthStore } from "@/store/authStore";
 
@@ -87,7 +87,7 @@ const Inner: React.FC<PanelProps & { what: string; attempt: number }> = ({
   );
   const staffing = data.eventStaffing;
 
-  const onThatDay = useOnAnyShiftThatDay(eventDate, tenantId);
+  const onThatDay = useOnOtherShiftsThatDay(eventId, eventDate, tenantId);
   const { pending, assigned, busy, overlaps, assign, confirmOverlaps, cancelOverlaps } =
     useAssignToShift(eventId, onAssigned);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());

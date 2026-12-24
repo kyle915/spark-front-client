@@ -31,7 +31,7 @@ import { ambassadorKey, ambassadorKeys } from "@/components/staffing/ambassadorK
 import ConflictBadge from "@/components/staffing/ConflictBadge";
 import DoubleBookConfirm from "@/components/staffing/DoubleBookConfirm";
 import { useAssignToShift } from "@/components/staffing/useAssignToShift";
-import { useOnAnyShiftThatDay, useOnThisShift } from "@/components/staffing/useShiftMarks";
+import { useOnOtherShiftsThatDay, useOnThisShift } from "@/components/staffing/useShiftMarks";
 import { useAuthStore } from "@/store/authStore";
 import SparkOverlay from "@/shared/SparkOverlay";
 import RetryOnFailure from "@/shared/RetryOnFailure";
@@ -59,8 +59,11 @@ type Props = {
   eventAddress?: string | null;
   onClose: () => void;
   /** Told once people are booked and any double-booking question is
-   *  answered, so the page can close the window or read its rows again. */
+   *  answered, so the page can read its rows again. */
   onInvited?: () => void;
+  /** Close by itself when everybody ticked is assigned. While somebody is
+   *  still ticked it stays, and the page is told when it closes. */
+  closeWhenAssigned?: boolean;
 };
 
 type Row = {
@@ -114,7 +117,12 @@ type SuggestionsProps = {
   ticked: ReadonlySet<string>;
   onToggle: (baId: string, name: string) => void;
   onConflictsLoaded?: (map: Map<string, CandidateConflictInput>) => void;
+  /** What is typed in the search box, lower case. */
+  searching: string;
 };
+
+/** How many best matches show at first: the full list is below them. */
+const FIRST_MATCHES = 5;
 
 const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
   eventId,
@@ -124,8 +132,10 @@ const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
   ticked,
   onToggle,
   onConflictsLoaded,
+  searching,
   attempt,
 }) => {
+  const [showAll, setShowAll] = useState(false);
   const smartData = useLazyLoadQuery<SmartBaMatchesQueryType>(
     SmartBaMatchesQuery,
     { eventId, limit: 20 },
@@ -203,14 +213,16 @@ const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
   }, [useLegacy, smartMatches, legacySuggestions]);
   const displayRows = useMemo(
     () =>
-      suggested.map((row) => ({
+      (showAll ? suggested : suggested.slice(0, FIRST_MATCHES)).map((row) => ({
         ...row,
         otherShiftThatDay: onThatDay.has(ambassadorKey(row.baId)),
       })),
-    [suggested, onThatDay],
+    [suggested, showAll, onThatDay],
   );
+  const more = suggested.length - displayRows.length;
 
-  if (displayRows.length === 0) return null;
+  // The search is about the full list, which has everybody in here too.
+  if (searching || displayRows.length === 0) return null;
 
   return (
     <div style={{ borderBottom: "1px solid var(--spark-border)" }}>
@@ -240,6 +252,15 @@ const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
         selectedIds={ticked}
         onToggle={onToggle}
       />
+      {more > 0 ? (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="w-full px-5 py-3 bg-transparent border-0 text-left text-sm font-medium underline underline-offset-2 cursor-pointer text-spark-text"
+        >
+          Show {more} more {more === 1 ? "match" : "matches"}
+        </button>
+      ) : null}
     </div>
   );
 };
@@ -277,7 +298,16 @@ const Inner: React.FC<{
   eventAddress: string | null;
   onClose: () => void;
   onInvited?: () => void;
-}> = ({ eventId, alreadyInvited, eventDate, eventAddress, onClose, onInvited }) => {
+  closeWhenAssigned: boolean;
+}> = ({
+  eventId,
+  alreadyInvited,
+  eventDate,
+  eventAddress,
+  onClose,
+  onInvited,
+  closeWhenAssigned,
+}) => {
   const { tenantId } = useAuthStore();
   const [search, setSearch] = useState("");
 
@@ -288,7 +318,7 @@ const Inner: React.FC<{
 
   // Marks, not gates: both are best-effort and nobody waits for them.
   const onThisShift = useOnThisShift(eventId);
-  const onThatDay = useOnAnyShiftThatDay(eventDate, tenantId);
+  const onThatDay = useOnOtherShiftsThatDay(eventId, eventDate, tenantId);
 
   // Pre-extract a state code / city token from the event address so
   // the per-BA locality score can run in O(N) without re-parsing on
@@ -304,9 +334,38 @@ const Inner: React.FC<{
     const city = addr.split(",")[0]?.trim() ?? "";
     return { stateCode, city };
   }, [eventAddress]);
+
+  // Track which BAs the admin has ticked, in either list, by the id they are
+  // compared in. Click a row (or its checkbox) to toggle; the sticky footer
+  // assigns everybody ticked. Ticks stay after that: they stop counting once
+  // somebody is on the shift, and whoever is not assigned is still ticked.
+  const [ticked, setTicked] = useState<ReadonlyMap<string, { baId: string; name: string }>>(
+    () => new Map(),
+  );
+  const tickedIds = useMemo(() => new Set(ticked.keys()), [ticked]);
+
+  // A page that reads its rows again can take this window down with it, so
+  // while somebody is still ticked it is told only when the window closes.
+  const pageIsBehind = useRef(false);
+  const close = () => {
+    onClose();
+    if (pageIsBehind.current) onInvited?.();
+    pageIsBehind.current = false;
+  };
+  const onNews = (assignedNow: ReadonlySet<string>) => {
+    if (!closeWhenAssigned) {
+      onInvited?.();
+      return;
+    }
+    pageIsBehind.current = true;
+    const everybody = [...ticked.keys()].every(
+      (key) => assignedNow.has(key) || onThisShift.has(key) || alreadyInvited.has(key),
+    );
+    if (everybody) close();
+  };
   // Books people and asks before anybody is double-booked.
   const { pending, assigned, busy, overlaps, assign, confirmOverlaps, cancelOverlaps } =
-    useAssignToShift(eventId, onInvited);
+    useAssignToShift(eventId, onNews);
 
   // BAs already on the shift: what the page passed, the shift's own roster,
   // and anybody assigned since the window opened (from the suggestions strip
@@ -317,14 +376,6 @@ const Inner: React.FC<{
     [alreadyInvited, onThisShift, assigned],
   );
 
-  // Track which BAs the admin has ticked, in either list, by the id they are
-  // compared in. Click a row (or its checkbox) to toggle; the sticky footer
-  // assigns everybody ticked. Ticks stay after that: they stop counting once
-  // somebody is on the shift, and whoever is not assigned is still ticked.
-  const [ticked, setTicked] = useState<ReadonlyMap<string, { baId: string; name: string }>>(
-    () => new Map(),
-  );
-  const tickedIds = useMemo(() => new Set(ticked.keys()), [ticked]);
   const [smartConflicts, setSmartConflicts] = useState<
     Map<string, CandidateConflictInput>
   >(() => new Map());
@@ -511,7 +562,7 @@ const Inner: React.FC<{
 
   return (
     <SparkOverlay
-      onClose={onClose}
+      onClose={close}
       saving={busy}
       size="lg"
       label="Add a Brand Ambassador"
@@ -567,6 +618,7 @@ const Inner: React.FC<{
             ticked={tickedIds}
             onToggle={toggleSelected}
             onConflictsLoaded={handleConflictsLoaded}
+            searching={search.toLowerCase().trim()}
           />
           {filtered.length === 0 && (
             <p
@@ -761,7 +813,7 @@ const Inner: React.FC<{
           </span>
           <div className="flex items-center gap-2">
             <button
-              onClick={onClose}
+              onClick={close}
               disabled={busy}
               className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
               style={{
@@ -812,6 +864,7 @@ export default function InviteBAModal({
   eventAddress = null,
   onClose,
   onInvited,
+  closeWhenAssigned = false,
 }: Props) {
   const alreadyInvited = useMemo(
     () => ambassadorKeys(alreadyInvitedAmbassadorIds),
@@ -832,6 +885,7 @@ export default function InviteBAModal({
         eventAddress={eventAddress}
         onClose={onClose}
         onInvited={onInvited}
+        closeWhenAssigned={closeWhenAssigned}
       />
     </Suspense>
   );

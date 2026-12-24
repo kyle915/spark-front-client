@@ -22,6 +22,7 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { AmbassadorEventsForEventQuery } from "@/api/queries/AmbassadorEventsForEventQuery";
 import type { AmbassadorEventsForEventQuery as AmbassadorEventsForEventQueryType } from "@api/queries/__generated__/AmbassadorEventsForEventQuery.graphql";
 import RateBaControl from "@/components/RateBaControl";
+import RetryOnFailure from "@/shared/RetryOnFailure";
 
 type AmbassadorEventNode = NonNullable<
   NonNullable<
@@ -48,11 +49,16 @@ type PanelProps = {
   refreshKey: number;
 };
 
-const Inner: React.FC<PanelProps> = ({ eventId, eventLabel, refreshKey }) => {
+const Inner: React.FC<PanelProps & { attempt: number }> = ({
+  eventId,
+  eventLabel,
+  refreshKey,
+  attempt,
+}) => {
   const data = useLazyLoadQuery<AmbassadorEventsForEventQueryType>(
     AmbassadorEventsForEventQuery,
     { eventId },
-    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+    { fetchPolicy: "store-and-network", fetchKey: `${refreshKey}|${attempt}` },
   );
 
   const rows = (data.ambassadorEvents?.edges ?? [])
@@ -229,21 +235,27 @@ const Inner: React.FC<PanelProps> = ({ eventId, eventLabel, refreshKey }) => {
   );
 };
 
-const EventRosterPanel: React.FC<PanelProps> = (props) => {
-  return (
-    <Suspense
-      fallback={
-        <div
-          className="spark-card p-5 text-xs"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          Loading roster…
-        </div>
-      }
-    >
-      <Inner {...props} />
-    </Suspense>
-  );
-};
+const EventRosterPanel: React.FC<PanelProps> = (props) => (
+  <RetryOnFailure
+    what={`Roster for ${props.eventLabel}`}
+    resetKey={`${props.eventId}|${props.refreshKey}`}
+    className="spark-card p-5"
+  >
+    {(attempt) => (
+      <Suspense
+        fallback={
+          <div
+            className="spark-card p-5 text-xs"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Loading roster…
+          </div>
+        }
+      >
+        <Inner {...props} attempt={attempt} />
+      </Suspense>
+    )}
+  </RetryOnFailure>
+);
 
 export default EventRosterPanel;

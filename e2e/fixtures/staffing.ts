@@ -41,6 +41,8 @@ export async function openStaffing(
     onShift?: string[];
     /** On the roster without a booking: an offer nobody answered. */
     offered?: string[];
+    /** More best matches than the six people here, named Match 1, Match 2 and on. */
+    moreMatches?: number;
     /** Why the server will not book somebody. */
     refused?: Record<string, string>;
     /** Requests that fail until they are taken out. */
@@ -86,7 +88,12 @@ export async function openStaffing(
           },
     }),
     SmartBaMatchesQuery: () => ({
-      smartBaMatches: free().map((p, i) => ({
+      smartBaMatches: [
+        ...free(),
+        ...Array.from({ length: opts.moreMatches ?? 0 }, (_, i) => ({
+          pk: String(900 + i), name: `Match ${i + 1}`, miles: 20 + i,
+        })),
+      ].map((p, i) => ({
         baId: idAs("Ambassador", p.pk),
         baUuid: `ba-${p.pk}`,
         name: p.name,
@@ -113,10 +120,11 @@ export async function openStaffing(
       })),
     }),
     StaffingSuggestionsQuery: () => ({ staffingSuggestions: [] }),
-    AmbassadorsBookedOnDateQuery: () => ({
-      ambassadorsBookedOnDate: [...new Set([BUSY.pk, SAME_DAY, ...booked])].map((pk) =>
-        idAs("Ambassador", pk),
-      ),
+    // Offers count too, and this shift itself unless the site leaves it out.
+    AmbassadorsBookedOnDateQuery: ({ exceptEventId }) => ({
+      ambassadorsBookedOnDate: [
+        ...new Set([BUSY.pk, SAME_DAY, ...(exceptEventId === SHIFT ? [] : [...booked, ...offered()])]),
+      ].map((pk) => idAs("Ambassador", pk)),
     }),
     AmbassadorsListQuery: () => ({
       ambassadors: {

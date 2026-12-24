@@ -2049,9 +2049,8 @@ const Inner: React.FC<{
             eventDate={assign.eventDate}
             eventAddress={assign.eventAddress}
             onClose={() => setAssign(null)}
-            onInvited={() => {
-              onAssigned();
-            }}
+            onInvited={onAssigned}
+            closeWhenAssigned
           />
         </Suspense>
       )}

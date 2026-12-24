@@ -47,13 +47,14 @@ const onThatDay = (answer: AmbassadorsBookedOnDateQueryType["response"]) =>
 export const useOnThisShift = (eventId: string) =>
   useMarks<AmbassadorEventsForEventQueryType>(AmbassadorEventsForEventQuery, { eventId }, onRoster);
 
-/** Everybody with a shift of this brand on that day, this one included. */
-export const useOnAnyShiftThatDay = (
+/** Everybody with another shift of this brand on that day. */
+export const useOnOtherShiftsThatDay = (
+  eventId: string,
   onDate: string | null | undefined,
   tenantId: string | null | undefined,
 ) =>
   useMarks<AmbassadorsBookedOnDateQueryType>(
     AmbassadorsBookedOnDateQuery,
-    onDate ? { onDate, tenantId: tenantId ?? null } : null,
+    onDate ? { onDate, tenantId: tenantId ?? null, exceptEventId: eventId } : null,
     onThatDay,
   );

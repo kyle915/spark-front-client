@@ -1660,10 +1660,8 @@ const Inner: React.FC<{
             eventDate={event.date ?? event.startTime ?? null}
             eventAddress={event.address ?? null}
             onClose={() => setShowAssign(false)}
-            onInvited={() => {
-              setShowAssign(false);
-              load();
-            }}
+            onInvited={load}
+            closeWhenAssigned
           />
         </Suspense>
       ) : null}

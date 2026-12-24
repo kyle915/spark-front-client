@@ -2487,10 +2487,8 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
             eventDate={eventForInviteDate}
             eventAddress={eventForInviteAddress}
             onClose={() => setInviteOpen(false)}
-            onInvited={() => {
-              setInviteOpen(false);
-              refreshStaffing();
-            }}
+            onInvited={refreshStaffing}
+            closeWhenAssigned
           />
         </Suspense>
       ) : null}
