@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s135o",
+    date: "December 24, 2026",
+    title: "Ambassador profiles open again, with notes and reviews",
+    staffOnly: true,
+    items: [
+      "An error in Notes and reviews could replace the whole page when you opened an ambassador's profile. It now loads, and you can add and delete notes and reviews.",
+      "If credentials, availability, or notes and reviews cannot load, that part says so and has a Try again button. The rest of the profile stays.",
+      "Deleting a note or a review now asks you first.",
+    ],
+  },
+  {
     id: "2026-12-24s134o",
     date: "December 24, 2026",
     title: "Staff hear when a page breaks",
@@ -493,6 +504,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-24s135o",
   "2026-12-24s134o",
   "2026-12-24s133o",
   "2026-12-24s132",

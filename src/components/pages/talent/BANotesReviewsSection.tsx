@@ -3,6 +3,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { FileText, Star, Trash2 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import SparkConfirm from "@/shared/SparkConfirm";
 import { AmbassadorNotesReviewsQuery } from "@/api/queries/TalentPoolsAndNotesQueries";
 import type { TalentPoolsAndNotesQueriesNotesReviewsQuery as NotesReviewsQueryType } from "@api/queries/__generated__/TalentPoolsAndNotesQueriesNotesReviewsQuery.graphql";
 import {
@@ -22,22 +23,25 @@ const labelMini: React.CSSProperties = {
   color: "var(--spark-text-meta)",
 };
 
-export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
-  ambassadorId,
-}) => {
+export const BANotesReviewsSection: React.FC<{
+  ambassadorId: string;
+  /** Goes up with each "Try again", so the retry reaches the server. */
+  attempt?: number;
+}> = ({ ambassadorId, attempt = 0 }) => {
   const { tenantId } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [fetchKey, setFetchKey] = useState(0);
   const [noteDraft, setNoteDraft] = useState("");
   const [reviewScore, setReviewScore] = useState(5);
   const [reviewDraft, setReviewDraft] = useState("");
+  const [deleting, setDeleting] = useState<{ kind: "note" | "review"; id: string } | null>(null);
 
   const data = useLazyLoadQuery<NotesReviewsQueryType>(
     AmbassadorNotesReviewsQuery,
     { ambassadorId, tenantId: tenantId || null },
     {
-      fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only",
-      fetchKey,
+      fetchPolicy: fetchKey + attempt === 0 ? "store-and-network" : "network-only",
+      fetchKey: `${attempt}.${fetchKey}`,
     },
   );
 
@@ -97,6 +101,7 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
     commitDeleteNote({
       variables: { input: { noteId } },
       onCompleted: (res) => {
+        setDeleting(null);
         if (res.deleteAmbassadorNote?.success) {
           setFetchKey((k) => k + 1);
           showAlert("Note deleted.", "success");
@@ -104,7 +109,10 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
           showAlert(res.deleteAmbassadorNote?.message || "Could not delete note.", "error");
         }
       },
-      onError: (err) => showAlert(err.message, "error"),
+      onError: (err) => {
+        setDeleting(null);
+        showAlert(err.message, "error");
+      },
     });
   };
 
@@ -141,6 +149,7 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
     commitDeleteReview({
       variables: { input: { reviewId } },
       onCompleted: (res) => {
+        setDeleting(null);
         if (res.deleteAmbassadorReview?.success) {
           setFetchKey((k) => k + 1);
           showAlert("Review deleted.", "success");
@@ -151,7 +160,10 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
           );
         }
       },
-      onError: (err) => showAlert(err.message, "error"),
+      onError: (err) => {
+        setDeleting(null);
+        showAlert(err.message, "error");
+      },
     });
   };
 
@@ -204,7 +216,7 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
                 <button
                   type="button"
                   disabled={deletingNote}
-                  onClick={() => handleDeleteNote(n.id)}
+                  onClick={() => setDeleting({ kind: "note", id: n.id })}
                   aria-label="Delete note"
                   className="p-1 opacity-65 hover:opacity-100 cursor-pointer shrink-0"
                   style={{ background: "none", border: "none", color: "var(--spark-orange)" }}
@@ -287,7 +299,7 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
                 <button
                   type="button"
                   disabled={deletingReview}
-                  onClick={() => handleDeleteReview(r.id)}
+                  onClick={() => setDeleting({ kind: "review", id: r.id })}
                   aria-label="Delete review"
                   className="p-1 opacity-65 hover:opacity-100 cursor-pointer shrink-0"
                   style={{ background: "none", border: "none", color: "var(--spark-orange)" }}
@@ -299,6 +311,21 @@ export const BANotesReviewsSection: React.FC<{ ambassadorId: string }> = ({
           </div>
         ) : null}
       </div>
+      {deleting ? (
+        <SparkConfirm
+          title={`Delete this ${deleting.kind}?`}
+          body="It is removed for everyone, and it cannot be brought back."
+          confirmLabel={`Delete ${deleting.kind}`}
+          tone="danger"
+          busy={deletingNote || deletingReview}
+          onConfirm={() =>
+            deleting.kind === "note"
+              ? handleDeleteNote(deleting.id)
+              : handleDeleteReview(deleting.id)
+          }
+          onCancel={() => setDeleting(null)}
+        />
+      ) : null}
     </div>
   );
 };

@@ -30,9 +30,11 @@ function verificationChip(status: string): { label: string; className: string } 
   return { label: "Pending review", className: "chip chip-sm chip-gold" };
 }
 
-export const BAComplianceVaultSection: React.FC<{ ambassadorId: string }> = ({
-  ambassadorId,
-}) => {
+export const BAComplianceVaultSection: React.FC<{
+  ambassadorId: string;
+  /** Goes up with each "Try again", so the retry reaches the server. */
+  attempt?: number;
+}> = ({ ambassadorId, attempt = 0 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [fetchKey, setFetchKey] = useState(0);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
@@ -45,8 +47,8 @@ export const BAComplianceVaultSection: React.FC<{ ambassadorId: string }> = ({
     AmbassadorDocumentsQuery,
     { ambassadorId },
     {
-      fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only",
-      fetchKey,
+      fetchPolicy: fetchKey + attempt === 0 ? "store-and-network" : "network-only",
+      fetchKey: `${attempt}.${fetchKey}`,
     },
   );
   const [commitVerify, verifyBusy] = useMutation<VerifyType>(
@@ -117,7 +119,7 @@ export const BAComplianceVaultSection: React.FC<{ ambassadorId: string }> = ({
       </div>
       {docs.length === 0 ? (
         <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-          No compliance credentials uploaded yet (TABC / TIPS, food handler, ID).
+          No compliance credentials uploaded yet (TABC / TIPS, food handler).
         </p>
       ) : (
         <div className="space-y-2">
