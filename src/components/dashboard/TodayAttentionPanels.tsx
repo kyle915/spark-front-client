@@ -11,7 +11,7 @@ import { SheetShiftsQuery } from "@/api/queries/SheetShiftsQuery";
 import { useFoldNumber } from "@/shared/foldOnPhone";
 import { RetryOnFailure } from "@/shared/RetryOnFailure";
 import type { SheetShiftsQuery as SheetShiftsQueryType } from "@api/queries/__generated__/SheetShiftsQuery.graphql";
-import { fetchEventPeekDetail, type EventPeekDetail } from "./eventPeekClient";
+import { fetchEventPeekDetail, invalidateEventPeekCache, type EventPeekDetail } from "./eventPeekClient";
 import { sheetRows, sheetsSummary } from "./sheetStaffing";
 
 const BAProfileModal = lazy(
@@ -308,10 +308,9 @@ const StartsTodayPanelBody: React.FC<StartsTodayPanelProps> = ({
   const todayData = useLazyLoadQuery<LiveShiftBoardQueryType>(
     LiveShiftBoardQuery,
     { tenantId },
-    {
-      fetchPolicy: invitedKey > 0 ? "network-only" : "store-and-network",
-      fetchKey: `${refreshKey}:${invitedKey}`,
-    },
+    // Never "network-only": the panel is also read again by the clock, and
+    // waiting for the answer would hide an open Assign window along with it.
+    { fetchPolicy: "store-and-network", fetchKey: `${refreshKey}:${invitedKey}` },
   );
   const today = useMemo(() => toShifts(todayData), [todayData]);
   const starts = useMemo(
@@ -379,6 +378,7 @@ const StartsTodayPanelBody: React.FC<StartsTodayPanelProps> = ({
             eventAddress={assignTarget.address}
             onClose={() => setAssignTarget(null)}
             onInvited={() => {
+              invalidateEventPeekCache(assignTarget.uuid);
               setInvitedKey((k) => k + 1);
             }}
           />

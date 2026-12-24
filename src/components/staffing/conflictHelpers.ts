@@ -8,6 +8,8 @@ export type CandidateConflictInput = {
   hasTravelWarning?: boolean | null;
   travelBufferMinutes?: number | null;
   conflictSummary?: string | null;
+  /** Has another shift that day, which may not overlap this one. */
+  otherShiftThatDay?: boolean;
 };
 
 export type CandidateConflictDisplay =
@@ -25,6 +27,11 @@ export type CandidateConflictDisplay =
       kind: "tight_travel";
       badgeLabel: string;
       summary: string | null;
+    }
+  | {
+      kind: "same_day";
+      badgeLabel: string;
+      summary: null;
     };
 
 export function formatTightTravelBadge(
@@ -57,6 +64,9 @@ export function resolveCandidateConflict(
       badgeLabel: formatTightTravelBadge(candidate.travelBufferMinutes),
       summary,
     };
+  }
+  if (candidate.otherShiftThatDay) {
+    return { kind: "same_day", badgeLabel: "Other shift that day", summary: null };
   }
   return { kind: "none", badgeLabel: null, summary: null };
 }

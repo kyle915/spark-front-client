@@ -1,10 +1,9 @@
 import { graphql } from "react-relay";
 
 /**
- * Admin invites a specific BA to a specific event. Creates an
- * AmbassadorEvent (is_approved=False), which fires the existing
- * post_save signal → "New shift offered" push to the BA's mobile
- * device.
+ * Admin books a specific BA on a specific event. Send `approved: true`:
+ * without it the server refuses, because an offer could only be accepted in
+ * the phone app, which is retired. See `useAssignToShift`.
  */
 export const InviteAmbassadorToShiftMutation = graphql`
   mutation InviteAmbassadorToShiftMutation(

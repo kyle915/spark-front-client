@@ -762,6 +762,10 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
   const viewOnly = useViewOnly();
   const [refreshKey, setRefreshKey] = useState(0);
   const load = () => setRefreshKey((k) => k + 1);
+  // Who is booked is not part of the request, so it is read again on its own:
+  // the page stays as it is while the counts and the roster change.
+  const [staffingKey, setStaffingKey] = useState(0);
+  const refreshStaffing = useCallback(() => setStaffingKey((k) => k + 1), []);
   useEffect(() => {
     return subscribeRequestApprovalChanged(
       () => setRefreshKey((k) => k + 1),
@@ -2150,10 +2154,14 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                       <SmartStaffingPanel
                         eventId={String(ev.id)}
                         eventLabel={String(ev.name ?? ev.uuid ?? "shift")}
+                        eventDate={(ev.date as string | null | undefined) ?? null}
+                        refreshKey={staffingKey}
+                        onAssigned={refreshStaffing}
                       />
                       <EventRosterPanel
                         eventId={String(ev.id)}
                         eventLabel={String(ev.name ?? ev.uuid ?? "shift")}
+                        refreshKey={staffingKey}
                       />
                     </Fragment>
                   ))}
@@ -2479,10 +2487,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
             eventDate={eventForInviteDate}
             eventAddress={eventForInviteAddress}
             onClose={() => setInviteOpen(false)}
-            onInvited={() => {
-              setInviteOpen(false);
-              load();
-            }}
+            onInvited={refreshStaffing}
           />
         </Suspense>
       ) : null}

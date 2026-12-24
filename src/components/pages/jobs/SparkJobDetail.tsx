@@ -80,6 +80,7 @@ import { kindColor, kindLabel } from "@/lib/academy";
 import { inputColorScheme } from "@/theme/inputColorScheme";
 import { SmartBaMatchesQuery } from "@/api/queries/SmartBaMatchesQuery";
 import type { SmartBaMatchesQuery as SmartBaMatchesQueryType } from "@api/queries/__generated__/SmartBaMatchesQuery.graphql";
+import { ambassadorKey } from "@/components/staffing/ambassadorKey";
 import {
   resolveCandidateConflict,
   type CandidateConflictInput,
@@ -227,7 +228,7 @@ const ApplicantReadinessLoader: React.FC<{
         readinessMissing: m.readinessMissing ?? null,
       };
       if (m.baUuid) map.set(String(m.baUuid), entry);
-      if (m.baId) map.set(String(m.baId), entry);
+      if (m.baId) map.set(ambassadorKey(m.baId), entry);
     }
     onLoaded(map);
   }, [data, onLoaded]);
@@ -534,7 +535,7 @@ const ApplicantsCard: React.FC<{
             const dmBusy = openingThread && dmBusyUuid === a.ambassadorUuid;
             const readiness =
               readinessByBa.get(String(a.ambassadorUuid)) ??
-              readinessByBa.get(String(a.ambassadorId)) ??
+              readinessByBa.get(ambassadorKey(a.ambassadorId)) ??
               null;
             const conflict = resolveCandidateConflict(readiness);
             const missingItems = (readiness?.readinessMissing ?? []).filter(Boolean);

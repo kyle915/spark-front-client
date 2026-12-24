@@ -181,7 +181,7 @@ describe("Section 3.1: Cross-Tenant BA Double-Booking & Drive-Time Conflict Help
     expect(systemHealth).toContain("Email Delivery");
   });
 
-  it("wires smartBaMatches conflict fields and forceOverlap confirmation in InviteBAModal", () => {
+  it("wires smartBaMatches conflict fields and one forceOverlap confirmation for both places", () => {
     const query = readSrc("src/api/queries/SmartBaMatchesQuery.ts");
     for (const field of [
       "hasTimeConflict",
@@ -191,10 +191,15 @@ describe("Section 3.1: Cross-Tenant BA Double-Booking & Drive-Time Conflict Help
     ]) {
       expect(query).toContain(field);
     }
-    const modal = readSrc("src/requests/InviteBAModal.tsx");
-    expect(modal).toContain("forceOverlap");
-    expect(modal).toContain("Assign anyway (double-book)");
-    expect(modal).toContain("<SparkConfirm");
+    expect(readSrc("src/components/staffing/useAssignToShift.ts")).toContain("forceOverlap");
+    const question = readSrc("src/components/staffing/DoubleBookConfirm.tsx");
+    expect(question).toContain("Assign anyway (double-book)");
+    expect(question).toContain("<SparkConfirm");
+    for (const place of ["InviteBAModal", "SmartStaffingPanel"]) {
+      const source = readSrc(`src/requests/${place}.tsx`);
+      expect(source).toContain("useAssignToShift(eventId");
+      expect(source).toContain("<DoubleBookConfirm");
+    }
   });
 });
 

@@ -1,3 +1,6 @@
+import { useMemo } from "react";
+import { ambassadorKey, ambassadorKeys } from "./ambassadorKey";
+import ConflictBadge from "./ConflictBadge";
 import { resolveCandidateConflict } from "./conflictHelpers";
 
 export type SmartBaMatchRow = {
@@ -18,6 +21,7 @@ export type SmartBaMatchRow = {
   hasTravelWarning?: boolean;
   travelBufferMinutes?: number | null;
   conflictSummary?: string | null;
+  otherShiftThatDay?: boolean;
   isComplianceReady?: boolean;
   readinessMissing?: ReadonlyArray<string>;
 };
@@ -36,10 +40,12 @@ export type SmartBaMatchListProps = {
   /** Dark ops chrome (modal) vs lighter surfaces */
   surface?: "ops" | "light";
   rankOffset?: number;
+  /** Ambassador ids, in either form the server uses. */
   done?: ReadonlySet<string>;
   pendingIds?: ReadonlySet<string>;
-  onSelect?: (baId: string, name: string, row: SmartBaMatchRow) => void;
-  actionVerb?: string;
+  selectedIds?: ReadonlySet<string>;
+  /** Ticks or unticks somebody. Without it the list only shows people. */
+  onToggle?: (baId: string, name: string) => void;
 };
 
 const FOREST = "#14532d";
@@ -55,9 +61,13 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
   rankOffset = 0,
   done,
   pendingIds,
-  onSelect,
-  actionVerb = "Assign",
+  selectedIds,
+  onToggle,
 }) => {
+  const onShift = useMemo(() => ambassadorKeys(done ?? []), [done]);
+  const pending = useMemo(() => ambassadorKeys(pendingIds ?? []), [pendingIds]);
+  const selected = useMemo(() => ambassadorKeys(selectedIds ?? []), [selectedIds]);
+
   if (matches.length === 0) return null;
 
   const onOps = surface === "ops";
@@ -70,46 +80,54 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
     <div className="flex flex-col">
       {matches.map((m, i) => {
         const rank = rankOffset + i + 1;
-        const invited = done?.has(m.baId) ?? false;
-        const busy = pendingIds?.has(m.baId) ?? false;
-        const clickable = Boolean(onSelect) && !invited && !busy;
+        const key = ambassadorKey(m.baId);
+        const invited = onShift.has(key);
+        const busy = pending.has(key);
+        const clickable = Boolean(onToggle) && !invited && !busy;
+        const checked = selected.has(key) && !invited;
         const conflict = resolveCandidateConflict(m);
 
         return (
           <div
             key={m.baId}
-            role={clickable ? "button" : undefined}
-            tabIndex={clickable ? 0 : undefined}
             onClick={() => {
-              if (!clickable || !onSelect) return;
-              onSelect(m.baId, m.name, m);
-            }}
-            onKeyDown={(e) => {
-              if (!clickable || !onSelect) return;
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect(m.baId, m.name, m);
-              }
+              if (clickable) onToggle?.(m.baId, m.name);
             }}
             className="flex items-center gap-3 px-5 py-3"
             style={{
               borderTop: "1px solid rgba(var(--spark-ink-rgb),0.04)",
               cursor: clickable ? "pointer" : "default",
-              background: invited ? accentMuted : "transparent",
+              background: invited
+                ? accentMuted
+                : checked
+                  ? "rgba(var(--spark-accent-rgb),0.06)"
+                  : "transparent",
               opacity: invited ? 0.85 : 1,
             }}
-            title={clickable ? `${actionVerb} ${m.name}` : undefined}
           >
-            <span
-              className="mono text-xs shrink-0 text-right"
-              style={{
-                width: 18,
-                color: rank === 1 ? accent : rankMuted,
-                fontWeight: rank === 1 ? 700 : 400,
-              }}
-            >
-              {rank}
-            </span>
+            {onToggle ? (
+              <input
+                type="checkbox"
+                aria-label={`${m.name}, best match`}
+                checked={checked}
+                onChange={() => onToggle(m.baId, m.name)}
+                onClick={(e) => e.stopPropagation()}
+                disabled={!clickable}
+                className="shrink-0 cursor-pointer"
+                style={{ accentColor: accent, width: 16, height: 16 }}
+              />
+            ) : (
+              <span
+                className="mono text-xs shrink-0 text-right"
+                style={{
+                  width: 18,
+                  color: rank === 1 ? accent : rankMuted,
+                  fontWeight: rank === 1 ? 700 : 400,
+                }}
+              >
+                {rank}
+              </span>
+            )}
             <div
               className="rounded-full grid place-items-center font-bold shrink-0"
               style={{
@@ -123,13 +141,13 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
               {initials(m.name)}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate flex items-center gap-1.5">
+              <p className="text-sm font-medium flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 {m.isFavorited ? (
                   <span style={{ color: accent, fontSize: 12 }} title="Favorited">
                     ★
                   </span>
                 ) : null}
-                <span className="truncate">{m.name}</span>
+                <span className="min-w-0 break-words">{m.name}</span>
                 {m.brandCertified ? (
                   <span
                     className="mono text-xs shrink-0"
@@ -176,41 +194,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                       : ""}
                   </span>
                 ) : null}
-                {conflict.kind === "double_booked" && !invited ? (
-                  <span
-                    className="mono text-xs font-semibold shrink-0"
-                    title={
-                      conflict.summary ||
-                      "This ambassador has an overlapping shift across tenants."
-                    }
-                    style={{
-                      color: "var(--spark-danger-ink)",
-                      background: "var(--spark-danger-bg)",
-                      border: "1px solid var(--spark-danger-border)",
-                      borderRadius: "var(--spark-radius-control)",
-                      padding: "1px 7px",
-                    }}
-                  >
-                    {conflict.badgeLabel}
-                  </span>
-                ) : conflict.kind === "tight_travel" && !invited ? (
-                  <span
-                    className="mono text-xs font-semibold shrink-0 tab-num"
-                    title={
-                      conflict.summary ||
-                      "Tight travel buffer between shifts."
-                    }
-                    style={{
-                      color: "var(--spark-warn-badge-ink)",
-                      background: "var(--spark-warn-bg)",
-                      border: "1px solid var(--spark-warn-border)",
-                      borderRadius: "var(--spark-radius-control)",
-                      padding: "1px 7px",
-                    }}
-                  >
-                    {conflict.badgeLabel}
-                  </span>
-                ) : null}
+                {invited ? null : <ConflictBadge conflict={conflict} />}
               </p>
               {conflict.kind !== "none" && conflict.summary && !invited ? (
                 <p
@@ -268,7 +252,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                   className="mono text-xs"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  …
+                  Assigning…
                 </span>
               ) : (
                 <>

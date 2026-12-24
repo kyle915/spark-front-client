@@ -39,7 +39,7 @@ import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import SparkConfirm from "@/shared/SparkConfirm";
 import { useFoldNumber, useInPhoneFold } from "@/shared/foldOnPhone";
 import type { OpsTriagePayload } from "./CrossTenantOpsTriageStrip";
-import { fetchEventPeekDetail, type EventPeekDetail } from "./eventPeekClient";
+import { fetchEventPeekDetail, invalidateEventPeekCache, type EventPeekDetail } from "./eventPeekClient";
 import type { BoardShift } from "./todayAttention";
 import {
   nextFocusIndex,
@@ -1467,6 +1467,7 @@ const AdminWorkQueueInner: React.FC<AdminWorkQueueProps> = ({
             eventAddress={assignTarget.address}
             onClose={() => setAssignTarget(null)}
             onInvited={() => {
+              invalidateEventPeekCache(assignTarget.uuid);
               setLocalLiveKey((k) => k + 1);
             }}
           />
