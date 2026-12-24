@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useState, type ReactNode } from "react";
+import React, { useLayoutEffect, useState, type ReactNode } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useFoldNumber } from "./foldOnPhone";
 
@@ -63,20 +63,14 @@ export const RetryOnFailure: React.FC<{
     setTries(tries);
   }
   const attempt = tries.count;
-  const tellFailed = useCallback(
-    (failed: boolean) => {
-      if (failed) nextTry.set(key, attempt + 1);
-      onFailed?.(failed);
-    },
-    [key, attempt, onFailed],
-  );
   return (
     <ErrorBoundary
       resetKey={`${key}|${attempt}`}
+      onCaught={() => nextTry.set(key, attempt + 1)}
       fallback={
         <SectionDidNotLoad
           what={what}
-          onFailed={tellFailed}
+          onFailed={onFailed}
           className={className}
           onRetry={() => setTries({ key, count: attempt + 1 })}
         />

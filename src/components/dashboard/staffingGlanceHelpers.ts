@@ -22,6 +22,18 @@ const fmtYmd = (d: Date): string => {
   return `${y}-${m}-${day}`;
 };
 
+/** What the strip reads: today and the six days after it, for the open brand. */
+export function staffingGlanceVariables(tenantId: string | null | undefined): {
+  startDate: string;
+  endDate: string;
+  tenantId: string | null;
+} {
+  const start = new Date();
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  return { startDate: fmtYmd(start), endDate: fmtYmd(end), tenantId: tenantId || null };
+}
+
 export function parseMondayOfDateYmd(rawYmd: string | null | undefined): Date | null {
   if (!rawYmd || !/^\d{4}-\d{2}-\d{2}$/.test(rawYmd)) return null;
   const [y, m, d] = rawYmd.split("-").map(Number);

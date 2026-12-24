@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s131o",
+    date: "December 24, 2026",
+    title: "Results load with Needs you, not after it",
+    staffOnly: true,
+    items: [
+      "On a computer, the results and the report start loading at the same moment as Needs you. Needs you keeps its place at the top.",
+      "Spark gets other pages ready only after the dashboard has all its numbers. Pointing at a menu link still gets that page ready at once.",
+      "If you change brand while the page is still loading, Needs you shows only the brand you picked. On a shared computer, the next person to sign in sees only their own work.",
+    ],
+  },
+  {
     id: "2026-12-23s125o",
     date: "December 23, 2026",
     title: "Check-in keeps both sales numbers for a shared flavor name",
@@ -435,6 +446,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-24s131o",
+  "2026-12-24s131",
   "2026-12-23s125",
   "2026-12-23s125o",
   "2026-12-23s124o",

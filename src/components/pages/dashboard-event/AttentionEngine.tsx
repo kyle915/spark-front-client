@@ -49,23 +49,13 @@ const statusSlug = (node: {
   status?: { slug?: string | null; name?: string | null } | null;
 }) => (node.status?.slug ?? node.status?.name ?? "").toLowerCase();
 
-export type RequestAttentionCounts = {
-  /** Pending or queued for more than 24 hours. */
-  stale: number;
-  /** Dated in the next 7 days and not scheduled yet. */
-  unscheduled: number;
-};
-
-/** Suspends while the two request reads load. */
-export function useRequestAttentionCounts(
-  tenantId: string | null,
-): RequestAttentionCounts {
-  const today = new Date();
-  const end = new Date(today);
-  end.setDate(today.getDate() + 7);
-  const startDate = isoLocalDay(today);
-  const endDate = isoLocalDay(end);
-
+/**
+ * Requests pending or queued for more than 24 hours. Suspends while it loads.
+ *
+ * Each count is its own hook, so the two can be read side by side: two reads
+ * in one component run one after the other.
+ */
+export function useStaleRequestCount(tenantId: string | null): number {
   // Brand users get 200 rows a request; the hook walks the rest by cursor
   // (admins still get one request of ATTENTION_CAP).
   const { nodes: pending } = useAllConnectionPages<
@@ -82,6 +72,22 @@ export function useRequestAttentionCounts(
     },
     (response) => response.requests,
   );
+
+  return pending.filter((r) => {
+    const slug = statusSlug(r);
+    if (!(slug === "pending" || slug === "queue")) return false;
+    return ageHours(r.createdAt) > 24;
+  }).length;
+}
+
+/** Requests dated in the next 7 days and not scheduled yet. Suspends while it loads. */
+export function useUnscheduledRequestCount(tenantId: string | null): number {
+  const today = new Date();
+  const end = new Date(today);
+  end.setDate(today.getDate() + 7);
+  const startDate = isoLocalDay(today);
+  const endDate = isoLocalDay(end);
+
   const { nodes: upcoming } = useAllConnectionPages<
     HomeAttentionQueryType,
     AttentionRow
@@ -98,16 +104,9 @@ export function useRequestAttentionCounts(
     (response) => response.requests,
   );
 
-  const stale = pending.filter((r) => {
-    const slug = statusSlug(r);
-    if (!(slug === "pending" || slug === "queue")) return false;
-    return ageHours(r.createdAt) > 24;
-  }).length;
-  const unscheduled = upcoming.filter((r) => {
+  return upcoming.filter((r) => {
     if (!isUpcomingWithin(r.date, 7)) return false;
     const slug = statusSlug(r);
     return slug !== "scheduled" && slug !== "done" && slug !== "completed";
   }).length;
-
-  return { stale, unscheduled };
 }

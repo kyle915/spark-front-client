@@ -149,6 +149,8 @@ for (const persona of ["admin-multi", "client-single"] as const) {
 const PARTS: ReadonlyArray<{
   persona: Persona;
   query: string;
+  /** The report's own request, when it carries the same answer: either one is enough to show the part. */
+  also?: string;
   says: string;
   /** Left out where the test data has nothing for the part to show. */
   shows?: string;
@@ -190,12 +192,17 @@ const PARTS: ReadonlyArray<{
     says: "Repeat visits",
   },
   { persona: "client-single", query: "TenantPhotoGalleryQuery", says: "Recent photos" },
-  { persona: "client-single", query: "TenantSkuPulseQuery", says: "Samples handed out by product" },
+  {
+    persona: "client-single",
+    query: "TenantSkuPulseQuery",
+    also: "ProgramReportOverviewQuery",
+    says: "Samples handed out by product",
+  },
 ];
 
-for (const { persona, query, says, shows, near } of PARTS) {
+for (const { persona, query, also = query, says, shows, near } of PARTS) {
   test(`${says} says it did not load, and asks again (${persona})`, async ({ page }) => {
-    const { failing, count, sentence } = await openHome(page, persona, query);
+    const { failing, count, sentence } = await openHome(page, persona, query, also);
     await expect(sentence).toBeVisible({ timeout: 20_000 });
     if (near) await page.locator(near).scrollIntoViewIfNeeded();
     const line = page.getByRole("status").filter({ hasText: `${says} did not load.` });
@@ -395,8 +402,9 @@ test("another territory never keeps the last one's figure, and starts over", asy
     await expect(results).toContainText(`${part} did not load.`);
   }
 
+  // Everything answers again, and each part comes back without a click. (How much
+  // of the first view is still kept depends on what loaded since, so it may be asked for.)
   failing.clear();
-  failing.add("ClientProgramSnapshotQuery");
   await page.getByTestId("territory-mode-national").click();
   await expect(stage).toContainText("Purchase intent 74%");
   await expect(results).not.toContainText("did not load");
@@ -405,8 +413,11 @@ test("another territory never keeps the last one's figure, and starts over", asy
 test("a purchase intent that did not load leaves with its territory", async ({ page }) => {
   const { failing, stage } = await openHome(page, "client-single");
   await expect(stage).toContainText("Purchase intent 74%", { timeout: 20_000 });
+  await expect(stage).toContainText("Citrus Spark 12oz");
 
-  failing.add("ClientProgramSnapshotQuery").add("TenantSkuPulseQuery");
+  // The report's own request carries the list of products too.
+  failing.add("ClientProgramSnapshotQuery");
+  failing.add("TenantSkuPulseQuery").add("ProgramReportOverviewQuery");
   await page.getByTestId("territory-pin-trigger").click();
   await page.getByRole("group", { name: "Select US states" }).getByRole("button", { name: "FL" }).click();
   await page.getByRole("button", { name: "Save territory" }).click();
@@ -417,6 +428,7 @@ test("a purchase intent that did not load leaves with its territory", async ({ p
 
   // The list comes back with its own territory, without a click.
   failing.delete("TenantSkuPulseQuery");
+  failing.delete("ProgramReportOverviewQuery");
   await page.getByTestId("territory-mode-national").click();
   await expect(stage).toContainText("Citrus Spark 12oz");
   await expect(stage).not.toContainText("did not load");

@@ -24,7 +24,10 @@ import { TodayAttentionQueueQuery } from "@/api/queries/RoiPacingQueries";
 import { DiscardTodayAttentionItemsMutation } from "@/api/mutations/RoiPacingMutations";
 import type { RoiPacingQueriesTodayAttentionQueueQuery as QueueQueryType } from "@/api/queries/__generated__/RoiPacingQueriesTodayAttentionQueueQuery.graphql";
 import type { RoiPacingMutationsDiscardTodayAttentionItemsMutation as DiscardMutationType } from "@/api/mutations/__generated__/RoiPacingMutationsDiscardTodayAttentionItemsMutation.graphql";
-import { useRequestAttentionCounts } from "@/components/pages/dashboard-event/AttentionEngine";
+import {
+  useStaleRequestCount,
+  useUnscheduledRequestCount,
+} from "@/components/pages/dashboard-event/AttentionEngine";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useSparkRole from "@/hooks/useSparkRole";
 import useSidebarCounts from "@/hooks/useSidebarCounts";
@@ -214,6 +217,38 @@ const SourceFailedFallback: React.FC<{ onFailed: () => void }> = ({
   return null;
 };
 
+interface HalfProps<T> {
+  tenantId: string | null;
+  /** What this half was read for. A half read for something else is never paired with it. */
+  readFor: string;
+  onRead: (half: { readFor: string; value: T }) => void;
+}
+
+/**
+ * Runs two reads side by side and hands them on only as a pair, so the queue
+ * never shows a count from one half, or one fresh half beside an old one.
+ */
+function useBothHalves<A, B>(readFor: string, onBoth: (a: A, b: B) => void) {
+  const [a, setA] = useState<{ readFor: string; value: A } | null>(null);
+  const [b, setB] = useState<{ readFor: string; value: B } | null>(null);
+  useEffect(() => {
+    if (a?.readFor === readFor && b?.readFor === readFor) onBoth(a.value, b.value);
+  }, [a, b, readFor, onBoth]);
+  return [setA, setB] as const;
+}
+
+const LiveShiftsHalf: React.FC<
+  HalfProps<BoardShift[]> & { date?: string; fetchKey: number }
+> = ({ tenantId, date, fetchKey, readFor, onRead }) => {
+  const data = useLazyLoadQuery<LiveShiftBoardQueryType>(
+    LiveShiftBoardQuery,
+    date ? { tenantId, date } : { tenantId },
+    { fetchPolicy: fetchKey > 0 ? "network-only" : "store-and-network", fetchKey },
+  );
+  useEffect(() => onRead({ readFor, value: toBoardShifts(data) }), [data, readFor, onRead]);
+  return null;
+};
+
 const LiveShiftsLoader: React.FC<{
   tenantId: string | null;
   fetchKey: number;
@@ -224,26 +259,36 @@ const LiveShiftsLoader: React.FC<{
     d.setDate(d.getDate() - 1);
     return ymd(d);
   }, []);
-  const fetchPolicy = fetchKey > 0 ? "network-only" : "store-and-network";
-  const todayData = useLazyLoadQuery<LiveShiftBoardQueryType>(
-    LiveShiftBoardQuery,
-    { tenantId },
-    { fetchPolicy, fetchKey },
+  const readFor = `${tenantId ?? ""}|${fetchKey}`;
+  const [setToday, setYesterday] = useBothHalves<BoardShift[], BoardShift[]>(
+    readFor,
+    useCallback(
+      (today, before) => onChange({ today, yesterday: before, loaded: true }),
+      [onChange],
+    ),
   );
-  const yesterdayData = useLazyLoadQuery<LiveShiftBoardQueryType>(
-    LiveShiftBoardQuery,
-    { tenantId, date: yesterday },
-    { fetchPolicy, fetchKey },
+  const half = { tenantId, fetchKey, readFor };
+  return (
+    <>
+      <Suspense fallback={null}>
+        <LiveShiftsHalf {...half} onRead={setToday} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <LiveShiftsHalf {...half} date={yesterday} onRead={setYesterday} />
+      </Suspense>
+    </>
   );
+};
 
-  useEffect(() => {
-    onChange({
-      today: toBoardShifts(todayData),
-      yesterday: toBoardShifts(yesterdayData),
-      loaded: true,
-    });
-  }, [todayData, yesterdayData, onChange]);
+const StaleRequestsHalf: React.FC<HalfProps<number>> = ({ tenantId, readFor, onRead }) => {
+  const value = useStaleRequestCount(tenantId);
+  useEffect(() => onRead({ readFor, value }), [value, readFor, onRead]);
+  return null;
+};
 
+const UnscheduledRequestsHalf: React.FC<HalfProps<number>> = ({ tenantId, readFor, onRead }) => {
+  const value = useUnscheduledRequestCount(tenantId);
+  useEffect(() => onRead({ readFor, value }), [value, readFor, onRead]);
   return null;
 };
 
@@ -251,15 +296,25 @@ const RequestCountsLoader: React.FC<{
   tenantId: string | null;
   onChange: (next: RequestCountsState) => void;
 }> = ({ tenantId, onChange }) => {
-  const counts = useRequestAttentionCounts(tenantId);
-  useEffect(() => {
-    onChange({
-      stale: counts.stale,
-      unscheduled: counts.unscheduled,
-      loaded: true,
-    });
-  }, [counts.stale, counts.unscheduled, onChange]);
-  return null;
+  const readFor = tenantId ?? "";
+  const [setStale, setUnscheduled] = useBothHalves<number, number>(
+    readFor,
+    useCallback(
+      (stale, unscheduled) => onChange({ stale, unscheduled, loaded: true }),
+      [onChange],
+    ),
+  );
+  const half = { tenantId, readFor };
+  return (
+    <>
+      <Suspense fallback={null}>
+        <StaleRequestsHalf {...half} onRead={setStale} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <UnscheduledRequestsHalf {...half} onRead={setUnscheduled} />
+      </Suspense>
+    </>
+  );
 };
 
 const FIRST_NOTICE_KEY = "0:0";

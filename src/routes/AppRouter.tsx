@@ -25,6 +25,7 @@ import {
   type ViewTransitionHandle,
 } from "@/layout/routeViewTransition";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
+import { whenNetworkQuiet } from "@/lib/networkQuiet";
 import useSparkRole from "@/hooks/useSparkRole";
 import { endFirstPaintAppearance } from "@/theme/appearance";
 
@@ -51,9 +52,10 @@ const rootPath = "/";
 const RouteFallback = () => <AppShellSkeleton />;
 
 /**
- * Idle-warm tracker / recaps / role-appropriate Relay data once tenant is known.
- * Dynamically imports `prefetchHotRelayData` inside an idle callback so 6 large
- * Relay GraphQL ASTs stay out of the cold-boot entry chunk.
+ * Warms tracker / recaps / role-appropriate Relay data once tenant is known and
+ * the open page has finished its own reads. Dynamically imports
+ * `prefetchHotRelayData` so 6 large Relay GraphQL ASTs stay out of the
+ * cold-boot entry chunk.
  */
 const HotRelayPrefetch = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
@@ -64,8 +66,7 @@ const HotRelayPrefetch = () => {
   useEffect(() => {
     if (!tenantId) return;
     let cancelled = false;
-    let idleId: number | null = null;
-    let timerId: ReturnType<typeof globalThis.setTimeout> | null = null;
+    let stopWaiting = () => {};
     const warm = () => {
       if (cancelled) return;
       void import("@/lib/prefetchHotRelayData")
@@ -76,34 +77,17 @@ const HotRelayPrefetch = () => {
         })
         .catch(() => {});
     };
+    // The open page comes first: other pages are warmed once it has its files
+    // and every answer it asked for. Pointing at a menu link still warms at once.
     const schedule = () => {
-      if (cancelled) return;
-      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-        idleId = window.requestIdleCallback(warm, { timeout: 5000 });
-      } else {
-        timerId = globalThis.setTimeout(warm, 2500);
-      }
+      stopWaiting = whenNetworkQuiet(warm);
     };
-    // Wait until initial document resources finish loading so background
-    // warmup never competes with the active route's critical queries.
-    if (typeof document !== "undefined" && document.readyState !== "complete") {
-      window.addEventListener("load", schedule, { once: true });
-      return () => {
-        cancelled = true;
-        window.removeEventListener("load", schedule);
-        if (idleId !== null && typeof window !== "undefined") {
-          window.cancelIdleCallback?.(idleId);
-        }
-        if (timerId !== null) globalThis.clearTimeout(timerId);
-      };
-    }
-    schedule();
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
     return () => {
       cancelled = true;
-      if (idleId !== null && typeof window !== "undefined") {
-        window.cancelIdleCallback?.(idleId);
-      }
-      if (timerId !== null) globalThis.clearTimeout(timerId);
+      window.removeEventListener("load", schedule);
+      stopWaiting();
     };
   }, [tenantId, isClient]);
   return null;
