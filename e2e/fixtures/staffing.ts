@@ -39,6 +39,10 @@ export async function openStaffing(
     /** How the suggestion lists and the booked-that-day list write an id. */
     ids?: IdForm;
     onShift?: string[];
+    /** On the roster without a booking: an offer nobody answered. */
+    offered?: string[];
+    /** Why the server will not book somebody. */
+    refused?: Record<string, string>;
     /** Requests that fail until they are taken out. */
     failing?: string[];
     width?: number;
@@ -47,12 +51,15 @@ export async function openStaffing(
   } = {},
 ) {
   const booked = new Set(opts.onShift ?? ["203"]);
+  const offered = () => (opts.offered ?? []).filter((pk) => !booked.has(pk));
   const failing = new Set(opts.failing ?? []);
+  /** Requests that get no answer until they are let go. */
+  const paused = new Map<string, Promise<void>>();
   /** The server finds no such shift. */
   const lost = { shift: false };
   const calls: { op: string; vars: Vars }[] = [];
   const idAs = (type: string, pk: string) => (opts.ids === "global" ? relayId(type, pk) : pk);
-  const free = () => PEOPLE.filter((p) => !booked.has(p.pk));
+  const free = () => PEOPLE.filter((p) => !booked.has(p.pk) && !offered().includes(p.pk));
 
   const answers: Record<string, (vars: Vars) => unknown> = {
     EventStaffingQuery: () => ({
@@ -60,7 +67,7 @@ export async function openStaffing(
         ? null
         : {
             eventId: "ev-1011",
-            assigned: booked.size,
+            assigned: booked.size + offered().length,
             confirmed: booked.size,
             needed: null,
             fillRate: null,
@@ -120,11 +127,11 @@ export async function openStaffing(
     }),
     AmbassadorEventsForEventQuery: () => ({
       ambassadorEvents: {
-        edges: PEOPLE.filter((p) => booked.has(p.pk)).map((p) => ({
+        edges: PEOPLE.filter((p) => booked.has(p.pk) || offered().includes(p.pk)).map((p) => ({
           node: {
             id: relayId("AmbassadorEventType", p.pk),
             uuid: `ae-${p.pk}`,
-            isApproved: true,
+            isApproved: booked.has(p.pk),
             confirmationRequestedAt: null,
             confirmedAt: null,
             createdAt: "2026-12-01T12:00:00Z",
@@ -139,6 +146,7 @@ export async function openStaffing(
         inviteAmbassadorToShift: { success: false, message, ambassadorEventUuid: null },
       });
       if (!input.approved) return refuse("Offers can no longer be sent. Assign them instead.");
+      if (opts.refused?.[pk]) return refuse(opts.refused[pk]);
       if (pk === BUSY.pk && !input.forceOverlap) {
         return refuse(`Double-booking conflict: ${BUSY.with}. Pass forceOverlap to assign anyway.`);
       }
@@ -175,6 +183,7 @@ export async function openStaffing(
     const op = body.operationName || (/(?:query|mutation)\s+(\w+)/.exec(text)?.[1] ?? "");
     const vars = body.variables ?? {};
     calls.push({ op, vars });
+    await paused.get(op);
     if (failing.has(op)) {
       return route.fulfill({ json: { data: null, errors: [{ message: "Something went wrong" }] } });
     }
@@ -186,6 +195,15 @@ export async function openStaffing(
     booked,
     failing,
     lost,
+    /** Holds back the answers to one request. Call what it returns to let them go. */
+    pause: (op: string) => {
+      let go = () => {};
+      paused.set(op, new Promise<void>((resolve) => (go = resolve)));
+      return () => {
+        paused.delete(op);
+        go();
+      };
+    },
     asked: (op: string) => calls.filter((c) => c.op === op),
     /** What was sent to book people, in order. */
     sent: () =>

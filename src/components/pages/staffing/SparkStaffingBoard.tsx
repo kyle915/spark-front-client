@@ -700,7 +700,7 @@ const Inner: React.FC<{
       eventId: s.eventId,
       eventDate: s.date ?? null,
       eventAddress: s.address ?? null,
-      alreadyIds: s.assigned.map((a) => a.ambassadorId),
+      alreadyIds: s.assigned.filter((a) => a.isApproved).map((a) => a.ambassadorId),
     });
 
   return (

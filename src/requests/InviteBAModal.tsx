@@ -91,28 +91,29 @@ type Suggestion =
  * + orders the BAs (best fit first); we render the order we get and
  * surface each suggestion's `reasons` as chips.
  *
- * Clicking a row assigns that BA immediately via the SAME path the rest of
- * the modal uses. Rows already on the shift (before, or just now) are
- * disabled + labelled "✓ On shift" — the `done` set is the union the parent
- * already tracks, so a BA assigned from the list below also flips here and
- * vice-versa.
+ * Clicking a row ticks that BA, the same as in the list below, and the one
+ * Assign button books everybody ticked in either list. Rows already on the
+ * shift (before, or just now) are disabled + labelled "✓ On shift" — the
+ * `done` set is the union the parent already tracks, so a BA assigned from
+ * the list below also flips here and vice-versa.
  *
  * Loads behind its own Suspense boundary so the main BA list paints
  * first; when the server returns no suggestions this renders nothing
  * and the browse-all list stands alone. A failed lookup says so and can be
  * tried again; the browse-all list works meanwhile.
  *
- * Asked again each time the window opens: the ranking leaves out whoever is
- * on the shift by then.
+ * Asked again each time the window opens, and nothing older is shown
+ * meanwhile: the ranking leaves out whoever is on the shift by then, and
+ * rows that move under a finger get the wrong person ticked.
  */
 type SuggestionsProps = {
   eventId: string;
   done: ReadonlySet<string>;
   pendingIds: ReadonlySet<string>;
   onThatDay: ReadonlySet<string>;
-  onInvite: (baId: string, name: string, row?: SmartBaMatchRow) => void;
+  ticked: ReadonlySet<string>;
+  onToggle: (baId: string, name: string) => void;
   onConflictsLoaded?: (map: Map<string, CandidateConflictInput>) => void;
-  verb: string;
 };
 
 const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
@@ -120,15 +121,15 @@ const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
   done,
   pendingIds,
   onThatDay,
-  onInvite,
+  ticked,
+  onToggle,
   onConflictsLoaded,
-  verb,
   attempt,
 }) => {
   const smartData = useLazyLoadQuery<SmartBaMatchesQueryType>(
     SmartBaMatchesQuery,
     { eventId, limit: 20 },
-    { fetchPolicy: "store-and-network", fetchKey: attempt },
+    { fetchPolicy: "network-only", fetchKey: attempt },
   );
 
   const smartMatches = useMemo(
@@ -156,7 +157,7 @@ const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
   const legacyData = useLazyLoadQuery<StaffingSuggestionsQueryType>(
     StaffingSuggestionsQuery,
     { eventId, limit: 20 },
-    { fetchPolicy: "store-and-network", fetchKey: attempt },
+    { fetchPolicy: "network-only", fetchKey: attempt },
   );
 
   const legacySuggestions: Suggestion[] = useMemo(
@@ -228,7 +229,7 @@ const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
             color: "var(--spark-text-meta)",
           }}
         >
-          Tap to {verb.toLowerCase()}
+          Tap to select
         </span>
       </div>
       <SmartBaMatchList
@@ -236,8 +237,8 @@ const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
         surface="ops"
         done={done}
         pendingIds={pendingIds}
-        onSelect={onInvite}
-        actionVerb={verb}
+        selectedIds={ticked}
+        onToggle={onToggle}
       />
     </div>
   );
@@ -316,9 +317,14 @@ const Inner: React.FC<{
     [alreadyInvited, onThisShift, assigned],
   );
 
-  // Track which BAs the admin has ticked. Click a row (or its
-  // checkbox) to toggle; the sticky footer assigns everybody ticked.
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
+  // Track which BAs the admin has ticked, in either list, by the id they are
+  // compared in. Click a row (or its checkbox) to toggle; the sticky footer
+  // assigns everybody ticked. Ticks stay after that: they stop counting once
+  // somebody is on the shift, and whoever is not assigned is still ticked.
+  const [ticked, setTicked] = useState<ReadonlyMap<string, { baId: string; name: string }>>(
+    () => new Map(),
+  );
+  const tickedIds = useMemo(() => new Set(ticked.keys()), [ticked]);
   const [smartConflicts, setSmartConflicts] = useState<
     Map<string, CandidateConflictInput>
   >(() => new Map());
@@ -489,32 +495,19 @@ const Inner: React.FC<{
     );
   }, [rows, search]);
 
-  const selected = rows.filter((r) => ticked.has(r.id) && !r.alreadyInvited);
+  const selected = [...ticked].filter(([key]) => !doneIds.has(key));
 
-  const toggleSelected = (id: string) => {
+  const toggleSelected = (baId: string, name: string) => {
+    const key = ambassadorKey(baId);
     setTicked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const next = new Map(prev);
+      if (!next.delete(key)) next.set(key, { baId, name });
       return next;
     });
   };
 
-  // Anybody held back for the double-booking question stays ticked.
-  const assignSelected = async () => {
-    const { asking } = await assign(
-      selected.map((r) => ({
-        baId: r.id,
-        name: r.name,
-        conflict: smartConflicts.get(r.key),
-      })),
-    );
-    if (!asking) setTicked(new Set());
-  };
-
-  const assignSuggestion = (baId: string, name: string, row?: SmartBaMatchRow) => {
-    void assign([{ baId, name, conflict: row }]);
-  };
+  const assignSelected = () =>
+    assign(selected.map(([key, who]) => ({ ...who, conflict: smartConflicts.get(key) })));
 
   return (
     <SparkOverlay
@@ -563,7 +556,7 @@ const Inner: React.FC<{
 
         <div className="overflow-y-auto" style={{ flex: 1 }}>
           {/* Server-ranked shortlist for THIS event, pinned at the top.
-              Tapping a row assigns that BA the same way the
+              Tapping a row ticks that BA the same way the
               list below does. Renders nothing when the server has no
               suggestions, leaving the browse-all list as the whole modal. */}
           <SuggestionsSection
@@ -571,9 +564,9 @@ const Inner: React.FC<{
             done={doneIds}
             pendingIds={pending}
             onThatDay={onThatDay}
-            onInvite={assignSuggestion}
+            ticked={tickedIds}
+            onToggle={toggleSelected}
             onConflictsLoaded={handleConflictsLoaded}
-            verb={verb}
           />
           {filtered.length === 0 && (
             <p
@@ -584,7 +577,7 @@ const Inner: React.FC<{
             </p>
           )}
           {filtered.map((row) => {
-            const checked = ticked.has(row.id) && !row.alreadyInvited;
+            const checked = ticked.has(row.key) && !row.alreadyInvited;
             const sending = pending.has(row.key);
             const rowConflict = resolveCandidateConflict({
               ...smartConflicts.get(row.key),
@@ -594,7 +587,7 @@ const Inner: React.FC<{
             // mobile than aiming for the checkbox.
             const onRowClick = () => {
               if (row.alreadyInvited || sending) return;
-              toggleSelected(row.id);
+              toggleSelected(row.id, row.name);
             };
             return (
               <div
@@ -613,7 +606,7 @@ const Inner: React.FC<{
                   type="checkbox"
                   aria-label={row.name}
                   checked={checked}
-                  onChange={() => toggleSelected(row.id)}
+                  onChange={() => toggleSelected(row.id, row.name)}
                   onClick={(e) => e.stopPropagation()}
                   disabled={row.alreadyInvited || sending}
                   className="shrink-0 cursor-pointer"
@@ -780,7 +773,7 @@ const Inner: React.FC<{
               {busy ? "Wait…" : "Done"}
             </button>
             <button
-              onClick={() => void assignSelected()}
+              onClick={assignSelected}
               disabled={busy || selected.length === 0}
               className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
               style={{

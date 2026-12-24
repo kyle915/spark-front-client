@@ -27,6 +27,15 @@ type Outcome =
 
 const bas = (n: number) => `${n} BA${n === 1 ? "" : "s"}`;
 
+/** Who was not assigned and why, one sentence for each reason. */
+const notAssigned = (failed: ReadonlyMap<string, string[]>) =>
+  [...failed]
+    .map(([reason, names]) => {
+      const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+      return `Couldn't assign ${who}${reason ? `: ${reason}` : "."}`;
+    })
+    .join(" ");
+
 /**
  * Books people on a shift. The Assign window and the Smart staffing panel both
  * use it: they are booked right away, and anybody who already works at that
@@ -41,11 +50,14 @@ export function useAssignToShift(eventId: string, onAssigned?: () => void) {
   const [commit] = useMutation<InviteAmbassadorToShiftMutationType>(
     InviteAmbassadorToShiftMutation,
   );
-  // Both sets hold `ambassadorKey`s.
+  // Both sets hold `ambassadorKey`s. Everybody in a run is pending from its
+  // start, so nobody who waits for their turn can be unticked or sent twice.
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
   const [assigned, setAssigned] = useState<ReadonlySet<string>>(() => new Set());
   const [overlaps, setOverlaps] = useState<ReadonlyArray<OverlapTarget>>([]);
   const [running, setRunning] = useState(0);
+  // Pending or assigned, known at once and not only after the next render.
+  const taken = useRef(new Set<string>());
 
   const toldOf = useRef(0);
   useEffect(() => {
@@ -54,21 +66,8 @@ export function useAssignToShift(eventId: string, onAssigned?: () => void) {
     onAssigned?.();
   }, [running, overlaps, assigned, onAssigned]);
 
-  const assignOne = ({ baId }: AssignTarget, forceOverlap: boolean) => {
-    const key = ambassadorKey(baId);
-    setPending((prev) => new Set(prev).add(key));
-    return new Promise<Outcome>((resolve) => {
-      const finish = (outcome: Outcome) => {
-        setPending((prev) => {
-          const next = new Set(prev);
-          next.delete(key);
-          return next;
-        });
-        if (outcome.kind === "assigned") {
-          setAssigned((prev) => new Set(prev).add(key));
-        }
-        resolve(outcome);
-      };
+  const assignOne = ({ baId }: AssignTarget, forceOverlap: boolean) =>
+    new Promise<Outcome>((finish) => {
       commit({
         variables: {
           input: { ambassadorId: baId, eventId, approved: true, forceOverlap },
@@ -83,50 +82,59 @@ export function useAssignToShift(eventId: string, onAssigned?: () => void) {
         onError: (err) => finish({ kind: "failed", message: err.message }),
       });
     });
-  };
 
   /** One after another, so a long list never floods the server. */
   const assignAll = async (targets: ReadonlyArray<AssignTarget>, forceOverlap: boolean) => {
     const overlapping: OverlapTarget[] = [];
+    const failed = new Map<string, string[]>();
     let done = 0;
-    let failed = 0;
-    let reason = "";
+    let lastName = "";
+    const run = targets.filter(({ baId }) => {
+      const key = ambassadorKey(baId);
+      if (taken.current.has(key)) return false;
+      taken.current.add(key);
+      return true;
+    });
+    setPending((prev) => new Set([...prev, ...run.map((t) => ambassadorKey(t.baId))]));
     setRunning((n) => n + 1);
-    for (const target of targets) {
+    for (const target of run) {
+      const key = ambassadorKey(target.baId);
       const known = (target.conflict?.conflictSummary ?? "").trim() || null;
       const outcome: Outcome =
         !forceOverlap && target.conflict?.hasTimeConflict
           ? { kind: "overlap", summary: known }
           : await assignOne(target, forceOverlap);
-      if (outcome.kind === "assigned") done += 1;
-      else if (outcome.kind === "overlap") {
-        const { baId, name } = target;
-        overlapping.push({ baId, name, summary: outcome.summary ?? known });
+      const { baId, name } = target;
+      if (outcome.kind === "assigned") {
+        done += 1;
+        lastName = name;
+        setAssigned((prev) => new Set(prev).add(key));
       } else {
-        failed += 1;
-        reason = outcome.message;
+        taken.current.delete(key);
+        if (outcome.kind === "overlap") {
+          overlapping.push({ baId, name, summary: outcome.summary ?? known });
+        } else {
+          const reason = outcome.message.trim();
+          failed.set(reason, [...(failed.get(reason) ?? []), name]);
+        }
       }
+      setPending((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
     }
 
-    const only = targets.length === 1 ? targets[0].name : null;
-    if (done > 0) {
-      showAlert(
-        `Assigned ${only ?? bas(done)}` +
-          (failed > 0 ? ` (${failed} failed).` : forceOverlap ? " (double-booked)." : "."),
-        failed > 0 ? "warning" : "success",
-      );
-    } else if (failed > 0) {
-      showAlert(
-        only ? reason || `Couldn't assign ${only}.` : `Couldn't assign ${bas(failed)}.`,
-        "error",
-      );
+    const good = done === 0 ? "" : `Assigned ${done === 1 ? lastName : bas(done)}${forceOverlap ? " (double-booked)" : ""}.`;
+    const bad = notAssigned(failed);
+    if (good || bad) {
+      showAlert([good, bad].filter(Boolean).join(" "), !bad ? "success" : good ? "warning" : "error");
     }
     setOverlaps((prev) => [
       ...(forceOverlap ? prev.filter((t) => !targets.includes(t)) : prev),
       ...overlapping,
     ]);
     setRunning((n) => n - 1);
-    return { asking: overlapping.length > 0 };
   };
 
   return {
@@ -134,7 +142,7 @@ export function useAssignToShift(eventId: string, onAssigned?: () => void) {
     assigned,
     busy: running > 0,
     overlaps,
-    assign: (targets: ReadonlyArray<AssignTarget>) => assignAll(targets, false),
+    assign: (targets: ReadonlyArray<AssignTarget>) => void assignAll(targets, false),
     confirmOverlaps: () => void assignAll(overlaps, true),
     cancelOverlaps: () => setOverlaps([]),
   };

@@ -122,14 +122,14 @@ const Inner: React.FC<PanelProps & { what: string; attempt: number }> = ({
     });
   };
 
-  // Anybody held back for the double-booking question stays ticked.
-  const assignSelected = async () => {
+  // Ticks stay: they stop counting once somebody is on the shift, and whoever
+  // is not assigned is still ticked for another try.
+  const assignSelected = () => {
     setKept((prev) => [
       ...prev,
       ...selected.map((row) => ({ row, at: suggestions.indexOf(row) })),
     ]);
-    const { asking } = await assign(selected.map((s) => ({ baId: s.id, name: s.name })));
-    if (!asking) setTicked(new Set());
+    assign(selected.map((s) => ({ baId: s.id, name: s.name })));
   };
 
   if (!staffing) {
@@ -342,7 +342,7 @@ const Inner: React.FC<PanelProps & { what: string; attempt: number }> = ({
                 : `${selectedCount} selected`}
             </span>
             <button
-              onClick={() => void assignSelected()}
+              onClick={assignSelected}
               disabled={busy || selectedCount === 0}
               className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
               style={{

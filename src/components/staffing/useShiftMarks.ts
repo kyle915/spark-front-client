@@ -34,13 +34,16 @@ function useMarks<Q extends OperationType>(
   return marks && marks.asked === asked ? marks.keys : NOBODY;
 }
 
+/** Only who is booked. Somebody with an old offer or an application can still be assigned. */
 const onRoster = (answer: AmbassadorEventsForEventQueryType["response"]) =>
-  (answer?.ambassadorEvents?.edges ?? []).map((edge) => edge?.node?.ambassador?.id);
+  (answer?.ambassadorEvents?.edges ?? [])
+    .filter((edge) => edge?.node?.isApproved)
+    .map((edge) => edge?.node?.ambassador?.id);
 
 const onThatDay = (answer: AmbassadorsBookedOnDateQueryType["response"]) =>
   answer?.ambassadorsBookedOnDate ?? [];
 
-/** Everybody on this shift now, booked or still to answer. */
+/** Everybody booked on this shift now. */
 export const useOnThisShift = (eventId: string) =>
   useMarks<AmbassadorEventsForEventQueryType>(AmbassadorEventsForEventQuery, { eventId }, onRoster);
 

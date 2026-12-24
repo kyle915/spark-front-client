@@ -46,18 +46,28 @@ describe("the best-match list", () => {
     ["two kinds of global id", FROM_MATCHES, GLOBAL],
   ])("marks somebody on the shift: %s", (_, listed, booked) => {
     const html = renderToStaticMarkup(
-      <SmartBaMatchList matches={[row(listed)]} done={new Set([booked])} onSelect={() => {}} />,
+      <SmartBaMatchList matches={[row(listed)]} done={new Set([booked])} onToggle={() => {}} />,
     );
     expect(html).toContain("On shift");
     expect(html).not.toContain("Double-booked");
-    expect(html).not.toContain('role="button"');
+    expect(html).toContain("disabled");
   });
 
   it("holds a row that is being assigned under the other form", () => {
     const html = renderToStaticMarkup(
-      <SmartBaMatchList matches={[row(PLAIN)]} pendingIds={new Set([GLOBAL])} onSelect={() => {}} />,
+      <SmartBaMatchList matches={[row(PLAIN)]} pendingIds={new Set([GLOBAL])} onToggle={() => {}} />,
     );
-    expect(html).not.toContain('role="button"');
+    expect(html).toContain("disabled");
+  });
+
+  it("shows a tick that was given in the list below, under the other form", () => {
+    const list = (selected: string[]) =>
+      renderToStaticMarkup(
+        <SmartBaMatchList matches={[row(PLAIN)]} selectedIds={new Set(selected)} onToggle={() => {}} />,
+      );
+    expect(list([GLOBAL])).toContain("checked");
+    expect(list([])).not.toContain("checked");
+    expect(list([])).not.toContain("disabled");
   });
 });
 
