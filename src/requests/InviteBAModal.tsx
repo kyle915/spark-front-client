@@ -58,12 +58,10 @@ type Props = {
    *  higher"). Optional. */
   eventAddress?: string | null;
   onClose: () => void;
-  /** Told once people are booked and any double-booking question is
-   *  answered, so the page can read its rows again. */
+  /** Told after `onClose` when people were booked, so the page can read its
+   *  rows again. The window closes by itself once everybody ticked is on the
+   *  shift, and stays while somebody still is not. */
   onInvited?: () => void;
-  /** Close by itself when everybody ticked is assigned. While somebody is
-   *  still ticked it stays, and the page is told when it closes. */
-  closeWhenAssigned?: boolean;
 };
 
 type Row = {
@@ -211,18 +209,23 @@ const SuggestionsInner: React.FC<SuggestionsProps & { attempt: number }> = ({
       brandGigs: s.gigsForBrand,
     }));
   }, [useLegacy, smartMatches, legacySuggestions]);
+  // A search looks through all of them: the full list below loads in parts, so
+  // somebody in here may not be in it yet.
+  const found = useMemo(
+    () => (searching ? suggested.filter((r) => r.name.toLowerCase().includes(searching)) : suggested),
+    [suggested, searching],
+  );
   const displayRows = useMemo(
     () =>
-      (showAll ? suggested : suggested.slice(0, FIRST_MATCHES)).map((row) => ({
+      (showAll || searching ? found : found.slice(0, FIRST_MATCHES)).map((row) => ({
         ...row,
         otherShiftThatDay: onThatDay.has(ambassadorKey(row.baId)),
       })),
-    [suggested, showAll, onThatDay],
+    [found, showAll, searching, onThatDay],
   );
-  const more = suggested.length - displayRows.length;
+  const more = found.length - displayRows.length;
 
-  // The search is about the full list, which has everybody in here too.
-  if (searching || displayRows.length === 0) return null;
+  if (displayRows.length === 0) return null;
 
   return (
     <div style={{ borderBottom: "1px solid var(--spark-border)" }}>
@@ -298,7 +301,6 @@ const Inner: React.FC<{
   eventAddress: string | null;
   onClose: () => void;
   onInvited?: () => void;
-  closeWhenAssigned: boolean;
 }> = ({
   eventId,
   alreadyInvited,
@@ -306,7 +308,6 @@ const Inner: React.FC<{
   eventAddress,
   onClose,
   onInvited,
-  closeWhenAssigned,
 }) => {
   const { tenantId } = useAuthStore();
   const [search, setSearch] = useState("");
@@ -317,7 +318,8 @@ const Inner: React.FC<{
   const verbing = "Assigning";
 
   // Marks, not gates: both are best-effort and nobody waits for them.
-  const onThisShift = useOnThisShift(eventId);
+  const [looks, setLooks] = useState(0);
+  const onThisShift = useOnThisShift(eventId, looks);
   const onThatDay = useOnOtherShiftsThatDay(eventId, eventDate, tenantId);
 
   // Pre-extract a state code / city token from the event address so
@@ -353,15 +355,13 @@ const Inner: React.FC<{
     pageIsBehind.current = false;
   };
   const onNews = (assignedNow: ReadonlySet<string>) => {
-    if (!closeWhenAssigned) {
-      onInvited?.();
-      return;
-    }
     pageIsBehind.current = true;
     const everybody = [...ticked.keys()].every(
       (key) => assignedNow.has(key) || onThisShift.has(key) || alreadyInvited.has(key),
     );
     if (everybody) close();
+    // Whoever got no answer may be on the shift all the same.
+    else setLooks((n) => n + 1);
   };
   // Books people and asks before anybody is double-booked.
   const { pending, assigned, busy, overlaps, assign, confirmOverlaps, cancelOverlaps } =
@@ -625,7 +625,9 @@ const Inner: React.FC<{
               className="p-6 text-center text-sm"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              No active BAs match.
+              {hasMore
+                ? `No match among the ${rows.length} loaded so far. Load more to look further.`
+                : "No active BAs match."}
             </p>
           )}
           {filtered.map((row) => {
@@ -864,7 +866,6 @@ export default function InviteBAModal({
   eventAddress = null,
   onClose,
   onInvited,
-  closeWhenAssigned = false,
 }: Props) {
   const alreadyInvited = useMemo(
     () => ambassadorKeys(alreadyInvitedAmbassadorIds),
@@ -885,7 +886,6 @@ export default function InviteBAModal({
         eventAddress={eventAddress}
         onClose={onClose}
         onInvited={onInvited}
-        closeWhenAssigned={closeWhenAssigned}
       />
     </Suspense>
   );

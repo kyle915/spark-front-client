@@ -1661,7 +1661,6 @@ const Inner: React.FC<{
             eventAddress={event.address ?? null}
             onClose={() => setShowAssign(false)}
             onInvited={load}
-            closeWhenAssigned
           />
         </Suspense>
       ) : null}

@@ -308,8 +308,8 @@ const StartsTodayPanelBody: React.FC<StartsTodayPanelProps> = ({
   const todayData = useLazyLoadQuery<LiveShiftBoardQueryType>(
     LiveShiftBoardQuery,
     { tenantId },
-    // Never "network-only": waiting for the answer would hide the open Assign
-    // window along with the panel.
+    // Never "network-only": the panel is also read again by the clock, and
+    // waiting for the answer would hide an open Assign window along with it.
     { fetchPolicy: "store-and-network", fetchKey: `${refreshKey}:${invitedKey}` },
   );
   const today = useMemo(() => toShifts(todayData), [todayData]);

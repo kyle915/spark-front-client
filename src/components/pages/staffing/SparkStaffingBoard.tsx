@@ -2050,7 +2050,6 @@ const Inner: React.FC<{
             eventAddress={assign.eventAddress}
             onClose={() => setAssign(null)}
             onInvited={onAssigned}
-            closeWhenAssigned
           />
         </Suspense>
       )}

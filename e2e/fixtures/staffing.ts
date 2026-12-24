@@ -221,7 +221,7 @@ export async function openStaffing(
   };
 }
 
-function person(p: (typeof PEOPLE)[number]) {
+function person(p: { pk: string; name: string; rating: number; address: string }) {
   const [firstName, ...rest] = p.name.split(" ");
   return {
     id: relayId("AmbassadorType", p.pk),
@@ -243,6 +243,18 @@ function person(p: (typeof PEOPLE)[number]) {
 }
 
 /** The same shift, today, the way the staffing board and the dashboard read it. */
+/** The first part of a long list, with nobody from PEOPLE in it. */
+export const firstOfMany = (loaded: number, total: number) => ({
+  ambassadors: {
+    totalCount: total,
+    pageInfo: { hasNextPage: true, hasPreviousPage: false, startCursor: "a", endCursor: "b" },
+    edges: Array.from({ length: loaded }, (_, i) => ({
+      cursor: String(i),
+      node: person({ pk: String(3000 + i), name: `Person ${i + 1}`, rating: 4, address: "Dallas, TX 75201" }),
+    })),
+  },
+});
+
 export const shiftToday = () => {
   const date = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Los_Angeles",

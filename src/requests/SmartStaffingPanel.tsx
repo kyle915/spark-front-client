@@ -16,21 +16,20 @@
  * If the snapshot can't be read the panel says so: a shift nobody could
  * look up is not a shift with nobody on it.
  *
- * Loads lazily behind a Suspense boundary so the Request View paints
- * first — same pattern as EventRosterPanel.
+ * Loads by itself, after the page around it, like EventRosterPanel.
  */
 
 import React, { lazy, Suspense, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLazyLoadQuery } from "react-relay/hooks";
 import { EventStaffingQuery } from "@/api/queries/EventStaffingQuery";
 import type { EventStaffingQuery as EventStaffingQueryType } from "@api/queries/__generated__/EventStaffingQuery.graphql";
 import { ambassadorKey } from "@/components/staffing/ambassadorKey";
 import ConflictBadge from "@/components/staffing/ConflictBadge";
 import { resolveCandidateConflict } from "@/components/staffing/conflictHelpers";
+import { useAnswer } from "@/components/staffing/useAnswer";
 import { useAssignToShift } from "@/components/staffing/useAssignToShift";
 import { useOnOtherShiftsThatDay } from "@/components/staffing/useShiftMarks";
-import RetryOnFailure, { DidNotLoad } from "@/shared/RetryOnFailure";
+import { DidNotLoad } from "@/shared/RetryOnFailure";
 import { useAuthStore } from "@/store/authStore";
 
 const DoubleBookConfirm = lazy(() => import("@/components/staffing/DoubleBookConfirm"));
@@ -63,29 +62,20 @@ type PanelProps = {
   onAssigned: () => void;
 };
 
-const Inner: React.FC<PanelProps & { what: string; attempt: number }> = ({
+const SmartStaffingPanel: React.FC<PanelProps> = ({
   eventId,
   eventLabel,
   eventDate,
   refreshKey,
   onAssigned,
-  what,
-  attempt,
 }) => {
   const tenantId = useAuthStore((s) => s.tenantId);
-  // "Try again" after an answer without a shift. That empty answer is what
-  // Relay has on file, so only this one read waits for the server; any other
-  // refresh keeps the panel on screen while the new counts come in.
-  const [again, setAgain] = useState({ count: 0, at: -1 });
-  const data = useLazyLoadQuery<EventStaffingQueryType>(
+  const { answer, failed, tryAgain } = useAnswer<EventStaffingQueryType>(
     EventStaffingQuery,
     { eventId, limit: SUGGESTION_LIMIT },
-    {
-      fetchPolicy: again.at === refreshKey ? "network-only" : "store-and-network",
-      fetchKey: `${refreshKey}|${attempt}|${again.count}`,
-    },
+    refreshKey,
   );
-  const staffing = data.eventStaffing;
+  const staffing = answer?.eventStaffing;
 
   const onThatDay = useOnOtherShiftsThatDay(eventId, eventDate, tenantId);
   const { pending, assigned, busy, overlaps, assign, confirmOverlaps, cancelOverlaps } =
@@ -132,13 +122,21 @@ const Inner: React.FC<PanelProps & { what: string; attempt: number }> = ({
     assign(selected.map((s) => ({ baId: s.id, name: s.name })));
   };
 
-  if (!staffing) {
+  // An answer without a shift is no answer either.
+  if (failed || (answer && !staffing)) {
     return (
       <DidNotLoad
-        what={what}
-        onRetry={() => setAgain((prev) => ({ count: prev.count + 1, at: refreshKey }))}
+        what={`Smart staffing for ${eventLabel}`}
+        onRetry={tryAgain}
         className="spark-card p-5"
       />
+    );
+  }
+  if (!staffing) {
+    return (
+      <div className="spark-card p-5 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+        Loading smart staffing…
+      </div>
     );
   }
 
@@ -377,32 +375,6 @@ const Inner: React.FC<PanelProps & { what: string; attempt: number }> = ({
           )
         : null}
     </div>
-  );
-};
-
-const SmartStaffingPanel: React.FC<PanelProps> = (props) => {
-  const what = `Smart staffing for ${props.eventLabel}`;
-  return (
-    <RetryOnFailure
-      what={what}
-      resetKey={`${props.eventId}|${props.refreshKey}`}
-      className="spark-card p-5"
-    >
-      {(attempt) => (
-        <Suspense
-          fallback={
-            <div
-              className="spark-card p-5 text-xs"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Loading smart staffing…
-            </div>
-          }
-        >
-          <Inner {...props} what={what} attempt={attempt} />
-        </Suspense>
-      )}
-    </RetryOnFailure>
   );
 };
 

@@ -13,16 +13,16 @@
  * Declined invites delete the AmbassadorEvent row, so they don't
  * appear here. Cancelled invites work the same way.
  *
- * Loads lazily — the parent gates rendering behind a Suspense
- * boundary so the Request View paints first.
+ * Loads by itself, after the page around it. If it cannot be read it says so
+ * and the page stays.
  */
 
-import React, { Suspense } from "react";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import React from "react";
 import { AmbassadorEventsForEventQuery } from "@/api/queries/AmbassadorEventsForEventQuery";
 import type { AmbassadorEventsForEventQuery as AmbassadorEventsForEventQueryType } from "@api/queries/__generated__/AmbassadorEventsForEventQuery.graphql";
 import RateBaControl from "@/components/RateBaControl";
-import RetryOnFailure from "@/shared/RetryOnFailure";
+import { useAnswer } from "@/components/staffing/useAnswer";
+import { DidNotLoad } from "@/shared/RetryOnFailure";
 
 type AmbassadorEventNode = NonNullable<
   NonNullable<
@@ -49,19 +49,30 @@ type PanelProps = {
   refreshKey: number;
 };
 
-const Inner: React.FC<PanelProps & { attempt: number }> = ({
-  eventId,
-  eventLabel,
-  refreshKey,
-  attempt,
-}) => {
-  const data = useLazyLoadQuery<AmbassadorEventsForEventQueryType>(
+const EventRosterPanel: React.FC<PanelProps> = ({ eventId, eventLabel, refreshKey }) => {
+  const { answer, failed, tryAgain } = useAnswer<AmbassadorEventsForEventQueryType>(
     AmbassadorEventsForEventQuery,
     { eventId },
-    { fetchPolicy: "store-and-network", fetchKey: `${refreshKey}|${attempt}` },
+    refreshKey,
   );
+  if (failed) {
+    return (
+      <DidNotLoad
+        what={`Roster for ${eventLabel}`}
+        onRetry={tryAgain}
+        className="spark-card p-5"
+      />
+    );
+  }
+  if (!answer) {
+    return (
+      <div className="spark-card p-5 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+        Loading roster…
+      </div>
+    );
+  }
 
-  const rows = (data.ambassadorEvents?.edges ?? [])
+  const rows = (answer.ambassadorEvents?.edges ?? [])
     .map((e) => e?.node)
     .filter((n): n is AmbassadorEventNode => Boolean(n));
 
@@ -234,28 +245,5 @@ const Inner: React.FC<PanelProps & { attempt: number }> = ({
     </div>
   );
 };
-
-const EventRosterPanel: React.FC<PanelProps> = (props) => (
-  <RetryOnFailure
-    what={`Roster for ${props.eventLabel}`}
-    resetKey={`${props.eventId}|${props.refreshKey}`}
-    className="spark-card p-5"
-  >
-    {(attempt) => (
-      <Suspense
-        fallback={
-          <div
-            className="spark-card p-5 text-xs"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading roster…
-          </div>
-        }
-      >
-        <Inner {...props} attempt={attempt} />
-      </Suspense>
-    )}
-  </RetryOnFailure>
-);
 
 export default EventRosterPanel;

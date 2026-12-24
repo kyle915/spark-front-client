@@ -4660,7 +4660,6 @@ export default function MasterTracker() {
             onClose={() => setAssignBaSource(null)}
             // Refetch so the row shows the newly assigned BA.
             onInvited={bumpRefetch}
-            closeWhenAssigned
           />
         </Suspense>
       )}
