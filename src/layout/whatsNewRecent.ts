@@ -12,6 +12,18 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-24s139o",
+    date: "December 24, 2026",
+    title: "Shift reminders on time, quiet nights, and alerts for staff",
+    staffOnly: true,
+    items: [
+      "Shift reminders to ambassadors now go out on time, day or night.",
+      "Automatic offers for open shifts and missing-recap messages wait overnight, from 9 PM to 8 AM where the shift is. An open shift that starts within three hours is still offered.",
+      "Staff get one email when a booked ambassador has not checked in 15 minutes after the start, or was asked to confirm but has not by 2 hours before. If someone who never confirmed also does not check in, no second email comes. This check does not contact backups or the client.",
+      "Each morning Spark checks its scheduled jobs. Staff get an email if one has stopped or failed, at most once a day, and one when it works again.",
+    ],
+  },
+  {
     id: "2026-12-24s138o",
     date: "December 24, 2026",
     title: "Recap emails are tried again when they do not go out",
@@ -526,6 +538,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-24s139o",
   "2026-12-24s138o",
   "2026-12-24s137o",
   "2026-12-24s136",
