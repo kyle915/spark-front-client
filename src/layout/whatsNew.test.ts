@@ -426,9 +426,9 @@ describe("whatsNewFor", () => {
     }
 
     expect(whatsNewFor(true)[0]?.id).toBe("2026-12-24s136");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-24s138o");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-24s139o");
     expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-24s136");
-    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-24s138o");
+    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-24s139o");
     expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-24s136");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
@@ -1011,7 +1011,7 @@ describe("whatsNewFor", () => {
     expect(clientIds.has("2026-12-21s108")).toBe(true);
     expect(staffIds.has("2026-12-21s108")).toBe(true);
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-24s136");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-24s138o");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-24s139o");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
       expect(text).not.toMatch(/Listen \(60s\)|Weekly Audio Brief/i);
@@ -1094,8 +1094,21 @@ describe("whatsNewFor", () => {
     for (const item of flags?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);
   });
 
+  it("tells staff about reminder times, quiet hours and job alerts, and keeps that from clients", () => {
+    const [jobs] = recentWhatsNewFor(false);
+    const words = jobs?.items.join("\n") ?? "";
+    expect(jobs?.id).toBe("2026-12-24s139o");
+    expect(jobs?.staffOnly).toBe(true);
+    expect(words).toContain("from 9 PM to 8 AM where the shift is");
+    expect(words).toContain("starts within three hours is still offered");
+    expect(words).toContain("does not contact backups or the client");
+    expect(words).toContain("no second email comes");
+    expect(whatsNewFor(true).some((e) => e.id === jobs?.id)).toBe(false);
+    for (const item of jobs?.items ?? []) expect(item.length).toBeLessThanOrEqual(280);
+  });
+
   it("tells staff that recap emails are tried again, and keeps that from clients", () => {
-    const [emails] = recentWhatsNewFor(false);
+    const emails = recentWhatsNewFor(false).find((e) => e.id === "2026-12-24s138o");
     expect(emails?.id).toBe("2026-12-24s138o");
     expect(emails?.staffOnly).toBe(true);
     expect(emails?.items.join("\n")).toContain("10 minutes, 1, 4 and 12 hours");
